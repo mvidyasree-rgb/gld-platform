@@ -144,6 +144,50 @@ await vault.upcomingDeadlines({ within_days: 30 });  // deadlines + expiry dates
   - `formatVaultContext(ctx)` turns that result into a text block you can add to a prompt.
   - `adviceFromAiAnswer(...)` turns an answered `aiAnswer` result into advice the vault can store.
 
+## Phase 3: draft_review
+
+`src/draft_review/` handles contract review, document drafting and workflows that run fixed steps in order. It is self-contained: `triage`, `ai_answer` and `doc_vault` don't import it, and it uses `doc_vault` only through a small interface.
+
+```ts
+import {
+  reviewContract, DEFAULT_VENDOR_PLAYBOOK, draftDocument,
+  runWorkflow, vendorContractReviewWorkflow, docVaultContextSource,
+} from "./src/draft_review/index.js";
+
+const review = reviewContract({ country: "DE", contract_type: "vendor", text, playbook: DEFAULT_VENDOR_PLAYBOOK });
+review.findings; review.risky_clauses; review.suggested_redlines; review.risk_summary;
+
+const nda = draftDocument({ doc_type: "nda", country: "UK", inputs: { party_a, party_b, purpose, effective_date } });
+
+const run = await runWorkflow(vendorContractReviewWorkflow, { contract_title, counterparty, entity, country, contract_text },
+  { contextSource: docVaultContextSource(vault) });
+```
+
+**Contract review**
+- **How it reads the contract:** it splits the text into clauses at numbered headings, or into paragraphs if nothing is numbered, then checks each clause against playbook rules.
+- **Rule types:**
+  - `prohibited`: a clause matches a pattern, unless it also matches an "unless" pattern.
+  - `required`: no clause matches any of the patterns.
+  - `required_if`: something triggers the rule (such as a mention of personal data) but no clause provides the required terms.
+  - `numeric_limit`: a number in a matching clause is outside a minimum or maximum, such as a payment term under 30 days.
+- **Rule scope:** each rule can be limited to certain contract types and countries.
+- **Output:** findings, risky clauses ranked by severity, suggested redlines (replace, insert or delete), and a risk summary with a score from 0 to 100 and a recommendation: `sign`, `negotiate` or `escalate_to_counsel`.
+- **Sample playbook:** `DEFAULT_VENDOR_PLAYBOOK` is an example playbook written from the customer's side. Customers can supply their own in the same format.
+- **Local-law rules:** the built-in set is deliberately small. It flags a post-employment non-compete with no compensation in Germany (§ 74 HGB) and France, and personal data processed without Article 28 processor terms in GDPR countries and the UK. You can add your own with `local_law_rules`, or turn the built-ins off with `use_local_law: false`.
+
+**Drafting**
+- **Templates:** each template states which countries it covers and has a zod schema for its inputs. The built-ins are a generic mutual NDA, a German employment agreement, a UK employment contract and a generic reply to a received notice.
+- **Choosing a template:** `draftDocument` uses `template_id` if you give one. Otherwise it picks by `doc_type` and country, preferring a country-specific template. You can add templates through `TemplateRegistry`.
+- **Output:** sections, the full text, the `[placeholders]` still to fill in, warnings (for example, the Nachweisgesetz written-terms requirement), and notes from any vault context you pass in.
+
+**Workflows**
+- **Runner:** `runWorkflow(definition, input, { contextSource?, hooks?, stopOnFailure?, now? })` checks the input, loads context once, and runs the steps in order. If a step throws, that step is marked `failed`, and by default the steps after it are skipped. The hooks `onStepStart` and `onStepComplete` let you follow progress.
+- **Vendor contract review workflow:** `vendorContractReviewWorkflow` runs intake, then the vault lookup (related documents, past advice and deadlines due soon), then the review, a signing checklist, and approval routing to `standard_approval`, `legal_review` or `senior_counsel`.
+- **Checklists:** `createChecklistWorkflow` builds a simple checklist workflow with one step per item.
+- **Context sources:** `docVaultContextSource(vault)` connects `doc_vault`. If it throws, the run records the error in `context_error` and continues without context. `staticContextSource(...)` supplies fixed context, which is useful in tests.
+
+Validation errors throw `DraftReviewValidationError`, whose `issues` give each problem's field path, for example `playbook.rules.0.check.patterns.0` or `inputs.probation_months`.
+
 ## Project layout
 
 ```
@@ -154,6 +198,7 @@ src/
   ai_answer/errors.ts         AnswerUnavailableError (shared by all answer writers)
   ai_answer/claude_generator.ts  Claude answer writer + ClaudeAnswerError
   doc_vault/                  Phase 2: schemas, store, DocVault, query/deadlines, context hooks
+  draft_review/               Phase 3: contract review, playbooks, local law, drafting templates, workflows
   web/                        npm run web (server, view model, UI page)
   cli/demo.ts                 npm run demo
   index.ts                    public exports
