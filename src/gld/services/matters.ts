@@ -191,11 +191,11 @@ export class MatterService {
     m.confirmed_at ??= this.deps.now().toISOString();
     this.#save(m);
     const question = m.description || `${this.#title(m)}. ${t.summary}`;
-    const runMeta = (service: string, version: string, operation: string, engine: "rules" | "sample-data" | "claude") => ({ service, version, operation, org_id: m.org_id, matter_id: m.id, engine });
+    const runMeta = (service: string, version: string, operation: string, engine: "rules" | "sample-data" | "claude" | "gemini") => ({ service, version, operation, org_id: m.org_id, matter_id: m.id, engine });
 
     const rInput = ResearchServiceInput(question, t);
     const research = rInput
-      ? await this.deps.runs.run(runMeta("ResearchService", RESEARCH_VERSION, "research", "sample-data"), () => this.deps.research.research(rInput), (r) => `${r.applicable_laws.length} provision(s), confidence ${r.confidence}`).catch(() => null)
+      ? await this.deps.runs.run(runMeta("ResearchService", RESEARCH_VERSION, "research", this.deps.research.active().kind === "live" ? "claude" : "sample-data"), () => this.deps.research.research(rInput), (r) => `${r.applicable_laws.length} provision(s), confidence ${r.confidence}${r.provider_error ? ` (live research failed: ${r.provider_error})` : ""}`).catch(() => null)
       : null;
 
     const contractDoc = m.document_ids.map((d) => this.deps.vault.docs.get(d)).find((d) => d && ["contract", "nda", "employment_contract"].includes(d.doc_type));
@@ -206,9 +206,9 @@ export class MatterService {
 
     const docs = m.document_ids.map((d) => this.deps.vault.docs.get(d)).filter((d) => d !== undefined);
     const answer = await this.deps.runs.run(
-      runMeta("AIAnswerService", ANSWER_VERSION, "compose", "rules"),
+      runMeta("AIAnswerService", ANSWER_VERSION, "compose", this.deps.answer.engine),
       () => this.deps.answer.compose({ question, triage: t, research, review, documents: docs, consult_fee: this.deps.rates.indicative(t), now: this.deps.now() }),
-      (a) => `risk ${a.risk.level}, confidence ${a.confidence.level}, engine ${a.provenance.engine}${a.ai_error ? " (Claude failed; rules fallback)" : ""}`,
+      (a) => `risk ${a.risk.level}, confidence ${a.confidence.level}, engine ${a.provenance.engine}${a.ai_error ? " (AI call failed; rules fallback)" : ""}`,
     );
     const { ai_error, ...stored } = answer;
     m.answer = stored;

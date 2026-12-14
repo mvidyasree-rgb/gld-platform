@@ -89,7 +89,7 @@ route("admin-matters/:id", async ({ id }) => {
       h("div", { class: "stack" },
         card("AI service runs", tr.runs.length ? table([
           { label: "Service", render: (r) => h("div", null, h("div", { class: "t-title" }, r.service), h("div", { class: "tiny muted mono" }, r.version)) },
-          { label: "Engine", render: (r) => h("span", { class: `pill ${r.engine === "claude" ? "ai" : "plain"}` }, human(r.engine)) },
+          { label: "Engine", render: (r) => h("span", { class: `pill ${r.engine === "claude" || r.engine === "gemini" ? "ai" : "plain"}` }, human(r.engine)) },
           { label: "Result", render: (r) => r.status === "ok" ? h("span", { class: "small" }, r.summary) : h("span", { class: "small", style: { color: "var(--risk)" } }, r.error) },
           { label: "Time", render: (r) => h("span", { class: "small muted nowrap" }, `${r.duration_ms} ms · ${when(r.created_at)}`) },
         ], tr.runs) : empty("No runs", ""), { flush: true, kind: "ai", tag: layerTag("ai") }),

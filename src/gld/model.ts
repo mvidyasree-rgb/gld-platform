@@ -21,7 +21,7 @@ export type Role = "customer" | "attorney" | "admin";
 
 /** Where an output came from, shown next to it in the UI. */
 export interface Provenance {
-  engine: "rules" | "claude" | "sample-data" | "mock" | "human";
+  engine: "rules" | "claude" | "gemini" | "sample-data" | "mock" | "human";
   label: string;
   /** False for sample research data and demo outputs. */
   verified: boolean;
@@ -159,6 +159,8 @@ export interface ResearchOutput {
   limitations: string[];
   confidence: "high" | "medium" | "low";
   confidence_reasons: string[];
+  /** Set when the live provider failed and the sample library was used instead. */
+  provider_error?: string;
 }
 
 export interface AnswerOutput {

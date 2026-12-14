@@ -4,6 +4,8 @@
 #   aws login                                  # or any configured AWS CLI credentials
 #   bash deploy/aws-lightsail.sh               # create or update the deployment
 #   bash deploy/aws-lightsail.sh destroy       # delete the instance and its static IP (data is lost)
+#   bash deploy/aws-lightsail.sh set-anthropic-key   # prompt for the Anthropic API key (hidden) and restart
+#   bash deploy/aws-lightsail.sh set-gemini-key      # same for a Gemini API key (UAT; test data only)
 #
 # Settings (environment variables, all optional):
 #   AWS_REGION        default: the CLI's configured region, else ap-south-1 (Mumbai)
@@ -34,6 +36,20 @@ if [[ "${1:-}" == "destroy" ]]; then
   "${AWS[@]}" lightsail release-static-ip --static-ip-name "$IP_NAME" >/dev/null || true
   "${AWS[@]}" lightsail delete-instance --instance-name "$NAME" >/dev/null || true
   echo "Done."
+  exit 0
+fi
+
+if [[ "${1:-}" == "set-anthropic-key" || "${1:-}" == "set-gemini-key" ]]; then
+  # Prompts without echo (or reads stdin when piped) and sends the key over SSH stdin, so it
+  # never appears in a command line, shell history or this repository. Empty removes it.
+  [[ "$1" == "set-anthropic-key" ]] && VAR=ANTHROPIC_API_KEY LABEL="Anthropic API key" || VAR=GEMINI_API_KEY LABEL="Gemini API key"
+  IP=$("${AWS[@]}" lightsail get-static-ip --static-ip-name "$IP_NAME" --query staticIp.ipAddress)
+  if [[ -t 0 ]]; then read -r -s -p "$LABEL (input hidden; empty to remove): " KEY; echo; else read -r KEY || true; fi
+  printf '%s\n' "$KEY" | ssh -i "$KEY_FILE" -o StrictHostKeyChecking=accept-new "ubuntu@$IP" "
+    read -r k; cd ~/gld/deploy && sed -i '/^$VAR=/d' .env
+    if [ -n \"\$k\" ]; then umask 077; echo \"$VAR=\$k\" >> .env; echo '$LABEL saved.'; else echo '$LABEL removed.'; fi
+    sudo docker compose up -d --force-recreate gld >/dev/null 2>&1 && echo 'GLD restarted.'"
+  unset KEY
   exit 0
 fi
 

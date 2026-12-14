@@ -63,6 +63,11 @@ export class AIAnswerService {
   readonly contract = ANSWER_CONTRACT;
   constructor(private readonly ai: AiProvider) {}
 
+  /** The writer that will produce the summary: claude, gemini or rules. */
+  get engine(): "claude" | "gemini" | "rules" {
+    return this.ai.active;
+  }
+
   async compose(input: ComposeInput): Promise<AnswerOutput & { ai_error: string | null }> {
     const { triage: t, research: r, review } = input;
     const country = t.country;
@@ -87,7 +92,7 @@ export class AIAnswerService {
       confReasons.push(...r.confidence_reasons);
       if (!r.provenance.verified) {
         conf -= 8;
-        confReasons.push("Sources come from a sample library, not a verified legal database.");
+        confReasons.push(r.provenance.engine === "sample-data" ? "Sources come from a sample library, not a verified legal database." : "No claim could be tied to an official source.");
       }
     } else {
       conf = 30;

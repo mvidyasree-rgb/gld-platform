@@ -1,12 +1,15 @@
 // AI provider layer. GLD's AI services ask for prose (an executive summary) through a
-// provider; everything structured is computed by rules. The Claude provider reuses the
-// existing Anthropic integration (claudeAnswerGenerator) and is used only when credentials
-// are configured. Without them the deterministic rules writer is used, and outputs say so.
-// A failed Claude call falls back to the rules writer and is reported, never hidden.
+// provider; everything structured is computed by rules. Writers, in order of preference:
+//   1. Anthropic Claude when ANTHROPIC_API_KEY / ANTHROPIC_AUTH_TOKEN is set (production);
+//   2. Google Gemini when GEMINI_API_KEY is set (UAT on the free tier: test data only);
+//   3. the deterministic rules writer.
+// GLD_AI=rules|claude|gemini forces a choice. A failed AI call falls back to the rules writer
+// and the failure is reported, never hidden.
 
 import { claudeAnswerGenerator, DEFAULT_CLAUDE_MODEL } from "../ai_answer/index.js";
 import type { AnswerGenerator } from "../ai_answer/index.js";
 import { triage as legacyTriage } from "../triage/index.js";
+import { DEFAULT_GEMINI_MODEL, geminiAnswerGenerator } from "./gemini.js";
 import type { Provenance } from "./model.js";
 
 export interface AiProviderStatus {
@@ -29,40 +32,79 @@ export interface SummaryResult {
   error: string | null;
 }
 
+type Writer = { id: "claude" | "gemini"; name: string; generator: AnswerGenerator };
+
+export const GEMINI_FREE_TIER_WARNING =
+  "Free tier: Google may use inputs to improve its products and human reviewers may read them. Use made-up test data only; switch to a paid provider before real clients use GLD.";
+
 export class AiProvider {
-  readonly #claude: AnswerGenerator | null;
-  readonly #configured: boolean;
-  constructor(options: { claude?: AnswerGenerator | null; env?: NodeJS.ProcessEnv } = {}) {
+  readonly #writer: Writer | null;
+  readonly #claudeConfigured: boolean;
+  readonly #geminiConfigured: boolean;
+  readonly #geminiModel: string;
+
+  constructor(options: { claude?: AnswerGenerator | null; gemini?: AnswerGenerator | null; env?: NodeJS.ProcessEnv } = {}) {
     const env = options.env ?? process.env;
-    // Only explicit configuration counts. GLD_AI=rules forces the rules writer.
-    this.#configured = options.claude !== undefined ? options.claude !== null : env.GLD_AI !== "rules" && Boolean(env.ANTHROPIC_API_KEY || env.ANTHROPIC_AUTH_TOKEN || env.GLD_AI === "claude");
-    this.#claude = options.claude !== undefined ? options.claude : this.#configured ? claudeAnswerGenerator() : null;
+    const forced = env.GLD_AI;
+    this.#geminiModel = env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+    // Injected writers (tests) take precedence over the environment.
+    const injected = options.claude !== undefined || options.gemini !== undefined;
+    this.#claudeConfigured = options.claude !== undefined ? options.claude !== null : !injected && forced !== "rules" && Boolean(env.ANTHROPIC_API_KEY || env.ANTHROPIC_AUTH_TOKEN || forced === "claude");
+    this.#geminiConfigured = options.gemini !== undefined ? options.gemini !== null : !injected && forced !== "rules" && Boolean(env.GEMINI_API_KEY);
+
+    const claude = (): Writer => ({ id: "claude", name: `Claude (${DEFAULT_CLAUDE_MODEL})`, generator: options.claude ?? claudeAnswerGenerator() });
+    const gemini = (): Writer => ({ id: "gemini", name: `Gemini (${this.#geminiModel}, free tier)`, generator: options.gemini ?? geminiAnswerGenerator({ apiKey: env.GEMINI_API_KEY!, model: this.#geminiModel }) });
+    if (forced === "gemini" && this.#geminiConfigured) this.#writer = gemini();
+    else if (this.#claudeConfigured) this.#writer = claude();
+    else if (this.#geminiConfigured) this.#writer = gemini();
+    else this.#writer = null;
+  }
+
+  /** Whether Anthropic credentials are configured (live research needs them). */
+  get claudeConfigured(): boolean {
+    return this.#claudeConfigured;
+  }
+  get geminiConfigured(): boolean {
+    return this.#geminiConfigured;
+  }
+  /** The writer in use: "claude", "gemini" or "rules". */
+  get active(): "claude" | "gemini" | "rules" {
+    return this.#writer?.id ?? "rules";
   }
 
   status(): AiProviderStatus[] {
+    const active = this.active;
     return [
       {
         id: "claude",
         label: `Anthropic Claude (${DEFAULT_CLAUDE_MODEL})`,
-        configured: this.#configured,
-        active: this.#configured,
-        detail: this.#configured ? "Credentials configured; used for answer summaries." : "Not configured: set ANTHROPIC_API_KEY (or run `ant auth login` and set GLD_AI=claude) to enable.",
+        configured: this.#claudeConfigured,
+        active: active === "claude",
+        detail: this.#claudeConfigured ? "Credentials configured; writes answer summaries and runs live research." : "Not configured: set ANTHROPIC_API_KEY to enable Claude answers and live research.",
       },
-      { id: "rules", label: "GLD rules engine", configured: true, active: !this.#configured, detail: "Deterministic, offline. Used for triage, matching and structure, and for summaries when Claude is not configured." },
+      {
+        id: "gemini",
+        label: `Google Gemini (${this.#geminiModel})`,
+        configured: this.#geminiConfigured,
+        active: active === "gemini",
+        detail: this.#geminiConfigured ? `Writes answer summaries. ${GEMINI_FREE_TIER_WARNING}` : "Not configured: set GEMINI_API_KEY (UAT only).",
+      },
+      { id: "rules", label: "GLD rules engine", configured: true, active: active === "rules", detail: "Deterministic, offline. Used for triage, matching and structure, and for summaries when no AI model is configured." },
     ];
   }
 
   async summarise(req: SummaryRequest): Promise<SummaryResult> {
     const rules: Provenance = { engine: "rules", label: "Written by the GLD rules engine (no AI model)", verified: false };
-    if (!this.#claude) return { text: req.fallback, provenance: rules, error: null };
+    const writer = this.#writer;
+    if (!writer) return { text: req.fallback, provenance: rules, error: null };
     try {
-      const question = `${req.question}\n\nContext gathered by the platform (research is from a sample library; do not cite anything not listed):\n${req.context}`.slice(0, 10_000);
+      const question = `${req.question}\n\nContext gathered by the platform (cite only the provisions listed here; note whether the research is labelled as sample data):\n${req.context}`.slice(0, 10_000);
       const request = { question, document_type: "none" as const, ...(req.country ? { jurisdiction: req.country } : {}) };
-      const text = await this.#claude.generate({ ...request, document_type: "none" }, legacyTriage(request));
-      return { text: text.trim(), provenance: { engine: "claude", label: `Written by Claude (${DEFAULT_CLAUDE_MODEL}); not reviewed by a lawyer`, verified: false }, error: null };
+      const text = await writer.generator.generate({ ...request, document_type: "none" }, legacyTriage(request));
+      return { text: text.trim(), provenance: { engine: writer.id, label: `Written by ${writer.name}; not reviewed by a lawyer`, verified: false }, error: null };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      return { text: req.fallback, provenance: { ...rules, label: "Written by the GLD rules engine: the Claude call failed" }, error: message };
+      return { text: req.fallback, provenance: { ...rules, label: `Written by the GLD rules engine: the ${writer.id === "claude" ? "Claude" : "Gemini"} call failed` }, error: message };
     }
   }
 }

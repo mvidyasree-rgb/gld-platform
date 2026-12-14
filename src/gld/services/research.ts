@@ -180,8 +180,17 @@ export class ResearchService {
     const data = parse(ResearchInputSchema, input, "research input");
     const provider = this.active();
     const topics = TOPICS[data.legal_area] ?? [];
-    const memo = await provider.memo({ question: data.question, jurisdictions: data.jurisdictions, topics, ...(data.title ? { title: data.title } : {}) });
-    return toOutput(memo, data, provider);
+    const query = { question: data.question, jurisdictions: data.jurisdictions, topics, ...(data.title ? { title: data.title } : {}) };
+    try {
+      return toOutput(await provider.memo(query), data, provider);
+    } catch (error) {
+      // A failed live provider falls back to the sample library, and the output says so.
+      const sample = provider.kind === "live" ? this.providers.find((p) => p.kind === "sample" && p.connected()) : undefined;
+      if (!sample) throw error;
+      const message = error instanceof Error ? error.message : String(error);
+      const out = toOutput(await sample.memo(query), data, sample);
+      return { ...out, provider_error: message, limitations: [`Live research failed (${message}), so the sample library was used instead.`, ...out.limitations] };
+    }
   }
 }
 
@@ -200,18 +209,20 @@ function toOutput(memo: ResearchMemo, input: z.output<typeof ResearchInputSchema
   }));
   const findings = memo.sections.map((s) => ({ jurisdiction: s.jurisdiction, points: s.points.map((p) => ({ text: p.text, citations: p.citations })) }));
   const risks: string[] = [];
-  if (memo.gaps.length) risks.push(`No sources in the library for ${memo.gaps.join(", ")}: the analysis there is incomplete.`);
+  if (memo.gaps.length) risks.push(`No ${sample ? "sources in the library" : "official sources found"} for ${memo.gaps.join(", ")}: the analysis there is incomplete.`);
   for (const f of memo.changing_law_flags.filter((f) => f.severity === "warning")) risks.push(f.message);
   const limitations = [
     ...(sample ? ["Research used GLD's sample source library, not a live legal database. Verify each provision against an official source before relying on it."] : []),
     ...(memo.gaps.length ? [`Not covered: ${memo.gaps.join(", ")}.`] : []),
-    "Research covers statute and guidance in the library only; case law and local practice may change the position.",
+    sample
+      ? "Research covers statute and guidance in the library only; case law and local practice may change the position."
+      : `Research is limited to official sources found by web search on ${memo.as_of}. Claude summarised them; a lawyer has not reviewed the analysis, and unsearched case law or local practice may change the position.`,
   ];
   return {
     version: RESEARCH_VERSION,
     provenance: sample
       ? { engine: "sample-data", label: "Sample research data: not verified legal research", verified: false }
-      : { engine: "rules", label: provider.label, verified: true },
+      : { engine: "claude", label: `Live research from official sources, retrieved ${memo.as_of}; AI-summarised, not reviewed by a lawyer`, verified: memo.citations.length > 0 },
     research_date: memo.as_of,
     jurisdictions: memo.jurisdictions,
     applicable_laws: laws,

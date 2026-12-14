@@ -18,7 +18,8 @@ import { MatterService } from "./services/matters.js";
 import { NotificationService } from "./services/notifications.js";
 import { PaymentService, SandboxPaymentAdapter } from "./services/payments.js";
 import { RateCardService } from "./services/rate_cards.js";
-import { ResearchService, SampleLibraryProvider, UnconnectedProvider } from "./services/research.js";
+import { ResearchService, SampleLibraryProvider, type LegalResearchProvider } from "./services/research.js";
+import { WebResearchProvider } from "./services/live_research.js";
 import { TicketService } from "./services/tickets.js";
 import { TriageService } from "./services/triage.js";
 import { DocumentVaultService } from "./services/vault.js";
@@ -30,6 +31,8 @@ export interface PlatformOptions {
   env?: NodeJS.ProcessEnv;
   /** Override the Claude writer (tests). null forces the rules writer. */
   claude?: AnswerGenerator | null;
+  /** Override the live research provider (tests). null uses the sample library only. */
+  research?: LegalResearchProvider | null;
 }
 
 export type Platform = ReturnType<typeof createPlatform>;
@@ -62,7 +65,13 @@ export function createPlatform(options: PlatformOptions = {}) {
   const payments = new PaymentService(db, new SandboxPaymentAdapter(), audit, now);
   const notifications = new NotificationService(db, [], now);
   const ai = new AiProvider({ ...(options.claude !== undefined ? { claude: options.claude } : {}), ...(options.env ? { env: options.env } : {}) });
-  const research = new ResearchService([new UnconnectedProvider("research-live", "Live legal research provider"), new SampleLibraryProvider(now)], now);
+  // Live research runs on the same Anthropic credentials as the AI writer, unless
+  // GLD_RESEARCH=sample forces the sample library. Tests inject their own client.
+  const env = options.env ?? process.env;
+  const liveResearch = options.research !== undefined
+    ? options.research
+    : new WebResearchProvider(ai.claudeConfigured && options.claude === undefined && env.GLD_RESEARCH !== "sample", { now });
+  const research = new ResearchService([...(liveResearch ? [liveResearch] : []), new SampleLibraryProvider(now)], now);
   const triage = new TriageService(now);
   const review = new DraftReviewService();
   const answer = new AIAnswerService(ai);
@@ -108,7 +117,7 @@ export function createPlatform(options: PlatformOptions = {}) {
     matters,
     tickets,
     contracts,
-    integrations: () => integrationCatalogue({ claudeConfigured: ai.status()[0]!.configured, dbFile: dbFile === ":memory:" ? "memory (not persisted)" : dbFile, keySource: secrets.source, researchLive: research.providers.some((p) => p.kind === "live" && p.connected()) }),
+    integrations: () => integrationCatalogue({ claudeConfigured: ai.claudeConfigured, geminiConfigured: ai.geminiConfigured, activeAi: ai.active, dbFile: dbFile === ":memory:" ? "memory (not persisted)" : dbFile, keySource: secrets.source, researchLive: research.providers.some((p) => p.kind === "live" && p.connected()) }),
     close: () => db.close(),
   };
 }
