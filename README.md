@@ -54,9 +54,31 @@ With `--claude`, only scenario 2 calls the API. The other two never reach the an
 npm run web        # http://127.0.0.1:3000  (PORT=4000 npm run web to change the port)
 ```
 
-A local page for trying `triage` + `aiAnswer` interactively. It has preset buttons for a missing jurisdiction, a standard self-serve question, a court notice and a regulator notice, plus a **Use Claude** toggle. It shows the country, legal area, urgency, key facts, missing-information questions, confidence, risk level, answer and disclaimer, and the outcome: `close_matter`, `open_paid_ticket` or awaiting information.
+A local test bench for every module, with one tab each. It listens on 127.0.0.1 only and uses Node's built-in `http` module. All data is held in memory, seeded with fictional demo records (`src/web/demo_data.ts`), and resets when the server restarts.
 
-The server uses Node's built-in `http` module and listens on 127.0.0.1 only. Its endpoint is `POST /api/triage` with `{ request, useClaude }`. These display fields are calculated in `src/web/view_model.ts` from the existing triage and answer output:
+- **Overview:** counts of records, sources, attorneys and tickets.
+- **1 · Triage & answer:** preset buttons (missing jurisdiction, standard self-serve, court notice, regulator notice), plus toggles for doc vault context, a research memo and the **Use Claude** answer writer. It shows the country, legal area, urgency, key facts, missing-information questions, confidence, risk level, answer and disclaimer, and the outcome: `close_matter`, `open_paid_ticket` or awaiting information. The request runs through the pipeline, so when escalation is needed an **escalation gate** shows the fixed-fee quote, and accepting it opens a ticket.
+- **2 · Doc vault:** keyword search with filters, adding documents or advice, deleting records, and upcoming deadlines.
+- **3 · Review & drafting:**
+  - Contract review against the vendor playbook and local law, with findings and suggested redlines, optionally using vault context. A risky sample contract is pre-filled.
+  - Drafting from each template, with example inputs pre-filled as JSON.
+  - The vendor-review and offboarding-checklist workflows.
+- **4 · Research:** cited memos, multi-country comparison tables, and the source library, where you can add sources as JSON.
+- **Attorney escalation:**
+  - Attorney matching with score breakdowns.
+  - Fixed-fee quotes, and opening a ticket from a quote.
+  - The ticket list and the full lifecycle. You act as the client, the attorney or the system to start work, send messages, attach file references, request information (which pauses the SLA), resume, reassign, resolve with an opinion (which is recorded in the vault), or cancel.
+
+The page talks to a JSON API (`src/web/api.ts`) that calls each module's public functions:
+- `POST /api/triage`, `GET /api/overview`
+- `/api/vault/*`
+- `/api/draft/*`
+- `/api/research/*`
+- `/api/escalation/*`
+
+Validation errors return 400 with field paths. Missing records return 404, actions a role may not take return 403, and actions the ticket's current state doesn't allow return 409.
+
+These Phase 1 display fields are calculated in `src/web/view_model.ts`:
 - `country` is the resolved jurisdiction and `legal_area` is the triage category.
 - `urgency` is high for high-risk requests, and medium when the request states a deadline or uses urgent wording.
 - `confidence` is a rule-based score, not a model probability.
@@ -85,6 +107,7 @@ The tests never call a real API: the Claude tests use a fake client. They cover:
 - **`tests/ai_answer.test.ts`**: the three main cases (missing information, self-serve answer with disclaimer and `close_matter`, high-risk notice recommending `open_matter`), plus the fallback that applies to any answer writer.
 - **`tests/claude_generator.test.ts`**: what is sent to Claude, that Claude is never called for `needs_info` or high-risk requests, and how refusals, truncated answers and empty answers fall back to `open_matter`.
 - **`tests/demo.test.ts`**: the three demo scenarios produce their expected results.
+- **`tests/web.test.ts`** and **`tests/web_api.test.ts`**: the Phase 1 view and endpoint, and every web API route over real HTTP, including the escalation gate, a full ticket lifecycle, and the mapping of errors to status codes.
 
 ## Usage
 

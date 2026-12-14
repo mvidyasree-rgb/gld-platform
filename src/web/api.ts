@@ -1,0 +1,217 @@
+// JSON API for the web UI: one small set of routes per module. Handlers call the
+// modules' public functions only; validation errors surface with their field paths.
+
+import { z } from "zod";
+import { EscalationError, type Actor, type TicketStatus } from "../attorney_escalation/index.js";
+import { VaultNotFoundError, type DeadlineQueryInput, type VaultQueryInput } from "../doc_vault/index.js";
+import { DEFAULT_VENDOR_PLAYBOOK, docVaultContextSource, draftDocument, reviewContract, runWorkflow, type ContractReviewInput } from "../draft_review/index.js";
+import { DEMO_CONTRACT, demoTemplateInputs, demoWorkflowInputs } from "./demo_data.js";
+import type { Workspace } from "./workspace.js";
+
+export class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly details?: unknown,
+  ) {
+    super(message);
+  }
+}
+
+export interface ApiRequest {
+  method: string;
+  path: string;
+  query: URLSearchParams;
+  body: () => Promise<unknown>;
+}
+
+type Handler = (ws: Workspace, req: ApiRequest, params: Record<string, string>) => Promise<unknown>;
+interface Route {
+  method: string;
+  pattern: RegExp;
+  keys: string[];
+  handler: Handler;
+}
+
+const routes: Route[] = [];
+function route(method: string, path: string, handler: Handler) {
+  const keys: string[] = [];
+  const pattern = new RegExp(`^${path.replace(/:(\w+)/g, (_, k: string) => (keys.push(k), "([^/]+)"))}$`);
+  routes.push({ method, pattern, keys, handler });
+}
+
+const obj = async (req: ApiRequest) => {
+  const body = await req.body();
+  if (typeof body !== "object" || body === null || Array.isArray(body)) throw new HttpError(400, "Request body must be a JSON object.");
+  return body as Record<string, unknown>;
+};
+const param = (q: URLSearchParams, key: string) => q.get(key)?.trim() || undefined;
+const intParam = (q: URLSearchParams, key: string) => {
+  const v = param(q, key);
+  if (v === undefined) return undefined;
+  const n = Number(v);
+  if (!Number.isInteger(n)) throw new HttpError(400, `${key} must be a whole number.`);
+  return n;
+};
+
+// ---------- overview ----------
+
+route("GET", "/api/overview", async (ws) => {
+  const [records, deadlines, tickets, attorneys] = await Promise.all([
+    ws.vault.query(),
+    ws.vault.upcomingDeadlines({ within_days: 30 }),
+    ws.escalation.list(),
+    ws.attorneys.list(),
+  ]);
+  return {
+    today: ws.vault.today(),
+    vault: { documents: records.filter((r) => r.kind === "document").length, advice: records.filter((r) => r.kind === "advice").length, deadlines_30_days: deadlines.length },
+    research: { sources: ws.sources.all().length },
+    escalation: { attorneys: attorneys.length, tickets: tickets.length, open_tickets: tickets.filter((t) => t.status !== "resolved" && t.status !== "cancelled").length },
+    drafting: { templates: ws.templates.list().length, workflows: Object.keys(ws.workflows).length },
+  };
+});
+
+// ---------- doc_vault ----------
+
+route("GET", "/api/vault/records", async (ws, { query: q }) => {
+  const kind = param(q, "kind");
+  if (kind && kind !== "document" && kind !== "advice") throw new HttpError(400, "kind must be document or advice.");
+  const filter: VaultQueryInput = {
+    ...(kind ? { kind: kind as "document" | "advice" } : {}),
+    ...(param(q, "country") ? { country: param(q, "country")! } : {}),
+    ...(param(q, "entity") ? { entity: param(q, "entity")! } : {}),
+    ...(param(q, "counterparty") ? { counterparty: param(q, "counterparty")! } : {}),
+  };
+  const text = param(q, "q");
+  if (!text) return { records: (await ws.vault.query(filter)).map((record) => ({ record, score: 0 })) };
+  return { records: await ws.vault.search({ ...filter, any_text: text }) };
+});
+route("POST", "/api/vault/documents", async (ws, req) => ({ record: await ws.vault.addDocument((await obj(req)) as never) }));
+route("POST", "/api/vault/advice", async (ws, req) => ({ record: await ws.vault.addAdvice((await obj(req)) as never) }));
+route("DELETE", "/api/vault/records/:id", async (ws, _req, { id }) => {
+  if (!(await ws.vault.remove(id!))) throw new VaultNotFoundError(id!);
+  return { removed: id };
+});
+route("GET", "/api/vault/deadlines", async (ws, { query: q }) => {
+  const filter: DeadlineQueryInput = {
+    within_days: intParam(q, "within_days") ?? 30,
+    include_overdue: param(q, "include_overdue") === "true",
+    ...(param(q, "country") ? { country: param(q, "country")! } : {}),
+    ...(param(q, "entity") ? { entity: param(q, "entity")! } : {}),
+  };
+  return { today: ws.vault.today(), deadlines: await ws.vault.upcomingDeadlines(filter) };
+});
+
+// ---------- draft_review ----------
+
+route("GET", "/api/draft/examples", async (ws) => ({
+  contract: { text: DEMO_CONTRACT, country: "Germany", contract_type: "vendor", counterparty: "CloudCo Ltd", title: "CloudCo SaaS agreement" },
+  playbook: DEFAULT_VENDOR_PLAYBOOK,
+  templates: ws.templates.list().map((t) => ({ id: t.id, name: t.name, doc_type: t.doc_type, countries: t.countries, description: t.description })),
+  template_examples: demoTemplateInputs(ws.vault.today()),
+  workflows: Object.values(ws.workflows).map((w) => ({ id: w.id, name: w.name, description: w.description, steps: w.steps.map((s) => s.title) })),
+  workflow_examples: demoWorkflowInputs(),
+}));
+route("POST", "/api/draft/review", async (ws, req) => {
+  const { use_vault_context, entity, ...input } = await obj(req);
+  const review = input as Omit<ContractReviewInput, "playbook"> & { playbook?: ContractReviewInput["playbook"] };
+  let context;
+  if (use_vault_context === true && typeof review.country === "string") {
+    context = await docVaultContextSource(ws.vault).getReviewContext({
+      country: review.country,
+      ...(typeof review.counterparty === "string" ? { counterparty: review.counterparty } : {}),
+      ...(typeof entity === "string" && entity ? { entity } : {}),
+      ...(typeof review.contract_type === "string" ? { contract_type: review.contract_type } : {}),
+    });
+  }
+  return { review: reviewContract({ ...review, playbook: review.playbook ?? DEFAULT_VENDOR_PLAYBOOK, ...(context ? { context } : {}) }) };
+});
+route("POST", "/api/draft/documents", async (ws, req) => ({ draft: draftDocument((await obj(req)) as never, ws.templates) }));
+route("POST", "/api/draft/workflows/:id/run", async (ws, req, { id }) => {
+  const workflow = ws.workflows[id!];
+  if (!workflow) throw new HttpError(404, `No workflow "${id}".`);
+  const { input, use_vault_context } = await obj(req);
+  return { run: await runWorkflow(workflow, input, { now: ws.now, ...(use_vault_context === true ? { contextSource: docVaultContextSource(ws.vault) } : {}) }) };
+});
+
+// ---------- research ----------
+
+route("GET", "/api/research/sources", async (ws) => ({ sources: ws.sources.all() }));
+route("POST", "/api/research/sources", async (ws, req) => ({ source: ws.sources.add((await obj(req)) as never) }));
+route("POST", "/api/research/memo", async (ws, req) => ({ memo: await ws.research.memo((await obj(req)) as never) }));
+route("POST", "/api/research/compare", async (ws, req) => ({ comparison: await ws.research.compare((await obj(req)) as never) }));
+
+// ---------- attorney_escalation ----------
+
+const ActorBody = z.object({ role: z.enum(["client", "attorney", "system"]), id: z.string().trim().min(1) });
+const actorOf = (body: Record<string, unknown>): Actor => {
+  const parsed = ActorBody.safeParse(body.actor);
+  if (!parsed.success) throw new HttpError(400, "actor is required: { role: client | attorney | system, id }.");
+  return parsed.data;
+};
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+
+route("GET", "/api/escalation/attorneys", async (ws) => ({ attorneys: await ws.attorneys.list() }));
+route("POST", "/api/escalation/match", async (ws, req) => ({ matches: await ws.escalation.matchAttorneys((await obj(req)) as never) }));
+route("POST", "/api/escalation/quote", async (ws, req) => ({ quote: await ws.escalation.quote((await obj(req)) as never) }));
+route("GET", "/api/escalation/tickets", async (ws, { query: q }) => {
+  const status = param(q, "status");
+  return { tickets: await ws.escalation.list(status ? { status: status as TicketStatus } : {}) };
+});
+route("POST", "/api/escalation/tickets", async (ws, req) => ws.escalation.createTicket((await obj(req)) as never));
+route("GET", "/api/escalation/tickets/:id", async (ws, _req, { id }) => ({ ticket: await ws.escalation.getOrThrow(id!), sla: await ws.escalation.sla(id!) }));
+route("POST", "/api/escalation/tickets/:id/:action", async (ws, req, { id, action }) => {
+  const body = await obj(req);
+  const actor = actorOf(body);
+  const s = ws.escalation;
+  let ticket;
+  switch (action) {
+    case "assign": ticket = await s.assign(id!, str(body.attorney_id), actor); break;
+    case "start": ticket = await s.start(id!, actor); break;
+    case "messages": ticket = await s.addMessage(id!, { author: actor, body: str(body.body), file_ids: (body.file_ids as string[] | undefined) ?? [] }); break;
+    case "files": await s.attachFile(id!, body.file as never, actor); ticket = await s.getOrThrow(id!); break;
+    case "request-info": ticket = await s.requestClientInfo(id!, actor, str(body.body)); break;
+    case "resume": ticket = await s.resume(id!, actor, typeof body.note === "string" && body.note ? body.note : undefined); break;
+    case "resolve": ticket = await s.resolve(id!, actor, body.opinion as never); break;
+    case "cancel": ticket = await s.cancel(id!, actor, str(body.reason) || "Cancelled"); break;
+    default: throw new HttpError(404, `Unknown ticket action "${action}".`);
+  }
+  return { ticket, sla: await s.sla(id!), matches: ticket.status === "open" ? await s.matchForTicket(id!) : [] };
+});
+route("GET", "/api/escalation/tickets/:id/matches", async (ws, _req, { id }) => ({ matches: await ws.escalation.matchForTicket(id!) }));
+
+// ---------- dispatch ----------
+
+/** Returns null when no API route matches the path. */
+export async function handleApi(ws: Workspace, req: ApiRequest): Promise<{ status: number; body: unknown } | null> {
+  let pathMatched = false;
+  for (const r of routes) {
+    const m = r.pattern.exec(req.path);
+    if (!m) continue;
+    pathMatched = true;
+    if (r.method !== req.method) continue;
+    const params = Object.fromEntries(r.keys.map((k, i) => [k, decodeURIComponent(m[i + 1]!)]));
+    return { status: 200, body: await r.handler(ws, req, params) };
+  }
+  if (pathMatched) throw new HttpError(405, "Method not allowed.");
+  return null;
+}
+
+/** Maps module errors to HTTP status codes. Returns null for unexpected errors. */
+export function errorResponse(error: unknown): { status: number; body: unknown } | null {
+  if (error instanceof HttpError) return { status: error.status, body: { error: error.message, details: error.details } };
+  if (error instanceof VaultNotFoundError) return { status: 404, body: { error: error.message } };
+  if (error instanceof EscalationError) {
+    const status = error.code === "not_found" ? 404 : error.code === "forbidden" ? 403 : 409;
+    return { status, body: { error: error.message, code: error.code } };
+  }
+  if (error instanceof z.ZodError) {
+    return { status: 400, body: { error: "Invalid request.", issues: error.issues.map((i) => ({ path: i.path.join("."), message: i.message })) } };
+  }
+  // Each module's validation error carries issues with field paths.
+  if (error instanceof Error && /ValidationError$/.test(error.name) && Array.isArray((error as { issues?: unknown }).issues)) {
+    return { status: 400, body: { error: error.message, issues: (error as unknown as { issues: unknown[] }).issues } };
+  }
+  return null;
+}

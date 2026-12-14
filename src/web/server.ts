@@ -1,4 +1,6 @@
-// Local Phase 1 web UI for triage + aiAnswer. Built-in node:http, no extra dependencies.
+// Local web UI for every module: triage + aiAnswer (through the pipeline), doc_vault,
+// draft_review, research and attorney_escalation. Built-in node:http, no extra dependencies.
+// All data is in memory (seeded with demo data) and resets on restart.
 //
 //   npm run web            http://127.0.0.1:3000
 //   PORT=4000 npm run web
@@ -6,11 +8,12 @@
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { pathToFileURL } from "node:url";
-import { ZodError } from "zod";
-import { aiAnswer, claudeAnswerGenerator, templateAnswerGenerator, type AnswerGenerator } from "../ai_answer/index.js";
+import { claudeAnswerGenerator, templateAnswerGenerator, type AnswerGenerator } from "../ai_answer/index.js";
+import { LegalPipeline } from "../pipeline/index.js";
 import { LegalRequestSchema } from "../schemas.js";
-import { triage } from "../triage/index.js";
+import { errorResponse, handleApi, HttpError } from "./api.js";
 import { buildPhase1View } from "./view_model.js";
+import { createWorkspace, type Workspace } from "./workspace.js";
 
 const MAX_BODY_BYTES = 64 * 1024;
 
@@ -19,16 +22,8 @@ export interface WebServerOptions {
   claudeGenerator?: AnswerGenerator;
   /** Used otherwise. Defaults to the offline template generator. */
   templateGenerator?: AnswerGenerator;
-}
-
-class HttpError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-    readonly details?: unknown,
-  ) {
-    super(message);
-  }
+  /** The module services behind the API. Defaults to a fresh workspace seeded with demo data. */
+  workspace?: Workspace | Promise<Workspace>;
 }
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
@@ -55,17 +50,30 @@ export function createWebServer(options: WebServerOptions = {}): Server {
   const html = readFileSync(new URL("./public/index.html", import.meta.url), "utf8");
   const templateGenerator = options.templateGenerator ?? templateAnswerGenerator;
   let claudeGenerator = options.claudeGenerator;
+  const workspace = Promise.resolve(options.workspace ?? createWorkspace());
+  // Avoid an unhandled rejection before the first request; errors surface per request.
+  workspace.catch(() => {});
 
+  /**
+   * Phase 1: triage + aiAnswer, run through the pipeline so the escalation gate can
+   * quote a fixed fee. Vault context and research are opt-in from the UI.
+   */
   async function handleTriage(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const body = (await readJsonBody(req)) as { request?: unknown; useClaude?: unknown };
+    const body = (await readJsonBody(req)) as { request?: unknown; useClaude?: unknown; useVault?: unknown; useResearch?: unknown; entity?: unknown };
     const request = LegalRequestSchema.parse(body.request ?? {});
     const useClaude = body.useClaude === true;
     const generator = useClaude ? (claudeGenerator ??= claudeAnswerGenerator()) : templateGenerator;
+    const ws = await workspace;
+    const pipeline = new LegalPipeline({
+      escalation: ws.escalation,
+      ...(body.useVault === true ? { vault: ws.vault } : {}),
+      ...(body.useResearch === true ? { research: ws.research } : {}),
+      answerGenerator: generator,
+    });
 
-    const triageResult = triage(request);
-    let answer;
+    let result;
     try {
-      answer = await aiAnswer(request, triageResult, { generator });
+      result = await pipeline.run({ request, ...(typeof body.entity === "string" && body.entity.trim() ? { entity: body.entity.trim() } : {}) });
     } catch (error) {
       // Not an AnswerUnavailableError: e.g. missing credentials or network failure.
       const message = error instanceof Error ? error.message : String(error);
@@ -73,9 +81,10 @@ export function createWebServer(options: WebServerOptions = {}): Server {
     }
     sendJson(res, 200, {
       request,
-      triage: triageResult,
-      answer,
-      view: buildPhase1View(request, triageResult, answer, useClaude ? "claude" : "template"),
+      triage: result.triage,
+      answer: result.answer,
+      view: buildPhase1View(request, result.triage, result.answer, useClaude ? "claude" : "template"),
+      pipeline: { steps: result.steps, escalation: result.escalation, vault_context: result.vault_context, research_memo: result.research_memo },
     });
   }
 
@@ -90,18 +99,17 @@ export function createWebServer(options: WebServerOptions = {}): Server {
         await handleTriage(req, res);
       } else if (req.method === "GET" && url.pathname === "/api/health") {
         sendJson(res, 200, { ok: true });
+      } else if (url.pathname.startsWith("/api/")) {
+        const out = await handleApi(await workspace, { method: req.method ?? "GET", path: url.pathname, query: url.searchParams, body: () => readJsonBody(req) });
+        if (!out) throw new HttpError(404, "Not found.");
+        sendJson(res, out.status, out.body);
       } else {
         throw new HttpError(404, "Not found.");
       }
     } catch (error) {
-      if (error instanceof ZodError) {
-        sendJson(res, 400, {
-          error: "Invalid request.",
-          issues: error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
-        });
-      } else if (error instanceof HttpError) {
-        sendJson(res, error.status, { error: error.message, details: error.details });
-      } else {
+      const mapped = errorResponse(error);
+      if (mapped) sendJson(res, mapped.status, mapped.body);
+      else {
         console.error(error);
         sendJson(res, 500, { error: "Internal server error." });
       }
@@ -113,6 +121,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const port = Number(process.env.PORT ?? 3000);
   const host = process.env.HOST ?? "127.0.0.1";
   createWebServer().listen(port, host, () => {
-    console.log(`Phase 1 triage UI running at http://${host === "0.0.0.0" ? "localhost" : host}:${port}`);
+    console.log(`Legal ops test bench running at http://${host === "0.0.0.0" ? "localhost" : host}:${port}`);
   });
 }

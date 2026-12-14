@@ -284,7 +284,7 @@ describe("failure isolation", () => {
 
 describe("module boundaries", () => {
   it("no module imports the pipeline, so each stays usable on its own", () => {
-    const modules = ["triage", "ai_answer", "doc_vault", "draft_review", "research", "attorney_escalation", "web", "cli"];
+    const modules = ["triage", "ai_answer", "doc_vault", "draft_review", "research", "attorney_escalation", "cli"]; // web is an app layer, like the pipeline
     for (const dir of modules) {
       for (const file of readdirSync(new URL(`../src/${dir}/`, import.meta.url)).filter((f) => f.endsWith(".ts"))) {
         expect(readFileSync(new URL(`../src/${dir}/${file}`, import.meta.url), "utf8"), `${dir}/${file}`).not.toMatch(/pipeline\//);

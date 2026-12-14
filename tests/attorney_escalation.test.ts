@@ -485,7 +485,7 @@ describe("validation errors", () => {
 
 describe("module boundaries", () => {
   it("existing modules don't depend on attorney_escalation, which imports doc_vault only as types", () => {
-    for (const file of ["src/triage/triage.ts", "src/ai_answer/ai_answer.ts", "src/schemas.ts", "src/doc_vault/vault.ts", "src/draft_review/review.ts", "src/research/service.ts", "src/web/server.ts"]) {
+    for (const file of ["src/triage/triage.ts", "src/ai_answer/ai_answer.ts", "src/schemas.ts", "src/doc_vault/vault.ts", "src/draft_review/review.ts", "src/research/service.ts"]) {
       expect(readFileSync(new URL(`../${file}`, import.meta.url), "utf8")).not.toMatch(/attorney_escalation/);
     }
     for (const file of ["errors.ts", "hooks.ts", "lifecycle.ts", "matching.ts", "quoting.ts", "schemas.ts", "service.ts", "sla.ts", "store.ts"]) {

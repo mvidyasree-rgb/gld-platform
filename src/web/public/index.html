@@ -3,13 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Legal Triage · Phase 1</title>
+<title>Legal Ops Test Bench</title>
 <link rel="icon" href="data:,">
 <style>
   :root {
     --bg: #f6f7f9; --panel: #ffffff; --ink: #1c2330; --muted: #5d6778; --line: #e2e6ec;
     --accent: #2f5bd3; --accent-ink: #ffffff;
     --ok: #1f7a4d; --ok-bg: #e6f4ec; --warn: #8a5a00; --warn-bg: #fff4dc; --bad: #a3261f; --bad-bg: #fde8e6;
+    --info: #2f5bd3; --info-bg: #e8eefc;
     --radius: 10px;
   }
   @media (prefers-color-scheme: dark) {
@@ -17,46 +18,67 @@
       --bg: #12151b; --panel: #1b2029; --ink: #e7eaf0; --muted: #9aa3b2; --line: #2b313c;
       --accent: #6d8ff0; --accent-ink: #0d1117;
       --ok: #6fd39f; --ok-bg: #173225; --warn: #f0c068; --warn-bg: #332914; --bad: #f08a82; --bad-bg: #3a1d1b;
+      --info: #9db4f5; --info-bg: #1c2540;
     }
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
-  header { padding: 20px 28px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  header { padding: 16px 28px 0; border-bottom: 1px solid var(--line); background: var(--panel); }
   header h1 { margin: 0; font-size: 19px; font-weight: 650; }
-  header p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
-  main { display: grid; grid-template-columns: minmax(320px, 420px) 1fr; gap: 20px; padding: 20px 28px; max-width: 1280px; margin: 0 auto; }
-  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+  header p { margin: 2px 0 10px; color: var(--muted); font-size: 13.5px; }
+  nav { display: flex; gap: 2px; flex-wrap: wrap; }
+  nav button { border: 0; background: none; color: var(--muted); font: inherit; font-weight: 600; padding: 9px 14px; border-bottom: 2px solid transparent; cursor: pointer; }
+  nav button:hover { color: var(--ink); }
+  nav button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab { display: none; }
+  .tab.active { display: block; }
+  main { padding: 20px 28px; max-width: 1320px; margin: 0 auto; }
+  .split { display: grid; grid-template-columns: minmax(320px, 420px) 1fr; gap: 20px; align-items: start; }
+  .split.even { grid-template-columns: 1fr 1fr; }
+  @media (max-width: 950px) { .split, .split.even { grid-template-columns: 1fr; } }
+  .stack { display: grid; gap: 20px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; min-width: 0; }
   h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  h3 { font-size: 15px; margin: 0 0 6px; }
   .presets { display: grid; gap: 8px; margin-bottom: 18px; }
   .preset { text-align: left; padding: 9px 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; cursor: pointer; font: inherit; }
   .preset:hover { border-color: var(--accent); }
   .preset b { display: block; font-size: 14px; }
   .preset span { color: var(--muted); font-size: 12.5px; }
   label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 4px; }
-  textarea, input[type=text], select { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; }
+  textarea, input[type=text], input[type=number], input[type=date], select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; }
   textarea { min-height: 110px; resize: vertical; }
+  textarea.code { font: 12.5px/1.45 ui-monospace, SFMono-Regular, Consolas, monospace; min-height: 220px; }
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .toggle { display: flex; align-items: flex-start; gap: 8px; margin-top: 14px; font-size: 14px; font-weight: 500; cursor: pointer; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .toggle { display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; font-size: 14px; font-weight: 500; cursor: pointer; }
   .toggle input { margin-top: 4px; }
   .toggle small { display: block; color: var(--muted); font-weight: 400; font-size: 12.5px; }
-  .submit { margin-top: 16px; width: 100%; padding: 11px; border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 650; cursor: pointer; }
-  .submit:disabled { opacity: .6; cursor: progress; }
-  .empty { color: var(--muted); text-align: center; padding: 60px 20px; }
+  .submit { margin-top: 16px; width: 100%; padding: 10px; border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 650; cursor: pointer; }
+  .submit:disabled, .btn:disabled { opacity: .6; cursor: progress; }
+  .btn { padding: 7px 13px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 650; }
+  .btn.danger { color: var(--bad); }
+  .btn.small { padding: 3px 9px; font-size: 13px; }
+  .empty { color: var(--muted); text-align: center; padding: 50px 20px; }
   .banner { border-radius: 8px; padding: 14px 16px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
   .banner .title { font-weight: 700; font-size: 16px; }
   .banner .sub { font-size: 13px; opacity: .9; }
-  .banner.close_matter { background: var(--ok-bg); color: var(--ok); }
-  .banner.open_paid_ticket { background: var(--bad-bg); color: var(--bad); }
-  .banner.awaiting_info { background: var(--warn-bg); color: var(--warn); }
+  .banner.close_matter, .banner.ok { background: var(--ok-bg); color: var(--ok); }
+  .banner.open_paid_ticket, .banner.bad { background: var(--bad-bg); color: var(--bad); }
+  .banner.awaiting_info, .banner.warn { background: var(--warn-bg); color: var(--warn); }
+  .banner.info { background: var(--info-bg); color: var(--info); }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; margin-bottom: 16px; }
   .stat { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
   .stat .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
   .stat .v { font-size: 16px; font-weight: 650; margin-top: 2px; word-break: break-word; }
-  .pill { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 13px; font-weight: 650; }
-  .lvl-low { background: var(--ok-bg); color: var(--ok); }
-  .lvl-medium { background: var(--warn-bg); color: var(--warn); }
-  .lvl-high { background: var(--bad-bg); color: var(--bad); }
+  .pill { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 650; white-space: nowrap; }
+  .lvl-low, .st-passed, .st-ok, .st-resolved, .st-completed, .st-in_force { background: var(--ok-bg); color: var(--ok); }
+  .lvl-medium, .st-needs_attention, .st-skipped, .st-awaiting_client, .st-warning, .st-open { background: var(--warn-bg); color: var(--warn); }
+  .lvl-high, .lvl-critical, .st-failed, .st-cancelled { background: var(--bad-bg); color: var(--bad); }
+  .lvl-none, .st-info, .st-in_progress, .tag { background: var(--info-bg); color: var(--info); }
   .bar { height: 6px; background: var(--line); border-radius: 3px; margin-top: 6px; overflow: hidden; }
   .bar > div { height: 100%; background: var(--accent); }
   section.block { margin-bottom: 16px; }
@@ -64,7 +86,7 @@
   li { margin: 3px 0; }
   .answer { white-space: pre-wrap; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
   .questions li { color: var(--warn); font-weight: 500; }
-  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .action::first-letter { text-transform: uppercase; }
   .action { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font: inherit; cursor: pointer; }
   .action.recommended { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; font-weight: 650; }
@@ -72,20 +94,60 @@
   .action.open_paid_ticket.recommended { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad) inset; color: var(--bad); }
   .disclaimer { font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding-left: 10px; }
   .notice { margin-top: 10px; font-size: 13.5px; padding: 8px 12px; border-radius: 8px; background: var(--bg); border: 1px dashed var(--line); }
-  .error { background: var(--bad-bg); color: var(--bad); border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; }
-  .meta { font-size: 12.5px; color: var(--muted); margin-bottom: 12px; }
+  .error { background: var(--bad-bg); color: var(--bad); border-radius: 8px; padding: 10px 14px; margin: 10px 0; }
+  .error ul { margin-top: 4px; }
+  .success { background: var(--ok-bg); color: var(--ok); border-radius: 8px; padding: 10px 14px; margin: 10px 0; }
+  .meta { font-size: 12.5px; color: var(--muted); }
   details { margin-top: 8px; }
   summary { cursor: pointer; color: var(--muted); font-size: 13px; }
-  pre { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow: auto; font-size: 12px; max-height: 420px; }
+  pre { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow: auto; font-size: 12px; max-height: 460px; white-space: pre-wrap; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; }
+  th, td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+  .card .top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+  .card.selectable { cursor: pointer; }
+  .card.selectable:hover, .card.selected { border-color: var(--accent); }
+  .muted { color: var(--muted); }
+  .chips { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 4px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 12px; }
+  .seg button { border: 0; background: var(--panel); color: var(--muted); font: inherit; padding: 6px 14px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .thread .msg { border-left: 3px solid var(--line); padding: 4px 10px; margin: 6px 0; }
+  .thread .msg.attorney { border-color: var(--accent); }
+  .thread .msg.client { border-color: var(--ok); }
+  .money { font-variant-numeric: tabular-nums; }
+  .hint { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+  .inline-form { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 4px; }
 </style>
 </head>
 <body>
 <header>
-  <h1>Legal Triage · Phase 1</h1>
-  <p>Local test bench for <code>triage</code> + <code>aiAnswer</code>. Nothing leaves this machine unless “Use Claude” is on.</p>
+  <h1>Legal Ops Test Bench</h1>
+  <p>Local test bench for every module. Data is in memory and seeded with fictional demo records; it resets when the server restarts. Nothing leaves this machine unless “Use Claude” is on.</p>
+  <nav role="tablist">
+    <button role="tab" data-tab="overview">Overview</button>
+    <button role="tab" data-tab="triage" aria-selected="true">1 · Triage &amp; answer</button>
+    <button role="tab" data-tab="vault">2 · Doc vault</button>
+    <button role="tab" data-tab="draft">3 · Review &amp; drafting</button>
+    <button role="tab" data-tab="research">4 · Research</button>
+    <button role="tab" data-tab="escalation">Attorney escalation</button>
+  </nav>
 </header>
 
 <main>
+<!-- ============================== OVERVIEW ============================== -->
+<div class="tab" id="tab-overview">
+  <div class="panel">
+    <h2>Modules</h2>
+    <div id="overview" class="grid"></div>
+    <p class="meta">Each tab calls one module through the local JSON API (<code>/api/…</code>). Phase 1 runs through the pipeline, which can add vault context and research and quotes a fixed fee when escalation is needed.</p>
+  </div>
+</div>
+
+<!-- ============================== PHASE 1 ============================== -->
+<div class="tab active" id="tab-triage">
+<div class="split">
   <div class="panel">
     <h2>Presets</h2>
     <div class="presets">
@@ -117,8 +179,18 @@
           </select>
         </div>
       </div>
-      <label for="deadline">Deadline (optional)</label>
-      <input id="deadline" type="text" placeholder="e.g. respond within 14 days">
+      <div class="row">
+        <div>
+          <label for="deadline">Deadline (optional)</label>
+          <input id="deadline" type="text" placeholder="e.g. within 14 days">
+        </div>
+        <div>
+          <label for="entity">Entity (optional)</label>
+          <input id="entity" type="text" placeholder="e.g. Acme GmbH">
+        </div>
+      </div>
+      <label class="toggle"><input id="useVault" type="checkbox"><span>Add doc vault context<small>Related documents, past advice and deadlines</small></span></label>
+      <label class="toggle"><input id="useResearch" type="checkbox"><span>Add research memo<small>Cited sources for the country and topic</small></span></label>
       <label class="toggle"><input id="useClaude" type="checkbox"><span>Use Claude answer generator<small>Self-serve requests only · needs Anthropic credentials</small></span></label>
       <button class="submit" id="submit" type="submit">Run triage</button>
     </form>
@@ -127,60 +199,453 @@
   <div class="panel" id="results">
     <div class="empty">Pick a preset or enter a question, then run triage.</div>
   </div>
+</div>
+</div>
+
+<!-- ============================== PHASE 2 ============================== -->
+<div class="tab" id="tab-vault">
+<div class="split even">
+  <div class="stack">
+    <div class="panel">
+      <h2>Search records</h2>
+      <form id="vault-search">
+        <div class="row">
+          <div><label for="vs-q">Keywords</label><input id="vs-q" type="text" placeholder="e.g. renewal notice"></div>
+          <div><label for="vs-kind">Kind</label><select id="vs-kind"><option value="">All</option><option value="document">Documents</option><option value="advice">Advice</option></select></div>
+        </div>
+        <div class="row">
+          <div><label for="vs-country">Country</label><input id="vs-country" type="text"></div>
+          <div><label for="vs-entity">Entity</label><input id="vs-entity" type="text"></div>
+        </div>
+        <button class="submit" type="submit">Search</button>
+      </form>
+      <div id="vault-list" style="margin-top:14px"></div>
+    </div>
+    <div class="panel">
+      <h2>Upcoming deadlines</h2>
+      <form id="vault-deadlines" class="actions">
+        <label for="vd-days" style="margin:0">Within</label>
+        <input id="vd-days" type="number" min="0" max="3650" value="60" style="width:90px">
+        <span class="muted">days</span>
+        <label class="toggle" style="margin:0"><input id="vd-overdue" type="checkbox"><span>Include overdue</span></label>
+        <button class="btn" type="submit">Refresh</button>
+      </form>
+      <div id="deadline-list" style="margin-top:12px"></div>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>Add record</h2>
+    <div class="seg" id="vault-kind-seg"><button type="button" data-kind="document" aria-pressed="true">Document</button><button type="button" data-kind="advice" aria-pressed="false">Advice</button></div>
+    <form id="vault-add">
+      <label for="va-title">Title</label><input id="va-title" type="text" required>
+      <div class="row">
+        <div><label for="va-entity">Entity</label><input id="va-entity" type="text" required placeholder="e.g. Acme GmbH"></div>
+        <div><label for="va-country">Country</label><input id="va-country" type="text" required placeholder="e.g. Germany"></div>
+      </div>
+      <div class="row">
+        <div><label for="va-counterparty">Counterparty</label><input id="va-counterparty" type="text"></div>
+        <div data-only="document"><label for="va-doc_type">Document type</label>
+          <select id="va-doc_type"><option>contract</option><option>nda</option><option>employment_contract</option><option>policy</option><option>court_filing</option><option>regulator_correspondence</option><option>corporate_record</option><option>license</option><option>other</option></select></div>
+        <div data-only="advice" hidden><label for="va-source_type">Source</label>
+          <select id="va-source_type"><option>in_house_counsel</option><option>external_counsel</option><option>memo</option><option>ai_answer</option><option>other</option></select></div>
+      </div>
+      <div class="row">
+        <div><label for="va-effective">Effective date</label><input id="va-effective" type="date"></div>
+        <div><label for="va-expiry">Expiry date</label><input id="va-expiry" type="date"></div>
+      </div>
+      <div class="row">
+        <div><label for="va-dl-label">Deadline label</label><input id="va-dl-label" type="text" placeholder="e.g. Renewal notice due"></div>
+        <div><label for="va-dl-date">Deadline date</label><input id="va-dl-date" type="date"></div>
+      </div>
+      <div data-only="advice" hidden>
+        <label for="va-question">Question asked</label><input id="va-question" type="text">
+        <label for="va-advice">Advice</label><textarea id="va-advice" style="min-height:80px"></textarea>
+      </div>
+      <label for="va-summary">Summary</label><textarea id="va-summary" style="min-height:60px"></textarea>
+      <div class="row">
+        <div><label for="va-terms">Key terms (comma-separated)</label><input id="va-terms" type="text"></div>
+        <div><label for="va-tags">Tags (comma-separated)</label><input id="va-tags" type="text"></div>
+      </div>
+      <button class="submit" type="submit">Add to vault</button>
+    </form>
+    <div id="vault-add-result"></div>
+  </div>
+</div>
+</div>
+
+<!-- ============================== PHASE 3 ============================== -->
+<div class="tab" id="tab-draft">
+  <div class="seg" id="draft-seg"><button type="button" data-sub="review" aria-pressed="true">Contract review</button><button type="button" data-sub="drafting" aria-pressed="false">Drafting</button><button type="button" data-sub="workflows" aria-pressed="false">Workflows</button></div>
+
+  <div class="split" data-sub-panel="review">
+    <div class="panel">
+      <h2>Contract</h2>
+      <form id="review-form">
+        <div class="row">
+          <div><label for="rv-country">Country</label><input id="rv-country" type="text" required></div>
+          <div><label for="rv-type">Contract type</label><select id="rv-type"><option>vendor</option><option>customer</option><option>nda</option><option>employment</option><option>lease</option><option>other</option></select></div>
+        </div>
+        <div class="row">
+          <div><label for="rv-counterparty">Counterparty</label><input id="rv-counterparty" type="text"></div>
+          <div><label for="rv-entity">Entity</label><input id="rv-entity" type="text" placeholder="e.g. Acme GmbH"></div>
+        </div>
+        <label for="rv-text">Contract text</label>
+        <textarea id="rv-text" class="code" required></textarea>
+        <label class="toggle"><input id="rv-vault" type="checkbox" checked><span>Add doc vault context<small>Existing contracts with the counterparty, past advice, deadlines</small></span></label>
+        <p class="hint">Reviewed against the default vendor playbook plus built-in local-law checks.</p>
+        <button class="submit" type="submit">Review contract</button>
+      </form>
+    </div>
+    <div class="panel" id="review-result"><div class="empty">Review the sample contract or paste your own.</div></div>
+  </div>
+
+  <div class="split" data-sub-panel="drafting" hidden>
+    <div class="panel">
+      <h2>Template</h2>
+      <form id="draft-form">
+        <label for="df-template">Template</label><select id="df-template"></select>
+        <p class="hint" id="df-desc"></p>
+        <label for="df-country">Country</label><input id="df-country" type="text" required>
+        <label for="df-inputs">Inputs (JSON)</label>
+        <textarea id="df-inputs" class="code" spellcheck="false"></textarea>
+        <button class="submit" type="submit">Draft document</button>
+      </form>
+    </div>
+    <div class="panel" id="draft-result"><div class="empty">Choose a template; the inputs are pre-filled with an example.</div></div>
+  </div>
+
+  <div class="split" data-sub-panel="workflows" hidden>
+    <div class="panel">
+      <h2>Workflow</h2>
+      <form id="wf-form">
+        <label for="wf-id">Workflow</label><select id="wf-id"></select>
+        <p class="hint" id="wf-desc"></p>
+        <label for="wf-input">Input (JSON)</label>
+        <textarea id="wf-input" class="code" spellcheck="false"></textarea>
+        <label class="toggle"><input id="wf-vault" type="checkbox" checked><span>Add doc vault context</span></label>
+        <button class="submit" type="submit">Run workflow</button>
+      </form>
+    </div>
+    <div class="panel" id="wf-result"><div class="empty">Run a workflow to see each step.</div></div>
+  </div>
+</div>
+
+<!-- ============================== PHASE 4 ============================== -->
+<div class="tab" id="tab-research">
+  <div class="seg" id="research-seg"><button type="button" data-sub="memo" aria-pressed="true">Research memo</button><button type="button" data-sub="compare" aria-pressed="false">Compare countries</button><button type="button" data-sub="sources" aria-pressed="false">Source library</button></div>
+
+  <div class="split" data-sub-panel="memo">
+    <div class="panel">
+      <h2>Question</h2>
+      <form id="memo-form">
+        <label for="rm-question">Question</label>
+        <textarea id="rm-question" required>What notice must an employer give to dismiss an employee?</textarea>
+        <div class="row">
+          <div><label for="rm-jur">Jurisdictions (comma-separated)</label><input id="rm-jur" type="text" value="Germany, UK" required></div>
+          <div><label for="rm-topics">Topics (comma-separated)</label><input id="rm-topics" type="text" value="employment.termination"></div>
+        </div>
+        <div class="row">
+          <div><label for="rm-asof">Law as of (optional)</label><input id="rm-asof" type="date"></div>
+          <div><label for="rm-entity">Entity (for precedents)</label><input id="rm-entity" type="text"></div>
+        </div>
+        <label class="toggle"><input id="rm-eu" type="checkbox" checked><span>Include EU-level sources for EU member states</span></label>
+        <button class="submit" type="submit">Write memo</button>
+      </form>
+      <p class="hint">Try: “How quickly must we report a personal data breach?”, jurisdictions “France, UK”, topic “data_protection”.</p>
+    </div>
+    <div class="panel" id="memo-result"><div class="empty">The memo cites only sources in the library.</div></div>
+  </div>
+
+  <div class="split" data-sub-panel="compare" hidden>
+    <div class="panel">
+      <h2>Comparison</h2>
+      <form id="compare-form">
+        <label for="rc-question">Question</label>
+        <input id="rc-question" type="text" value="Statutory notice periods on dismissal" required>
+        <label for="rc-jur">Jurisdictions (at least two)</label>
+        <input id="rc-jur" type="text" value="Germany, United Kingdom, France" required>
+        <div class="row">
+          <div><label for="rc-topics">Topics</label><input id="rc-topics" type="text" value="employment.termination"></div>
+          <div><label for="rc-aspects">Aspects (optional)</label><input id="rc-aspects" type="text" placeholder="all"></div>
+        </div>
+        <button class="submit" type="submit">Compare</button>
+      </form>
+    </div>
+    <div class="panel" id="compare-result"><div class="empty">Compare the same aspects across countries.</div></div>
+  </div>
+
+  <div class="split" data-sub-panel="sources" hidden>
+    <div class="panel">
+      <h2>Add a source (JSON)</h2>
+      <form id="source-form">
+        <textarea id="source-json" class="code" spellcheck="false"></textarea>
+        <button class="submit" type="submit">Add source</button>
+      </form>
+      <div id="source-add-result"></div>
+    </div>
+    <div class="panel"><h2>Library</h2><div id="source-list"></div></div>
+  </div>
+</div>
+
+<!-- ============================== ESCALATION ============================== -->
+<div class="tab" id="tab-escalation">
+  <div class="seg" id="esc-seg"><button type="button" data-sub="tickets" aria-pressed="true">Tickets</button><button type="button" data-sub="quote" aria-pressed="false">Quote &amp; new ticket</button><button type="button" data-sub="match" aria-pressed="false">Attorney matching</button></div>
+
+  <div class="split" data-sub-panel="tickets">
+    <div class="panel">
+      <h2>Tickets</h2>
+      <div class="actions" style="margin-bottom:10px">
+        <select id="tk-filter" style="width:auto"><option value="">All statuses</option><option>open</option><option>in_progress</option><option>awaiting_client</option><option>resolved</option><option>cancelled</option></select>
+        <button class="btn" id="tk-refresh" type="button">Refresh</button>
+      </div>
+      <div id="ticket-list"></div>
+    </div>
+    <div class="panel" id="ticket-detail"><div class="empty">No ticket selected. Open one from Phase 1, or create one under “Quote &amp; new ticket”.</div></div>
+  </div>
+
+  <div class="split" data-sub-panel="quote" hidden>
+    <div class="panel">
+      <h2>Fixed-fee quote</h2>
+      <form id="quote-form">
+        <div class="row">
+          <div><label for="q-matter">Matter type</label><select id="q-matter"><option>question_review</option><option>document_review</option><option>contract_review</option><option>drafting</option><option>notice_response</option><option>consultation</option></select></div>
+          <div><label for="q-area">Legal area</label><select id="q-area"><option>employment</option><option>contracts</option><option>privacy</option><option>intellectual_property</option><option>litigation_regulatory</option><option>general</option></select></div>
+        </div>
+        <div class="row3">
+          <div><label for="q-country">Country</label><input id="q-country" type="text" value="Germany" required></div>
+          <div><label for="q-level">Service</label><select id="q-level"><option>standard</option><option>rush</option></select></div>
+          <div><label for="q-pages">Pages</label><input id="q-pages" type="number" min="1"></div>
+        </div>
+        <button class="submit" type="submit">Get quote</button>
+      </form>
+    </div>
+    <div class="panel" id="quote-result"><div class="empty">A quote is required before a ticket can be opened.</div></div>
+  </div>
+
+  <div class="split" data-sub-panel="match" hidden>
+    <div class="panel">
+      <h2>Find attorneys</h2>
+      <form id="match-form">
+        <div class="row">
+          <div><label for="m-country">Country</label><input id="m-country" type="text" value="Germany" required></div>
+          <div><label for="m-area">Legal area</label><select id="m-area"><option>employment</option><option>contracts</option><option>privacy</option><option>intellectual_property</option><option>litigation_regulatory</option><option>general</option></select></div>
+        </div>
+        <div class="row">
+          <div><label for="m-level">Service</label><select id="m-level"><option>standard</option><option>rush</option></select></div>
+          <div><label for="m-lang">Language (optional)</label><input id="m-lang" type="text"></div>
+        </div>
+        <button class="submit" type="submit">Match</button>
+      </form>
+      <div id="match-result" style="margin-top:14px"></div>
+    </div>
+    <div class="panel"><h2>All attorneys</h2><div id="attorney-list"></div></div>
+  </div>
+</div>
 </main>
 
 <script>
-const PRESETS = {
-  missing: { question: "Can we change an employee's working hours without their consent?", country: "", document_type: "none", deadline: "" },
-  standard: { question: "What is the statutory notice period for an employee who resigns?", country: "Germany", document_type: "none", deadline: "" },
-  court: { question: "We received a court notice from a former employee's lawyer claiming unfair dismissal.", country: "United Kingdom", document_type: "court_notice", deadline: "" },
-  regulator: { question: "We received a notice from the data protection regulator requesting information about a customer complaint.", country: "France", document_type: "regulator_notice", deadline: "30 days" },
-};
-
+// ---------------------------------------------------------------- helpers
 const $ = (id) => document.getElementById(id);
-const form = $("form"), results = $("results"), submit = $("submit");
-
 function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
-    if (k === "class") node.className = v; else if (k === "style") node.style.cssText = v; else node.setAttribute(k, v);
+    if (v == null || v === false) continue;
+    if (k === "class") node.className = v;
+    else if (k === "style") node.style.cssText = v;
+    else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v === true ? "" : v);
   }
-  for (const c of children.flat()) if (c != null) node.append(c instanceof Node ? c : String(c));
+  for (const c of children.flat()) if (c != null && c !== false) node.append(c instanceof Node ? c : String(c));
   return node;
 }
-const human = (s) => String(s).replace(/_/g, " ");
-const levelPill = (lvl) => el("span", { class: `pill lvl-${lvl}` }, lvl);
+const human = (s) => String(s ?? "").replace(/_/g, " ");
+const pill = (text, cls) => el("span", { class: `pill ${cls}` }, human(text));
+const levelPill = (lvl) => pill(lvl, `lvl-${lvl}`);
+const statusPill = (st) => pill(st, `st-${st}`);
 const stat = (k, v) => el("div", { class: "stat" }, el("div", { class: "k" }, k), el("div", { class: "v" }, v));
+const list = (s) => s.split(",").map((x) => x.trim()).filter(Boolean);
+const money = (minor, cur) => new Intl.NumberFormat("en-GB", { style: "currency", currency: cur }).format(minor / 100);
+const when = (iso) => iso ? new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : "—";
+// replaceChildren would render null and false as text, so filter them out (and flatten arrays).
+const put = (node, ...children) => node.replaceChildren(...children.flat(Infinity).filter((c) => c != null && c !== false));
+const rawJson = (label, data) => el("details", {}, el("summary", {}, label), el("pre", {}, JSON.stringify(data, null, 2)));
 
+class ApiError extends Error { constructor(message, issues) { super(message); this.issues = issues; } }
+async function api(method, path, body) {
+  let res;
+  try {
+    res = await fetch(path, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+  } catch (err) { throw new ApiError(`Could not reach the server: ${err.message}`); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(data.error ?? `Request failed (${res.status})`, data.issues);
+  return data;
+}
+function errorBox(err) {
+  return el("div", { class: "error" }, err.message,
+    err.issues?.length ? el("ul", {}, err.issues.map((i) => el("li", {}, `${i.path || "(input)"}: ${i.message}`))) : null);
+}
+/** Runs fn with the form's submit button disabled; shows errors in `target`. */
+async function busy(form, target, fn) {
+  const btn = form?.querySelector("[type=submit]");
+  if (btn) btn.disabled = true;
+  try { await fn(); } catch (err) { if (target) put(target, errorBox(err)); else alert(err.message); }
+  finally { if (btn) btn.disabled = false; }
+}
+function parseJsonField(textarea) {
+  try { return JSON.parse(textarea.value); }
+  catch (err) { throw new ApiError(`The JSON is not valid: ${err.message}`); }
+}
+
+// ---------------------------------------------------------------- tabs
+const loaders = {};
+function showTab(name) {
+  document.querySelectorAll("nav [role=tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
+  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.id === `tab-${name}`));
+  loaders[name]?.();
+}
+document.querySelectorAll("nav [role=tab]").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
+function segmented(segId, onShow) {
+  const seg = $(segId);
+  const tab = seg.closest(".tab");
+  const show = (sub) => {
+    seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.sub === sub)));
+    tab.querySelectorAll("[data-sub-panel]").forEach((p) => (p.hidden = p.dataset.subPanel !== sub));
+    onShow?.(sub);
+  };
+  seg.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => show(b.dataset.sub)));
+  return show;
+}
+
+// ---------------------------------------------------------------- overview
+loaders.overview = async () => {
+  try {
+    const o = await api("GET", "/api/overview");
+    put($("overview"), 
+      stat("Today", o.today),
+      stat("Vault documents", o.vault.documents), stat("Vault advice", o.vault.advice), stat("Deadlines ≤ 30 days", o.vault.deadlines_30_days),
+      stat("Legal sources", o.research.sources), stat("Templates", o.drafting.templates), stat("Workflows", o.drafting.workflows),
+      stat("Attorneys", o.escalation.attorneys), stat("Tickets", o.escalation.tickets), stat("Open tickets", o.escalation.open_tickets));
+  } catch (err) { put($("overview"), errorBox(err)); }
+};
+
+// ---------------------------------------------------------------- phase 1
+const PRESETS = {
+  missing: { question: "Can we change an employee's working hours without their consent?", country: "", document_type: "none", deadline: "", entity: "" },
+  standard: { question: "What is the statutory notice period for an employee who resigns?", country: "Germany", document_type: "none", deadline: "", entity: "Acme GmbH" },
+  court: { question: "We received a court notice from a former employee's lawyer claiming unfair dismissal.", country: "United Kingdom", document_type: "court_notice", deadline: "", entity: "Acme Ltd" },
+  regulator: { question: "We received a notice from the data protection regulator requesting information about a customer complaint.", country: "France", document_type: "regulator_notice", deadline: "30 days", entity: "Acme SAS" },
+};
+const form = $("form"), results = $("results"), submit = $("submit");
 const RESOLUTION_TEXT = {
   close_matter: ["Self-serve: can be closed", "The requester can close the matter after reading the answer."],
-  open_paid_ticket: ["Escalate: open paid ticket", "A lawyer should handle this. Open a paid ticket."],
+  open_paid_ticket: ["Escalate: open paid ticket", "A lawyer should handle this. See the fixed-fee quote below."],
   awaiting_info: ["Awaiting information", "Ask the requester the questions below, then run triage again."],
 };
+
+function quoteTable(q) {
+  return el("table", {},
+    el("tbody", {},
+      q.line_items.map((l) => el("tr", {}, el("td", {}, l.label), el("td", { class: "money", style: "text-align:right" }, money(l.amount_minor, q.currency)))),
+      el("tr", {}, el("td", {}, `Tax (${q.tax_rate_percent}%)`), el("td", { class: "money", style: "text-align:right" }, money(q.tax_minor, q.currency))),
+      el("tr", {}, el("th", {}, "Total"), el("th", { class: "money", style: "text-align:right" }, money(q.total_minor, q.currency)))));
+}
+function quoteCard(q) {
+  return el("div", { class: "card" },
+    el("div", { class: "top" }, el("h3", {}, `${human(q.matter_type)} · ${q.country}`), el("span", { class: "meta" }, `${human(q.service_level)} · SLA ${q.sla_hours}h`)),
+    el("div", { class: "meta", style: "margin-bottom:6px" }, q.includes),
+    quoteTable(q),
+    el("div", { class: "meta", style: "margin-top:6px" }, `Quote ${q.id} · valid until ${when(q.valid_until)}`));
+}
+/** Form to accept a quote and open a ticket. `extra` adds AI context and sources. */
+function acceptQuoteForm(quote, defaults, extra = {}) {
+  const out = el("div");
+  const f = el("form", { class: "inline-form" },
+    el("div", { class: "row" },
+      el("div", {}, el("label", {}, "Client name"), el("input", { type: "text", name: "name", required: true, value: defaults.name ?? "Priya Shah" })),
+      el("div", {}, el("label", {}, "Client id"), el("input", { type: "text", name: "id", required: true, value: defaults.id ?? "client-1" }))),
+    el("label", {}, "Entity"), el("input", { type: "text", name: "entity", value: defaults.entity ?? "" }),
+    el("label", {}, "Title"), el("input", { type: "text", name: "title", required: true, value: defaults.title ?? "" }),
+    el("label", {}, "Question"), el("textarea", { name: "question", required: true, style: "min-height:70px" }, defaults.question ?? ""),
+    el("label", { class: "toggle" }, el("input", { type: "checkbox", name: "auto", checked: true }), el("span", {}, "Auto-assign the best-matching attorney")),
+    el("button", { class: "submit", type: "submit" }, "Accept quote & open ticket"));
+  f.addEventListener("submit", (e) => {
+    e.preventDefault();
+    busy(f, out, async () => {
+      const v = (n) => f.elements[n].value.trim();
+      const data = await api("POST", "/api/escalation/tickets", {
+        quote_id: quote.id,
+        client: { id: v("id"), name: v("name"), ...(v("entity") ? { entity: v("entity") } : {}) },
+        title: v("title"), question: v("question"),
+        auto_assign: f.elements.auto.checked,
+        ...extra,
+      });
+      put(out, el("div", { class: "success" },
+        `Ticket ${data.ticket.number} opened (${data.ticket.status}). `,
+        data.assignment ? `${data.assignment.reason} ` : "",
+        el("button", { class: "btn small", type: "button", onclick: () => openTicket(data.ticket.id) }, "View ticket")));
+      f.querySelector("[type=submit]").disabled = true;
+    });
+  });
+  return el("div", {}, f, out);
+}
+
+function renderGate(data) {
+  const p = data.pipeline;
+  if (!p) return null;
+  const g = p.escalation;
+  const quoteStep = p.steps.find((s) => s.step === "escalation_quote");
+  if (!g.offered) {
+    return el("section", { class: "block", id: "gate" }, el("h2", {}, "Escalation gate"), el("div", { class: "notice" }, "No escalation needed: the request can be handled without a lawyer."));
+  }
+  return el("section", { class: "block", id: "gate" },
+    el("h2", {}, "Escalation gate"),
+    el("ul", {}, g.reasons.map((r) => el("li", {}, r))),
+    g.quote
+      ? [quoteCard(g.quote), acceptQuoteForm(g.quote,
+          { title: g.title, question: g.question, entity: $("entity").value.trim() },
+          { ...(g.ai_context ? { ai_context: g.ai_context } : {}), sources: g.sources })]
+      : el("div", { class: "notice" }, `No quote: ${quoteStep?.detail ?? "unavailable"}`));
+}
+
+function renderPipelineExtras(data) {
+  const p = data.pipeline;
+  if (!p) return [];
+  const blocks = [];
+  if (p.vault_context) {
+    const v = p.vault_context;
+    blocks.push(el("section", { class: "block" }, el("h2", {}, "Doc vault context"),
+      v.documents.length + v.advice.length + v.upcoming_deadlines.length === 0 ? el("div", { class: "muted" }, "Nothing related on file.") : el("ul", {},
+        v.documents.map((d) => el("li", {}, `Document: ${d.title} (${human(d.doc_type)})`)),
+        v.advice.map((a) => el("li", {}, `Advice: ${a.title} — ${a.summary || a.advice}`)),
+        v.upcoming_deadlines.map((d) => el("li", {}, `Deadline ${d.date}: ${d.label} (${d.title})`)))));
+  }
+  if (p.research_memo) blocks.push(el("section", { class: "block" }, el("h2", {}, "Research memo"), memoView(p.research_memo)));
+  blocks.push(el("section", { class: "block" }, el("h2", {}, "Pipeline steps"),
+    el("table", {}, el("tbody", {}, p.steps.map((s) => el("tr", {}, el("td", {}, human(s.step)), el("td", {}, statusPill(s.status)), el("td", { class: "muted" }, s.detail)))))));
+  return blocks;
+}
 
 function render(data) {
   const v = data.view;
   const [title, sub] = RESOLUTION_TEXT[v.resolution];
-  const notice = el("div", { class: "notice", hidden: "" });
-
-  const actions = v.next_actions.map((a) => {
-    const btn = el("button", { class: `action ${a}${a === v.recommended_action ? " recommended" : ""}`, type: "button" }, human(a));
-    btn.addEventListener("click", () => {
+  const notice = el("div", { class: "notice", hidden: true });
+  const actions = v.next_actions.map((a) => el("button", {
+    class: `action ${a}${a === v.recommended_action ? " recommended" : ""}`, type: "button",
+    onclick: () => {
+      if (a === "open_paid_ticket") { $("gate")?.scrollIntoView({ behavior: "smooth" }); return; }
       notice.hidden = false;
       notice.textContent =
         a === "close_matter" ? "Matter closed (demo only: nothing was saved)." :
-        a === "open_paid_ticket" ? "Paid ticket opened (demo only: no ticket system is connected)." :
         a === "provide_more_info" ? "Answer the questions above in the form and run triage again." :
         "Follow-up noted (demo only).";
-    });
-    return btn;
-  });
+    },
+  }, human(a)));
 
-  results.replaceChildren(...[
+  put(results, ...[
     el("div", { class: `banner ${v.resolution}` },
       el("div", {}, el("div", { class: "title" }, title), el("div", { class: "sub" }, sub)),
       v.high_risk_flag ? el("span", { class: "pill lvl-high" }, "HIGH RISK") : null),
-    el("div", { class: "meta" }, `Answer writer: ${v.generator === "claude" ? "Claude" : "template (offline)"} · route: ${human(v.route)} · status: ${v.status}`),
+    el("div", { class: "meta", style: "margin-bottom:12px" }, `Answer writer: ${v.generator === "claude" ? "Claude" : "template (offline)"} · route: ${human(v.route)} · status: ${v.status}`),
     v.fallback_reason ? el("div", { class: "error" }, `Answer writer fell back to escalation: ${v.fallback_reason}`) : null,
     el("div", { class: "grid" },
       stat("Country", v.country ?? "Not provided"),
@@ -193,20 +658,14 @@ function render(data) {
         el("div", { class: "bar" }, el("div", { style: `width:${Math.round(v.confidence * 100)}%` })))),
     el("section", { class: "block" }, el("h2", {}, "Key facts"), el("ul", {}, v.key_facts.map((f) => el("li", {}, f)))),
     v.missing_info_questions.length
-      ? el("section", { class: "block" }, el("h2", {}, "Missing information"),
-          el("ul", { class: "questions" }, v.missing_info_questions.map((q) => el("li", {}, q))))
+      ? el("section", { class: "block" }, el("h2", {}, "Missing information"), el("ul", { class: "questions" }, v.missing_info_questions.map((q) => el("li", {}, q))))
       : null,
     v.answer ? el("section", { class: "block" }, el("h2", {}, "Answer"), el("div", { class: "answer" }, v.answer)) : null,
     el("section", { class: "block" }, el("h2", {}, "Next step"), el("div", { class: "actions" }, actions), notice),
+    renderGate(data),
+    ...renderPipelineExtras(data),
     el("section", { class: "block" }, el("h2", {}, "Disclaimer"), el("div", { class: "disclaimer" }, v.disclaimer)),
-    el("details", {}, el("summary", {}, "Raw JSON (request, triage, answer, view)"), el("pre", {}, JSON.stringify(data, null, 2))),
-  ].filter(Boolean));
-}
-
-function renderError(message, issues) {
-  results.replaceChildren(...[
-    el("div", { class: "error" }, message),
-    issues?.length ? el("ul", {}, issues.map((i) => el("li", {}, `${i.path || "request"}: ${i.message}`))) : null,
+    rawJson("Raw JSON (request, triage, answer, view, pipeline)", data),
   ].filter(Boolean));
 }
 
@@ -214,6 +673,7 @@ form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const country = $("country").value.trim();
   const deadline = $("deadline").value.trim();
+  const entity = $("entity").value.trim();
   const request = { question: $("question").value, document_type: $("document_type").value };
   if (country) { request.jurisdiction = country; request.employee_country = country; }
   if (deadline) request.deadline = deadline;
@@ -221,16 +681,12 @@ form.addEventListener("submit", async (event) => {
   submit.disabled = true;
   submit.textContent = $("useClaude").checked ? "Running (asking Claude)…" : "Running…";
   try {
-    const res = await fetch("/api/triage", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ request, useClaude: $("useClaude").checked }),
-    });
-    const data = await res.json();
-    if (!res.ok) renderError(data.error ?? `Request failed (${res.status})`, data.issues);
-    else render(data);
+    render(await api("POST", "/api/triage", {
+      request, useClaude: $("useClaude").checked, useVault: $("useVault").checked, useResearch: $("useResearch").checked,
+      ...(entity ? { entity } : {}),
+    }));
   } catch (err) {
-    renderError(`Could not reach the server: ${err.message}`);
+    put(results, errorBox(err));
   } finally {
     submit.disabled = false;
     submit.textContent = "Run triage";
@@ -243,8 +699,427 @@ document.querySelectorAll(".preset").forEach((btn) => btn.addEventListener("clic
   $("country").value = p.country;
   $("document_type").value = p.document_type;
   $("deadline").value = p.deadline;
+  $("entity").value = p.entity;
   form.requestSubmit();
 }));
+
+// ---------------------------------------------------------------- phase 2: vault
+function recordCard(r, score) {
+  const meta = [r.entity, r.country, r.counterparty && `with ${r.counterparty}`, r.kind === "document" ? human(r.doc_type) : human(r.source_type),
+    r.effective_date && `from ${r.effective_date}`, r.expiry_date && `expires ${r.expiry_date}`].filter(Boolean).join(" · ");
+  return el("div", { class: "card" },
+    el("div", { class: "top" },
+      el("div", {}, pill(r.kind, r.kind === "document" ? "tag" : "st-completed"), " ", el("b", {}, r.title)),
+      el("div", { class: "actions" }, score ? el("span", { class: "meta" }, `${score} match${score === 1 ? "" : "es"}`) : null,
+        el("button", { class: "btn small danger", type: "button", onclick: async () => {
+          if (!confirm(`Delete "${r.title}" from the vault?`)) return;
+          try { await api("DELETE", `/api/vault/records/${encodeURIComponent(r.id)}`); loadVault(); } catch (err) { alert(err.message); }
+        } }, "Delete"))),
+    el("div", { class: "meta" }, meta),
+    r.summary ? el("div", {}, r.summary) : null,
+    r.kind === "advice" ? el("div", { class: "muted", style: "font-size:13.5px" }, r.advice) : null,
+    r.deadlines.length ? el("div", { class: "meta" }, `Deadlines: ${r.deadlines.map((d) => `${d.label} ${d.date}`).join("; ")}`) : null,
+    r.key_terms.length || r.tags.length ? el("div", { class: "chips" }, r.key_terms.map((t) => pill(t, "tag")), r.tags.map((t) => pill(`#${t}`, "lvl-none"))) : null);
+}
+async function loadVault() {
+  const p = new URLSearchParams();
+  for (const [k, id] of [["q", "vs-q"], ["kind", "vs-kind"], ["country", "vs-country"], ["entity", "vs-entity"]]) if ($(id).value.trim()) p.set(k, $(id).value.trim());
+  try {
+    const { records } = await api("GET", `/api/vault/records?${p}`);
+    put($("vault-list"), records.length ? el("div", {}, el("div", { class: "meta", style: "margin-bottom:6px" }, `${records.length} record${records.length === 1 ? "" : "s"}`), records.map((x) => recordCard(x.record, x.score))) : el("div", { class: "empty" }, "No matching records."));
+  } catch (err) { put($("vault-list"), errorBox(err)); }
+  loadDeadlines();
+}
+async function loadDeadlines() {
+  const p = new URLSearchParams({ within_days: $("vd-days").value || "60", include_overdue: String($("vd-overdue").checked) });
+  try {
+    const { today, deadlines } = await api("GET", `/api/vault/deadlines?${p}`);
+    put($("deadline-list"), deadlines.length
+      ? el("table", {}, el("thead", {}, el("tr", {}, el("th", {}, "Date"), el("th", {}, "Deadline"), el("th", {}, "Record"), el("th", {}, "In"))),
+          el("tbody", {}, deadlines.map((d) => el("tr", {}, el("td", {}, d.date), el("td", {}, d.label), el("td", {}, `${d.title} `, el("span", { class: "meta" }, `${d.entity}, ${d.country}`)),
+            el("td", {}, pill(d.days_until < 0 ? `${-d.days_until}d overdue` : `${d.days_until}d`, d.days_until < 0 ? "lvl-high" : d.days_until <= 14 ? "lvl-medium" : "lvl-low"))))))
+      : el("div", { class: "muted" }, `No deadlines in the window (today is ${today}).`));
+  } catch (err) { put($("deadline-list"), errorBox(err)); }
+}
+let vaultKind = "document";
+$("vault-kind-seg").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+  vaultKind = b.dataset.kind;
+  $("vault-kind-seg").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  document.querySelectorAll("#vault-add [data-only]").forEach((n) => (n.hidden = n.dataset.only !== vaultKind));
+}));
+$("vault-search").addEventListener("submit", (e) => { e.preventDefault(); loadVault(); });
+$("vault-deadlines").addEventListener("submit", (e) => { e.preventDefault(); loadDeadlines(); });
+$("vault-add").addEventListener("submit", (e) => {
+  e.preventDefault();
+  busy(e.target, $("vault-add-result"), async () => {
+    const v = (id) => $(id).value.trim();
+    const body = { title: v("va-title"), entity: v("va-entity"), country: v("va-country"), summary: v("va-summary"), key_terms: list(v("va-terms")), tags: list(v("va-tags")) };
+    if (v("va-counterparty")) body.counterparty = v("va-counterparty");
+    if (v("va-effective")) body.effective_date = v("va-effective");
+    if (v("va-expiry")) body.expiry_date = v("va-expiry");
+    if (v("va-dl-label") || v("va-dl-date")) body.deadlines = [{ label: v("va-dl-label") || "Deadline", date: v("va-dl-date") }];
+    if (vaultKind === "document") body.doc_type = v("va-doc_type");
+    else { body.source_type = v("va-source_type"); body.advice = v("va-advice"); if (v("va-question")) body.question = v("va-question"); }
+    const { record } = await api("POST", `/api/vault/${vaultKind === "document" ? "documents" : "advice"}`, body);
+    put($("vault-add-result"), el("div", { class: "success" }, `Added “${record.title}” (${record.id}).`));
+    e.target.reset();
+    loadVault();
+  });
+});
+loaders.vault = () => loadVault();
+
+// ---------------------------------------------------------------- phase 3: review, drafting, workflows
+let examples = null;
+async function loadExamples() {
+  if (examples) return examples;
+  examples = await api("GET", "/api/draft/examples");
+  $("rv-country").value = examples.contract.country;
+  $("rv-type").value = examples.contract.contract_type;
+  $("rv-counterparty").value = examples.contract.counterparty;
+  $("rv-entity").value = "Acme GmbH";
+  $("rv-text").value = examples.contract.text;
+  put($("df-template"), ...examples.templates.map((t) => el("option", { value: t.id }, `${t.name}`)));
+  put($("wf-id"), ...examples.workflows.map((w) => el("option", { value: w.id }, w.name)));
+  fillTemplate(); fillWorkflow();
+  return examples;
+}
+function fillTemplate() {
+  const t = examples.templates.find((x) => x.id === $("df-template").value);
+  const ex = examples.template_examples[t.id];
+  $("df-desc").textContent = `${t.description} Countries: ${t.countries === "any" ? "any" : t.countries.join(", ")}.`;
+  $("df-country").value = ex?.country ?? (t.countries === "any" ? "" : t.countries[0]);
+  $("df-inputs").value = JSON.stringify(ex?.inputs ?? {}, null, 2);
+}
+function fillWorkflow() {
+  const w = examples.workflows.find((x) => x.id === $("wf-id").value);
+  $("wf-desc").textContent = `${w.description} Steps: ${w.steps.join(" → ")}.`;
+  $("wf-input").value = JSON.stringify(examples.workflow_examples[w.id] ?? {}, null, 2);
+}
+$("df-template").addEventListener("change", fillTemplate);
+$("wf-id").addEventListener("change", fillWorkflow);
+segmented("draft-seg");
+loaders.draft = () => loadExamples().catch((err) => put($("review-result"), errorBox(err)));
+
+const RECO = { sign: ["ok", "OK to sign"], negotiate: ["warn", "Negotiate before signing"], escalate_to_counsel: ["bad", "Escalate to counsel"] };
+function reviewContextView(ctx) {
+  if (!ctx) return null;
+  const items = [
+    ...ctx.notes,
+    ...ctx.related_documents.map((d) => `Related ${human(d.doc_type)}: ${d.title}${d.expiry_date ? ` (expires ${d.expiry_date})` : ""}`),
+    ...ctx.past_advice.map((a) => `Past advice: ${a.title}`),
+    ...ctx.upcoming_deadlines.map((d) => `Deadline ${d.date}: ${d.label} (${d.title})`),
+  ];
+  return el("section", { class: "block" }, el("h2", {}, "Doc vault context"), items.length ? el("ul", {}, items.map((i) => el("li", {}, i))) : el("div", { class: "muted" }, "Nothing related on file."));
+}
+$("review-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  busy(e.target, $("review-result"), async () => {
+    const body = { country: $("rv-country").value.trim(), contract_type: $("rv-type").value, text: $("rv-text").value, use_vault_context: $("rv-vault").checked };
+    if ($("rv-counterparty").value.trim()) body.counterparty = $("rv-counterparty").value.trim();
+    if ($("rv-entity").value.trim()) body.entity = $("rv-entity").value.trim();
+    const { review: r } = await api("POST", "/api/draft/review", body);
+    const [cls, label] = RECO[r.risk_summary.recommendation];
+    const redlines = Object.fromEntries(r.suggested_redlines.map((x) => [x.finding_id, x]));
+    put($("review-result"), 
+      el("div", { class: `banner ${cls}` }, el("div", {}, el("div", { class: "title" }, label), el("div", { class: "sub" }, r.risk_summary.text)), levelPill(r.risk_summary.overall)),
+      el("div", { class: "grid" }, stat("Risk score", `${r.risk_summary.score}/100`), stat("Clauses", r.clauses_reviewed), stat("Findings", r.findings.length), stat("Country", r.country)),
+      el("section", { class: "block" }, el("h2", {}, "Findings and suggested redlines"),
+        r.findings.length ? el("table", {}, el("thead", {}, el("tr", {}, el("th", {}, "Severity"), el("th", {}, "Clause"), el("th", {}, "Issue"), el("th", {}, "Suggested redline"))),
+          el("tbody", {}, r.findings.map((f) => {
+            const red = redlines[f.id];
+            return el("tr", {},
+              el("td", {}, levelPill(f.severity), el("div", { class: "meta" }, f.source === "local_law" ? "local law" : "playbook")),
+              el("td", {}, f.clause_number ? `§${f.clause_number}` : "missing"),
+              el("td", {}, el("b", {}, f.title), el("div", {}, f.issue), f.excerpt ? el("div", { class: "meta" }, `“${f.excerpt}”`) : null),
+              el("td", {}, red ? [el("div", { class: "meta" }, human(red.action)), el("div", {}, red.proposed_text)] : el("span", { class: "muted" }, f.guidance)));
+          }))) : el("div", { class: "muted" }, "No issues found.")),
+      reviewContextView(r.context),
+      el("div", { class: "disclaimer" }, r.disclaimer),
+      rawJson("Raw JSON", r));
+  });
+});
+$("draft-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  busy(e.target, $("draft-result"), async () => {
+    const { draft: d } = await api("POST", "/api/draft/documents", { template_id: $("df-template").value, country: $("df-country").value.trim(), inputs: parseJsonField($("df-inputs")) });
+    put($("draft-result"), 
+      el("div", { class: "banner info" }, el("div", {}, el("div", { class: "title" }, d.title), el("div", { class: "sub" }, `${d.template_name} · ${d.country}`))),
+      d.warnings.length ? el("section", { class: "block" }, el("h2", {}, "Warnings"), el("ul", { class: "questions" }, d.warnings.map((w) => el("li", {}, w)))) : null,
+      d.placeholders.length ? el("section", { class: "block" }, el("h2", {}, "Placeholders to fill"), el("div", { class: "chips" }, d.placeholders.map((p) => pill(p, "lvl-medium")))) : null,
+      el("section", { class: "block" }, el("h2", {}, "Document"), el("pre", { style: "max-height:600px" }, d.text)),
+      rawJson("Raw JSON", d));
+  });
+});
+$("wf-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  busy(e.target, $("wf-result"), async () => {
+    const { run } = await api("POST", `/api/draft/workflows/${encodeURIComponent($("wf-id").value)}/run`, { input: parseJsonField($("wf-input")), use_vault_context: $("wf-vault").checked });
+    const cls = { completed: "ok", needs_attention: "warn", failed: "bad" }[run.status];
+    put($("wf-result"), 
+      el("div", { class: `banner ${cls}` }, el("div", {}, el("div", { class: "title" }, `${run.name}: ${human(run.status)}`), el("div", { class: "sub" }, run.summary))),
+      run.context_error ? el("div", { class: "error" }, `Vault context unavailable: ${run.context_error}`) : null,
+      el("section", { class: "block" }, el("h2", {}, "Steps"),
+        el("table", {}, el("tbody", {}, run.steps.map((s, i) => el("tr", {}, el("td", {}, String(i + 1)), el("td", {}, el("b", {}, s.title)), el("td", {}, statusPill(s.status)), el("td", {}, s.error ? el("span", { style: "color:var(--bad)" }, s.error) : s.summary)))))),
+      reviewContextView(run.context),
+      rawJson("Raw JSON (including step data)", run));
+  });
+});
+
+// ---------------------------------------------------------------- phase 4: research
+const showResearchSub = segmented("research-seg", (sub) => { if (sub === "sources") loadSources(); });
+function flagList(flags) {
+  if (!flags.length) return null;
+  return el("section", { class: "block" }, el("h2", {}, "Changing law and caveats"),
+    el("ul", {}, flags.map((f) => el("li", {}, pill(f.kind, f.severity === "warning" ? "lvl-medium" : "lvl-none"), " ", f.message))));
+}
+function citationList(citations) {
+  return el("section", { class: "block" }, el("h2", {}, "Sources"),
+    el("ol", { style: "padding-left:22px;margin:0" }, citations.map((c) => el("li", { style: "margin:5px 0" },
+      el("b", {}, c.citation), `: ${c.title}. `,
+      el("span", { class: "meta" }, [`${c.jurisdiction}, ${human(c.source_type)}`, human(c.status_as_of), c.effective_from && `effective ${c.effective_from}`, c.last_amended_on && `amended ${c.last_amended_on}`, `verified ${c.last_verified_on}`].filter(Boolean).join(" · ")),
+      c.url ? [" ", el("a", { href: c.url, target: "_blank", rel: "noopener" }, "link")] : null))));
+}
+const cite = (ns) => el("span", { class: "meta" }, ns.map((n) => `[${n}]`).join(""));
+function memoView(m) {
+  const cls = { high: "ok", medium: "warn", low: "bad" }[m.confidence];
+  return el("div", {},
+    el("div", { class: `banner ${cls}` }, el("div", {}, el("div", { class: "title" }, `Confidence: ${m.confidence}`), el("div", { class: "sub" }, m.confidence_reasons.join(" "))), el("span", { class: "meta" }, `Law as of ${m.as_of}`)),
+    el("section", { class: "block" }, el("h2", {}, "Short answer"), el("div", { class: "answer" }, m.short_answer)),
+    m.sections.map((s) => el("section", { class: "block" }, el("h3", {}, s.jurisdiction, " ", el("span", { class: "meta" }, `sources from ${s.source_jurisdictions.join(" + ")}`)),
+      el("ul", {}, s.points.map((p) => el("li", {}, p.text, " ", cite(p.citations)))))),
+    m.gaps.length ? el("div", { class: "error" }, `No sources on file for ${m.gaps.join(", ")}: needs manual research.`) : null,
+    flagList(m.changing_law_flags),
+    m.internal_precedents.length ? el("section", { class: "block" }, el("h2", {}, "Internal precedents (not legal authority)"), el("ul", {}, m.internal_precedents.map((p) => el("li", {}, `${p.title}${p.jurisdiction ? ` (${p.jurisdiction})` : ""}: ${p.summary}`)))) : null,
+    m.context_error ? el("div", { class: "error" }, `Precedents unavailable: ${m.context_error}`) : null,
+    citationList(m.citations),
+    el("div", { class: "disclaimer" }, m.disclaimer),
+    el("details", {}, el("summary", {}, "Markdown memo"), el("pre", {}, m.text)));
+}
+$("memo-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  busy(e.target, $("memo-result"), async () => {
+    const body = { question: $("rm-question").value, jurisdictions: list($("rm-jur").value), topics: list($("rm-topics").value), include_supranational: $("rm-eu").checked };
+    if ($("rm-asof").value) body.as_of = $("rm-asof").value;
+    if ($("rm-entity").value.trim()) body.entity = $("rm-entity").value.trim();
+    const { memo } = await api("POST", "/api/research/memo", body);
+    put($("memo-result"), el("h3", {}, memo.title), memoView(memo), rawJson("Raw JSON", memo));
+  });
+});
+$("compare-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  busy(e.target, $("compare-result"), async () => {
+    const body = { question: $("rc-question").value, jurisdictions: list($("rc-jur").value), topics: list($("rc-topics").value) };
+    if (list($("rc-aspects").value).length) body.aspects = list($("rc-aspects").value);
+    const { comparison: c } = await api("POST", "/api/research/compare", body);
+    put($("compare-result"), 
+      el("div", { class: "meta", style: "margin-bottom:8px" }, `Law as of ${c.as_of}`),
+      c.rows.length ? el("div", { style: "overflow-x:auto" }, el("table", {},
+        el("thead", {}, el("tr", {}, el("th", {}, "Aspect"), c.jurisdictions.map((j) => el("th", {}, j)))),
+        el("tbody", {}, c.rows.map((r) => el("tr", {},
+          el("td", {}, el("b", {}, human(r.aspect)), r.differs ? el("div", {}, pill("differs", "lvl-medium")) : el("div", {}, pill("same", "lvl-low"))),
+          r.cells.map((cell) => el("td", {}, cell.value ?? cell.summary ? [cell.value ?? cell.summary, " ", cite(cell.citations), cell.value && cell.summary ? el("div", { class: "meta" }, cell.summary) : null] : el("span", { class: "muted" }, "not stated")))))))) : el("div", { class: "muted" }, "No comparable positions in the sources on file."),
+      c.gaps.length ? el("div", { class: "error" }, `No sources on file for ${c.gaps.join(", ")}.`) : null,
+      flagList(c.changing_law_flags),
+      citationList(c.citations),
+      el("div", { class: "disclaimer" }, c.disclaimer),
+      rawJson("Raw JSON", c));
+  });
+});
+async function loadSources() {
+  try {
+    const { sources } = await api("GET", "/api/research/sources");
+    put($("source-list"), ...sources.map((s) => el("div", { class: "card" },
+      el("div", { class: "top" }, el("b", {}, s.citation), statusPill(s.status)),
+      el("div", {}, s.title),
+      el("div", { class: "meta" }, `${s.jurisdiction} · ${human(s.source_type)} · verified ${s.last_verified_on}`),
+      el("div", { class: "chips" }, s.topics.map((t) => pill(t, "tag"))))));
+  } catch (err) { put($("source-list"), errorBox(err)); }
+}
+$("source-json").value = JSON.stringify({
+  id: "ie.minimum-notice.4", jurisdiction: "Ireland", source_type: "statute",
+  citation: "Minimum Notice and Terms of Employment Act 1973, s.4", title: "Minimum notice",
+  topics: ["employment.termination.notice"],
+  summary: "An employer must give at least one week's notice after 13 weeks' service, rising with length of service to eight weeks after fifteen years.",
+  positions: [{ aspect: "statutory_notice_basic", value: "1 week", summary: "After 13 weeks' service." }, { aspect: "statutory_notice_max_employer", value: "8 weeks", summary: "After 15 years' service." }],
+  last_verified_on: new Date().toISOString().slice(0, 10),
+}, null, 2);
+$("source-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  busy(e.target, $("source-add-result"), async () => {
+    const { source } = await api("POST", "/api/research/sources", parseJsonField($("source-json")));
+    put($("source-add-result"), el("div", { class: "success" }, `Added ${source.citation}. Include ${source.jurisdiction} in a memo or comparison to use it.`));
+    loadSources();
+  });
+});
+loaders.research = () => {};
+
+// ---------------------------------------------------------------- escalation
+const showEscSub = segmented("esc-seg", (sub) => { if (sub === "match") loadAttorneys(); if (sub === "tickets") loadTickets(); });
+let selectedTicket = null;
+let attorneyNames = {};
+
+async function loadAttorneys() {
+  try {
+    const { attorneys } = await api("GET", "/api/escalation/attorneys");
+    attorneyNames = Object.fromEntries(attorneys.map((a) => [a.id, a.name]));
+    put($("attorney-list"), el("table", {},
+      el("thead", {}, el("tr", {}, el("th", {}, "Attorney"), el("th", {}, "Countries / areas"), el("th", {}, "Rating"), el("th", {}, "Load"), el("th", {}, "On time"))),
+      el("tbody", {}, attorneys.map((a) => el("tr", {},
+        el("td", {}, el("b", {}, a.name), el("div", { class: "meta" }, a.id)),
+        el("td", {}, a.countries.join(", "), el("div", { class: "meta" }, a.legal_areas.map(human).join(", "))),
+        el("td", {}, a.rating ? `${a.rating.toFixed(1)} (${a.rating_count})` : "—"),
+        el("td", {}, `${a.availability.open_tickets}/${a.availability.max_open_tickets}`, el("div", { class: "meta" }, human(a.availability.status))),
+        el("td", {}, a.sla_history.tickets_completed ? `${Math.round(a.sla_history.on_time_rate * 100)}%` : "new"))))));
+  } catch (err) { put($("attorney-list"), errorBox(err)); }
+}
+function matchCards(matches, onAssign) {
+  if (!matches.length) return el("div", { class: "muted" }, "No eligible attorney for this country and legal area.");
+  return el("div", {}, matches.map((m, i) => el("div", { class: "card" },
+    el("div", { class: "top" }, el("b", {}, `${i + 1}. ${m.attorney.name}`), el("span", {}, el("b", {}, m.score), el("span", { class: "meta" }, " / 100"))),
+    el("div", { class: "bar" }, el("div", { style: `width:${m.score}%` })),
+    el("div", { class: "meta", style: "margin-top:4px" }, `availability ${m.breakdown.availability} · rating ${m.breakdown.rating} · SLA ${m.breakdown.sla}`),
+    el("ul", { style: "font-size:13.5px" }, m.reasons.map((r) => el("li", {}, r))),
+    onAssign ? el("button", { class: "btn small", type: "button", onclick: () => onAssign(m.attorney.id) }, "Assign") : null)));
+}
+$("match-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  busy(e.target, $("match-result"), async () => {
+    const body = { country: $("m-country").value.trim(), legal_area: $("m-area").value, service_level: $("m-level").value, limit: 5 };
+    if ($("m-lang").value.trim()) body.language = $("m-lang").value.trim();
+    const { matches } = await api("POST", "/api/escalation/match", body);
+    put($("match-result"), matchCards(matches));
+  });
+});
+$("quote-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  busy(e.target, $("quote-result"), async () => {
+    const body = { matter_type: $("q-matter").value, legal_area: $("q-area").value, country: $("q-country").value.trim(), service_level: $("q-level").value };
+    if ($("q-pages").value) body.page_count = Number($("q-pages").value);
+    const { quote } = await api("POST", "/api/escalation/quote", body);
+    put($("quote-result"), quoteCard(quote), acceptQuoteForm(quote, { title: "", question: "", entity: "" }));
+  });
+});
+
+async function loadTickets() {
+  try {
+    const status = $("tk-filter").value;
+    const [{ tickets }] = await Promise.all([api("GET", `/api/escalation/tickets${status ? `?status=${status}` : ""}`), Object.keys(attorneyNames).length ? null : loadAttorneys()]);
+    put($("ticket-list"), tickets.length ? el("div", {}, tickets.slice().reverse().map((t) => el("div", {
+      class: `card selectable${t.id === selectedTicket ? " selected" : ""}`, onclick: () => openTicket(t.id),
+    }, el("div", { class: "top" }, el("b", {}, t.number), statusPill(t.status)),
+      el("div", {}, t.title),
+      el("div", { class: "meta" }, `${t.country} · ${human(t.legal_area)} · ${t.attorney_id ? attorneyNames[t.attorney_id] ?? t.attorney_id : "unassigned"}`)))) : el("div", { class: "empty" }, "No tickets yet."));
+  } catch (err) { put($("ticket-list"), errorBox(err)); }
+}
+$("tk-refresh").addEventListener("click", loadTickets);
+$("tk-filter").addEventListener("change", loadTickets);
+
+async function openTicket(id) {
+  selectedTicket = id;
+  showTab("escalation");
+  showEscSub("tickets");
+  try {
+    const [detail, matches] = await Promise.all([api("GET", `/api/escalation/tickets/${encodeURIComponent(id)}`), api("GET", `/api/escalation/tickets/${encodeURIComponent(id)}/matches`)]);
+    renderTicket(detail.ticket, detail.sla, matches.matches);
+  } catch (err) { put($("ticket-detail"), errorBox(err)); }
+}
+
+function slaText(sla) {
+  if (sla.met === true) return ["met", "lvl-low"];
+  if (sla.met === false || sla.breached) return [sla.met === false ? "missed" : `overdue ${Math.round(-sla.minutes_remaining / 60)}h`, "lvl-high"];
+  const h = Math.floor(sla.minutes_remaining / 60);
+  return [`${sla.paused ? "paused · " : ""}${h}h ${sla.minutes_remaining % 60}m left`, sla.paused ? "lvl-none" : h < 12 ? "lvl-medium" : "lvl-low"];
+}
+
+function renderTicket(t, sla, matches) {
+  const out = el("div");
+  const act = async (action, body) => {
+    try {
+      const data = await api("POST", `/api/escalation/tickets/${encodeURIComponent(t.id)}/${action}`, { actor: actor(), ...body });
+      renderTicket(data.ticket, data.sla, data.matches);
+      loadTickets();
+    } catch (err) { put(out, errorBox(err)); }
+  };
+  // Acting as: role plus id; ids default to this ticket's client and attorney.
+  const roleSel = el("select", { style: "width:auto" }, ["attorney", "client", "system"].map((r) => el("option", { value: r }, r)));
+  const idInput = el("input", { type: "text", style: "width:170px" });
+  const syncId = () => { idInput.value = roleSel.value === "client" ? t.client.id : roleSel.value === "attorney" ? t.attorney_id ?? "" : "ops-console"; };
+  roleSel.value = t.status === "awaiting_client" ? "client" : t.attorney_id ? "attorney" : "system";
+  syncId();
+  roleSel.addEventListener("change", syncId);
+  const actor = () => ({ role: roleSel.value, id: idInput.value.trim() });
+
+  const textForm = (label, button, fields, onSubmit) => {
+    const f = el("form", { class: "inline-form" }, el("h3", {}, label), fields, el("button", { class: "btn primary", type: "submit", style: "margin-top:8px" }, button));
+    f.addEventListener("submit", (e) => { e.preventDefault(); onSubmit(f); });
+    return f;
+  };
+  const final = t.status === "resolved" || t.status === "cancelled";
+  const forms = [];
+  if (!final) {
+    const quick = [];
+    if (t.status === "open" && t.attorney_id) quick.push(el("button", { class: "btn primary", type: "button", onclick: () => act("start") }, "Start work (attorney)"));
+    if (t.status === "awaiting_client") quick.push(el("button", { class: "btn", type: "button", onclick: () => act("resume", { note: "Information received" }) }, "Resume work"));
+    if (t.status === "open") quick.push(el("button", { class: "btn danger", type: "button", onclick: () => act("cancel", { reason: prompt("Reason for cancelling?", "No longer needed") ?? "Cancelled" }) }, "Cancel ticket"));
+    if (quick.length) forms.push(el("div", { class: "actions", style: "margin-top:10px" }, quick));
+
+    forms.push(textForm("Message", "Send message", el("textarea", { name: "body", style: "min-height:60px", required: true }), (f) => act("messages", { body: f.elements.body.value })));
+    if (t.status === "in_progress") {
+      forms.push(textForm("Ask the client for information (pauses the SLA)", "Request info",
+        el("textarea", { name: "body", style: "min-height:60px", required: true }, "Please send the signed contract and any related correspondence."),
+        (f) => act("request-info", { body: f.elements.body.value })));
+      forms.push(textForm("Resolve with final opinion", "Resolve ticket", [
+        el("label", {}, "Summary"), el("input", { type: "text", name: "summary", required: true }),
+        el("label", {}, "Advice"), el("textarea", { name: "advice", required: true, style: "min-height:90px" }),
+        el("label", {}, "Caveats (one per line)"), el("textarea", { name: "caveats", style: "min-height:50px" }),
+        el("label", { class: "toggle" }, el("input", { type: "checkbox", name: "follow" }), el("span", {}, "Follow-up recommended")),
+      ], (f) => act("resolve", { opinion: {
+        summary: f.elements.summary.value, advice: f.elements.advice.value,
+        caveats: f.elements.caveats.value.split("\n").map((s) => s.trim()).filter(Boolean), follow_up_recommended: f.elements.follow.checked,
+      } })));
+    }
+    forms.push(textForm("Attach file reference", "Attach", el("div", { class: "row3" },
+      el("input", { type: "text", name: "name", placeholder: "contract.pdf", required: true }),
+      el("input", { type: "number", name: "size", placeholder: "size in bytes", min: "1", required: true }),
+      el("input", { type: "text", name: "ref", placeholder: "storage reference", required: true })),
+      (f) => act("files", { file: { name: f.elements.name.value, mime_type: "application/octet-stream", size_bytes: Number(f.elements.size.value), storage_ref: f.elements.ref.value } })));
+    if (matches?.length) forms.push(el("div", { class: "inline-form" }, el("h3", {}, t.attorney_id ? "Reassign (system)" : "Assign an attorney (system)"),
+      matchCards(matches, (attorneyId) => { roleSel.value = "system"; syncId(); act("assign", { attorney_id: attorneyId }); })));
+  }
+
+  const [slaLabel, slaCls] = slaText(sla);
+  put($("ticket-detail"), 
+    el("div", { class: "top", style: "display:flex;justify-content:space-between;align-items:baseline;gap:10px" }, el("h3", {}, `${t.number} · ${t.title}`), statusPill(t.status)),
+    el("div", { class: "grid", style: "margin-top:10px" },
+      stat("Attorney", t.attorney_id ? attorneyNames[t.attorney_id] ?? t.attorney_id : "Unassigned"),
+      stat("Client", `${t.client.name}${t.client.entity ? ` (${t.client.entity})` : ""}`),
+      stat("Fixed fee", money(t.quote.total_minor, t.quote.currency)),
+      stat("SLA", pill(slaLabel, slaCls)),
+      stat("Due", when(sla.due_at))),
+    el("div", { class: "meta" }, `${t.country} · ${human(t.legal_area)} · ${human(t.matter_type)} · ${human(t.service_level)} · opened ${when(t.created_at)}${t.sla.first_response_at ? ` · first response ${when(t.sla.first_response_at)}` : ""}`),
+    el("section", { class: "block", style: "margin-top:12px" }, el("h2", {}, "Question"), el("div", { class: "answer" }, t.question)),
+    t.ai_context ? el("section", { class: "block" }, el("h2", {}, "AI answer context"),
+      el("div", { class: "chips" }, statusPill(t.ai_context.status), levelPill(t.ai_context.risk_level), t.ai_context.high_risk_flag ? pill("high risk", "lvl-high") : null),
+      t.ai_context.answer ? el("div", { class: "answer", style: "margin-top:6px" }, t.ai_context.answer) : null,
+      t.ai_context.fallback_reason ? el("div", { class: "meta" }, `Fallback: ${t.ai_context.fallback_reason}`) : null) : null,
+    t.sources.length ? el("section", { class: "block" }, el("h2", {}, "Sources"), el("ul", {}, t.sources.map((s) => el("li", {}, pill(s.kind, "tag"), " ", s.citation ? `${s.citation}: ` : "", s.label, s.date ? el("span", { class: "meta" }, ` (${s.date})`) : null)))) : null,
+    t.files.length ? el("section", { class: "block" }, el("h2", {}, "Files"), el("ul", {}, t.files.map((f) => el("li", {}, `${f.name} `, el("span", { class: "meta" }, `${Math.round(f.size_bytes / 1024)} KB · ${f.storage_ref} · by ${f.uploaded_by.role} · id ${f.id}`))))) : null,
+    el("section", { class: "block thread" }, el("h2", {}, "Thread"), t.messages.length ? t.messages.map((m) => el("div", { class: `msg ${m.author.role}` },
+      el("div", { class: "meta" }, `${m.author.role === "attorney" ? attorneyNames[m.author.id] ?? m.author.id : m.author.role === "client" ? t.client.name : "System"} · ${when(m.created_at)}${m.file_ids.length ? ` · ${m.file_ids.length} file(s)` : ""}`), m.body)) : el("div", { class: "muted" }, "No messages yet.")),
+    t.opinion ? el("section", { class: "block" }, el("h2", {}, "Final attorney opinion"),
+      el("div", { class: "banner ok" }, el("div", {}, el("div", { class: "title" }, t.opinion.summary), el("div", { class: "sub" }, `${t.opinion.attorney_name} · ${when(t.opinion.issued_at)}${t.opinion.follow_up_recommended ? " · follow-up recommended" : ""}`))),
+      el("div", { class: "answer" }, t.opinion.advice),
+      t.opinion.caveats.length ? el("ul", { style: "margin-top:6px" }, t.opinion.caveats.map((c) => el("li", {}, c))) : null) : null,
+    t.post_resolution.length ? el("section", { class: "block" }, el("h2", {}, "After resolution"), el("ul", {}, t.post_resolution.map((p) => el("li", {}, statusPill(p.ok ? "ok" : "failed"), ` ${p.hook}: `, p.ok ? (p.hook === "doc_vault" ? `recorded in the vault as ${p.record_id}` : "done") : p.error)))) : null,
+    el("section", { class: "block" }, el("h2", {}, "Status history"), el("table", {}, el("tbody", {}, t.history.map((h) => el("tr", {},
+      el("td", {}, when(h.at)), el("td", {}, h.from ? [statusPill(h.from), " → "] : null, statusPill(h.to)), el("td", { class: "meta" }, `${h.by.role}${h.note ? ` · ${h.note}` : ""}`)))))),
+    final ? null : el("section", { class: "block" }, el("h2", {}, "Actions"),
+      el("div", { class: "actions" }, el("span", { class: "meta" }, "Acting as"), roleSel, idInput),
+      el("div", { class: "hint" }, "Only the assigned attorney can start, request information or resolve. Clients and the system can cancel before work starts."),
+      out, forms),
+    rawJson("Raw JSON", { ticket: t, sla }));
+}
+loaders.escalation = () => { loadTickets(); };
 </script>
 </body>
 </html>

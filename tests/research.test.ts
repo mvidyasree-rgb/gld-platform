@@ -479,7 +479,7 @@ describe("validation errors", () => {
 
 describe("module boundaries", () => {
   it("earlier phases do not depend on research, and research imports doc_vault only as types", () => {
-    for (const file of ["src/triage/triage.ts", "src/ai_answer/ai_answer.ts", "src/schemas.ts", "src/doc_vault/vault.ts", "src/draft_review/review.ts", "src/web/server.ts"]) {
+    for (const file of ["src/triage/triage.ts", "src/ai_answer/ai_answer.ts", "src/schemas.ts", "src/doc_vault/vault.ts", "src/draft_review/review.ts"]) {
       expect(readFileSync(new URL(`../${file}`, import.meta.url), "utf8")).not.toMatch(/research/);
     }
     const ctx = readFileSync(new URL("../src/research/context.ts", import.meta.url), "utf8");
