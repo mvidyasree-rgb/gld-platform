@@ -1,0 +1,122 @@
+# gld: legal request triage and AI answers
+
+A small TypeScript library that takes a legal question from a business user, decides how it should be handled, and produces a user-facing response:
+
+- **`triage`** sorts the request by category, rates the risk (low, medium or high), lists any missing information, and picks a route: `self_serve`, `needs_info` or `escalate_to_counsel`. It uses deterministic rules and never calls an AI model.
+- **`aiAnswer`** turns the triage result into a response with a disclaimer and the actions to offer next (`close_matter`, `open_matter`, `provide_more_info`, `ask_follow_up`). Only self-serve requests get a generated answer. The component that writes that answer can be swapped: a built-in template is the default, and Claude is optional.
+
+## Setup
+
+Requires Node.js 20 or later (developed on Node 24).
+
+```sh
+npm install
+```
+
+That's all you need for the tests and the offline demo. No API key is required.
+
+### Optional: use Claude for answers
+
+To have Claude write the self-serve answers, give the Anthropic SDK credentials. Either sign in with the Anthropic CLI:
+
+```sh
+ant auth login
+```
+
+or set an API key from the Claude Console:
+
+```sh
+export ANTHROPIC_API_KEY=sk-ant-...        # bash
+$env:ANTHROPIC_API_KEY = "sk-ant-..."      # PowerShell
+```
+
+## Demo
+
+`npm run demo` runs three sample requests end to end and prints a summary of each:
+
+| # | Scenario | Expected result |
+|---|----------|-----------------|
+| 1 | Employment question with no employee country | `needs_info`: asks which country the employee is based in |
+| 2 | Notice period for a resigning employee in Germany | `answered`: low risk, disclaimer, recommends `close_matter` |
+| 3 | Court notice about unfair dismissal | `escalated`: `high_risk_flag: true`, recommends `open_matter`, asks for the deadline |
+
+```sh
+npm run demo              # offline, uses the template answer writer (no network)
+npm run demo -- --json    # also prints the full request / triage / answer JSON
+npm run demo -- --claude  # scenario 2 is answered by Claude (needs credentials)
+```
+
+With `--claude`, only scenario 2 calls the API. The other two never reach the answer writer.
+
+To ask a question of your own against Claude:
+
+```sh
+npm run ask -- "What is the statutory notice period for an employee who resigns?" Germany
+```
+
+## Tests
+
+```sh
+npm test             # run all tests once (Vitest)
+npm run test:watch   # rerun tests on every change
+npm run typecheck    # TypeScript type check, no output files
+npm run build        # compile to dist/
+```
+
+The tests never call a real API: the Claude tests use a fake client. They cover:
+
+- **`tests/triage.test.ts`**: categories, missing-jurisdiction questions, high-risk detection from the document type or the question text alone, and rejection of invalid input.
+- **`tests/ai_answer.test.ts`**: the three main cases (missing information, self-serve answer with disclaimer and `close_matter`, high-risk notice recommending `open_matter`), plus the fallback that applies to any answer writer.
+- **`tests/claude_generator.test.ts`**: what is sent to Claude, that Claude is never called for `needs_info` or high-risk requests, and how refusals, truncated answers and empty answers fall back to `open_matter`.
+- **`tests/demo.test.ts`**: the three demo scenarios produce their expected results.
+
+## Usage
+
+```ts
+import { triage, aiAnswer, claudeAnswerGenerator } from "./src/index.js";
+
+const request = {
+  question: "What is the statutory notice period for an employee who resigns?",
+  employee_country: "Germany",
+};
+
+const result = triage(request);
+const answer = await aiAnswer(request, result);                                          // template writer
+const answer2 = await aiAnswer(request, result, { generator: claudeAnswerGenerator() }); // Claude
+```
+
+Request fields: `question` (required, at least 10 characters), `jurisdiction`, `employee_country`, `document_type` (`none`, `contract`, `policy`, `court_notice`, `regulator_notice`, `demand_letter` or `other`) and `deadline`. Requests are checked against zod schemas in `src/schemas.ts`, and invalid input throws.
+
+### How requests are routed
+
+- **High risk** means a court or regulator notice, a demand letter, or wording about litigation, enforcement or a data breach. The response is `escalated` and recommends `open_matter`, and no AI answer is generated. If no deadline was given, the response asks for it.
+- **Missing information** covers an employment question without `employee_country`, or a contract, privacy or regulatory question without a jurisdiction. The response is `needs_info` and lists the questions to ask.
+- **Everything else** is answered as self-serve. A low-risk answer recommends `close_matter`. A medium-risk one (termination, liability, breach) recommends `ask_follow_up`, and `close_matter` is still offered.
+
+### Answer writers
+
+An answer writer implements `AnswerGenerator`, which has a single method: `generate(request, triage) => Promise<string>`.
+
+- `templateAnswerGenerator` is the default. It's offline and deterministic.
+- `claudeAnswerGenerator({ client?, model?, effort?, maxTokens? })` uses `claude-opus-5-5` at `high` effort and has server-side refusal fallback turned on.
+
+When an answer writer can't produce a usable answer, it should throw `AnswerUnavailableError` (from `src/ai_answer/errors.ts`). `aiAnswer` then returns `escalated` with `open_matter` and sets `fallback_reason` to say why. `ClaudeAnswerError` extends this error for refusals, truncated answers and empty answers. Any other error, such as a network, authentication or code failure, is thrown as normal. `aiAnswer` doesn't depend on the Claude module, so you can add another provider by implementing `AnswerGenerator`.
+
+## Project layout
+
+```
+src/
+  schemas.ts                  zod schemas and types (request, triage result, answer)
+  triage/triage.ts            rule-based triage
+  ai_answer/ai_answer.ts      aiAnswer + template answer writer
+  ai_answer/errors.ts         AnswerUnavailableError (shared by all answer writers)
+  ai_answer/claude_generator.ts  Claude answer writer + ClaudeAnswerError
+  cli/demo.ts                 npm run demo
+  index.ts                    public exports
+scripts/ask.ts                npm run ask (live Claude, one question)
+tests/                        Vitest tests
+```
+
+## Disclaimer
+
+Every response includes a disclaimer: the output is general legal information, not legal advice. The triage rules are keyword heuristics and are meant as a starting point, so review and tune them with your legal team before relying on them.
