@@ -188,6 +188,47 @@ const run = await runWorkflow(vendorContractReviewWorkflow, { contract_title, co
 
 Validation errors throw `DraftReviewValidationError`, whose `issues` give each problem's field path, for example `playbook.rules.0.check.patterns.0` or `inputs.probation_months`.
 
+## Phase 4: research
+
+`src/research/` writes research memos on one jurisdiction and topic, and comparisons across several jurisdictions. It works only from **sources you supply**, such as statutes, regulations, case law and guidance, each with its citation and dates. It contains no legal content of its own, and every statement in its output carries a numbered citation. `triage`, `ai_answer`, `doc_vault` and `draft_review` don't import it.
+
+```ts
+import { ResearchService, InMemorySourceLibrary, docVaultResearchContext } from "./src/research/index.js";
+
+const library = new InMemorySourceLibrary([
+  { id: "de.bgb.622", jurisdiction: "Germany", source_type: "statute", citation: "§ 622 BGB",
+    title: "Notice periods", topics: ["employment.termination.notice"],
+    summary: "Basic notice is four weeks to the 15th or end of a month.",
+    positions: [{ aspect: "statutory_notice_basic", value: "4 weeks", summary: "Either party." }],
+    last_verified_on: "2026-10-01" },
+  // ...
+]);
+const research = new ResearchService({ sources: library, context: docVaultResearchContext(vault) });
+
+const memo = await research.memo({ question: "Notice periods on dismissal?", jurisdictions: ["DE", "UK"], topics: ["employment.termination"] });
+memo.text;               // Markdown memo: short answer, cited analysis, caveats, sources
+const table = await research.compare({ question: "Notice periods", jurisdictions: ["Germany", "UK", "France"], topics: ["employment"] });
+table.rows;              // aspect × jurisdiction, with values, citations and `differs`
+```
+
+- **Sources:** each source has a jurisdiction, type, citation, URL, dotted `topics`, summary, key points, comparable `positions`, a status, and the dates `enacted_on`, `effective_from`, `last_amended_on`, `repealed_on` and `last_verified_on` (required). It can also record a known `upcoming_change`. Sources are checked with zod when added. `InMemorySourceLibrary` is the default store; to use a database or a research API, implement `SourceProvider` instead.
+- **Finding sources:** topics match by hierarchy, so `employment` finds `employment.termination.notice`. With no topics, keywords from the question are used and must match whole words. EU member states automatically include EU-level sources, unless you set `include_supranational: false`.
+- **The as-of date:** the law is assessed on `as_of`, which defaults to today. Repealed sources, and sources not yet in force, are left out of the analysis but flagged.
+- **Changing-law flags:**
+  - `pending_change`: a known change takes effect after the as-of date.
+  - `change_since_verification`: a change took effect after the source was last checked.
+  - `recently_amended`: the source changed within the last 180 days, by default.
+  - `stale_source`: the source hasn't been verified in over 365 days, by default.
+  - `not_yet_in_force` and `repealed`: the source didn't apply on the as-of date.
+  - `no_sources`: nothing was found for a jurisdiction, which is a gap.
+- **Confidence:** high, medium or low, with stated reasons. Gaps, reliance on guidance only, a single source, or any warning all lower it.
+- **Hooks:**
+  - `MemoSynthesizer` writes the short answer. The default is deterministic, and an AI writer can be plugged in.
+  - `docVaultResearchContext(vault)` adds past advice and documents as "Internal precedents (not legal authority)".
+  - `researchQueryFromTriage(request, triageResult)` builds a research query from Phase 1 output.
+  - `formatMemoForPrompt(memo)` turns a memo into compact text for a prompt.
+- **Validation:** failures throw `ResearchValidationError`, whose `issues` give each problem's field path.
+
 ## Project layout
 
 ```
@@ -199,6 +240,7 @@ src/
   ai_answer/claude_generator.ts  Claude answer writer + ClaudeAnswerError
   doc_vault/                  Phase 2: schemas, store, DocVault, query/deadlines, context hooks
   draft_review/               Phase 3: contract review, playbooks, local law, drafting templates, workflows
+  research/                   Phase 4: source library, memos, comparisons, changing-law flags, hooks
   web/                        npm run web (server, view model, UI page)
   cli/demo.ts                 npm run demo
   index.ts                    public exports
