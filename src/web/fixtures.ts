@@ -12,6 +12,7 @@ import type { AdviceInput, DocVault, DocumentInput } from "../doc_vault/index.js
 import type { ContractType } from "../draft_review/index.js";
 import type { LegalSourceInput } from "../research/index.js";
 import { DEMO_ATTORNEYS, DEMO_CONTRACT, DEMO_SOURCES, demoVaultRecords } from "./demo_data.js";
+import type { ProposalDesk } from "./proposals.js";
 
 const addDays = (iso: string, days: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
@@ -595,4 +596,41 @@ export async function seedVault(vault: DocVault, set: FixtureSet): Promise<void>
   const { documents, advice } = set === "rich" ? richVaultRecords(vault.today()) : demoVaultRecords(vault.today());
   for (const d of documents) await vault.addDocument(d);
   for (const a of advice) await vault.addAdvice(a);
+}
+
+/**
+ * Proposal requests at two stages, so the counsel proposal desk and the admin case tracker
+ * have work in them: one where a proposal has arrived and another attorney is still
+ * invited, and one where both invited attorneys have yet to reply.
+ */
+export async function seedProposals(desk: ProposalDesk, escalation: EscalationService, now: Date): Promise<void> {
+  const ago = (hours: number) => () => new Date(now.getTime() - hours * 3_600_000);
+
+  const demand = await escalation.quote({ matter_type: "notice_response", country: "United Kingdom", legal_area: "contracts" });
+  const r1 = await desk.withClock(ago(6), () => desk.create({
+    quote_id: demand.id,
+    client: { id: "client-1", name: "Priya Shah", entity: "Acme Ltd" },
+    title: "Payment demand: Northwind Supplies",
+    question: "Northwind Supplies has demanded £18,400 for invoices we dispute: two deliveries arrived late and incomplete. They threaten court action in 14 days. Do we have to pay, and how should we respond?",
+    analysis_summary: "Creditor demand with a 14-day deadline and a threat of proceedings. The amount is disputed on delivery grounds, so the response should set out the dispute and any set-off before the deadline. A lawyer should review the contract's delivery and limitation clauses.",
+    sources: [{ kind: "vault_document", label: "Northwind Supplies framework agreement" }],
+    invite: ["att-price", "att-nolan"],
+  }));
+  await desk.withClock(ago(2), () => desk.submitProposal(r1.id, {
+    attorney_id: "att-nolan",
+    approach: "I will review the framework agreement's delivery, acceptance and limitation clauses against the invoices, then draft a response disputing the late and short deliveries and proposing a set-off.",
+    delivery_hours: 48,
+    includes: ["Clause-by-clause note on delivery and acceptance", "Draft response letter ready to send", "One follow-up call"],
+  }));
+
+  const shifts = await escalation.quote({ matter_type: "consultation", country: "Germany", legal_area: "employment" });
+  await desk.withClock(ago(3), () => desk.create({
+    quote_id: shifts.id,
+    client: { id: "client-hr-de", name: "Katrin Vogel", entity: "Acme GmbH" },
+    title: "Works council consultation on shift changes",
+    question: "We want to move the warehouse team from two shifts to three from March. What do we have to agree with the works council, and how long does that take?",
+    analysis_summary: "Changes to working-time arrangements need the works council's agreement in Germany. Timing depends on the consultation and, if no agreement is reached, the conciliation board. A lawyer should plan the consultation.",
+    sources: [{ kind: "research", label: "Works Constitution Act (BetrVG), s. 87" }],
+    invite: ["att-becker", "att-hoffmann"],
+  }));
 }

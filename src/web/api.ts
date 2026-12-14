@@ -8,6 +8,8 @@ import { DEFAULT_VENDOR_PLAYBOOK, docVaultContextSource, draftDocument, reviewCo
 import { SAMPLE_CONTRACTS } from "./fixtures.js";
 import { DEMO_CONTRACT, DEMO_INTAKE_DOCUMENTS, demoTemplateInputs, demoWorkflowInputs, demoVaultRecords } from "./demo_data.js";
 import type { Workspace } from "./workspace.js";
+import { extractIntake, followUps } from "./intake_extract.js";
+import { ProposalError, type ProposalRequestStatus } from "./proposals.js";
 
 export class HttpError extends Error {
   constructor(
@@ -84,6 +86,47 @@ route("GET", "/api/workspace", async (ws) => {
 route("GET", "/api/intake/samples", async (ws) => {
   const { documents, advice } = demoVaultRecords(ws.vault.today());
   return { documents: DEMO_INTAKE_DOCUMENTS, vault_document: documents[0], vault_advice: advice[0] };
+});
+
+/**
+ * Auto-fill for intake: suggests fields from an uploaded document's text or a dictated
+ * question. Heuristic and local; the customer checks the fields before analysis.
+ */
+route("POST", "/api/intake/extract", async (_ws, req) => {
+  const body = await obj(req);
+  const text = typeof body.text === "string" ? body.text : "";
+  if (!text.trim()) throw new HttpError(400, "text is required.");
+  if (text.length > 200_000) throw new HttpError(413, "text is too long (200,000 characters at most).");
+  return {
+    suggestion: extractIntake({
+      text,
+      ...(typeof body.filename === "string" && body.filename ? { filename: body.filename } : {}),
+      ...(typeof body.entity === "string" && body.entity ? { ourEntities: [body.entity] } : {}),
+    }),
+  };
+});
+
+/** Pynk AI's follow-up questions for the current intake and analysis, most important first. */
+route("POST", "/api/intake/follow-ups", async (_ws, req) => {
+  const body = await obj(req);
+  const request = (body.request ?? {}) as Record<string, unknown>;
+  const view = (body.view ?? {}) as Record<string, unknown>;
+  const s = (v: unknown) => (typeof v === "string" ? v : null);
+  if (!s(request.question)?.trim()) throw new HttpError(400, "request.question is required.");
+  return {
+    follow_ups: followUps({
+      question: s(request.question)!,
+      country: s(request.jurisdiction) ?? s(request.employee_country),
+      document_type: s(request.document_type),
+      deadline: s(request.deadline),
+      entity: s(body.entity),
+      has_document: body.has_document === true,
+      document_text: s(body.document_text),
+      legal_area: s(view.legal_area),
+      missing_info_questions: Array.isArray(view.missing_info_questions) ? (view.missing_info_questions as string[]) : [],
+      answered: Array.isArray(body.answered) ? (body.answered as string[]) : [],
+    }),
+  };
 });
 
 // ---------- doc_vault ----------
@@ -281,6 +324,104 @@ route("POST", "/api/escalation/tickets/:id/:action", async (ws, req, { id, actio
 });
 route("GET", "/api/escalation/tickets/:id/matches", async (ws, _req, { id }) => ({ matches: await ws.escalation.matchForTicket(id!) }));
 
+// ---------- counsel proposals ----------
+// After the analysis, the customer invites matched counsel to propose; counsel propose or
+// decline on their desk; the customer accepts one proposal, which opens the matter.
+
+route("GET", "/api/proposals", async (ws, { query: q }) => {
+  const status = param(q, "status");
+  const clientId = param(q, "client_id");
+  const attorneyId = param(q, "attorney_id");
+  const requests = await ws.proposals.list({
+    ...(status ? { status: status as ProposalRequestStatus } : {}),
+    ...(clientId ? { client_id: clientId } : {}),
+    ...(attorneyId ? { attorney_id: attorneyId } : {}),
+  });
+  return { requests };
+});
+route("GET", "/api/proposals/:id", async (ws, _req, { id }) => {
+  const request = await ws.proposals.get(id!);
+  if (!request) throw new ProposalError("not_found", `Proposal request ${id} not found.`);
+  return { request, ticket: request.ticket_id ? await ws.escalation.get(request.ticket_id) : null };
+});
+route("POST", "/api/proposals", async (ws, req) => ({ request: await ws.proposals.create((await obj(req)) as never) }));
+route("POST", "/api/proposals/:id/:action", async (ws, req, { id, action }) => {
+  const body = await obj(req);
+  switch (action) {
+    case "submit": return { request: await ws.proposals.submitProposal(id!, body as never) };
+    case "decline": return { request: await ws.proposals.decline(id!, str(body.attorney_id), str(body.reason)) };
+    case "withdraw": return { request: await ws.proposals.withdraw(id!, str(body.client_id)) };
+    case "accept": {
+      const result = await ws.proposals.accept(id!, str(body.attorney_id), str(body.client_id));
+      return { ...result, attorney_names: await attorneyNames(ws, [result.ticket]) };
+    }
+    default: throw new HttpError(404, `Unknown proposal action "${action}".`);
+  }
+});
+
+// ---------- Pynk Admin case tracker ----------
+
+export const TRACKER_STAGES = [
+  { key: "proposals_out", label: "Awaiting proposals" },
+  { key: "proposals_in", label: "Proposals received" },
+  { key: "engaged", label: "Engaged, not started" },
+  { key: "in_progress", label: "In progress" },
+  { key: "awaiting_client", label: "Waiting on customer" },
+  { key: "resolved", label: "Resolved" },
+  { key: "closed", label: "Cancelled or withdrawn" },
+] as const;
+
+/** Every case from proposal request to resolution, by stage, with what needs attention. */
+route("GET", "/api/tracker", async (ws) => {
+  const [requests, tickets, attorneys] = await Promise.all([ws.proposals.list(), ws.escalation.list(), ws.attorneys.list()]);
+  const names = new Map(attorneys.map((a) => [a.id, a.name]));
+  const nowMs = ws.now().getTime();
+  const viaRequest = new Map(requests.filter((r) => r.ticket_id).map((r) => [r.ticket_id!, r.number]));
+  const items: Array<Record<string, unknown> & { stage: string; flags: string[] }> = [];
+
+  for (const r of requests) {
+    if (r.status === "accepted") continue; // shown as its matter
+    const proposed = r.invitations.filter((i) => i.status === "proposed").length;
+    const waiting = r.invitations.filter((i) => i.status === "invited").length;
+    const ageHours = (nowMs - Date.parse(r.created_at)) / 3_600_000;
+    const flags: string[] = [];
+    if (r.status === "inviting" && ageHours >= 24) flags.push("no proposal after 24h");
+    if (r.invitations.length && r.invitations.every((i) => i.status === "declined")) flags.push("all invited counsel declined");
+    if (proposed) flags.push(`${proposed} proposal${proposed === 1 ? "" : "s"} to review`);
+    items.push({
+      kind: "proposal", id: r.id, number: r.number, title: r.title, client: r.client, country: r.quote.country, legal_area: r.quote.legal_area,
+      counsel: null, invited: r.invitations.map((i) => ({ name: i.attorney_name, status: i.status })), waiting_on: waiting,
+      fee: { total_minor: r.quote.total_minor, currency: r.quote.currency }, updated_at: r.updated_at,
+      stage: r.status === "withdrawn" ? "closed" : r.status === "proposals_received" ? "proposals_in" : "proposals_out", flags,
+    });
+  }
+  for (const t of tickets) {
+    const sla = await ws.escalation.sla(t.id);
+    const flags: string[] = [];
+    if (t.status === "open" && !t.attorney_id) flags.push("unassigned");
+    if (sla.breached && t.status !== "resolved" && t.status !== "cancelled") flags.push("SLA breached");
+    else if (!sla.paused && sla.minutes_remaining !== null && sla.minutes_remaining < 12 * 60 && t.status !== "resolved" && t.status !== "cancelled") flags.push("due within 12h");
+    if (t.status === "resolved" && sla.met === false) flags.push("SLA missed");
+    items.push({
+      kind: "matter", id: t.id, number: t.number, title: t.title, client: t.client, country: t.country, legal_area: t.legal_area,
+      counsel: t.attorney_id ? names.get(t.attorney_id) ?? t.attorney_id : null, via: viaRequest.get(t.id) ?? null,
+      fee: { total_minor: t.quote.total_minor, currency: t.quote.currency }, updated_at: t.updated_at, due_at: sla.due_at, sla: { paused: sla.paused, met: sla.met, breached: sla.breached, minutes_remaining: sla.minutes_remaining },
+      stage: t.status === "open" ? "engaged" : t.status === "cancelled" ? "closed" : t.status, flags,
+    });
+  }
+  items.sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)));
+  const active = items.filter((i) => i.stage !== "resolved" && i.stage !== "closed");
+  return {
+    summary: {
+      active: active.length,
+      awaiting_proposals: items.filter((i) => i.stage === "proposals_out" || i.stage === "proposals_in").length,
+      needs_attention: active.filter((i) => i.flags.some((f) => f !== "due within 12h" && !/proposals? to review/.test(f))).length,
+      resolved: items.filter((i) => i.stage === "resolved").length,
+    },
+    stages: TRACKER_STAGES.map((st) => ({ ...st, items: items.filter((i) => i.stage === st.key) })),
+  };
+});
+
 // ---------- dispatch ----------
 
 /** Returns null when no API route matches the path. */
@@ -302,6 +443,10 @@ export async function handleApi(ws: Workspace, req: ApiRequest): Promise<{ statu
 export function errorResponse(error: unknown): { status: number; body: unknown } | null {
   if (error instanceof HttpError) return { status: error.status, body: { error: error.message, details: error.details } };
   if (error instanceof VaultNotFoundError) return { status: 404, body: { error: error.message } };
+  if (error instanceof ProposalError) {
+    const status = error.code === "not_found" ? 404 : error.code === "forbidden" ? 403 : error.code === "invalid_proposal" ? 400 : 409;
+    return { status, body: { error: error.message, code: error.code } };
+  }
   if (error instanceof EscalationError) {
     const status = error.code === "not_found" ? 404 : error.code === "forbidden" ? 403 : 409;
     return { status, body: { error: error.message, code: error.code } };

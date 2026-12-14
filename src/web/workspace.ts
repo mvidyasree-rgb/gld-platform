@@ -9,7 +9,8 @@ import { DocVault, InMemoryVaultStore, type VaultStore } from "../doc_vault/inde
 import { createChecklistWorkflow, TemplateRegistry, vendorContractReviewWorkflow, type WorkflowDefinition } from "../draft_review/index.js";
 import { docVaultResearchContext, type InMemorySourceLibrary, ResearchService } from "../research/index.js";
 import { DEMO_ATTORNEYS, DEMO_FEES, DEMO_SOURCES } from "./demo_data.js";
-import { RICH_ATTORNEYS, RICH_SOURCES, seedMatters, seedVault, type FixtureSet } from "./fixtures.js";
+import { RICH_ATTORNEYS, RICH_SOURCES, seedMatters, seedProposals, seedVault, type FixtureSet } from "./fixtures.js";
+import { ProposalDesk, type ProposalRequest } from "./proposals.js";
 import {
   collectSnapshot,
   JsonFilePersistence,
@@ -51,6 +52,8 @@ export interface Workspace {
   research: ResearchService;
   attorneys: AttorneyDirectory;
   escalation: EscalationService;
+  /** Counsel proposals between the AI analysis and an engaged attorney. */
+  proposals: ProposalDesk;
   templates: TemplateRegistry;
   // Each workflow has its own input type; the API validates input before running.
   workflows: Record<string, WorkflowDefinition<any>>;
@@ -98,6 +101,29 @@ export async function createWorkspace(options: WorkspaceOptions = {}): Promise<W
   const fees = parseFeeSchedule(DEMO_FEES);
   const postResolutionHooks = [docVaultAdviceRecorder(vault)];
   const escalation = new EscalationService({ attorneys, fees, tickets, postResolutionHooks, now });
+  const proposals = new ProposalDesk({
+    escalation,
+    now,
+    ...(snapshot ? { initial: { requests: snapshot.proposals as unknown as ProposalRequest[], sequence: snapshot.proposal_sequence } } : {}),
+    // The intake document is filed in the vault when the customer accepts a proposal.
+    fileDocument: async (r) => {
+      if (!r.document) return null;
+      const record = await vault.addDocument({
+        title: r.document.title,
+        entity: r.client.entity || r.client.name,
+        country: r.quote.country,
+        doc_type: r.document.doc_type as never,
+        content: r.document.text,
+        summary: "Submitted with a matter at intake.",
+        tags: ["intake"],
+      });
+      return {
+        file: { name: `${r.document.title}.txt`, mime_type: "text/plain", size_bytes: Buffer.byteLength(r.document.text, "utf8"), storage_ref: `vault://${record.id}` },
+        remove: async () => void (await vault.remove(record.id)),
+      };
+    },
+  });
+  proposals.onChange = changed;
 
   if (seeding) {
     await seedVault(vault, set);
@@ -106,11 +132,12 @@ export async function createWorkspace(options: WorkspaceOptions = {}): Promise<W
       let clock = now();
       const seeder = new EscalationService({ attorneys, fees, tickets, postResolutionHooks, now: () => clock });
       await seedMatters(seeder, (d) => (clock = d), now());
+      await seedProposals(proposals, escalation, now());
     }
   }
 
   if (persistence) {
-    persistence.attach(() => collectSnapshot({ now, fixtures: snapshot?.fixtures ?? (seeding ? set : "none"), vaultStore: baseVaultStore, sources, attorneys, tickets }));
+    persistence.attach(() => collectSnapshot({ now, fixtures: snapshot?.fixtures ?? (seeding ? set : "none"), vaultStore: baseVaultStore, sources, attorneys, tickets, proposals: () => proposals.snapshot() }));
     // Write the file straight away when it was just created (or is missing parts).
     if (!restored || !existsSync(persistence.file)) persistence.changed();
     await persistence.flush();
@@ -123,6 +150,7 @@ export async function createWorkspace(options: WorkspaceOptions = {}): Promise<W
     research: new ResearchService({ sources, context: docVaultResearchContext(vault), now }),
     attorneys,
     escalation,
+    proposals,
     templates: new TemplateRegistry(),
     workflows: { [vendorContractReviewWorkflow.id]: vendorContractReviewWorkflow, [offboardingWorkflow.id]: offboardingWorkflow },
     fixtures: (snapshot?.fixtures as FixtureSet | "none" | undefined) ?? (seeding ? set : "none"),

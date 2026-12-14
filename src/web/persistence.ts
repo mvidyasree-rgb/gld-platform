@@ -154,6 +154,9 @@ export const WorkspaceSnapshotSchema = z.object({
   tickets: z.array(z.looseObject({ id: z.string().min(1), number: z.string().min(1), status: z.string(), client: z.looseObject({ id: z.string() }) })),
   quotes: z.array(z.looseObject({ quote: z.looseObject({ id: z.string().min(1) }), used_by_ticket: z.string().nullable() })),
   ticket_sequence: z.number().int().min(0),
+  // Added with the proposal desk; files saved before it load with none.
+  proposals: z.array(z.looseObject({ id: z.string().min(1), number: z.string().min(1), status: z.string() })).default([]),
+  proposal_sequence: z.number().int().min(0).default(0),
 });
 export type WorkspaceSnapshot = z.infer<typeof WorkspaceSnapshotSchema>;
 
@@ -278,8 +281,10 @@ export async function collectSnapshot(parts: {
   sources: InMemorySourceLibrary;
   attorneys: AttorneyDirectory;
   tickets: SnapshotTicketStore;
+  proposals?: () => { requests: unknown[]; sequence: number };
 }): Promise<WorkspaceSnapshot> {
   const tickets = parts.tickets.snapshot();
+  const proposals = parts.proposals?.() ?? { requests: [], sequence: 0 };
   return {
     format: SNAPSHOT_FORMAT,
     version: SNAPSHOT_VERSION,
@@ -291,6 +296,8 @@ export async function collectSnapshot(parts: {
     tickets: tickets.tickets as unknown as WorkspaceSnapshot["tickets"],
     quotes: tickets.quotes as unknown as WorkspaceSnapshot["quotes"],
     ticket_sequence: tickets.sequence,
+    proposals: proposals.requests as WorkspaceSnapshot["proposals"],
+    proposal_sequence: proposals.sequence,
   };
 }
 

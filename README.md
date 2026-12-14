@@ -56,7 +56,7 @@ npm run web:persist   # the same, but saved to data/workspace.json and reloaded 
 npm run web:basic     # the small data set the tests use
 ```
 
-The page is built around one flow: **intake → AI legal engine → answer, or attorney recommendation with a fixed-fee quote → matter with the chosen attorney**. Attorneys appear only as recommendations for a specific matter. There is no attorney directory to browse or search. The server listens on 127.0.0.1 only and uses Node's built-in `http` module. See [Sample data and persistence](#sample-data-and-persistence) for where the data comes from and how to keep it.
+The page is **Pynk Legal Counsel**. It is built around one flow: **intake (upload, speak or type) → Pynk AI analysis with follow-up questions → findings for the jurisdiction → answer, or matched counsel with a fixed-fee quote → proposals from matched counsel → matter with the chosen counsel**. Attorneys appear only as recommendations for a specific matter. There is no attorney directory to browse or search. The server listens on 127.0.0.1 only and uses Node's built-in `http` module. See [Sample data and persistence](#sample-data-and-persistence) for where the data comes from and how to keep it.
 
 - **Intake & AI engine:**
   - **Sample requests:** missing jurisdiction, standard self-serve, tribunal claim, regulator letter, a vendor contract to sign, and a supplier demand letter. Each sample fills in the question, country, entity, deadline and an attached fictional document. You can also pick a sample document from **Attach a document**, or paste your own text.
@@ -86,40 +86,47 @@ The page talks to a JSON API (`src/web/api.ts`) that calls each module's public 
 - `POST /api/triage`, which also accepts an optional `document` attached at intake.
 - `GET /api/intake/samples` and `GET /api/overview`.
 - `/api/vault/*`, `/api/draft/*` and `/api/research/*`.
+- `POST /api/intake/extract` (auto-fill) and `POST /api/intake/follow-ups` (Pynk AI's next questions).
+- `/api/proposals`: list, filtered by `client_id`, `attorney_id` and `status`; create; and `/:id/submit`, `/decline`, `/accept` and `/withdraw`.
+- `GET /api/tracker` (Pynk Admin case tracker) and `GET /api/personas` (workspace sign-in list).
 - `/api/escalation/quote` and `/api/escalation/tickets`. Creating a ticket accepts an optional `attorney_id` (one of the recommendations) and an optional intake `document`.
 
 Attorney matching is only available as `recommended_attorneys` in the triage result and as `GET /api/escalation/tickets/:id/matches` for an open matter.
 
 Validation errors return 400 with field paths. Missing records return 404, actions a role may not take return 403, and actions the matter's current state doesn't allow return 409. Choosing an attorney who isn't recommended for the matter also returns 409.
 
-### Views and guided demo
+### Pynk workspaces, theme and guided demo
 
-A **Viewing as** switcher in the header shows the same data as three people would see it. It is a stand-in for sign-in with no authentication, and the escalation module still enforces every permission.
+The header has the Pynk branding, a **Light / Dark** toggle (it follows the system theme until you choose, and remembers your choice) and a **Workspace** switcher. The switcher is a stand-in for sign-in with no authentication. The modules still enforce every permission.
 
-- **Client**, for example Priya Shah at Acme Ltd:
-  - Sees two tabs: **New request** (intake) and **My matters**, which lists only their own matters.
-  - Gets the AI legal engine's answer. When a lawyer is needed, they get the recommended attorneys and a fixed fee they accept as themselves.
-  - In a matter, they see a plain-language status line and a progress strip (fee accepted → attorney assigned → work started → opinion delivered). They can message their attorney, reply to an information request (which resumes the deadline), attach files, or cancel before work starts.
-  - Engine settings, pipeline steps, status history and raw JSON are hidden.
-- **Counsel**, an attorney from the network:
-  - Sees **My caseload**, which lists only the matters assigned to them.
-  - Can start work, message the client, ask for information (which pauses the SLA), attach files, and resolve with an opinion. **Fill sample opinion** gives a ready-made answer.
-  - Other attorneys' matters are read-only.
-- **Admin** (legal operations):
-  - Sees everything: intake on a client's behalf, **All matters** with "action needed" flags, assigning or reassigning from the recommended attorneys, cancelling, the engine modules, and the data source.
+- **Customer.** Tabs: **New request**, **Proposals** and **My matters**.
+  - **Business** is the active customer type. **Contractor / Freelancer** is marked *Coming soon* and only describes what is planned.
+  - **Upload a document:** drop or choose a text file, or use the sample tribunal claim. **Speak:** this uses the browser's speech recognition (Chrome or Edge), or you can use the sample voice note. Either way, `POST /api/intake/extract` suggests the question, country, document type, deadline, company and other party. The filled-in fields are highlighted so you can check them. These are local heuristics; nothing is sent anywhere.
+  - **Pynk AI conversation:** after each analysis, Pynk AI asks one follow-up question at a time from `POST /api/intake/follow-ups`, with quick replies, free text or Skip. It asks for the country and the response deadline when those are missing, for the notice or contract when none is attached, and for the facts a lawyer asks first: length of service and process for dismissals, prior contact for regulators, whether a demand is disputed, whose contract template it is. Answers fill the form or are added to the question as stated facts, and the analysis runs again. Triage decides on its own from that text; its logic is unchanged.
+  - **Legal findings:** the research memo is shown per jurisdiction, with numbered citations, the law-as-of date, the confidence, gaps and changing-law flags. The sources and the full memo are folded away.
+  - **Matched counsel and proposals:** when a lawyer is needed, the gate is unchanged. Pynk shows the reasons, the fixed-fee quote and the matched counsel. The customer invites up to five of them to propose; the top three are preselected. Engaging one directly at the fixed fee is still available under "Or engage one of them now".
+  - **Proposals:** compare each counsel's approach, delivery time and what's included, all at the same fixed fee. **Accept** opens the matter with that counsel, files the intake document in the doc vault and records the proposal in the matter thread. **Withdraw** ends the request.
+- **Counsel.** Tabs: **Proposal desk** and **My caseload**. On the desk they read Pynk AI's analysis, the question, the sources and the document. They send or update a proposal (delivery must be within the quote's SLA; **Fill sample proposal** gives one) or decline. In the caseload they start work, ask for information, message, attach files and resolve.
+- **Pynk Admin.** The **Case tracker** shows every case by stage: awaiting proposals, proposals received, engaged, in progress, waiting on the customer, resolved, and cancelled or withdrawn. Cards carry flags for unassigned matters, breached or near SLAs, requests with no proposal after 24 hours, and requests where every invited counsel declined. Admin also has the intake, all proposals, all matters with assignment, and the engine tools.
 
-**Guided demo**, top right, walks one matter through the whole flow in seven steps, switching views as it goes:
-1. The client submits the employment tribunal claim.
-2. The AI legal engine assesses it and recommends attorneys with a fixed fee.
-3. The client accepts the fee.
-4. Counsel starts work and asks for information.
-5. The client replies.
-6. Counsel resolves the matter.
-7. The client reads the opinion, which is now also in the doc vault.
+**Guided demo** (header) has nine steps and switches workspace as it goes:
+1. The customer uploads the tribunal claim.
+2. Pynk AI analyses it and asks a follow-up.
+3. The customer reads the findings and requests proposals.
+4. Counsel sends a proposal.
+5. The customer accepts it.
+6. Counsel starts work and asks for information.
+7. The customer replies.
+8. Counsel delivers the opinion.
+9. The customer reads it and the case shows as resolved in the tracker.
 
-Each step is ticked off from the matter's real state.
+Each step is ticked off from the real state.
 
-The personas come from `GET /api/personas`. That route is a demo sign-in list, not an attorney directory: clients never see it, and it can't be searched. `GET /api/escalation/tickets` also accepts `client_id` and `attorney_id` filters.
+The rich fixtures include two proposal requests, so the desk and the tracker have work in them from the start:
+- **PR-0001:** Acme Ltd's payment demand. Grace Nolan has proposed and Dan Price is still invited.
+- **PR-0002:** Acme GmbH's works-council consultation, with two counsel invited.
+
+Proposal requests are saved with the rest of the workspace when persistence is on. Files saved before this change still load.
 
 ### Sample data and persistence
 
@@ -184,6 +191,13 @@ The tests never call a real API: the Claude tests use a fake client. They cover:
 - **`tests/claude_generator.test.ts`**: what is sent to Claude, that Claude is never called for `needs_info` or high-risk requests, and how refusals, truncated answers and empty answers fall back to `open_matter`.
 - **`tests/demo.test.ts`**: the three demo scenarios produce their expected results.
 - **`tests/web_persistence.test.ts`**: the rich fixtures (valid for every module; matters at every stage; contract outcomes; research; every intake sample), saving and reloading the JSON snapshot, refusing corrupt files, and the `npm run web` options.
+- **`tests/web_pynk.test.ts`**:
+  - the Pynk page markers;
+  - document and voice auto-fill;
+  - follow-up questions;
+  - the proposal lifecycle (invite, propose, the delivery limit, who may accept, engaging and opening the matter, decline, withdraw);
+  - the case tracker's stages and flags;
+  - saving and reloading proposals.
 - **`tests/web_views.test.ts`**: the view switcher and guided demo on the page, the personas route, matter filters by client and attorney, and the walkthrough with each view's own actor (including the 403s the module returns).
 - **`tests/web.test.ts`** and **`tests/web_api.test.ts`**: the Phase 1 view and endpoint, and every web API route over real HTTP, including the escalation gate, a full ticket lifecycle, and the mapping of errors to status codes.
 
@@ -415,7 +429,8 @@ src/
   research/                   Phase 4: source library, memos, comparisons, changing-law flags, hooks
   attorney_escalation/        Paid escalation: attorney matching, fixed-fee quotes, tickets, SLA, hooks
   pipeline/                   Orchestrator wiring all modules together (each still usable alone)
-  web/                        npm run web (server, API, workspace, fixtures, JSON persistence, UI page)
+  web/                        npm run web (server, API, workspace, fixtures, JSON persistence, intake auto-fill and
+                              follow-ups, counsel proposal desk, Pynk UI page)
   cli/demo.ts                 npm run demo
   index.ts                    public exports
 scripts/ask.ts                npm run ask (live Claude, one question)

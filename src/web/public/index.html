@@ -3,23 +3,30 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Legal Ops Test Bench</title>
-<link rel="icon" href="data:,">
+<title>Pynk Legal Counsel</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23d81b60'/%3E%3Ctext x='16' y='23' font-family='Arial' font-size='19' font-weight='700' fill='white' text-anchor='middle'%3EP%3C/text%3E%3C/svg%3E">
+<script>
+  // Apply the saved theme (or the system's) before the page paints.
+  try {
+    const saved = localStorage.getItem("pynk.theme");
+    document.documentElement.dataset.theme = saved === "dark" || saved === "light" ? saved : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  } catch { document.documentElement.dataset.theme = "light"; }
+</script>
 <style>
   :root {
-    --bg: #f6f7f9; --panel: #ffffff; --ink: #1c2330; --muted: #5d6778; --line: #e2e6ec;
-    --accent: #2f5bd3; --accent-ink: #ffffff;
+    color-scheme: light;
+    --bg: #fbf7f9; --panel: #ffffff; --ink: #24191f; --muted: #6e5f68; --line: #ecdfe6;
+    --accent: #c2185b; --accent-ink: #ffffff; --accent-soft: #fde7f0; --accent-2: #ff6fa8;
     --ok: #1f7a4d; --ok-bg: #e6f4ec; --warn: #8a5a00; --warn-bg: #fff4dc; --bad: #a3261f; --bad-bg: #fde8e6;
-    --info: #2f5bd3; --info-bg: #e8eefc;
-    --radius: 10px;
+    --info: #6a35a8; --info-bg: #f1e9fb;
+    --radius: 12px;
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #12151b; --panel: #1b2029; --ink: #e7eaf0; --muted: #9aa3b2; --line: #2b313c;
-      --accent: #6d8ff0; --accent-ink: #0d1117;
-      --ok: #6fd39f; --ok-bg: #173225; --warn: #f0c068; --warn-bg: #332914; --bad: #f08a82; --bad-bg: #3a1d1b;
-      --info: #9db4f5; --info-bg: #1c2540;
-    }
+  :root[data-theme=dark] {
+    color-scheme: dark;
+    --bg: #140f13; --panel: #1e161c; --ink: #f4e9ef; --muted: #b6a3ae; --line: #36282f;
+    --accent: #ff6fa8; --accent-ink: #1b0a12; --accent-soft: #3b1a2a; --accent-2: #ff9cc4;
+    --ok: #6fd39f; --ok-bg: #173225; --warn: #f0c068; --warn-bg: #332914; --bad: #f08a82; --bad-bg: #3a1d1b;
+    --info: #cfa9f5; --info-bg: #2a1d3a;
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -158,26 +165,125 @@
   .status-context.muted { color: var(--muted); }
   .hint { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
   .inline-form { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 4px; }
+  /* ---------- Pynk branding */
+  header { border-top: 4px solid var(--accent); }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; font-weight: 800; font-size: 19px; color: #fff; background: linear-gradient(135deg, var(--accent-2), #c2185b); box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent); flex: none; }
+  .logo.small { width: 22px; height: 22px; border-radius: 6px; font-size: 12px; box-shadow: none; }
+  .brand h1 span { color: var(--accent); }
+  .tagline { font-size: 12.5px; color: var(--muted); }
+  .head-actions { display: flex; gap: 8px; align-items: center; }
+  #theme-toggle { min-width: 84px; }
+  .persona-bar .seg [aria-pressed=true] { background: var(--accent-soft) !important; color: var(--ink); }
+  .role-tag.client { background: color-mix(in srgb, #ec4899 22%, transparent); }
+
+  /* ---------- customer workspace: business / contractor */
+  .customer-kind { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+  .kind { text-align: left; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: var(--radius); padding: 10px 14px; font: inherit; cursor: pointer; min-width: 220px; }
+  .kind b { display: flex; align-items: center; gap: 8px; font-size: 14.5px; }
+  .kind span { color: var(--muted); font-size: 12.5px; }
+  .kind[aria-pressed=true] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; background: var(--accent-soft); }
+  .kind.soon { opacity: .75; }
+  .soon-pill { background: var(--info-bg); color: var(--info); font-size: 11px; }
+  .soon-panel { max-width: 720px; }
+  .soon-panel ul { margin: 8px 0 14px; }
+
+  /* ---------- capture: upload, voice, auto-fill */
+  .capture { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .dropzone, .capture-btn { display: grid; gap: 2px; align-content: center; text-align: center; border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, var(--line)); border-radius: var(--radius); padding: 14px 10px; background: var(--accent-soft); color: var(--ink); font: inherit; font-weight: 400; margin: 0; cursor: pointer; min-height: 78px; }
+  .dropzone:hover, .capture-btn:hover, .dropzone.drag { border-style: solid; border-color: var(--accent); }
+  .dropzone b, .capture-btn b { font-size: 14px; }
+  .dropzone span, .capture-btn span { font-size: 12px; color: var(--muted); }
+  .dropzone input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .capture-btn.listening { border-style: solid; border-color: var(--bad); background: var(--bad-bg); }
+  .capture-btn.listening b { color: var(--bad); }
+  .capture-links { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px; font-size: 12.5px; }
+  .linkish { border: 0; background: none; color: var(--accent); font: inherit; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+  #capture-status:empty { display: none; }
+  .autofill { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); font-size: 13.5px; }
+  .autofill-chip { background: var(--panel); color: var(--ink); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); font-weight: 500; }
+  .autofilled { border-color: var(--accent) !important; box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent); }
+  details.samples { margin-top: 16px; }
+  details.samples > summary { font-weight: 600; }
+  details.samples .presets { margin: 10px 0 0; }
+
+  /* ---------- Pynk AI conversation */
+  .chat { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; margin-bottom: 16px; background: var(--bg); display: grid; gap: 8px; }
+  .chat-head { display: flex; align-items: center; gap: 8px; }
+  .chat-head .meta { margin-left: auto; }
+  .bubble { max-width: 88%; padding: 8px 12px; border-radius: 14px; font-size: 14px; white-space: pre-wrap; }
+  .bubble.me { justify-self: end; background: var(--accent); color: var(--accent-ink); border-bottom-right-radius: 4px; }
+  .bubble.me .meta { color: inherit; opacity: .85; }
+  .bubble.ai { justify-self: start; background: var(--panel); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+  .bubble.ai.ask { border-color: var(--accent); }
+  .quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; white-space: normal; }
+  .quick-reply { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+  .btn.ghost { border-color: transparent; color: var(--muted); }
+  .quick-form { display: flex; gap: 6px; margin-top: 8px; }
+  .quick-form input { flex: 1; }
+
+  /* ---------- jurisdiction findings */
+  .findings-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .finding { border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 10px; padding: 10px 14px; margin-bottom: 10px; }
+  .finding-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+  .finding-head h3 { margin: 0; }
+  .jur { font-size: 11.5px; font-weight: 700; letter-spacing: .05em; border-radius: 6px; padding: 2px 6px; background: var(--accent-soft); color: var(--accent); }
+  .finding ol { margin: 0; padding-left: 20px; }
+  .finding li { margin: 5px 0; }
+  sup.cite { color: var(--accent); font-weight: 600; margin-left: 1px; }
+
+  /* ---------- proposals */
+  .st-inviting, .st-invited { background: var(--warn-bg); color: var(--warn); }
+  .st-proposals_received, .st-proposed { background: var(--info-bg); color: var(--info); }
+  .st-accepted { background: var(--ok-bg); color: var(--ok); }
+  .st-withdrawn, .st-declined, .st-not_selected { background: var(--line); color: var(--muted); }
+  .proposal { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin-bottom: 10px; }
+  .proposal.chosen { border-color: var(--ok); box-shadow: 0 0 0 1px var(--ok) inset; }
+  .proposal .approach { margin: 6px 0; }
+  .engage-now { margin-top: 12px; }
+  .engage-now > summary { font-size: 14px; }
+
+  /* ---------- Pynk Admin case tracker */
+  .tracker-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .tracker-head h2 { margin: 0; }
+  .board { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+  .col { background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; min-height: 140px; }
+  .col-head { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 8px; }
+  .count { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; color: var(--ink); }
+  .tcard { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; cursor: pointer; font-size: 13.5px; }
+  .tcard:hover { border-color: var(--accent); }
+  .tcard .top { display: flex; justify-content: space-between; gap: 6px; }
+  .tcard .flags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .tcard .flags .pill { font-size: 11.5px; }
+  .stat.alert .v { color: var(--bad); }
 </style>
 </head>
 <body>
 <header>
   <div class="title-row">
-    <h1>Legal Ops Test Bench</h1>
-    <button class="btn small" id="tour-toggle" type="button" aria-pressed="false">Guided demo</button>
+    <div class="brand">
+      <div class="logo" aria-hidden="true">P</div>
+      <div><h1>Pynk <span>Legal Counsel</span></h1><div class="tagline">AI legal engine with on-demand counsel</div></div>
+    </div>
+    <div class="head-actions">
+      <button class="btn small" id="tour-toggle" type="button" aria-pressed="false">Guided demo</button>
+      <button class="btn small" id="theme-toggle" type="button" aria-pressed="false">Dark</button>
+    </div>
   </div>
-  <p>Client → AI legal engine → paid attorney escalation. Fictional sample data, kept in memory unless the server runs with a data file. Nothing leaves this machine unless “Use Claude” is on.</p>
+  <p>Upload, speak or type a legal issue. Pynk AI asks what it needs, gives findings for your jurisdiction, and matches counsel who propose at a fixed fee. Fictional sample data on this machine; nothing leaves it unless “Use Claude” is on.</p>
   <div class="persona-bar">
-    <span class="meta">Viewing as</span>
-    <div class="seg" id="persona-seg" role="group" aria-label="View"><button type="button" data-role="client" aria-pressed="true">Client</button><button type="button" data-role="counsel" aria-pressed="false">Counsel</button><button type="button" data-role="admin" aria-pressed="false">Admin</button></div>
+    <span class="meta">Workspace</span>
+    <div class="seg" id="persona-seg" role="group" aria-label="Workspace"><button type="button" data-role="client" aria-pressed="true">Customer</button><button type="button" data-role="counsel" aria-pressed="false">Counsel</button><button type="button" data-role="admin" aria-pressed="false">Pynk Admin</button></div>
     <select id="persona-who" aria-label="Signed in as"></select>
     <span id="persona-context" class="persona-context"></span>
   </div>
   <div id="tour" class="tour" hidden></div>
   <nav role="tablist">
+    <button role="tab" data-tab="tracker" aria-selected="false">Case tracker</button>
     <button role="tab" data-tab="triage" aria-selected="true">Intake &amp; AI engine</button>
-    <button role="tab" data-tab="escalation">Matters</button>
-    <span class="nav-sep">Engine modules:</span>
+    <button role="tab" data-tab="proposals" aria-selected="false">Proposals</button>
+    <button role="tab" data-tab="escalation" aria-selected="false">Matters</button>
+    <span class="nav-sep">Engine tools:</span>
     <button role="tab" data-tab="vault">Doc vault</button>
     <button role="tab" data-tab="draft">Contract review &amp; drafting</button>
     <button role="tab" data-tab="research">Legal research</button>
@@ -198,28 +304,50 @@
 
 <!-- ============================== INTAKE ============================== -->
 <div class="tab active" id="tab-triage">
+<div class="customer-kind" role="group" aria-label="Customer type">
+  <button type="button" class="kind" data-kind="business" aria-pressed="true"><b>Business</b><span>Companies and their legal, HR and finance teams</span></button>
+  <button type="button" class="kind soon" data-kind="contractor" aria-pressed="false" aria-disabled="true"><b>Contractor / Freelancer <span class="pill soon-pill">Coming soon</span></b><span>Independent professionals and sole traders</span></button>
+</div>
+
+<div class="panel soon-panel" id="contractor-soon" hidden>
+  <h3>Contractor &amp; Freelancer workspace: coming soon</h3>
+  <p class="muted">A workspace for independent professionals is planned, with the same Pynk AI analysis and fixed-fee counsel. It isn't available in this demo yet. Planned areas:</p>
+  <ul>
+    <li>Reviewing client agreements and statements of work before you sign</li>
+    <li>Late or unpaid invoices</li>
+    <li>Employment-status questions for contractors</li>
+  </ul>
+  <button class="btn primary" type="button" data-kind-back="business">Back to Business</button>
+</div>
+
+<div id="business-intake">
 <div class="flow-intro">
-  <span class="flow-step">1 · Intake</span><span class="flow-arrow">→</span>
-  <span class="flow-step">2 · AI legal engine</span><span class="flow-arrow">→</span>
-  <span class="flow-step">3 · Answer, or attorney recommendation + fixed fee</span><span class="flow-arrow">→</span>
-  <span class="flow-step">4 · Matter with the chosen attorney</span>
+  <span class="flow-step">1 · Upload, speak or type</span><span class="flow-arrow">→</span>
+  <span class="flow-step">2 · Pynk AI analysis &amp; follow-ups</span><span class="flow-arrow">→</span>
+  <span class="flow-step">3 · Findings for your jurisdiction</span><span class="flow-arrow">→</span>
+  <span class="flow-step">4 · Matched counsel &amp; proposals</span><span class="flow-arrow">→</span>
+  <span class="flow-step">5 · Matter with your counsel</span>
 </div>
 <div class="split">
   <div class="panel">
-    <h2>Sample requests</h2>
-    <div class="presets">
-      <button class="preset" data-preset="missing"><b>1 · Missing jurisdiction</b><span>Employment question, no country given</span></button>
-      <button class="preset" data-preset="standard"><b>2 · Standard self-serve</b><span>Notice period, Germany (try with Claude on)</span></button>
-      <button class="preset" data-preset="court"><b>3 · Tribunal claim received</b><span>Unfair dismissal, United Kingdom · document attached</span></button>
-      <button class="preset" data-preset="regulator"><b>3b · Regulator letter received</b><span>Data protection inquiry, France · document attached</span></button>
-      <button class="preset" data-preset="contract"><b>4 · Contract to sign</b><span>Vendor SaaS agreement, Germany · contract reviewed</span></button>
-      <button class="preset" data-preset="demand"><b>5 · Demand letter</b><span>Supplier payment demand, United Kingdom · document attached</span></button>
+    <h2>Tell us what's happening</h2>
+    <div class="capture">
+      <label class="dropzone" id="dropzone" for="doc-file">
+        <input id="doc-file" type="file" accept=".txt,.md,.eml,.csv,.json,.html,.htm,.xml,text/*">
+        <b>Upload a document</b><span>Letter, claim or contract. Text files in this demo; drop one here</span>
+      </label>
+      <button type="button" class="capture-btn" id="voice-btn"><b>Speak</b><span>Describe the issue out loud</span></button>
     </div>
+    <div class="capture-links">
+      <button type="button" class="linkish" id="upload-sample">Use a sample upload (tribunal claim)</button>
+      <button type="button" class="linkish" id="voice-sample">Use a sample voice note</button>
+    </div>
+    <div class="hint" id="capture-status" role="status"></div>
+    <div class="autofill" id="autofill" hidden></div>
 
-    <h2>Intake</h2>
     <form id="form">
-      <label for="question">Question</label>
-      <textarea id="question" required minlength="10" placeholder="Describe the legal question…"></textarea>
+      <label for="question">Your question</label>
+      <textarea id="question" required minlength="10" placeholder="Describe the legal issue, or upload a document and Pynk AI fills this in…"></textarea>
       <div class="row">
         <div>
           <label for="country">Country</label>
@@ -244,34 +372,72 @@
           <input id="deadline" type="text" placeholder="e.g. within 14 days">
         </div>
         <div>
-          <label for="entity">Entity (optional)</label>
+          <label for="entity">Your company (optional)</label>
           <input id="entity" type="text" placeholder="e.g. Acme GmbH">
         </div>
       </div>
-      <label for="doc-sample">Attach a document (optional)</label>
+      <label for="doc-sample">Document</label>
       <select id="doc-sample"><option value="">No document</option></select>
       <div id="doc-box" hidden>
         <div class="row">
           <div><label for="doc-title">Document title</label><input id="doc-title" type="text"></div>
-          <div><label for="doc-counterparty">Counterparty</label><input id="doc-counterparty" type="text"></div>
+          <div><label for="doc-counterparty">Other party</label><input id="doc-counterparty" type="text"></div>
         </div>
         <label for="doc-text">Document text</label>
         <textarea id="doc-text" class="code" style="min-height:150px" spellcheck="false"></textarea>
-        <p class="hint">Contracts are reviewed against the vendor playbook. If the matter is escalated, the document is filed in the doc vault and attached to the matter.</p>
+        <p class="hint">Contracts are reviewed against the vendor playbook. If you engage counsel, the document is filed in the doc vault and shared with them.</p>
       </div>
       <div class="staff-only">
       <label class="toggle"><input id="useVault" type="checkbox" checked><span>Use doc vault context<small>Related documents, past advice and deadlines</small></span></label>
       <label class="toggle"><input id="useResearch" type="checkbox" checked><span>Use legal research<small>Cited sources for the country and topic</small></span></label>
       <label class="toggle"><input id="useClaude" type="checkbox"><span>Use Claude answer generator<small>Self-serve requests only · needs Anthropic credentials</small></span></label>
       </div>
-      <button class="submit" id="submit" type="submit">Run intake</button>
+      <button class="submit" id="submit" type="submit">Analyse with Pynk AI</button>
     </form>
+
+    <details class="samples">
+      <summary>Sample requests</summary>
+      <div class="presets">
+        <button class="preset" data-preset="missing"><b>1 · Missing jurisdiction</b><span>Employment question, no country given</span></button>
+        <button class="preset" data-preset="standard"><b>2 · Standard self-serve</b><span>Notice period, Germany (try with Claude on)</span></button>
+        <button class="preset" data-preset="court"><b>3 · Tribunal claim received</b><span>Unfair dismissal, United Kingdom · document attached</span></button>
+        <button class="preset" data-preset="regulator"><b>3b · Regulator letter received</b><span>Data protection inquiry, France · document attached</span></button>
+        <button class="preset" data-preset="contract"><b>4 · Contract to sign</b><span>Vendor SaaS agreement, Germany · contract reviewed</span></button>
+        <button class="preset" data-preset="demand"><b>5 · Demand letter</b><span>Supplier payment demand, United Kingdom · document attached</span></button>
+      </div>
+    </details>
   </div>
 
   <div class="panel" id="results">
-    <div class="empty">Pick a sample request or describe a legal question. The AI legal engine answers it, or, when a lawyer is needed, recommends attorneys for the matter with a fixed-fee quote.</div>
+    <div class="empty">Upload a document, speak, or type your question. Pynk AI asks for anything it still needs, gives findings for your jurisdiction and, when a lawyer is needed, matches counsel who propose at a fixed fee.</div>
   </div>
 </div>
+</div>
+</div>
+
+<!-- ============================== PROPOSALS ============================== -->
+<div class="tab" id="tab-proposals">
+<div class="split">
+  <div class="panel">
+    <h2 id="proposals-heading">Proposals</h2>
+    <div class="actions" style="margin-bottom:10px">
+      <select id="pr-filter" style="width:auto"><option value="">All statuses</option><option value="inviting">Awaiting proposals</option><option value="proposals_received">Proposals received</option><option value="accepted">Accepted</option><option value="withdrawn">Withdrawn</option></select>
+      <button class="btn" id="pr-refresh" type="button">Refresh</button>
+    </div>
+    <div id="proposal-list"></div>
+  </div>
+  <div class="panel" id="proposal-detail"><div class="empty">Select a proposal request.</div></div>
+</div>
+</div>
+
+<!-- ============================== CASE TRACKER ============================== -->
+<div class="tab" id="tab-tracker">
+  <div class="panel">
+    <div class="tracker-head"><h2>Case tracker</h2><button class="btn small" id="tracker-refresh" type="button">Refresh</button></div>
+    <div id="tracker-summary" class="grid"></div>
+    <div id="tracker-board" class="board"></div>
+    <p class="hint">Every case from the customer's proposal request to counsel's opinion. Select a card to open it.</p>
+  </div>
 </div>
 
 <!-- ============================== PHASE 2 ============================== -->
@@ -569,7 +735,7 @@ loaders.overview = async () => {
   } catch (err) { $("data-source").textContent = ""; }
 };
 
-// ---------------------------------------------------------------- intake → AI legal engine → attorney recommendation
+// ---------------------------------------------------------------- customer intake → Pynk AI → findings → matched counsel
 const PRESETS = {
   missing: { question: "Can we change an employee's working hours without their consent?", country: "", document_type: "none", deadline: "", entity: "" },
   standard: { question: "What is the statutory notice period for an employee who resigns?", country: "Germany", document_type: "none", deadline: "", entity: "Acme GmbH" },
@@ -580,26 +746,49 @@ const PRESETS = {
 };
 const form = $("form"), results = $("results"), submit = $("submit");
 const RESOLUTION_TEXT = {
-  close_matter: ["Answered: no lawyer needed", "The requester can close the matter after reading the answer."],
-  open_paid_ticket: ["A lawyer should handle this", "See the recommended attorneys and the fixed-fee quote below."],
-  awaiting_info: ["More information needed", "Ask the requester the questions below, then run intake again."],
+  close_matter: ["Answered: no lawyer needed", "Pynk AI answered this. You can close the request after reading the answer."],
+  open_paid_ticket: ["A lawyer should handle this", "Pynk AI matched counsel for this matter. Ask them for proposals at a fixed fee below."],
+  awaiting_info: ["More information needed", "Answer Pynk AI's questions and the analysis runs again."],
 };
 
-// ----- intake documents (fictional samples from the server)
+// ----- business / contractor (coming soon)
+function selectKind(kind) {
+  document.querySelectorAll(".kind").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.kind === kind)));
+  $("business-intake").hidden = kind !== "business";
+  $("contractor-soon").hidden = kind !== "contractor";
+}
+document.querySelectorAll(".kind").forEach((b) => b.addEventListener("click", () => selectKind(b.dataset.kind)));
+document.querySelector("[data-kind-back]").addEventListener("click", () => selectKind("business"));
+
+// ----- the conversation with Pynk AI for the current request
+const intake = { asked: "", answered: [], facts: [], history: [], pending: [], last: null };
+function resetConversation() { Object.assign(intake, { asked: "", answered: [], facts: [], history: [], pending: [], last: null }); }
+/** The question sent for analysis: what the customer wrote, plus the facts given in follow-ups. */
+function questionWithFacts() {
+  const q = $("question").value.trim();
+  return intake.facts.length ? `${q}\n\nAdditional facts:\n${intake.facts.map((f) => `- ${f.label}: ${f.value}`).join("\n")}` : q;
+}
+
+// ----- intake documents (fictional samples from the server, or the customer's upload)
 let samples = { documents: [] };
 const samplesReady = api("GET", "/api/intake/samples").then((s) => {
   samples = s;
-  $("doc-sample").append(...s.documents.map((d) => el("option", { value: d.id }, d.label)));
+  $("doc-sample").append(...s.documents.map((d) => el("option", { value: d.id }, `Sample: ${d.label}`)));
 }).catch(() => {});
 
-function setDocument(sample) {
-  $("doc-sample").value = sample?.id ?? "";
-  $("doc-box").hidden = !sample;
-  $("doc-title").value = sample?.title ?? "";
-  $("doc-counterparty").value = sample?.counterparty ?? "";
-  $("doc-text").value = sample?.text ?? "";
+/** Shows a document in the form. Uploaded documents have no sample id. */
+function setDocument(doc) {
+  const select = $("doc-sample");
+  select.querySelector("option[value=__upload]")?.remove();
+  if (doc && !doc.id) select.append(el("option", { value: "__upload" }, `Uploaded: ${doc.title}`));
+  select.value = doc ? doc.id || "__upload" : "";
+  $("doc-box").hidden = !doc;
+  $("doc-title").value = doc?.title ?? "";
+  $("doc-counterparty").value = doc?.counterparty ?? "";
+  $("doc-text").value = doc?.text ?? "";
 }
 $("doc-sample").addEventListener("change", () => {
+  if ($("doc-sample").value === "__upload") return;
   const s = samples.documents.find((d) => d.id === $("doc-sample").value);
   setDocument(s);
   if (!s) return;
@@ -620,7 +809,115 @@ function intakeDocument() {
 }
 const vaultDocType = (t) => ({ contract: "contract", policy: "policy", court_notice: "court_filing", regulator_notice: "regulator_correspondence" })[t] ?? "other";
 
-// ----- quote and recommendations
+// ----- auto-fill from an uploaded document or a voice note
+const FIELD_LABELS = { country: "Country", document_type: "Document", deadline: "Deadline", entity: "Your company", counterparty: "Other party" };
+const captureStatus = (text) => { $("capture-status").textContent = text; };
+function clearAutofill() {
+  document.querySelectorAll(".autofilled").forEach((x) => x.classList.remove("autofilled"));
+  $("autofill").hidden = true;
+}
+form.addEventListener("input", (e) => e.target.classList?.remove("autofilled"));
+
+async function autoFill(text, { filename, source }) {
+  const { suggestion: s } = await api("POST", "/api/intake/extract", { text, ...(filename ? { filename } : {}), ...(persona.entity ? { entity: persona.entity } : {}) });
+  resetConversation();
+  clearAutofill();
+  const mark = (id, value) => {
+    $(id).value = value ?? (id === "document_type" ? "none" : "");
+    if (value && value !== "none") $(id).classList.add("autofilled");
+  };
+  setDocument(s.is_document ? { title: s.title ?? "Uploaded document", counterparty: s.counterparty ?? "", text } : null);
+  if (s.is_document && s.counterparty) $("doc-counterparty").classList.add("autofilled");
+  mark("question", s.question);
+  mark("country", s.country);
+  mark("document_type", s.document_type);
+  mark("deadline", s.deadline);
+  mark("entity", s.entity);
+  if (!s.entity && persona.entity) $("entity").value = persona.entity;
+  const chips = s.found.filter((f) => FIELD_LABELS[f.field]);
+  put($("autofill"),
+    el("div", {}, `Pynk AI read your ${source === "voice" ? "voice note" : filename ? `upload “${filename}”` : "document"} and filled in ${chips.length + (s.question ? 1 : 0)} field(s). Check them, then analyse.`),
+    el("div", { class: "chips", style: "margin-top:6px" }, chips.map((f) => el("span", { class: "pill autofill-chip", title: `Found because it ${f.reason}` }, `${FIELD_LABELS[f.field]}: ${f.field === "document_type" ? human(f.value) : f.value}`))));
+  $("autofill").hidden = false;
+  tour.autofilled = true;
+  renderTour();
+  return s;
+}
+
+const TEXT_FILE = /\.(txt|md|eml|csv|json|html?|xml)$/i;
+async function handleFile(file) {
+  if (!file) return;
+  if (!TEXT_FILE.test(file.name) && !file.type.startsWith("text/")) {
+    captureStatus(`“${file.name}” isn't a text file. This local demo reads text files only, so paste the document's text into the box below.`);
+    setDocument({ title: file.name.replace(/\.[^.]+$/, ""), counterparty: "", text: "" });
+    return;
+  }
+  if (file.size > 1_000_000) { captureStatus("That file is too large for the demo (1 MB at most)."); return; }
+  const text = await file.text();
+  // Uploaded in answer to Pynk AI's follow-up: attach it and continue the conversation.
+  if (intake.last && intake.pending[0]?.field === "document") {
+    const s = (await api("POST", "/api/intake/extract", { text, filename: file.name })).suggestion;
+    setDocument({ title: s.title ?? file.name, counterparty: s.counterparty ?? "", text });
+    if (!$("deadline").value.trim() && s.deadline) $("deadline").value = s.deadline;
+    return answerFollowUp(intake.pending[0], `Uploaded “${file.name}”`);
+  }
+  captureStatus(`Reading “${file.name}”…`);
+  await autoFill(text, { filename: file.name, source: "upload" });
+  captureStatus("");
+}
+$("doc-file").addEventListener("change", () => {
+  const file = $("doc-file").files[0];
+  $("doc-file").value = "";
+  handleFile(file).catch((err) => captureStatus(err.message));
+});
+const dz = $("dropzone");
+dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("drag"); });
+dz.addEventListener("dragleave", () => dz.classList.remove("drag"));
+dz.addEventListener("drop", (e) => { e.preventDefault(); dz.classList.remove("drag"); handleFile(e.dataTransfer.files[0]).catch((err) => captureStatus(err.message)); });
+
+async function uploadSample(id = "tribunal_claim") {
+  await samplesReady;
+  const s = samples.documents.find((d) => d.id === id);
+  if (!s) throw new Error("Sample documents are not available.");
+  await autoFill(s.text, { filename: `${s.title}.txt`, source: "upload" });
+}
+$("upload-sample").addEventListener("click", () => uploadSample().catch((err) => captureStatus(err.message)));
+
+// Voice: the browser's speech recognition, where available (Chrome, Edge). Nothing is recorded by the server.
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+const SAMPLE_VOICE_NOTE = "we've had a letter from the French data protection authority about how we handled a customer's access request and they want our answer within 30 days";
+let listening = null;
+function setListening(on) {
+  $("voice-btn").classList.toggle("listening", on);
+  $("voice-btn").querySelector("b").textContent = on ? "Stop" : "Speak";
+}
+$("voice-btn").addEventListener("click", () => {
+  if (listening) { listening.stop(); return; }
+  if (!SpeechRec) { captureStatus("Voice input needs a browser with speech recognition, such as Chrome or Edge. Try the sample voice note instead."); return; }
+  const rec = new SpeechRec();
+  rec.lang = "en-GB";
+  rec.interimResults = true;
+  let transcript = "";
+  rec.onresult = (e) => { transcript = [...e.results].map((r) => r[0].transcript).join(" "); $("question").value = transcript; };
+  rec.onerror = (e) => captureStatus(e.error === "not-allowed" ? "Microphone access was blocked. Allow it in the browser, or type instead." : `Voice input stopped: ${e.error}.`);
+  rec.onend = () => {
+    listening = null;
+    setListening(false);
+    if (!transcript.trim()) return;
+    captureStatus("");
+    autoFill(transcript, { source: "voice" }).catch((err) => captureStatus(err.message));
+  };
+  listening = rec;
+  setListening(true);
+  captureStatus("Listening… describe the issue, then pause.");
+  rec.start();
+});
+$("voice-sample").addEventListener("click", () => {
+  $("question").value = SAMPLE_VOICE_NOTE;
+  autoFill(SAMPLE_VOICE_NOTE, { source: "voice" }).catch((err) => captureStatus(err.message));
+});
+
+// ----- quote and matched counsel
 function quoteTable(q) {
   return el("table", {},
     el("tbody", {},
@@ -630,18 +927,23 @@ function quoteTable(q) {
 }
 function quoteCard(q) {
   return el("div", { class: "card" },
-    el("div", { class: "top" }, el("h3", {}, `Fixed fee · ${human(q.matter_type)} · ${q.country}`), el("span", { class: "meta" }, `${human(q.service_level)} · SLA ${q.sla_hours}h`)),
+    el("div", { class: "top" }, el("h3", {}, `Fixed fee · ${human(q.matter_type)} · ${q.country}`), el("span", { class: "meta" }, `${human(q.service_level)} · delivered within ${q.sla_hours}h`)),
     el("div", { class: "meta", style: "margin-bottom:6px" }, q.includes),
     quoteTable(q),
     el("div", { class: "meta", style: "margin-top:6px" }, `Quote ${q.id} · valid until ${when(q.valid_until)}`));
 }
-/** Attorneys recommended for one matter. With `radioName` each card is a choice (best match preselected); with `onAssign` each has an Assign button. */
-function recommendationCards(matches, { radioName, onAssign } = {}) {
-  if (!matches.length) return el("div", { class: "muted" }, "No attorney is available for this country and legal area right now. The matter can still be opened and assigned later.");
-  return el("div", {}, matches.map((m, i) => el(radioName ? "label" : "div", { class: "card rec" },
+/**
+ * Counsel matched to one matter. With `radioName` each card is a single choice (best match
+ * preselected); with `checkName` a multiple choice (top three preselected); with `onAssign`
+ * each has an Assign button.
+ */
+function recommendationCards(matches, { radioName, checkName, onAssign } = {}) {
+  if (!matches.length) return el("div", { class: "muted" }, "No counsel is available for this country and legal area right now. The matter can still be opened and assigned later.");
+  return el("div", {}, matches.map((m, i) => el(radioName || checkName ? "label" : "div", { class: "card rec" },
     el("div", { class: "top" },
       el("span", {},
         radioName ? el("input", { type: "radio", name: radioName, value: m.attorney.id, checked: i === 0 }) : null,
+        checkName ? el("input", { type: "checkbox", name: checkName, value: m.attorney.id, checked: i < 3 }) : null,
         el("b", {}, m.attorney.name), i === 0 ? [" ", pill("best match", "lvl-low")] : null),
       el("span", {}, el("b", {}, m.score), el("span", { class: "meta" }, " / 100 fit"))),
     el("div", { class: "bar" }, el("div", { style: `width:${m.score}%` })),
@@ -649,31 +951,88 @@ function recommendationCards(matches, { radioName, onAssign } = {}) {
     el("ul", { style: "font-size:13.5px" }, m.reasons.map((r) => el("li", {}, r))),
     onAssign ? el("button", { class: "btn small", type: "button", onclick: () => onAssign(m.attorney.id) }, "Assign") : null)));
 }
+function clientFields(doc, g) {
+  return [
+    el("div", { class: "row" },
+      el("div", {}, el("label", {}, "Your name"), el("input", { type: "text", name: "name", required: true, value: persona.name })),
+      el("div", {}, el("label", {}, "Customer id"), el("input", { type: "text", name: "id", required: true, value: persona.id }))),
+    el("label", {}, "Company"), el("input", { type: "text", name: "entity", value: $("entity").value.trim() }),
+    el("label", {}, "Matter title"), el("input", { type: "text", name: "title", required: true, value: doc?.title ?? g.title }),
+  ];
+}
+const clientOf = (f) => {
+  const v = (n) => f.elements[n].value.trim();
+  return { id: v("id"), name: v("name"), ...(v("entity") ? { entity: v("entity") } : {}) };
+};
+/** What invited counsel see of Pynk AI's analysis. */
+function analysisSummary(data) {
+  const v = data.view;
+  const m = data.pipeline?.research_memo;
+  const findings = m?.sections.flatMap((s) => s.points.slice(0, 2).map((p) => `${s.jurisdiction}: ${p.text}`)) ?? [];
+  const area = human(v.legal_area);
+  return [`${RESOLUTION_TEXT[v.resolution][0]}. ${area[0].toUpperCase()}${area.slice(1)} in ${v.country ?? "an unstated country"}, ${v.risk_level} risk${v.high_risk_flag ? ", high-risk event" : ""}.`,
+    ...findings, v.answer ?? ""].filter(Boolean).join("\n").slice(0, 4_900);
+}
 
-/** Accept the quote: opens the matter with the chosen recommended attorney, the AI context and the intake document. */
+/** Primary path: invite the matched counsel to propose at the fixed fee. */
+function proposalForm(g, doc, data) {
+  const out = el("div");
+  const f = el("form", { class: "inline-form proposal-form" },
+    el("h3", {}, "Ask matched counsel for proposals"),
+    el("div", { class: "hint", style: "margin-bottom:8px" }, `Each lawyer you invite sees Pynk AI's analysis and proposes an approach and turnaround at the same fixed fee of ${money(g.quote.total_minor, g.quote.currency)}. You choose one.`),
+    recommendationCards(g.recommended_attorneys, { checkName: "invite" }),
+    clientFields(doc, g),
+    doc ? el("div", { class: "hint" }, `Invited counsel can read “${doc.title ?? "Intake document"}”. It is filed in the doc vault when you engage one.`) : null,
+    el("button", { class: "submit", type: "submit" }, "Request proposals"));
+  syncAcceptClient(f);
+  f.addEventListener("submit", (e) => {
+    e.preventDefault();
+    busy(f, out, async () => {
+      const invite = [...f.querySelectorAll("input[name=invite]:checked")].map((x) => x.value);
+      if (!invite.length) throw new Error("Choose at least one counsel to invite.");
+      const { request: r } = await api("POST", "/api/proposals", {
+        quote_id: g.quote.id,
+        client: clientOf(f),
+        title: f.elements.title.value.trim(),
+        question: g.question,
+        ...(g.ai_context ? { ai_context: g.ai_context } : {}),
+        analysis_summary: analysisSummary(data),
+        sources: g.sources,
+        ...(doc ? { document: { title: doc.title ?? "Intake document", text: doc.text, doc_type: vaultDocType($("document_type").value) } } : {}),
+        invite,
+      });
+      tour.requestId = r.id;
+      tour.request = r;
+      renderTour();
+      put(out, el("div", { class: "success" },
+        `Proposals requested (${r.number}). ${r.invitations.map((i) => i.attorney_name).join(", ")} ${r.invitations.length === 1 ? "has" : "have"} been invited. `,
+        el("button", { class: "btn small", type: "button", onclick: () => openProposal(r.id) }, "View proposals")));
+      f.querySelectorAll("input, button").forEach((x) => (x.disabled = true));
+      document.querySelector("#gate .engage-now")?.remove();
+    });
+  });
+  return el("div", {}, f, out);
+}
+
+/** Shortcut: accept the quote with one matched counsel straight away. */
 function acceptForm(g, doc) {
   const out = el("div");
   const f = el("form", { class: "inline-form accept-form" },
-    el("h3", {}, "Choose your attorney"),
+    el("h3", {}, "Choose your counsel"),
     recommendationCards(g.recommended_attorneys, { radioName: "attorney" }),
-    el("div", { class: "row" },
-      el("div", {}, el("label", {}, "Client name"), el("input", { type: "text", name: "name", required: true, value: persona.name })),
-      el("div", {}, el("label", {}, "Client id"), el("input", { type: "text", name: "id", required: true, value: persona.id }))),
+    clientFields(doc, g),
     el("div", { class: "hint client-note" }, "You pay only this fixed fee. The response deadline starts when the matter opens."),
-    el("label", {}, "Entity"), el("input", { type: "text", name: "entity", value: $("entity").value.trim() }),
-    el("label", {}, "Matter title"), el("input", { type: "text", name: "title", required: true, value: doc?.title ?? g.title }),
     doc ? el("div", { class: "hint" }, `“${doc.title ?? "Intake document"}” will be filed in the doc vault and attached to the matter.`) : null,
     el("button", { class: "submit", type: "submit" }, `Accept ${money(g.quote.total_minor, g.quote.currency)} fixed fee & open matter`));
   syncAcceptClient(f);
   f.addEventListener("submit", (e) => {
     e.preventDefault();
     busy(f, out, async () => {
-      const v = (n) => f.elements[n].value.trim();
       const chosen = f.querySelector("input[name=attorney]:checked")?.value;
       const data = await api("POST", "/api/escalation/tickets", {
         quote_id: g.quote.id,
-        client: { id: v("id"), name: v("name"), ...(v("entity") ? { entity: v("entity") } : {}) },
-        title: v("title"),
+        client: clientOf(f),
+        title: f.elements.title.value.trim(),
         question: g.question,
         ...(g.ai_context ? { ai_context: g.ai_context } : {}),
         sources: g.sources,
@@ -693,7 +1052,7 @@ function acceptForm(g, doc) {
   return el("div", {}, f, out);
 }
 
-/** In the client view the matter is opened for the signed-in client; admin can enter any client. */
+/** In the customer view the request is made for the signed-in customer; admin can enter any customer. */
 function syncAcceptClient(f) {
   const client = persona.role === "client";
   for (const [name, value] of [["name", persona.name], ["id", persona.id]]) {
@@ -711,12 +1070,13 @@ function renderRecommendation(data, doc) {
   const g = p.escalation;
   const quoteStep = p.steps.find((s) => s.step === "escalation_quote");
   return el("section", { class: "block", id: "gate" },
-    el("h2", {}, "Attorney recommendation"),
+    el("h2", {}, "Matched counsel"),
     el("div", { class: "notice", style: "margin:0 0 10px" }, el("b", {}, "Why a lawyer: "), g.reasons.join(" ")),
     g.quote
-      ? [quoteCard(g.quote), acceptForm(g, doc)]
+      ? [quoteCard(g.quote), proposalForm(g, doc, data),
+         el("details", { class: "engage-now" }, el("summary", {}, "Or engage one of them now at the fixed fee"), acceptForm(g, doc))]
       : [el("div", { class: "notice" }, `No fixed-fee quote: ${quoteStep?.detail ?? "unavailable"}`),
-         g.recommended_attorneys.length ? [el("h3", { style: "margin-top:12px" }, "Recommended attorneys"), recommendationCards(g.recommended_attorneys)] : null]);
+         g.recommended_attorneys.length ? [el("h3", { style: "margin-top:12px" }, "Matched counsel"), recommendationCards(g.recommended_attorneys)] : null]);
 }
 
 function renderContractReview(data, doc) {
@@ -726,7 +1086,7 @@ function renderContractReview(data, doc) {
   return el("section", { class: "block" }, el("h2", {}, "Contract review"),
     el("div", { class: `banner ${cls}` }, el("div", {}, el("div", { class: "title" }, label), el("div", { class: "sub" }, r.risk_summary.text)), levelPill(r.risk_summary.overall)),
     r.risk_summary.top_issues.length ? el("ul", {}, r.risk_summary.top_issues.map((i) => el("li", {}, i))) : null,
-    el("button", { class: "btn", type: "button", onclick: async () => {
+    el("button", { class: "btn staff-only", type: "button", onclick: async () => {
       await loadExamples();
       $("rv-country").value = r.country;
       $("rv-type").value = r.contract_type;
@@ -739,21 +1099,40 @@ function renderContractReview(data, doc) {
     } }, "Open full review with redlines"));
 }
 
+// ----- jurisdiction findings
+const JUR_CODES = { "United Kingdom": "UK", Germany: "DE", France: "FR", Ireland: "IE", "European Union": "EU", "United States": "US", Netherlands: "NL", Spain: "ES", Italy: "IT" };
+function findingsView(data) {
+  const m = data.pipeline?.research_memo;
+  if (!m) return null;
+  const conf = { high: "lvl-low", medium: "lvl-medium", low: "lvl-high" }[m.confidence] ?? "lvl-none";
+  return el("section", { class: "block", id: "findings" },
+    el("div", { class: "findings-head" }, el("h2", {}, "Legal findings"),
+      el("span", { class: "meta" }, `Law as of ${m.as_of} · `, pill(`${m.confidence} confidence`, conf))),
+    m.sections.map((s) => el("div", { class: "finding" },
+      el("div", { class: "finding-head" },
+        el("span", { class: "jur" }, JUR_CODES[s.jurisdiction] ?? s.jurisdiction.slice(0, 2).toUpperCase()),
+        el("h3", {}, s.jurisdiction),
+        s.source_jurisdictions.length > 1 ? el("span", { class: "meta" }, `includes ${s.source_jurisdictions.filter((j) => j !== s.jurisdiction).join(", ")} law`) : null),
+      s.points.length
+        ? el("ol", {}, s.points.map((p) => el("li", {}, p.text, p.citations.map((n) => el("sup", { class: "cite" }, `[${n}]`)))))
+        : el("div", { class: "muted" }, "No findings on file for this jurisdiction."))),
+    m.gaps.length ? el("div", { class: "notice" }, `No sources on file for ${m.gaps.join(", ")}. Counsel will research this.`) : null,
+    flagList(m.changing_law_flags),
+    m.citations.length ? el("details", {}, el("summary", {}, `Sources (${m.citations.length})`), citationList(m.citations)) : null,
+    el("details", { class: "staff-only" }, el("summary", {}, "Full research memo"), memoView(m)));
+}
+
 function renderSupporting(data) {
   const p = data.pipeline;
   if (!p) return [];
   const blocks = [];
   if (p.vault_context) {
     const v = p.vault_context;
-    blocks.push(el("section", { class: "block" }, el("h2", {}, "Doc vault context"),
+    blocks.push(el("details", { class: "block" }, el("summary", {}, `From your doc vault: ${v.documents.length} document(s), ${v.advice.length} past advice, ${v.upcoming_deadlines.length} deadline(s)`),
       v.documents.length + v.advice.length + v.upcoming_deadlines.length === 0 ? el("div", { class: "muted" }, "Nothing related on file.") : el("ul", {},
         v.documents.map((d) => el("li", {}, `Document: ${d.title} (${human(d.doc_type)})`)),
         v.advice.map((a) => el("li", {}, `Past advice: ${a.title}: ${a.summary || a.advice}`)),
         v.upcoming_deadlines.map((d) => el("li", {}, `Deadline ${d.date}: ${d.label} (${d.title})`)))));
-  }
-  if (p.research_memo) {
-    const m = p.research_memo;
-    blocks.push(el("details", { class: "block" }, el("summary", {}, `Legal research: ${m.citations.length} cited source(s), confidence ${m.confidence}`), memoView(m)));
   }
   blocks.push(el("details", { class: "block staff-only" }, el("summary", {}, "How the AI legal engine handled this (pipeline steps)"),
     el("table", {}, el("tbody", {}, p.steps.map((s) => el("tr", {}, el("td", {}, human(s.step)), el("td", {}, statusPill(s.status)), el("td", { class: "muted" }, s.detail)))))));
@@ -761,15 +1140,81 @@ function renderSupporting(data) {
 }
 
 function flowStrip(v) {
-  const outcome = { open_paid_ticket: "Attorney recommended", close_matter: "Answered", awaiting_info: "Needs information" }[v.resolution];
+  const outcome = { open_paid_ticket: "Counsel matched", close_matter: "Answered", awaiting_info: "Needs information" }[v.resolution];
   return el("div", { class: "flow-intro compact" },
     el("span", { class: "flow-step done" }, "Intake ✓"), el("span", { class: "flow-arrow" }, "→"),
-    el("span", { class: "flow-step done" }, "AI legal engine ✓"), el("span", { class: "flow-arrow" }, "→"),
+    el("span", { class: "flow-step done" }, "Pynk AI ✓"), el("span", { class: "flow-arrow" }, "→"),
     el("span", { class: `flow-step current ${v.resolution}` }, outcome));
+}
+
+// ----- conversation
+const bubble = (who, ...content) => el("div", { class: `bubble ${who}` }, content);
+function aiSummary(data) {
+  const v = data.view;
+  const m = data.pipeline?.research_memo;
+  const g = data.pipeline?.escalation;
+  const n = m ? m.sections.reduce((k, s) => k + s.points.length, 0) : 0;
+  return [
+    `${RESOLUTION_TEXT[v.resolution][0]}.`,
+    `I read this as ${human(v.legal_area)}${v.country ? ` in ${v.country}` : ""}, ${v.risk_level} risk${v.high_risk_flag ? ", with a high-risk event" : ""}.`,
+    n ? `I found ${n} legal finding${n === 1 ? "" : "s"} for ${m.sections.map((s) => s.jurisdiction).join(" and ")}.` : "",
+    g?.offered ? `I matched ${g.recommended_attorneys.length} counsel${g.quote ? ` at a fixed fee of ${money(g.quote.total_minor, g.quote.currency)}` : ""}.` : "",
+  ].filter(Boolean).join(" ");
+}
+function followUpBubble(f) {
+  const input = el("input", { type: "text", placeholder: f.placeholder ?? "Type your answer", "aria-label": f.question });
+  const send = el("form", { class: "quick-form" }, input, el("button", { class: "btn small primary", type: "submit" }, "Send"));
+  send.addEventListener("submit", (e) => { e.preventDefault(); if (input.value.trim()) answerFollowUp(f, input.value.trim()); });
+  return el("div", { class: "bubble ai ask" },
+    el("b", {}, f.question), el("div", { class: "meta" }, f.why),
+    el("div", { class: "quick" },
+      (f.options ?? []).map((o) => el("button", { class: "btn small quick-reply", type: "button", onclick: () => answerFollowUp(f, o) }, o)),
+      f.field === "document" ? el("button", { class: "btn small quick-reply", type: "button", onclick: () => $("doc-file").click() }, "Upload a document") : null,
+      f.required ? null : el("button", { class: "btn small ghost", type: "button", onclick: () => answerFollowUp(f, null) }, "Skip")),
+    f.field === "document" ? null : send);
+}
+function drawChat() {
+  const chat = $("chat");
+  if (!chat || !intake.last) return;
+  const { data, doc } = intake.last;
+  const next = intake.pending[0];
+  put(chat,
+    el("div", { class: "chat-head" }, el("span", { class: "logo small" }, "P"), el("b", {}, "Pynk AI"),
+      el("span", { class: "meta" }, intake.pending.length ? `${intake.pending.length} question${intake.pending.length === 1 ? "" : "s"} for you` : "Up to date")),
+    bubble("me", intake.asked, doc ? el("div", { class: "meta" }, `Attached: ${doc.title ?? "document"}`) : null),
+    intake.history.map((h) => [bubble("ai", h.q), bubble("me", h.a)]),
+    bubble("ai", aiSummary(data)),
+    next ? followUpBubble(next) : bubble("ai",
+      data.view.resolution === "open_paid_ticket" ? "That's everything I need. Your findings and matched counsel are below."
+        : data.view.resolution === "close_matter" ? "That's everything I need. My answer is below."
+        : "Add the details in the form and I'll run the analysis again."));
+}
+async function loadFollowUps() {
+  const { data, doc } = intake.last;
+  try {
+    const { follow_ups } = await api("POST", "/api/intake/follow-ups", {
+      request: data.request, view: data.view, entity: $("entity").value.trim(),
+      has_document: !!doc, ...(doc ? { document_text: doc.text } : {}), answered: intake.answered,
+    });
+    intake.pending = follow_ups;
+  } catch { intake.pending = []; }
+  drawChat();
+}
+async function answerFollowUp(f, value) {
+  if (intake.answered.includes(f.id)) return;
+  intake.answered.push(f.id);
+  intake.history.push({ q: f.question, a: value ?? "Skip" });
+  if (value != null) {
+    if ((f.field === "country" || f.field === "deadline" || f.field === "entity") && value !== "Not stated") $(f.field).value = value;
+    if (f.field === "fact") intake.facts.push({ label: f.label, value });
+  }
+  tour.followUpAnswered = true;
+  await runAnalysis({ keepConversation: true });
 }
 
 function render(data, doc) {
   const v = data.view;
+  intake.last = { data, doc };
   const [title, sub] = RESOLUTION_TEXT[v.resolution];
   // The answer was written as self-serve, but another engine step (such as the contract review) escalated the matter.
   const preliminary = v.status === "answered" && !!data.pipeline?.escalation.offered;
@@ -778,24 +1223,25 @@ function render(data, doc) {
     class: `action ${a}${a === v.recommended_action ? " recommended" : ""}`, type: "button",
     onclick: () => {
       if (a === "open_paid_ticket" && $("gate")) { $("gate").scrollIntoView({ behavior: "smooth" }); return; }
+      if (a === "provide_more_info") { $("chat").scrollIntoView({ behavior: "smooth" }); return; }
       notice.hidden = false;
       notice.textContent =
-        a === "open_paid_ticket" ? "Add the country and run intake again to get attorney recommendations and a fixed-fee quote." :
-        a === "close_matter" ? "Matter closed (demo only: nothing was saved)." :
-        a === "provide_more_info" ? "Answer the questions above in the form and run intake again." :
+        a === "open_paid_ticket" ? "Add the country and analyse again to get matched counsel and a fixed-fee quote." :
+        a === "close_matter" ? "Request closed (demo only: nothing was saved)." :
         "Follow-up noted (demo only).";
     },
-  }, human(a)));
+  }, a === "open_paid_ticket" ? "Get counsel" : human(a)));
 
   put(results,
     flowStrip(v),
+    el("div", { class: "chat", id: "chat" }),
     el("div", { class: `banner ${v.resolution}` },
       el("div", {}, el("div", { class: "title" }, title), el("div", { class: "sub" }, sub)),
       v.high_risk_flag ? el("span", { class: "pill lvl-high" }, "HIGH RISK") : null),
     el("div", { class: "meta staff-only", style: "margin-bottom:12px" }, `Answer writer: ${v.generator === "claude" ? "Claude" : "template (offline)"} · route: ${human(v.route)} · status: ${v.status}`),
     v.fallback_reason ? el("div", { class: "error" }, `Answer writer fell back to escalation: ${v.fallback_reason}`) : null,
     el("div", { class: "grid" },
-      stat("Country", v.country ?? "Not provided"),
+      stat("Jurisdiction", v.country ?? "Not provided"),
       stat("Legal area", human(v.legal_area)),
       stat("Urgency", levelPill(v.urgency)),
       stat("Risk level", levelPill(v.risk_level)),
@@ -803,12 +1249,13 @@ function render(data, doc) {
         el("div", { class: "k" }, "Confidence"),
         el("div", { class: "v" }, `${Math.round(v.confidence * 100)}%`),
         el("div", { class: "bar" }, el("div", { style: `width:${Math.round(v.confidence * 100)}%` })))),
-    el("section", { class: "block" }, el("h2", {}, "Key facts"), el("ul", {}, v.key_facts.map((f) => el("li", {}, f)))),
+    findingsView(data),
+    el("details", { class: "block" }, el("summary", {}, "Key facts Pynk AI used"), el("ul", {}, v.key_facts.map((f) => el("li", {}, f)))),
     v.missing_info_questions.length
-      ? el("section", { class: "block" }, el("h2", {}, "Missing information"), el("ul", { class: "questions" }, v.missing_info_questions.map((q) => el("li", {}, q))))
+      ? el("section", { class: "block staff-only" }, el("h2", {}, "Missing information (triage)"), el("ul", { class: "questions" }, v.missing_info_questions.map((q) => el("li", {}, q))))
       : null,
     v.answer ? el("section", { class: "block" }, el("h2", {}, preliminary ? "Preliminary answer" : "Answer"),
-      preliminary ? el("div", { class: "hint", style: "margin:0 0 6px" }, `General guidance only: ${data.pipeline.escalation.reasons.join(" ")} Rely on the attorney instead.`) : null,
+      preliminary ? el("div", { class: "hint", style: "margin:0 0 6px" }, `General guidance only: ${data.pipeline.escalation.reasons.join(" ")} Rely on counsel instead.`) : null,
       el("div", { class: "answer" }, v.answer)) : null,
     renderContractReview(data, doc),
     el("section", { class: "block" }, el("h2", {}, "Next step"), el("div", { class: "actions" }, actions), notice),
@@ -816,21 +1263,24 @@ function render(data, doc) {
     renderSupporting(data),
     el("section", { class: "block" }, el("h2", {}, "Disclaimer"), el("div", { class: "disclaimer" }, v.disclaimer)),
     el("div", { class: "staff-only" }, rawJson("Raw JSON (request, triage, answer, view, pipeline)", data)));
+  drawChat();
+  loadFollowUps();
   if (data.pipeline?.escalation.offered) { tour.triaged = true; renderTour(); }
 }
 
-form.addEventListener("submit", async (event) => {
-  event.preventDefault();
+async function runAnalysis({ keepConversation = false } = {}) {
+  if (!keepConversation) resetConversation();
   const country = $("country").value.trim();
   const deadline = $("deadline").value.trim();
   const entity = $("entity").value.trim();
-  const request = { question: $("question").value, document_type: $("document_type").value };
+  const request = { question: questionWithFacts(), document_type: $("document_type").value };
   if (country) { request.jurisdiction = country; request.employee_country = country; }
   if (deadline) request.deadline = deadline;
   const doc = intakeDocument();
+  intake.asked = $("question").value.trim();
 
   submit.disabled = true;
-  submit.textContent = $("useClaude").checked ? "Running (asking Claude)…" : "Running…";
+  submit.textContent = $("useClaude").checked ? "Analysing (asking Claude)…" : "Analysing…";
   try {
     render(await api("POST", "/api/triage", {
       request, useClaude: $("useClaude").checked, useVault: $("useVault").checked, useResearch: $("useResearch").checked,
@@ -841,13 +1291,20 @@ form.addEventListener("submit", async (event) => {
     put(results, errorBox(err));
   } finally {
     submit.disabled = false;
-    submit.textContent = "Run intake";
+    submit.textContent = "Analyse with Pynk AI";
   }
+}
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  // Same question as before: carry on the conversation; a new question starts a new one.
+  runAnalysis({ keepConversation: !!intake.last && $("question").value.trim() === intake.asked });
 });
 
 document.querySelectorAll(".preset").forEach((btn) => btn.addEventListener("click", async () => {
   const p = PRESETS[btn.dataset.preset];
   await samplesReady;
+  clearAutofill();
+  captureStatus("");
   const s = p.sample ? samples.documents.find((d) => d.id === p.sample) : null;
   $("question").value = s?.question ?? p.question ?? "";
   $("country").value = s?.country ?? p.country ?? "";
@@ -855,7 +1312,7 @@ document.querySelectorAll(".preset").forEach((btn) => btn.addEventListener("clic
   $("deadline").value = p.deadline;
   $("entity").value = s?.entity ?? p.entity ?? "";
   setDocument(s);
-  form.requestSubmit();
+  runAnalysis();
 }));
 
 // ---------------------------------------------------------------- phase 2: vault
@@ -1119,27 +1576,27 @@ $("source-form").addEventListener("submit", (e) => {
 });
 loaders.research = () => {};
 
-// ---------------------------------------------------------------- views: client, counsel, admin
-// A demo stand-in for sign-in. The persona decides which tabs show, which matters are
-// listed, and who the page acts as. The escalation module still enforces every permission.
+// ---------------------------------------------------------------- workspaces: customer, counsel, Pynk Admin
+// A demo stand-in for sign-in. The workspace decides which tabs show, which requests and
+// matters are listed, and who the page acts as. The modules still enforce every permission.
 const ROLE_INFO = {
   client: {
-    label: "Client",
-    tabs: ["triage", "escalation"],
-    tabLabels: { triage: "New request", escalation: "My matters" },
-    context: (p) => `Client view · ${p.name}${p.entity ? ` (${p.entity})` : ""}. Ask a legal question, get the AI legal engine's answer, and accept a fixed fee when a lawyer is needed.`,
+    label: "Customer",
+    tabs: ["triage", "proposals", "escalation"],
+    tabLabels: { triage: "New request", proposals: "Proposals", escalation: "My matters" },
+    context: (p) => `Customer workspace · ${p.name}${p.entity ? ` (${p.entity})` : ""}. Upload, speak or type a legal issue, answer Pynk AI's follow-ups, read your findings, and choose counsel from their proposals.`,
   },
   counsel: {
     label: "Counsel",
-    tabs: ["escalation"],
-    tabLabels: { escalation: "My caseload" },
-    context: (p) => `Counsel view · ${p.name}. Matters assigned to you: start work, ask the client for information, and resolve with your opinion.`,
+    tabs: ["proposals", "escalation"],
+    tabLabels: { proposals: "Proposal desk", escalation: "My caseload" },
+    context: (p) => `Counsel workspace · ${p.name}. Propose on matters Pynk matched to you, then work the matters you're engaged on.`,
   },
   admin: {
-    label: "Admin",
-    tabs: ["triage", "escalation", "vault", "draft", "research", "overview"],
-    tabLabels: { triage: "Intake & AI engine", escalation: "All matters" },
-    context: () => "Admin view · legal operations. Everything: intake on a client's behalf, all matters, assignment, the engine modules and the data source.",
+    label: "Pynk Admin",
+    tabs: ["tracker", "triage", "proposals", "escalation", "vault", "draft", "research", "overview"],
+    tabLabels: { tracker: "Case tracker", triage: "Intake & AI engine", proposals: "All proposals", escalation: "All matters" },
+    context: () => "Pynk Admin · legal operations. Track every case from proposal request to opinion, assign counsel, and run the engine tools.",
   },
 };
 const DEFAULT_TAB_LABELS = Object.fromEntries([...document.querySelectorAll("nav [role=tab]")].map((b) => [b.dataset.tab, b.textContent]));
@@ -1181,18 +1638,32 @@ function setPersona(role, id) {
   });
   document.querySelectorAll("nav .nav-sep").forEach((s) => (s.hidden = role !== "admin"));
 
-  // Client details in an open accept form follow the persona.
-  document.querySelectorAll("form.accept-form").forEach((f) => syncAcceptClient(f));
+  // Customer details in open request forms follow the workspace.
+  document.querySelectorAll("form.accept-form, form.proposal-form").forEach((f) => syncAcceptClient(f));
 
-  // Stay on the current tab if this view has it; otherwise go to the view's first tab.
+  // Stay on the current tab if this workspace has it; otherwise go to its first tab.
   const current = document.querySelector("nav [role=tab][aria-selected=true]")?.dataset.tab;
   selectedTicket = null;
+  selectedProposal = null;
   put($("ticket-detail"), el("div", { class: "empty" }, emptyDetailText()));
+  put($("proposal-detail"), el("div", { class: "empty" }, emptyProposalText()));
   showTab(info.tabs.includes(current) ? current : info.tabs[0]);
   renderTour();
 }
 $("persona-seg").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => setPersona(b.dataset.role)));
 $("persona-who").addEventListener("change", () => setPersona(persona.role, $("persona-who").value));
+
+// ---------------------------------------------------------------- theme
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  try { localStorage.setItem("pynk.theme", theme); } catch { /* private mode */ }
+  const b = $("theme-toggle");
+  b.textContent = theme === "dark" ? "Light" : "Dark";
+  b.setAttribute("aria-pressed", String(theme === "dark"));
+  b.setAttribute("aria-label", `Switch to ${theme === "dark" ? "light" : "dark"} theme`);
+  b.title = b.getAttribute("aria-label");
+}
+$("theme-toggle").addEventListener("click", () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
 
 // ---------------------------------------------------------------- matters, by view
 let selectedTicket = null;
@@ -1405,62 +1876,290 @@ function matterProgress(t) {
 }
 loaders.escalation = () => { loadTickets(); };
 
+// ---------------------------------------------------------------- proposals: customer, counsel desk, admin
+let selectedProposal = null;
+const REQUEST_STATUS = { inviting: "awaiting proposals", proposals_received: "proposals received", accepted: "accepted", withdrawn: "withdrawn" };
+const INVITE_STATUS = { invited: "invited", proposed: "proposed", declined: "declined", not_selected: "not selected", accepted: "engaged" };
+const statusOf = (map, s) => el("span", { class: `pill st-${s}` }, map[s] ?? human(s));
+
+function emptyProposalText() {
+  if (persona.role === "client") return "Select a request to compare proposals. To ask for proposals, analyse a matter under New request; when a lawyer is needed, invite the matched counsel.";
+  if (persona.role === "counsel") return "Select a request on your desk to read Pynk AI's analysis and send a proposal.";
+  return "Select a proposal request.";
+}
+const myInvitation = (r) => r.invitations.find((i) => i.attorney_id === persona.id);
+
+async function loadProposals() {
+  try {
+    const params = new URLSearchParams();
+    if ($("pr-filter").value) params.set("status", $("pr-filter").value);
+    if (persona.role === "client") params.set("client_id", persona.id);
+    if (persona.role === "counsel") params.set("attorney_id", persona.id);
+    const { requests } = await api("GET", `/api/proposals${params.size ? `?${params}` : ""}`);
+    $("proposals-heading").textContent = ROLE_INFO[persona.role].tabLabels.proposals ?? "Proposals";
+    const open = (r) => r.status === "inviting" || r.status === "proposals_received";
+    put($("proposal-list"), requests.length ? requests.slice().reverse().map((r) => {
+      const mine = myInvitation(r);
+      const proposed = r.invitations.filter((i) => i.status === "proposed" || i.status === "accepted").length;
+      const needs = (persona.role === "client" && r.status === "proposals_received") || (persona.role === "counsel" && mine?.status === "invited" && open(r));
+      return el("div", { class: `card selectable${r.id === selectedProposal ? " selected" : ""}`, onclick: () => openProposal(r.id) },
+        el("div", { class: "top" }, el("b", {}, r.number),
+          el("span", {}, needs ? [pill("action needed", "lvl-medium"), " "] : null, persona.role === "counsel" && mine ? statusOf(INVITE_STATUS, mine.status) : statusOf(REQUEST_STATUS, r.status))),
+        el("div", {}, r.title),
+        el("div", { class: "meta" }, persona.role === "counsel"
+          ? `${r.client.entity ?? r.client.name} · ${r.quote.country} · ${money(r.quote.total_minor, r.quote.currency)} fixed fee`
+          : `${persona.role === "admin" ? `${r.client.name} · ` : ""}${proposed} of ${r.invitations.length} proposal${r.invitations.length === 1 ? "" : "s"} in · ${money(r.quote.total_minor, r.quote.currency)}`));
+    }) : el("div", { class: "empty" }, persona.role === "client"
+      ? "No proposal requests yet. Analyse a matter under New request; when a lawyer is needed you can invite matched counsel to propose."
+      : persona.role === "counsel" ? "Nothing on your desk. Customers invite you when Pynk AI matches you to their matter." : "No proposal requests yet."));
+  } catch (err) { put($("proposal-list"), errorBox(err)); }
+}
+$("pr-refresh").addEventListener("click", loadProposals);
+$("pr-filter").addEventListener("change", loadProposals);
+loaders.proposals = () => { loadProposals(); };
+
+async function openProposal(id) {
+  selectedProposal = id;
+  showTab("proposals");
+  try {
+    const { request, ticket } = await api("GET", `/api/proposals/${encodeURIComponent(id)}`);
+    renderProposal(request, ticket);
+  } catch (err) { put($("proposal-detail"), errorBox(err)); }
+}
+
+function proposalContext(r) {
+  const S = (tone, text) => ({ tone, text });
+  const proposed = r.invitations.filter((i) => i.status === "proposed").length;
+  const engaged = r.invitations.find((i) => i.status === "accepted");
+  if (persona.role === "counsel") {
+    const mine = myInvitation(r);
+    if (!mine) return S("muted", "You weren't invited to this request.");
+    return {
+      invited: S("warn", `You're invited to propose. Fixed fee ${money(r.quote.total_minor, r.quote.currency)}; delivery within ${r.quote.sla_hours}h at most.`),
+      proposed: S("info", "Your proposal is with the customer. You can update it until they choose."),
+      declined: S("muted", "You declined this request."),
+      not_selected: S("muted", r.status === "withdrawn" ? "The customer withdrew the request." : "The customer chose another counsel."),
+      accepted: S("ok", "You were engaged. The matter is in your caseload."),
+    }[mine.status];
+  }
+  if (r.status === "accepted") return S("ok", `${engaged?.attorney_name ?? "Counsel"} engaged. The matter is open.`);
+  if (r.status === "withdrawn") return S("muted", "Withdrawn. No counsel was engaged.");
+  if (r.invitations.every((i) => i.status === "declined")) return S("warn", "Every invited counsel declined. Run the analysis again to be matched with others.");
+  if (persona.role === "client") return proposed ? S("ok", `${proposed} proposal${proposed === 1 ? "" : "s"} to compare. Accepting one opens the matter at the fixed fee.`) : S("info", `Waiting for ${r.invitations.length} invited counsel to propose.`);
+  return proposed ? S("info", `${proposed} proposal${proposed === 1 ? "" : "s"} waiting for the customer.`) : S("info", "Waiting for counsel to propose.");
+}
+
+const SAMPLE_PROPOSAL = (r) => ({
+  approach: r.quote.matter_type === "notice_response"
+    ? "I'll read the notice and your documents, assess the merits and the deadline, and prepare the response ready to file, with a short note on settlement options."
+    : r.quote.matter_type === "contract_review"
+      ? "I'll review the contract against your playbook, mark up the clauses that need to change, and give you a negotiation note in priority order."
+      : "I'll review the facts and documents, answer your question in writing with the options and risks, and set out the next steps.",
+  delivery_hours: Math.min(48, r.quote.sla_hours),
+  includes: r.quote.matter_type === "notice_response" ? "Merits and deadline assessment\nDraft response ready to file\n30-minute call" : "Written advice\nOne round of follow-up questions",
+});
+
+function renderProposal(r, ticket) {
+  const role = persona.role;
+  const out = el("div");
+  const final = r.status === "accepted" || r.status === "withdrawn";
+  const act = async (action, body) => {
+    try {
+      const data = await api("POST", `/api/proposals/${encodeURIComponent(r.id)}/${action}`, body);
+      Object.assign(attorneyNames, data.attorney_names ?? {});
+      if (r.id === tour.requestId) {
+        tour.request = data.request;
+        if (data.ticket) { tour.ticketId = data.ticket.id; tour.ticket = data.ticket; }
+      }
+      await openProposal(r.id);
+      loadProposals();
+      renderTour();
+    } catch (err) { put(out, errorBox(err)); }
+  };
+  const ctx = proposalContext(r);
+  const mine = myInvitation(r);
+  const counselView = role === "counsel";
+
+  const invitationCard = (i) => el("div", { class: `proposal${i.status === "accepted" ? " chosen" : ""}` },
+    el("div", { class: "top", style: "display:flex;justify-content:space-between;gap:8px" },
+      el("span", {}, el("b", {}, i.attorney_name), " ", el("span", { class: "meta" }, `${i.score} / 100 fit`)), statusOf(INVITE_STATUS, i.status)),
+    i.proposal ? [
+      el("div", { class: "approach" }, i.proposal.approach),
+      el("div", { class: "meta" }, `Delivery within ${i.proposal.delivery_hours}h · ${money(r.quote.total_minor, r.quote.currency)} fixed fee · sent ${when(i.proposal.submitted_at)}`),
+      i.proposal.includes.length ? el("ul", { style: "margin-top:6px;font-size:13.5px" }, i.proposal.includes.map((x) => el("li", {}, x))) : null,
+    ] : i.status === "declined" ? el("div", { class: "meta" }, `Declined: ${i.decline_reason}`) : el("div", { class: "meta" }, "No proposal yet."),
+    el("details", {}, el("summary", {}, "Why Pynk matched them"), el("ul", { style: "font-size:13px" }, i.reasons.map((x) => el("li", {}, x)))),
+    role === "client" && !final && i.status === "proposed" && r.client.id === persona.id
+      ? el("button", { class: "btn primary", type: "button", style: "margin-top:8px", onclick: () => act("accept", { client_id: persona.id, attorney_id: i.attorney_id }) }, `Accept ${i.attorney_name}'s proposal & open matter`)
+      : null);
+
+  // Counsel: send or update a proposal, or decline.
+  let counselForm = null;
+  if (counselView && mine && !final && (mine.status === "invited" || mine.status === "proposed")) {
+    const p = mine.proposal;
+    const f = el("form", { class: "inline-form" },
+      el("h3", {}, p ? "Update your proposal" : "Send your proposal"),
+      el("label", {}, "Your approach"), el("textarea", { name: "approach", required: true, minlength: "20", style: "min-height:90px" }, p?.approach ?? ""),
+      el("div", { class: "row" },
+        el("div", {}, el("label", {}, `Delivery (hours, at most ${r.quote.sla_hours})`), el("input", { type: "number", name: "hours", min: "1", max: String(r.quote.sla_hours), required: true, value: String(p?.delivery_hours ?? Math.min(48, r.quote.sla_hours)) })),
+        el("div", {}, el("label", {}, "Fee"), el("input", { type: "text", value: `${money(r.quote.total_minor, r.quote.currency)} fixed`, readOnly: true }))),
+      el("label", {}, "What's included (one per line)"), el("textarea", { name: "includes", style: "min-height:60px" }, p?.includes.join("\n") ?? ""),
+      el("div", { class: "actions", style: "margin-top:8px" },
+        el("button", { class: "btn primary", type: "submit" }, p ? "Update proposal" : "Send proposal"),
+        el("button", { class: "btn", type: "button", onclick: () => {
+          const s = SAMPLE_PROPOSAL(r);
+          f.elements.approach.value = s.approach; f.elements.hours.value = String(s.delivery_hours); f.elements.includes.value = s.includes;
+        } }, "Fill sample proposal"),
+        el("button", { class: "btn danger", type: "button", onclick: () => {
+          const reason = prompt("Reason for declining?", "Not available within the deadline");
+          if (reason) act("decline", { attorney_id: persona.id, reason });
+        } }, "Decline")));
+    f.addEventListener("submit", (e) => {
+      e.preventDefault();
+      act("submit", { attorney_id: persona.id, approach: f.elements.approach.value, delivery_hours: Number(f.elements.hours.value), includes: f.elements.includes.value.split("\n").map((s) => s.trim()).filter(Boolean) });
+    });
+    counselForm = f;
+  }
+
+  const others = r.invitations.length - (mine ? 1 : 0);
+  put($("proposal-detail"),
+    el("div", { style: "display:flex;justify-content:space-between;align-items:baseline;gap:10px" }, el("h3", {}, `${r.number} · ${r.title}`), statusOf(REQUEST_STATUS, r.status)),
+    el("div", { class: `status-context ${ctx.tone}` }, ctx.text),
+    el("div", { class: "grid", style: "margin-top:10px" },
+      stat("Customer", `${r.client.name}${r.client.entity ? ` (${r.client.entity})` : ""}`),
+      stat("Jurisdiction", r.quote.country),
+      stat("Legal area", human(r.quote.legal_area)),
+      stat("Fixed fee", money(r.quote.total_minor, r.quote.currency)),
+      stat("Delivery", `within ${r.quote.sla_hours}h`)),
+    el("div", { class: "meta" }, `${human(r.quote.matter_type)} · requested ${when(r.created_at)} · quote valid until ${when(r.quote.valid_until)}`),
+    r.ticket_id ? el("div", { class: "actions", style: "margin-top:10px" }, el("button", { class: "btn primary", type: "button", onclick: () => openTicket(r.ticket_id) }, `Open matter ${ticket?.number ?? ""}`)) : null,
+    el("section", { class: "block", style: "margin-top:12px" }, el("h2", {}, role === "client" ? "Your question" : "Customer's question"), el("div", { class: "answer" }, r.question)),
+    r.analysis_summary ? el("section", { class: "block" }, el("h2", {}, "Pynk AI analysis"), el("div", { class: "answer" }, r.analysis_summary)) : null,
+    r.sources.length ? el("section", { class: "block" }, el("h2", {}, "Sources"), el("ul", {}, r.sources.map((s) => el("li", {}, pill(s.kind, "tag"), " ", s.citation ? `${s.citation}: ` : "", s.label)))) : null,
+    r.document ? el("section", { class: "block" }, el("h2", {}, "Document"), el("details", {}, el("summary", {}, r.document.title), el("pre", {}, r.document.text))) : null,
+    el("section", { class: "block" }, el("h2", {}, counselView ? "Your invitation" : "Proposals"),
+      counselView ? (mine ? invitationCard(mine) : null) : r.invitations.map(invitationCard),
+      counselView && others > 0 ? el("div", { class: "meta" }, `${others} other counsel ${others === 1 ? "was" : "were"} also invited.`) : null),
+    counselForm,
+    role === "client" && !final && r.client.id === persona.id ? el("div", { class: "actions", style: "margin-top:10px" }, el("button", { class: "btn danger", type: "button", onclick: () => {
+      if (confirm("Withdraw this request? Invited counsel will be told you chose not to proceed.")) act("withdraw", { client_id: persona.id });
+    } }, "Withdraw request")) : null,
+    out,
+    el("div", { class: "staff-only" }, rawJson("Raw JSON", r)));
+}
+
+// ---------------------------------------------------------------- Pynk Admin case tracker
+async function loadTracker() {
+  try {
+    const t = await api("GET", "/api/tracker");
+    const s = t.summary;
+    put($("tracker-summary"),
+      stat("Active cases", s.active), stat("Awaiting proposals or choice", s.awaiting_proposals),
+      el("div", { class: `stat${s.needs_attention ? " alert" : ""}` }, el("div", { class: "k" }, "Needs attention"), el("div", { class: "v" }, s.needs_attention)),
+      stat("Resolved", s.resolved));
+    const flagClass = (f) => /breach|missed|unassigned|declined|no proposal/.test(f) ? "lvl-high" : /due within/.test(f) ? "lvl-medium" : "lvl-none";
+    put($("tracker-board"), t.stages.map((st) => el("div", { class: "col" },
+      el("div", { class: "col-head" }, el("span", {}, st.label), el("span", { class: "count" }, st.items.length)),
+      st.items.length ? st.items.map((i) => el("div", { class: "tcard", onclick: () => (i.kind === "proposal" ? openProposal(i.id) : openTicket(i.id)) },
+        el("div", { class: "top" }, el("b", {}, i.number), el("span", { class: "meta" }, money(i.fee.total_minor, i.fee.currency))),
+        el("div", {}, i.title),
+        el("div", { class: "meta" }, `${i.client.entity ?? i.client.name} · ${i.country}`),
+        el("div", { class: "meta" }, i.kind === "proposal"
+          ? `Invited: ${i.invited.map((x) => `${x.name} (${INVITE_STATUS[x.status] ?? x.status})`).join(", ")}`
+          : `${i.counsel ?? "No counsel yet"}${i.via ? ` · via ${i.via}` : ""}${i.due_at && st.key !== "resolved" && st.key !== "closed" ? ` · due ${when(i.due_at)}` : ""}`),
+        i.flags.length ? el("div", { class: "flags" }, i.flags.map((f) => el("span", { class: `pill ${flagClass(f)}` }, f))) : null))
+        : el("div", { class: "meta" }, "None"))));
+  } catch (err) { put($("tracker-board"), errorBox(err)); }
+}
+$("tracker-refresh").addEventListener("click", loadTracker);
+loaders.tracker = () => { loadTracker(); };
+
 // ---------------------------------------------------------------- guided demo
-// Walks one matter through client → AI legal engine → paid escalation → counsel → client.
-const tour = { open: false, triaged: false, ticketId: null, ticket: null, viewedOpinion: false };
+// Walks one matter through the Pynk flow: customer upload → Pynk AI follow-ups and findings
+// → proposals from matched counsel → engaged counsel → opinion, and the admin's tracker.
+const tour = { open: false, autofilled: false, triaged: false, followUpAnswered: false, requestId: null, request: null, ticketId: null, ticket: null, viewedOpinion: false };
+const firstPendingReply = () => document.querySelector("#chat .bubble.ask .quick-reply");
 const TOUR_STEPS = [
   {
-    title: "Client asks a question",
+    title: "Customer uploads a document",
     who: "client",
-    text: "As the client, submit the employment tribunal claim. It comes with the claim form attached.",
-    done: () => tour.triaged,
-    go: async () => { setPersona("client", "client-1"); showTab("triage"); document.querySelector("[data-preset=court]").click(); },
+    text: "In the Business workspace, upload the employment tribunal claim. Pynk AI reads it and fills in the country, document type, deadline and parties.",
+    done: () => tour.autofilled,
+    go: async () => { setPersona("client", "client-1"); showTab("triage"); selectKind("business"); await uploadSample("tribunal_claim"); },
   },
   {
-    title: "AI legal engine assesses it and recommends an attorney",
+    title: "Pynk AI analyses it and asks follow-ups",
     who: "client",
-    text: "The engine flags a high-risk notice, adds research and vault context, and shows a fixed-fee quote with the best-matched attorneys.",
-    done: () => tour.triaged,
-    go: async () => { setPersona("client", "client-1"); showTab("triage"); if (!$("gate")) document.querySelector("[data-preset=court]").click(); else $("gate").scrollIntoView({ behavior: "smooth" }); },
+    text: "Run the analysis. Pynk AI asks what it still needs, one question at a time, and updates its findings with each answer.",
+    done: () => tour.triaged && tour.followUpAnswered,
+    go: async () => {
+      setPersona("client", "client-1"); showTab("triage");
+      if (!tour.triaged || !intake.last) { await runAnalysis(); return; }
+      const reply = firstPendingReply();
+      if (reply) reply.click(); else { tour.followUpAnswered = true; renderTour(); }
+    },
   },
   {
-    title: "Client accepts the fixed fee",
+    title: "Customer reads the findings and asks counsel for proposals",
     who: "client",
-    text: "Choose an attorney and accept the fee. The matter opens, with the claim form filed in the doc vault.",
+    text: "Read the United Kingdom findings, then invite the matched counsel to propose at the fixed fee.",
+    done: () => !!tour.requestId,
+    go: async () => {
+      setPersona("client", "client-1"); showTab("triage");
+      const f = document.querySelector("#gate form.proposal-form");
+      if (!f) throw new Error("Run the analysis first: matched counsel appear when a lawyer is needed.");
+      f.scrollIntoView({ behavior: "smooth" });
+      f.requestSubmit();
+    },
+  },
+  {
+    title: "Counsel sends a proposal",
+    who: "counsel",
+    text: "As the best-matched lawyer, read Pynk AI's analysis on the Proposal desk and send an approach and turnaround. “Fill sample proposal” gives one.",
+    done: () => !!tour.request?.invitations.some((i) => i.status === "proposed" || i.status === "accepted"),
+    go: async () => { setPersona("counsel", tour.request?.invitations[0]?.attorney_id); await openProposal(tour.requestId); },
+  },
+  {
+    title: "Customer accepts a proposal",
+    who: "client",
+    text: "Back as the customer, compare the proposals and accept one. The matter opens with that counsel and the claim is filed in the doc vault.",
     done: () => !!tour.ticketId,
-    go: async () => { setPersona("client", "client-1"); showTab("triage"); $("gate")?.querySelector("form")?.scrollIntoView({ behavior: "smooth" }); },
+    go: async () => { setPersona("client", tour.request?.client.id); await openProposal(tour.requestId); },
   },
   {
     title: "Counsel starts work and asks for information",
     who: "counsel",
-    text: "Switch to the assigned attorney: start work, then request the documents you need. The response deadline pauses while the client replies.",
+    text: "As the engaged counsel, start work, then request the documents you need. The response deadline pauses while the customer replies.",
     done: () => !!tour.ticket?.history.some((h) => h.to === "awaiting_client"),
     go: async () => { setPersona("counsel", tour.ticket?.attorney_id); await openTicket(tour.ticketId); },
   },
   {
-    title: "Client replies",
+    title: "Customer replies",
     who: "client",
-    text: "Back as the client, send the information. The matter resumes and the deadline restarts.",
+    text: "Back as the customer, send the information. The matter resumes and the deadline restarts.",
     done: () => !!tour.ticket?.history.some((h) => h.from === "awaiting_client" && h.to === "in_progress"),
     go: async () => { setPersona("client", tour.ticket?.client.id); await openTicket(tour.ticketId); },
   },
   {
     title: "Counsel delivers the opinion",
     who: "counsel",
-    text: "As the attorney, resolve the matter. Use “Fill sample opinion” for a ready-made answer. The opinion is filed in the doc vault as external-counsel advice.",
+    text: "Resolve the matter. “Fill sample opinion” gives a ready-made answer. The opinion is filed in the doc vault as external-counsel advice.",
     done: () => tour.ticket?.status === "resolved",
     go: async () => { setPersona("counsel", tour.ticket?.attorney_id); await openTicket(tour.ticketId); },
   },
   {
-    title: "Client reads the opinion; admin sees the record",
+    title: "Customer reads the opinion; Pynk Admin tracks the case",
     who: "client",
-    text: "The client sees the opinion, the met deadline and the full conversation. As admin, the Doc vault now holds the opinion and the claim form.",
+    text: "The customer sees the opinion, the met deadline and the conversation. In Pynk Admin, the Case tracker shows the case from proposal request to resolution.",
     done: () => tour.viewedOpinion,
     go: async () => { setPersona("client", tour.ticket?.client.id); await openTicket(tour.ticketId); tour.viewedOpinion = tour.ticket?.status === "resolved"; renderTour(); },
   },
 ];
 
 async function refreshTour() {
+  if (tour.requestId) {
+    try { tour.request = (await api("GET", `/api/proposals/${encodeURIComponent(tour.requestId)}`)).request; } catch { /* keep the last copy */ }
+  }
   if (tour.ticketId) {
     try { tour.ticket = (await api("GET", `/api/escalation/tickets/${encodeURIComponent(tour.ticketId)}`)).ticket; } catch { tour.ticket = null; }
   }
@@ -1473,9 +2172,12 @@ function renderTour() {
   const next = TOUR_STEPS.findIndex((s) => !s.done());
   put($("tour"),
     el("div", { class: "tour-head" },
-      el("b", {}, "Guided demo: client → AI legal engine → paid attorney escalation"),
+      el("b", {}, "Guided demo: customer → Pynk AI → counsel proposals → opinion"),
       el("span", { class: "meta" }, next < 0 ? "All steps done." : `Step ${next + 1} of ${TOUR_STEPS.length}`),
-      el("button", { class: "btn small", type: "button", onclick: () => { Object.assign(tour, { triaged: false, ticketId: null, ticket: null, viewedOpinion: false }); setPersona("client", "client-1"); } }, "Restart")),
+      el("button", { class: "btn small", type: "button", onclick: () => {
+        Object.assign(tour, { autofilled: false, triaged: false, followUpAnswered: false, requestId: null, request: null, ticketId: null, ticket: null, viewedOpinion: false });
+        setPersona("client", "client-1");
+      } }, "Restart")),
     el("ol", { class: "tour-steps" }, TOUR_STEPS.map((s, i) => {
       const done = s.done();
       const blocked = i > 0 && !TOUR_STEPS[i - 1].done() && i !== next;
@@ -1489,6 +2191,7 @@ $("tour-toggle").addEventListener("click", () => { tour.open = !tour.open; rende
 
 // ---------------------------------------------------------------- start-up
 (async () => {
+  setTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
   await loadPersonas();
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem("gld.persona") ?? "null"); } catch { /* ignore */ }
