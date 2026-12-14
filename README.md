@@ -118,6 +118,32 @@ An answer writer implements `AnswerGenerator`, which has a single method: `gener
 
 When an answer writer can't produce a usable answer, it should throw `AnswerUnavailableError` (from `src/ai_answer/errors.ts`). `aiAnswer` then returns `escalated` with `open_matter` and sets `fallback_reason` to say why. `ClaudeAnswerError` extends this error for refusals, truncated answers and empty answers. Any other error, such as a network, authentication or code failure, is thrown as normal. `aiAnswer` doesn't depend on the Claude module, so you can add another provider by implementing `AnswerGenerator`.
 
+## Phase 2: doc_vault
+
+`src/doc_vault/` is a standalone store for documents and past legal advice. `triage` and `ai_answer` don't import it. They can use it later through the helpers below, with no changes to their code.
+
+```ts
+import { DocVault, createVaultContextProvider, formatVaultContext, adviceFromAiAnswer } from "./src/doc_vault/index.js";
+
+const vault = new DocVault();                       // in-memory; pass { store } for another backend
+await vault.addDocument({ title: "MSA", entity: "Acme GmbH", country: "Germany", counterparty: "Bolt",
+  doc_type: "contract", expiry_date: "2027-01-01",
+  deadlines: [{ label: "Renewal notice due", date: "2026-12-31" }], key_terms: ["auto-renewal"] });
+
+await vault.query({ entity: "Acme GmbH", doc_type: "contract", text: "renewal" });
+await vault.upcomingDeadlines({ within_days: 30 });  // deadlines + expiry dates, soonest first
+```
+
+- **Records:** each record is either a document (`doc_type`, optional `content` and `file_ref`) or advice (`source_type`, `question`, `advice`, `advised_by`, `related_document_ids`). Both have `entity`, `country`, `counterparty`, `effective_date`, `expiry_date`, `deadlines`, `key_terms`, `summary` and `tags`.
+- **Validation:** every add, update and query is checked with zod. Dates must be real `YYYY-MM-DD` dates, the expiry can't come before the effective date, and unknown fields are rejected. A failure throws a `VaultValidationError` whose `issues` list each problem with its field path. Looking up a missing ID throws `VaultNotFoundError`.
+- **Querying:** filter by `kind`, `entity`, `country`, `counterparty` (all case-insensitive), `doc_type` or `source_type` (one value or a list), and `tags`. For keyword search, `text` requires every word to match, while `any_text` needs at least one match and ranks results by how many words matched. Use `search()` to get those match counts.
+- **Deadlines:** `upcomingDeadlines({ from?, within_days = 30, include_overdue, include_expiry = true, kind, entity, country, counterparty })` returns events with `days_until`, which is negative when the date has passed. "Today" comes from the vault's clock, which you can set with `now` in tests.
+- **Storage:** `VaultStore` is a small async interface (`get`, `put`, `delete`, `all`). `InMemoryVaultStore` is the default, and its `snapshot()` output can be loaded into a new store.
+- **Hooks:**
+  - `createVaultContextProvider(vault).getContext(request, triage?, { entity?, counterparty? })` returns the matching documents, past advice and upcoming deadlines for a question. It limits the results to the country triage resolved.
+  - `formatVaultContext(ctx)` turns that result into a text block you can add to a prompt.
+  - `adviceFromAiAnswer(...)` turns an answered `aiAnswer` result into advice the vault can store.
+
 ## Project layout
 
 ```
@@ -127,6 +153,8 @@ src/
   ai_answer/ai_answer.ts      aiAnswer + template answer writer
   ai_answer/errors.ts         AnswerUnavailableError (shared by all answer writers)
   ai_answer/claude_generator.ts  Claude answer writer + ClaudeAnswerError
+  doc_vault/                  Phase 2: schemas, store, DocVault, query/deadlines, context hooks
+  web/                        npm run web (server, view model, UI page)
   cli/demo.ts                 npm run demo
   index.ts                    public exports
 scripts/ask.ts                npm run ask (live Claude, one question)
