@@ -5,6 +5,7 @@ import { z } from "zod";
 import { EscalationError, type Actor, type CreateTicketInput, type Ticket, type TicketStatus } from "../attorney_escalation/index.js";
 import { VaultNotFoundError, type DeadlineQueryInput, type VaultQueryInput } from "../doc_vault/index.js";
 import { DEFAULT_VENDOR_PLAYBOOK, docVaultContextSource, draftDocument, reviewContract, runWorkflow, type ContractReviewInput } from "../draft_review/index.js";
+import { SAMPLE_CONTRACTS } from "./fixtures.js";
 import { DEMO_CONTRACT, DEMO_INTAKE_DOCUMENTS, demoTemplateInputs, demoWorkflowInputs, demoVaultRecords } from "./demo_data.js";
 import type { Workspace } from "./workspace.js";
 
@@ -72,6 +73,12 @@ route("GET", "/api/overview", async (ws) => {
   };
 });
 
+/** Where the data came from and, when persistence is on, where it is saved. */
+route("GET", "/api/workspace", async (ws) => {
+  if (ws.persistence) await ws.persistence.flush();
+  return { fixtures: ws.fixtures, persistence: ws.persistence ? { enabled: true, ...ws.persistence.status } : { enabled: false } };
+});
+
 // ---------- intake samples ----------
 
 route("GET", "/api/intake/samples", async (ws) => {
@@ -114,6 +121,8 @@ route("GET", "/api/vault/deadlines", async (ws, { query: q }) => {
 
 route("GET", "/api/draft/examples", async (ws) => ({
   contract: { text: DEMO_CONTRACT, country: "Germany", contract_type: "vendor", counterparty: "CloudCo Ltd", title: "CloudCo SaaS agreement" },
+  /** Sample contracts for review, from a risky one to one that is fine to sign. */
+  contracts: SAMPLE_CONTRACTS,
   playbook: DEFAULT_VENDOR_PLAYBOOK,
   templates: ws.templates.list().map((t) => ({ id: t.id, name: t.name, doc_type: t.doc_type, countries: t.countries, description: t.description })),
   template_examples: demoTemplateInputs(ws.vault.today()),

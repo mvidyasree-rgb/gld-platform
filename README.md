@@ -51,10 +51,12 @@ With `--claude`, only scenario 2 calls the API. The other two never reach the an
 ## Web UI
 
 ```sh
-npm run web        # http://127.0.0.1:3000  (PORT=4000 npm run web to change the port)
+npm run web           # http://127.0.0.1:3000, rich sample data, in memory (PORT=4000 to change the port)
+npm run web:persist   # the same, but saved to data/workspace.json and reloaded on the next start
+npm run web:basic     # the small data set the tests use
 ```
 
-The page is built around one flow: **intake → AI legal engine → answer, or attorney recommendation with a fixed-fee quote → matter with the chosen attorney**. Attorneys appear only as recommendations for a specific matter. There is no attorney directory to browse or search. The server listens on 127.0.0.1 only and uses Node's built-in `http` module. All data is held in memory, seeded with fictional demo records (`src/web/demo_data.ts`), and resets when the server restarts.
+The page is built around one flow: **intake → AI legal engine → answer, or attorney recommendation with a fixed-fee quote → matter with the chosen attorney**. Attorneys appear only as recommendations for a specific matter. There is no attorney directory to browse or search. The server listens on 127.0.0.1 only and uses Node's built-in `http` module. See [Sample data and persistence](#sample-data-and-persistence) for where the data comes from and how to keep it.
 
 - **Intake & AI engine:**
   - **Sample requests:** missing jurisdiction, standard self-serve, tribunal claim, regulator letter, a vendor contract to sign, and a supplier demand letter. Each sample fills in the question, country, entity, deadline and an attached fictional document. You can also pick a sample document from **Attach a document**, or paste your own text.
@@ -90,6 +92,39 @@ Attorney matching is only available as `recommended_attorneys` in the triage res
 
 Validation errors return 400 with field paths. Missing records return 404, actions a role may not take return 403, and actions the matter's current state doesn't allow return 409. Choosing an attorney who isn't recommended for the matter also returns 409.
 
+### Sample data and persistence
+
+`npm run web` starts with rich fixtures (`src/web/fixtures.ts`), so every tab has something to show. All of it is fictional:
+- **Doc vault:** 13 documents and 8 advice records for Acme entities in Germany, the UK, France and Ireland. These include contracts, a lease, a tribunal claim, policies, a trade mark licence, and deadlines spread over the coming months.
+- **Legal research:** 18 sources. They cover notice periods, unfair dismissal qualifying periods, standard-terms control, late payment interest, severance, breach notification, access requests and processor contracts. One source has an upcoming change, so memos can show changing law.
+- **Attorney network:** 10 attorneys. Their availability, ratings and workloads differ; one is unavailable.
+- **Contract review:** three sample contracts, one for each outcome: escalate to counsel, negotiate, and OK to sign.
+- **Matters:** six matters, one at each lifecycle stage: resolved (with the opinion recorded in the vault), cancelled, in progress with a message thread, awaiting the client (SLA paused), open and assigned (rush), and open and unassigned. They are created through the escalation module itself, each on a timeline in the past, so the tickets, quotes, SLA timers and histories are genuine module output.
+
+Legal sources are short summaries of real provisions, for demonstration only. Verify them against the official text before relying on them.
+
+**Persistence is optional.** By default the data lives in memory and resets on restart.
+
+To keep changes between restarts, give the server a JSON snapshot file, with `npm run web:persist`, `npm run web -- --data <file>` or `GLD_DATA_FILE=<file>`:
+- If the file doesn't exist, the workspace is seeded and the file is created. If it exists, the workspace is loaded from it and nothing is reseeded.
+- Every change is saved: vault records, added sources, attorney workloads, quotes and matters.
+- Each save writes a temporary file and renames it over the snapshot, so an interrupted save never leaves a half-written file.
+- A corrupt or foreign file stops the server with a message, and the file is left untouched.
+- To start again from the fixtures, delete the file. `data/` is git-ignored.
+
+Other options:
+- `--fixtures basic|rich` (or `GLD_FIXTURES`) chooses the sample data.
+- `--memory` ignores `GLD_DATA_FILE`.
+- `GET /api/workspace` reports the fixture set and the persistence status, which the Overview tab also shows.
+
+Persistence is part of the web app layer (`src/web/persistence.ts`). It uses the modules' existing storage interfaces, `VaultStore`, `TicketStore` and `AttorneyDirectory`, and the source library class, so no module changed. In code:
+
+```ts
+const ws = await createWorkspace({ fixtures: "rich", dataFile: "data/workspace.json" });
+```
+
+`createWorkspace()` with no options is unchanged: the basic data set, in memory.
+
 These Phase 1 display fields are calculated in `src/web/view_model.ts`:
 - `country` is the resolved jurisdiction and `legal_area` is the triage category.
 - `urgency` is high for high-risk requests, and medium when the request states a deadline or uses urgent wording.
@@ -119,6 +154,7 @@ The tests never call a real API: the Claude tests use a fake client. They cover:
 - **`tests/ai_answer.test.ts`**: the three main cases (missing information, self-serve answer with disclaimer and `close_matter`, high-risk notice recommending `open_matter`), plus the fallback that applies to any answer writer.
 - **`tests/claude_generator.test.ts`**: what is sent to Claude, that Claude is never called for `needs_info` or high-risk requests, and how refusals, truncated answers and empty answers fall back to `open_matter`.
 - **`tests/demo.test.ts`**: the three demo scenarios produce their expected results.
+- **`tests/web_persistence.test.ts`**: the rich fixtures (valid for every module; matters at every stage; contract outcomes; research; every intake sample), saving and reloading the JSON snapshot, refusing corrupt files, and the `npm run web` options.
 - **`tests/web.test.ts`** and **`tests/web_api.test.ts`**: the Phase 1 view and endpoint, and every web API route over real HTTP, including the escalation gate, a full ticket lifecycle, and the mapping of errors to status codes.
 
 ## Usage
@@ -349,7 +385,7 @@ src/
   research/                   Phase 4: source library, memos, comparisons, changing-law flags, hooks
   attorney_escalation/        Paid escalation: attorney matching, fixed-fee quotes, tickets, SLA, hooks
   pipeline/                   Orchestrator wiring all modules together (each still usable alone)
-  web/                        npm run web (server, view model, UI page)
+  web/                        npm run web (server, API, workspace, fixtures, JSON persistence, UI page)
   cli/demo.ts                 npm run demo
   index.ts                    public exports
 scripts/ask.ts                npm run ask (live Claude, one question)

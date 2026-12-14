@@ -171,10 +171,67 @@ export function createWebServer(options: WebServerOptions = {}): Server {
   });
 }
 
+export interface CliOptions {
+  fixtures: "basic" | "rich";
+  dataFile: string | null;
+}
+
+/**
+ * Command-line options for `npm run web`:
+ *   --fixtures basic|rich   sample data to start from (default rich; env GLD_FIXTURES)
+ *   --data <file>           load from and save to a JSON snapshot (env GLD_DATA_FILE)
+ *   --memory                ignore GLD_DATA_FILE and keep everything in memory
+ */
+export function parseCliOptions(argv: string[], env: Record<string, string | undefined> = {}): CliOptions {
+  let fixtures = env.GLD_FIXTURES ?? "rich";
+  let dataFile: string | null = env.GLD_DATA_FILE?.trim() || null;
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!;
+    const [flag, inline] = arg.includes("=") ? [arg.slice(0, arg.indexOf("=")), arg.slice(arg.indexOf("=") + 1)] : [arg, undefined];
+    const value = () => {
+      const v = inline ?? argv[++i];
+      if (!v || v.startsWith("--")) throw new Error(`${flag} needs a value.`);
+      return v;
+    };
+    if (flag === "--fixtures") fixtures = value();
+    else if (flag === "--data") dataFile = value();
+    else if (flag === "--memory") dataFile = null;
+    else throw new Error(`Unknown option ${arg}. Use --fixtures basic|rich, --data <file> or --memory.`);
+  }
+  if (fixtures !== "basic" && fixtures !== "rich") throw new Error(`--fixtures must be "basic" or "rich", not "${fixtures}".`);
+  return { fixtures, dataFile };
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = Number(process.env.PORT ?? 3000);
   const host = process.env.HOST ?? "127.0.0.1";
-  createWebServer().listen(port, host, () => {
+  let cli: CliOptions;
+  try {
+    cli = parseCliOptions(process.argv.slice(2), process.env);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(2);
+  }
+  let workspace: Workspace;
+  try {
+    workspace = await createWorkspace({ fixtures: cli.fixtures, ...(cli.dataFile ? { dataFile: cli.dataFile } : {}) });
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+  }
+  const p = workspace.persistence?.status;
+  createWebServer({ workspace }).listen(port, host, () => {
     console.log(`Legal ops test bench running at http://${host === "0.0.0.0" ? "localhost" : host}:${port}`);
+    console.log(
+      p
+        ? `Data: ${p.origin === "loaded" ? "loaded from" : `seeded with ${workspace.fixtures} fixtures and saved to`} ${p.file}; every change is saved there.`
+        : `Data: ${workspace.fixtures} fixtures, in memory only (resets on restart). Use --data <file> to keep changes.`,
+    );
   });
+  // Finish any pending save before exiting.
+  for (const signal of ["SIGINT", "SIGTERM"] as const) {
+    process.once(signal, () => {
+      void (workspace.persistence?.flush() ?? Promise.resolve()).finally(() => process.exit(0));
+    });
+  }
 }

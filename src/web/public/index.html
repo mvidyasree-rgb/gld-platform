@@ -137,7 +137,7 @@
 <body>
 <header>
   <h1>Legal Ops Test Bench</h1>
-  <p>Intake → AI legal engine → attorney recommendation. Local test bench for every module. Data is in memory and seeded with fictional demo records; it resets when the server restarts. Nothing leaves this machine unless “Use Claude” is on.</p>
+  <p>Intake → AI legal engine → attorney recommendation. Local test bench for every module. Starts from fictional sample data, kept in memory unless the server runs with a data file (see Overview). Nothing leaves this machine unless “Use Claude” is on.</p>
   <nav role="tablist">
     <button role="tab" data-tab="triage" aria-selected="true">Intake &amp; AI engine</button>
     <button role="tab" data-tab="escalation">Matters</button>
@@ -155,6 +155,7 @@
   <div class="panel">
     <h2>Modules</h2>
     <div id="overview" class="grid"></div>
+    <div id="data-source" class="hint"></div>
     <p class="meta">Each tab calls one module through the local JSON API (<code>/api/…</code>). Intake runs the whole flow: triage, vault context, research, contract review and the answer, then, when a lawyer is needed, attorney recommendations for that matter and a fixed-fee quote.</p>
   </div>
 </div>
@@ -314,6 +315,8 @@
     <div class="panel">
       <h2>Contract</h2>
       <form id="review-form">
+        <label for="rv-sample">Sample contract</label>
+        <select id="rv-sample"></select>
         <div class="row">
           <div><label for="rv-country">Country</label><input id="rv-country" type="text" required></div>
           <div><label for="rv-type">Contract type</label><select id="rv-type"><option>vendor</option><option>customer</option><option>nda</option><option>employment</option><option>lease</option><option>other</option></select></div>
@@ -519,6 +522,13 @@ loaders.overview = async () => {
       stat("Legal sources", o.research.sources), stat("Templates", o.drafting.templates), stat("Workflows", o.drafting.workflows),
       stat("Attorneys in network", o.escalation.attorneys), stat("Matters", o.escalation.tickets), stat("Open matters", o.escalation.open_tickets));
   } catch (err) { put($("overview"), errorBox(err)); }
+  try {
+    const w = await api("GET", "/api/workspace");
+    const p = w.persistence;
+    $("data-source").textContent = p.enabled
+      ? `Data: ${p.origin === "loaded" ? "loaded from" : `${w.fixtures} fixtures, saved to`} ${p.file} · ${p.saves} save(s)${p.last_saved_at ? `, last at ${when(p.last_saved_at)}` : ""}${p.last_error ? ` · last save failed: ${p.last_error}` : ""}`
+      : `Data: ${w.fixtures} fixtures, in memory only (resets when the server restarts). Run npm run web:persist to keep changes.`;
+  } catch (err) { $("data-source").textContent = ""; }
 };
 
 // ---------------------------------------------------------------- intake → AI legal engine → attorney recommendation
@@ -867,6 +877,7 @@ async function loadExamples() {
   $("rv-counterparty").value = examples.contract.counterparty;
   $("rv-entity").value = "Acme GmbH";
   $("rv-text").value = examples.contract.text;
+  put($("rv-sample"), ...examples.contracts.map((c) => el("option", { value: c.id }, c.label)));
   put($("df-template"), ...examples.templates.map((t) => el("option", { value: t.id }, `${t.name}`)));
   put($("wf-id"), ...examples.workflows.map((w) => el("option", { value: w.id }, w.name)));
   fillTemplate(); fillWorkflow();
@@ -884,6 +895,16 @@ function fillWorkflow() {
   $("wf-desc").textContent = `${w.description} Steps: ${w.steps.join(" → ")}.`;
   $("wf-input").value = JSON.stringify(examples.workflow_examples[w.id] ?? {}, null, 2);
 }
+$("rv-sample").addEventListener("change", () => {
+  const c = examples.contracts.find((x) => x.id === $("rv-sample").value);
+  if (!c) return;
+  $("rv-country").value = c.country;
+  $("rv-type").value = c.contract_type;
+  $("rv-counterparty").value = c.counterparty;
+  $("rv-entity").value = c.entity;
+  $("rv-text").value = c.text;
+  put($("review-result"), el("div", { class: "empty" }, "Run the review to see findings and redlines."));
+});
 $("df-template").addEventListener("change", fillTemplate);
 $("wf-id").addEventListener("change", fillWorkflow);
 segmented("draft-seg");
@@ -1138,7 +1159,7 @@ function renderTicket(t, sla, matches) {
       recommendationCards(matches, { onAssign: (attorneyId) => { roleSel.value = "system"; syncId(); act("assign", { attorney_id: attorneyId }); } })));
   }
 
-  const [slaLabel, slaCls] = slaText(sla);
+  const [slaLabel, slaCls] = t.status === "cancelled" ? ["not applicable", "lvl-none"] : slaText(sla);
   put($("ticket-detail"), 
     el("div", { class: "top", style: "display:flex;justify-content:space-between;align-items:baseline;gap:10px" }, el("h3", {}, `${t.number} · ${t.title}`), statusPill(t.status)),
     el("div", { class: "grid", style: "margin-top:10px" },

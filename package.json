@@ -10,7 +10,9 @@
     "test:watch": "vitest",
     "ask": "tsx scripts/ask.ts",
     "demo": "tsx src/cli/demo.ts",
-    "web": "tsx src/web/server.ts"
+    "web": "tsx src/web/server.ts",
+    "web:persist": "tsx src/web/server.ts --data data/workspace.json",
+    "web:basic": "tsx src/web/server.ts --fixtures basic"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
