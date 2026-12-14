@@ -263,6 +263,40 @@ if (shouldOfferEscalation(answer)) {
 - **Errors:** bad input throws `EscalationValidationError` with field paths. A valid request that the current state doesn't allow throws `EscalationError` with a `code` such as `invalid_transition`, `forbidden`, `not_assigned`, `attorney_ineligible`, `no_fee`, `quote_expired` or `quote_used`.
 - **Storage:** `AttorneyDirectory` and `TicketStore` are interfaces with in-memory defaults.
 
+## Pipeline
+
+`src/pipeline/` wires the modules together: triage, `doc_vault` context, research, contract review, the AI answer, and an escalation quote. It is the only module that imports the others at runtime; none of them import it, so each still works on its own. Every service is optional.
+
+```ts
+import { LegalPipeline } from "./src/pipeline/index.js";
+
+const pipeline = new LegalPipeline({ vault, research, escalation, recordAnswers: true });
+const result = await pipeline.run({
+  request: { question: "Is this cloud agreement with CloudCo acceptable to sign?", jurisdiction: "Germany", document_type: "contract" },
+  entity: "Acme GmbH",
+  contract: { text, contract_type: "vendor", counterparty: "CloudCo Ltd" },   // optional
+});
+result.steps;        // each step: ok, skipped or failed, with a reason
+result.answer;       // the aiAnswer result
+result.escalation;   // offered?, reasons, fixed-fee quote, ticket prefill
+
+// Once the client accepts the quote:
+const { ticket } = await pipeline.acceptQuote(result, { id: "client-1", name: "Priya Shah" });
+```
+
+- **Steps:**
+  1. Triage.
+  2. Vault context, if a vault is given.
+  3. Research, if a research service is given and the jurisdiction is known.
+  4. Contract review, if a contract is supplied. Vendor contracts use the default playbook; pass `playbooks` for other contract types.
+  5. The answer.
+  6. Saving a self-serve answer to the vault, if `recordAnswers` is on and `entity` is given.
+  7. An escalation quote.
+- **Failures:** a failing optional step is recorded as `failed` and the run continues.
+- **Answer context:** `aiAnswer` is unchanged. To use the gathered context, pass `answerGenerator` as a factory `(ctx) => generator`; `ctx.context_text` holds the vault context, research memo and contract risk as one prompt-ready block.
+- **Escalation:** offered when the answer recommends `open_matter` (high risk, or the answer writer was unavailable) or the contract review recommends counsel. The pipeline only quotes; `acceptQuote` opens the ticket, carrying the AI answer and the research and vault sources.
+- **Validation:** bad input throws `PipelineValidationError` with field paths.
+
 ## Project layout
 
 ```
@@ -276,6 +310,7 @@ src/
   draft_review/               Phase 3: contract review, playbooks, local law, drafting templates, workflows
   research/                   Phase 4: source library, memos, comparisons, changing-law flags, hooks
   attorney_escalation/        Paid escalation: attorney matching, fixed-fee quotes, tickets, SLA, hooks
+  pipeline/                   Orchestrator wiring all modules together (each still usable alone)
   web/                        npm run web (server, view model, UI page)
   cli/demo.ts                 npm run demo
   index.ts                    public exports

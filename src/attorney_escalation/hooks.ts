@@ -18,9 +18,12 @@ export interface AiAnswerLike {
   fallback_reason?: string | undefined;
 }
 
-/** True when the answer recommends, or offers, a paid matter. */
+/**
+ * True when the answer recommends a paid matter. ai_answer lists open_matter as an
+ * option on every answer, so only the recommended action counts.
+ */
 export function shouldOfferEscalation(answer: AiAnswerLike): boolean {
-  return answer.recommended_action === "open_matter" || (answer.next_actions ?? []).includes("open_matter");
+  return answer.recommended_action === "open_matter";
 }
 
 export interface EscalationDraft {

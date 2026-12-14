@@ -421,7 +421,7 @@ describe("ai_answer hooks", () => {
   });
 
   it("does not offer escalation for a self-serve answer that closes the matter", () => {
-    expect(shouldOfferEscalation({ status: "answered", answer: "x", risk_level: "low", high_risk_flag: false, missing_info_questions: [], recommended_action: "close_matter", next_actions: ["close_matter"] })).toBe(false);
+    expect(shouldOfferEscalation({ status: "answered", answer: "x", risk_level: "low", high_risk_flag: false, missing_info_questions: [], recommended_action: "close_matter", next_actions: ["close_matter", "ask_follow_up", "open_matter"] })).toBe(false);
   });
 });
 
