@@ -110,6 +110,8 @@ The original module test bench is still served at `/bench`, and `npm run web:ben
 
 `bash deploy/aws-lightsail.sh` sets up an Ubuntu Lightsail instance (2 GB RAM, static IP, only ports 22, 80 and 443 open) and runs GLD there with Docker. [Caddy](https://caddyserver.com) serves it over HTTPS with an automatic certificate. You need AWS CLI credentials first (`aws login`). Set `GLD_DOMAIN` to use your own domain; otherwise the site is at `<ip>.sslip.io`. To take the deployment down, run `bash deploy/aws-lightsail.sh destroy`, which deletes the instance and its data.
 
+**Automatic deploys.** Every push to `main` runs `.github/workflows/deploy.yml`: type check and tests first, then, only if they pass, it uploads the code to the UAT server over SSH and rebuilds the container. The server's `.env` (keys, admin password) is never touched. It needs one repository secret, `DEPLOY_SSH_KEY`: the private half of a deploy key whose public half is in the server's `~/.ssh/authorized_keys` (comment `gld-github-actions-deploy`; delete that line to revoke). Deploys can also be started by hand from the Actions tab (*Run workflow*). Infrastructure changes (a new instance, ports, keys) still use the script above.
+
 The deployment runs in **production mode** (`GLD_MODE=production`):
 
 - There is no demo data, demo login list or `/bench`.

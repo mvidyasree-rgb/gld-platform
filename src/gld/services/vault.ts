@@ -130,6 +130,17 @@ export class DocumentVaultService {
     return strip(doc);
   }
 
+  /** Delete a customer's document (and its search record). Refused once shared with an attorney. */
+  async remove(ctx: Ctx, id: string): Promise<void> {
+    const doc = this.#readable(ctx, id);
+    const u = requireUser(ctx);
+    if (u.role !== "customer" && u.role !== "admin") throw new GldError("forbidden", "Only the customer can remove their documents.");
+    if (doc.shared_with_attorneys.length) throw new GldError("conflict", "This document has been shared with an attorney, so it is kept on the record.");
+    if (doc.vault_record_id) await this.vault.remove(doc.vault_record_id);
+    this.docs.delete(doc.id);
+    this.audit.record(ctx, "document.removed", { type: "document", id: doc.id, label: doc.title }, "Document removed by the customer before analysis.", doc.org_id);
+  }
+
   /** Throws not_found when the caller may not see the document. */
   #readable(ctx: Ctx, id: string): GldDocument {
     const doc = this.docs.get(id);

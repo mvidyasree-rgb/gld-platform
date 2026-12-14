@@ -8,7 +8,7 @@
 // Deterministic rules: provenance says so.
 
 import { triage } from "../../triage/index.js";
-import { extractIntake } from "../../triage/index.js";
+import { extractIntake, documentRequests } from "../../triage/index.js";
 import { parse } from "../core.js";
 import { LEGAL_AREA_LABELS, type ExtractedFact, type FollowUpQuestion, type GldLegalArea, type GldRiskLevel, type TriageOutput, type Urgency } from "../model.js";
 
@@ -196,12 +196,14 @@ export class TriageService {
     if (["court_notice", "regulator_notice", "demand_letter"].includes(documentType) && !deadline) {
       ask({ id: "deadline", field: "deadline", required: true, question: "By when do you have to respond?", why: "Missing a response deadline can decide the outcome by default.", options: ["7 days", "14 days", "28 days", "Not stated"] });
     }
-    if (legal_area === "employment" && /terminat|dismiss|let go|redundan|retrench|last working day/i.test(allText)) {
+    // Fact questions only once documents are in: the documents usually answer them.
+    const hasDocs = data.documents.length > 0;
+    if (hasDocs && legal_area === "employment" && /terminat|dismiss|let go|redundan|retrench|last working day/i.test(allText)) {
       if (!facts0.tenure) ask({ id: "tenure", field: "fact", required: false, question: "How long has the employee worked for the company?", why: "Notice and severance entitlements usually depend on length of service.", options: ["Under 1 year", "1–2 years", "2–5 years", "Over 5 years"] });
       if (!facts0.notice) ask({ id: "notice_given", field: "fact", required: true, question: "Was the employee given a notice period?", why: "Whether notice was served or paid in lieu decides what is still owed.", options: ["Yes, notice served", "Paid in lieu of notice", "No notice given", "Not sure"] });
       if (!facts0.severance) ask({ id: "severance", field: "fact", required: true, question: "Was any severance payment offered?", why: "Statutory compensation may be due on termination, depending on the country and the reason.", options: ["Yes", "No", "Not yet decided"] });
     }
-    if (legal_area === "contracts" && documentType === "contract") {
+    if (hasDocs && legal_area === "contracts" && documentType === "contract") {
       ask({ id: "paper", field: "fact", required: false, question: "Is this the other party's template or yours?", why: "Counterparty paper usually needs more negotiation.", options: ["Theirs", "Ours", "Jointly drafted"] });
     }
     if (documentType === "demand_letter") {
@@ -214,7 +216,10 @@ export class TriageService {
     const areaLabel = LEGAL_AREA_LABELS[legal_area];
     const what = legal_area === "employment" && /terminat|dismiss|last working day/i.test(allText) ? "an employment termination"
       : documentType !== "none" ? `a ${DOC_TYPE_LABEL[documentType]} (${areaLabel.toLowerCase()})` : `a ${areaLabel.toLowerCase()} question`;
-    const summary = `It appears to concern ${what}${country ? ` in ${country}` : ""}.`;
+    const document_request = documentRequests({ description: data.description, legal_area, documents: data.documents });
+    // The customer's issue ("a vendor dispute") reads better than the document type, except for formal notices.
+    const issueWhat = document_request.issue !== "general" && !["court_notice", "regulator_notice", "demand_letter"].includes(documentType) && !/termination/.test(what) ? document_request.issue_label : what;
+    const summary = `It appears to concern ${issueWhat}${country ? ` in ${country}` : ""}.`;
 
     return {
       version: TRIAGE_VERSION,
@@ -237,22 +242,35 @@ export class TriageService {
       amounts: facts0.amounts,
       deadlines: deadline ? [deadline] : [],
       missing_info: missing,
+      document_request,
       reasons: tri.reasons,
     };
   }
 
   /** The assistant's chat message for a triage result, in the customer's terms. */
   static message(t: TriageOutput, fromDocument: boolean): string {
-    const lines = [`${fromDocument ? "I've reviewed your document. " : ""}${t.summary}`];
+    const req = t.document_request ?? { issue: "general", issue_label: "your legal issue", message: "Please upload the main document this issue is about.", documents: [] };
+    if (!fromDocument) {
+      // Document-first: ask for the documents, not a questionnaire.
+      return [
+        `${t.summary} ${req.message}`,
+        "\nI'll read them for the parties, dates, key clauses and jurisdiction, so I only ask what they don't answer. You can also continue without documents, but the analysis will be less specific.",
+        ...(t.missing_info.some((m) => m.field === "country") ? ["\nWhich country is this about?"] : []),
+      ].join("\n");
+    }
+    const lines = [`I've read your document${req.documents.filter((d) => d.received).length > 1 ? "s" : ""}. ${t.summary}`];
     const shown = t.facts.filter((f) => f.key !== "legal_area" && f.key !== "country").slice(0, 5);
     if (shown.length) lines.push(`\nI identified the following:\n${shown.map((f) => `• ${f.label}: ${f.value}`).join("\n")}`);
     const required = t.missing_info.filter((m) => m.required);
-    if (t.missing_info.length) {
-      const n = required.length || t.missing_info.length;
+    if (t.missing_info.length && !required.length) {
+      lines.push("\nOne optional question below would help. You can also check the details and confirm now.");
+    } else if (t.missing_info.length) {
+      const n = required.length;
       lines.push(`\nI need ${n === 1 ? "one more detail" : `${n === 2 ? "two" : n === 3 ? "three" : n} more details`} before proceeding.`);
     } else {
       lines.push("\nI have what I need. Check the details, then confirm to run the analysis.");
     }
+    if (req.documents.some((d) => !d.received)) lines.push(`\n${req.message}`);
     return lines.join("\n");
   }
 }

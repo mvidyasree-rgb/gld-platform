@@ -1,0 +1,83 @@
+# Every push to main: type-check and test, then deploy to the UAT server on AWS Lightsail.
+# A failing check stops the deploy. Pushes close together deploy one at a time, newest last.
+#
+# Needs one repository secret: DEPLOY_SSH_KEY, the private half of the deploy key whose public
+# half is in ~/.ssh/authorized_keys on the server (comment "gld-github-actions-deploy").
+# Server secrets (encryption keys, admin password, AI keys) stay in ~/gld/deploy/.env on the
+# server; this workflow never reads or replaces that file.
+name: Test and deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-uat
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  DEPLOY_HOST: 13.205.246.58
+  DEPLOY_URL: https://13-205-246-58.sslip.io
+  # The server's SSH host key, so the deploy can't be redirected to another machine.
+  DEPLOY_KNOWN_HOST: "13.205.246.58 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGzVmNvHc9arLJ8tBN5Pg5GevZir4AHZZ+Xq59bho/A1"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: uat
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          test -n "$DEPLOY_SSH_KEY" || { echo "::error::Add the DEPLOY_SSH_KEY repository secret (see the comment at the top of this file)."; exit 1; }
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOST" > ~/.ssh/known_hosts
+
+      - name: Upload the application
+        run: |
+          # Same contents as deploy/aws-lightsail.sh: no tests, docs, data, .env files or CSVs.
+          tar czf - --exclude=node_modules --exclude=data --exclude=.git --exclude=.github --exclude=tests --exclude=docs \
+            --exclude=deploy/.env --exclude='*.csv' --exclude='.env*' . \
+            | ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o ConnectTimeout=15 "ubuntu@$DEPLOY_HOST" 'mkdir -p ~/gld && tar xzf - -C ~/gld'
+
+      - name: Build and restart
+        run: |
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o ConnectTimeout=15 "ubuntu@$DEPLOY_HOST" \
+            'cd ~/gld/deploy && test -f .env && sudo docker compose up -d --build && sudo docker image prune -f >/dev/null'
+
+      - name: Check the site is up
+        run: |
+          for i in $(seq 1 36); do
+            if curl -fsS "$DEPLOY_URL/api/v1/health" >/dev/null 2>&1; then echo "Live: $DEPLOY_URL ($GITHUB_SHA)"; exit 0; fi
+            sleep 5
+          done
+          echo "::error::$DEPLOY_URL did not answer after the deploy."
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "ubuntu@$DEPLOY_HOST" 'cd ~/gld/deploy && sudo docker compose logs --tail 40 gld' | grep -viE 'password|key=|secret' || true
+          exit 1
+
+      - name: Remove the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

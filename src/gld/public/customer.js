@@ -4,12 +4,11 @@
 
 GLD.navs.customer = [
   { href: "#/", label: "Overview", icon: "home" },
-  { section: "AI Legal Engine" },
-  { href: "#/ai", label: "AI Workspace", icon: "spark", layer: "ai" },
+  { section: "Legal desk" },
+  { href: "#/ai", label: "AI Legal Workspace", icon: "spark", layer: "ai" },
   { href: "#/matters", label: "My Matters", icon: "folder", layer: "ai" },
   { href: "#/vault", label: "Document Vault", icon: "doc", layer: "ai" },
-  { section: "Attorney Services" },
-  { href: "#/attorneys", label: "Attorney Services", icon: "scale", layer: "at" },
+  { href: "#/messages", label: "Messages", icon: "chat", layer: "at" },
   { section: "Account" },
   { href: "#/billing", label: "Billing", icon: "card" },
   { href: "#/settings", label: "Settings", icon: "gear" },
@@ -24,11 +23,11 @@ route("", async () => {
     pageHead(`Good to see you, ${first}`, `${me.organisation?.name ?? ""} · ${me.subscription ? `${human(me.subscription.plan)} plan` : "No active plan"}`),
     h("section", { class: "card ai-card", style: { marginBottom: "18px" } },
       h("div", { class: "card-body", style: { display: "flex", gap: "18px", alignItems: "center", flexWrap: "wrap", padding: "22px" } },
-        h("div", { style: { flex: "1 1 340px" } }, layerTag("ai"), h("h2", { style: { fontSize: "19px", margin: "10px 0 6px" } }, "What legal issue can we help with?"), h("p", { class: "muted" }, "Describe it in your own words, upload a letter or contract, or speak. You'll get a structured answer for your jurisdiction, and a fixed-fee attorney if you need one.")),
-        h("div", { class: "row" }, h("a", { class: "btn ai lg", href: "#/ai" }, icon("spark"), "Start a legal matter"), h("a", { class: "btn lg", href: "#/vault" }, icon("upload"), "Upload to vault")))),
+        h("div", { style: { flex: "1 1 340px" } }, layerTag("ai"), h("h2", { style: { fontSize: "19px", margin: "10px 0 6px" } }, "What legal issue can we help with?"), h("p", { class: "muted" }, "Describe it in your own words. The AI asks for the documents it needs, reads them and gives you structured findings for your jurisdiction, and recommends an attorney when you need one.")),
+        h("div", { class: "row" }, h("a", { class: "btn ai lg", href: "#/ai" }, icon("spark"), "Start a legal matter"), h("a", { class: "btn lg", href: "#/vault" }, icon("doc"), "Document Vault")))),
     h("div", { class: "grid g4", style: { marginBottom: "18px" } },
       stat("Open matters", o.counts.open_matters, `${o.counts.matters} in total`, { kind: "ai", icon: "folder" }),
-      stat("Active attorney tickets", o.counts.active_tickets, "Fixed-fee engagements", { kind: "at", icon: "scale" }),
+      stat("Attorney consultations", o.counts.active_tickets, "Active now", { kind: "at", icon: "scale" }),
       stat("Waiting on you", o.counts.awaiting_you, "Payments and information requests", { kind: o.counts.awaiting_you ? "warn" : "", icon: "flag" }),
       stat("Documents in vault", o.counts.documents, "Encrypted and searchable", { icon: "doc" })),
     h("div", { class: "split" },
@@ -37,34 +36,154 @@ route("", async () => {
          { label: "Status", render: (m) => statusPill(m.status) },
          { label: "Risk", render: (m) => riskPill(m.risk) },
          { label: "Updated", render: (m) => h("span", { class: "small muted nowrap" }, ago(m.updated_at)) }],
-        o.matters, (m) => go(`#/ai/${m.id}`)) : empty("No matters yet", "Start your first legal matter to get an AI answer.", h("a", { class: "btn ai", href: "#/ai" }, "Start a legal matter"), { kind: "ai", icon: "spark" }), { flush: true, right: h("a", { class: "btn sm ghost", href: "#/matters" }, "View all") }),
+        o.matters, (m) => go(`#/ai/${m.id}`)) : empty("No matters yet", "Describe a legal problem and the AI will tell you which documents to upload.", h("a", { class: "btn ai", href: "#/ai" }, "Start a legal matter"), { kind: "ai", icon: "spark" }), { flush: true, right: h("a", { class: "btn sm ghost", href: "#/matters" }, "View all") }),
       h("div", { class: "stack" },
-        card("Attorney tickets", o.tickets.length ? h("div", { class: "stack" }, o.tickets.map((t) => h("a", { href: `#/tickets/${t.ticket.id}`, class: "row between", style: { textDecoration: "none", padding: "4px 0" } }, h("div", null, h("div", { class: "small", style: { fontWeight: 600 } }, t.matter.title), h("div", { class: "tiny muted" }, `${t.ticket.number} · ${t.attorney?.name ?? ""}`)), statusPill(t.status)))) : emptyInline("No attorney engagements yet. You can consult an attorney from any AI answer.", "at"), { kind: "at", tag: layerTag("at") }),
+        card("Attorney conversations", o.tickets.length ? h("div", { class: "stack" }, o.tickets.map((t) => h("a", { href: `#/tickets/${t.ticket.id}`, class: "row between", style: { textDecoration: "none", padding: "4px 0" } }, h("div", null, h("div", { class: "small", style: { fontWeight: 600 } }, t.matter.title), h("div", { class: "tiny muted" }, `${t.ticket.number} · ${t.attorney?.name ?? ""}`)), statusPill(t.status)))) : emptyInline("No attorney consultations yet. When an AI analysis recommends one, you can consult an attorney from it.", "at"), { kind: "at", tag: layerTag("at") }),
         card("Upcoming renewals & expiries", o.alerts.length ? h("div", { class: "stack" }, o.alerts.map((a) => h("div", { class: "row between" }, h("div", null, h("div", { class: "small", style: { fontWeight: 600 } }, a.title), h("div", { class: "tiny muted" }, `${a.label} · ${day(a.date)}`)), h("span", { class: `pill ${a.days <= 30 ? "warn" : "plain"}` }, `${a.days} days`)))) : emptyInline("Nothing due in the next 120 days. Dates are read from documents in your vault.")))));
 }, { role: "customer", title: "Overview" });
 
 // ---------------------------------------------------------------- AI workspace: start
+const AI_DISCLAIMER = "This is AI-generated information and is not legal advice. This analysis has not been reviewed by a qualified lawyer. Please consult a qualified legal professional for advice specific to your circumstances.";
+const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+const kb = (bytes) => `${Math.max(1, Math.round(bytes / 1024))} KB`;
+
+/** Neutral, provider-free wording for who produced an analysis. */
+function provLabel(p) {
+  if (!p) return "";
+  if (p.engine === "rules") return /unavailable/.test(p.label) ? "Rules-based analysis (AI model unavailable)" : "Demo analysis · rules-based, no AI model connected";
+  return "AI Analysis";
+}
+function researchLabel(r) {
+  if (!r) return null;
+  if (r.provenance.engine === "sample-data") return "Sample legal library · demo data, not verified research";
+  return r.provenance.verified ? "Live research · official sources" : "Live research · sources not verified";
+}
+
+/** Read files in the browser and add them to a matter, in batches that fit a request. */
+async function uploadFiles(matterId, files, onStatus) {
+  const ready = [];
+  for (const f of files) {
+    onStatus(f.name, "reading");
+    try {
+      const text = (typeof f.text === "string" ? f.text : await readTextFile(f));
+      ready.push({ title: f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim() || f.name, filename: f.name, text, mime_type: f.type || "text/plain" });
+      onStatus(f.name, "uploading");
+    } catch (e) {
+      onStatus(f.name, "error", e.message);
+    }
+  }
+  let batch = [];
+  let size = 0;
+  let added = 0;
+  const flush = async () => {
+    if (!batch.length) return;
+    const sent = batch;
+    batch = [];
+    size = 0;
+    try {
+      await api(`/matters/${matterId}/documents`, { body: { documents: sent } });
+      sent.forEach((d) => onStatus(d.filename, "done"));
+      added += sent.length;
+    } catch (e) {
+      sent.forEach((d) => onStatus(d.filename, "error", e.message));
+    }
+  };
+  for (const d of ready) {
+    if (batch.length && (size + d.text.length > 1_400_000 || batch.length >= 10)) await flush();
+    batch.push(d);
+    size += d.text.length;
+  }
+  await flush();
+  return added;
+}
+
+/** One row per file while it is read and uploaded. */
+function uploadProgress() {
+  const box = h("div", { class: "doc-list", "aria-live": "polite" });
+  const rows = new Map();
+  const set = (name, st, msg) => {
+    let row = rows.get(name);
+    if (!row) { row = h("div"); rows.set(name, row); box.append(row); }
+    row.className = `doc-row ${st}`;
+    const label = { reading: "Reading…", uploading: "Uploading…", done: "Uploaded", error: msg || "Couldn't upload" }[st];
+    row.replaceChildren(st === "error" ? icon("x") : st === "done" ? icon("check") : h("span", { class: "spinner" }), h("span", { class: "doc-name" }, name), h("span", { class: "doc-state" }, label));
+  };
+  return { box, set };
+}
+
+/** The always-available documents panel of a matter: what the AI asked for, what's uploaded, add/remove/replace. */
+function documentsPanel(data, reload) {
+  const m = data.matter;
+  const req = m.triage?.document_request;
+  const locked = !!m.ticket_id || m.status === "processing";
+  const used = new Set((m.answer?.supporting_documents ?? []).map((d) => d.id));
+  const progress = uploadProgress();
+  const input = h("input", { type: "file", multiple: true, class: "sr-only", accept: GLD.UPLOAD_ACCEPT, "aria-label": "Upload documents", onchange: () => take([...input.files]) });
+  async function take(files, replacing) {
+    if (!files.length || locked) return;
+    input.value = "";
+    try {
+      const n = await uploadFiles(m.id, files, progress.set);
+      if (n && replacing) await api(`/matters/${m.id}/documents/${replacing.id}/remove`, { body: {} });
+      if (n) { toast(replacing ? `${replacing.filename} replaced.` : `${n} document${n === 1 ? "" : "s"} added. The AI has read ${n === 1 ? "it" : "them"}.`); await reload(); }
+    } catch (e) { toast(e.message, "error"); }
+  }
+  const pick = () => input.click();
+  const drop = h("div", { class: "drop compact", ondragover: (e) => { e.preventDefault(); drop.classList.add("over"); }, ondragleave: () => drop.classList.remove("over"), ondrop: (e) => { e.preventDefault(); drop.classList.remove("over"); take([...e.dataTransfer.files]); } },
+    icon("upload"), h("div", { style: { flex: 1 } }, h("div", { class: "small", style: { fontWeight: 600, color: "var(--tx)" } }, "Drop files here"), h("div", { class: "tiny" }, "PDF, Word (.doc, .docx) or text · several at once · up to 10 MB each")),
+    h("button", { class: "btn sm", onclick: pick }, "Choose files"));
+
+  const docRow = (d) => {
+    const canChange = !locked && !used.has(d.id);
+    const rm = h("button", { class: "btn ghost sm icon-btn", title: `Remove ${d.filename}`, "aria-label": `Remove ${d.filename}`, onclick: () => busy(rm, async () => { await api(`/matters/${m.id}/documents/${d.id}/remove`, { body: {} }); toast(`${d.filename} removed.`); await reload(); }) }, icon("x"));
+    const swapInput = h("input", { type: "file", class: "sr-only", accept: GLD.UPLOAD_ACCEPT, onchange: () => swapInput.files[0] && take([swapInput.files[0]], d) });
+    return h("div", { class: "doc-row done", "data-doc": d.id },
+      icon("doc"),
+      h("button", { class: "doc-name link", title: "Open", onclick: () => openDocument(d.id) }, d.filename),
+      h("span", { class: "doc-state" }, `${human(d.doc_type)} · ${kb(d.size_bytes)}`),
+      used.has(d.id) ? h("span", { class: "pill ai plain", title: "Used in the AI analysis" }, "Analysed") : h("span", { class: "pill ok plain" }, "Read"),
+      canChange ? [h("button", { class: "btn ghost sm", "aria-label": `Replace ${d.filename}`, onclick: () => swapInput.click() }, "Replace"), swapInput, rm] : null);
+  };
+
+  const checklist = req && !m.answer ? h("div", { class: "req-list" },
+    req.documents.map((r) => h("div", { class: `req ${r.received ? "ok" : ""}` },
+      h("span", { class: "req-ico" }, icon(r.received ? "check" : "doc")),
+      h("div", { style: { flex: 1, minWidth: 0 } }, h("div", { class: "small", style: { fontWeight: 600 } }, cap(r.label), r.required && !r.received ? h("span", { class: "tiny muted" }, " · most useful") : null), h("div", { class: "tiny muted" }, r.received ? `Covered by “${r.received_from}”` : r.why)),
+      r.received || locked ? null : h("button", { class: "btn sm ai-soft", onclick: pick }, icon("upload"), "Upload")))) : null;
+
+  return h("section", { class: "card docs-card", id: "documents" },
+    h("div", { class: "card-head" }, layerTag("ai"), h("h2", null, "Documents"), h("span", { class: "sub" }, `${data.documents.length} uploaded`),
+      h("div", { class: "right" }, locked ? null : h("button", { class: "btn sm ai", id: "upload-docs", onclick: pick }, icon("upload"), "Upload documents"))),
+    h("div", { class: "card-body stack" },
+      checklist ? h("div", { class: "tiny muted label" }, req.documents.every((r) => r.received) ? "The AI has the documents it asked for" : `Requested by the AI for ${req.issue_label}`) : null,
+      checklist,
+      data.documents.length ? h("div", { class: "doc-list" }, data.documents.map(docRow)) : h("div", { class: "empty-inline ai" }, "No documents uploaded yet. Upload them here at any time."),
+      progress.box,
+      locked ? h("p", { class: "tiny muted" }, m.ticket_id ? "An attorney is working on this matter. Share further documents on the attorney ticket." : "Uploads resume when the analysis has finished.") : drop,
+      input));
+}
+
 route("ai", async () => {
   const demo = GLD.state.demo || (GLD.state.demo = await api("/demo"));
-  let doc = null;
+  const files = [];
   let channel = "web";
-  const text = h("textarea", { class: "textarea", id: "matter-text", placeholder: "For example: “We need to terminate an engineer in Bengaluru after a restructuring. What notice and severance do we owe?”", "aria-label": "Describe your legal issue" });
-  const fileChip = h("div");
+  const text = h("textarea", { class: "textarea", id: "matter-text", placeholder: "For example: “I have an issue with my employment contract.” or “I have a dispute with my vendor.”", "aria-label": "Describe your legal problem" });
+  const list = h("div", { class: "doc-list" });
   const err = h("div");
-  const fileInput = h("input", { type: "file", id: "doc-file", class: "sr-only", accept: GLD.UPLOAD_ACCEPT, onchange: () => fileInput.files[0] && takeFile(fileInput.files[0]) });
-  const setDoc = (d) => {
-    doc = d;
-    clear(fileChip);
-    if (d) fileChip.append(h("div", { class: "file-chip" }, icon("doc"), h("span", null, d.filename), h("span", { class: "faint" }, `${Math.round(d.text.length / 100) / 10} KB`), h("button", { class: "btn ghost sm", "aria-label": "Remove document", onclick: () => setDoc(null) }, icon("x"))));
+  const drawFiles = () => {
+    clear(list);
+    files.forEach((f, i) => list.append(h("div", { class: "doc-row done" }, icon("doc"), h("span", { class: "doc-name" }, f.name), h("span", { class: "doc-state" }, kb(f.size)),
+      h("button", { class: "btn ghost sm icon-btn", "aria-label": `Remove ${f.name}`, onclick: () => { files.splice(i, 1); drawFiles(); } }, icon("x")))));
   };
-  async function takeFile(f) {
-    clear(err);
-    try { const t = await readTextFile(f); setDoc({ title: f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "), filename: f.name, text: t, mime_type: f.type || "text/plain" }); channel = "upload"; }
-    catch (e) { err.append(errorBox(e)); }
-  }
-  const drop = h("div", { class: "drop", ondragover: (e) => { e.preventDefault(); drop.classList.add("over"); }, ondragleave: () => drop.classList.remove("over"), ondrop: (e) => { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer.files[0]) takeFile(e.dataTransfer.files[0]); } },
-    icon("upload"), h("div", null, h("div", { class: "small", style: { fontWeight: 600, color: "var(--tx)" } }, "Drop a letter, notice or contract"), h("div", { class: "tiny" }, "PDF, Word (.docx) or text files, up to 10 MB. The text is encrypted and stored in your vault.")),
-    h("button", { class: "btn sm", style: { marginLeft: "auto" }, onclick: () => fileInput.click() }, "Choose file"));
+  const addFiles = (fs) => {
+    for (const f of fs) if (!files.some((x) => x.name === f.name && x.size === f.size)) files.push(f);
+    if (files.length) channel = text.value.trim() ? channel : "upload";
+    drawFiles();
+  };
+  const fileInput = h("input", { type: "file", id: "doc-file", multiple: true, class: "sr-only", accept: GLD.UPLOAD_ACCEPT, onchange: () => { addFiles([...fileInput.files]); fileInput.value = ""; } });
+  const drop = h("div", { class: "drop", ondragover: (e) => { e.preventDefault(); drop.classList.add("over"); }, ondragleave: () => drop.classList.remove("over"), ondrop: (e) => { e.preventDefault(); drop.classList.remove("over"); addFiles([...e.dataTransfer.files]); } },
+    icon("upload"), h("div", { style: { flex: 1 } }, h("div", { class: "small", style: { fontWeight: 600, color: "var(--tx)" } }, "Already have the documents? Add them now"), h("div", { class: "tiny" }, "Contracts, policies, letters or notices · PDF, Word (.doc, .docx) or text · several at once. You can also add them after the AI asks.")),
+    h("button", { class: "btn sm", id: "choose-files", onclick: () => fileInput.click() }, "Choose files"));
 
   // Voice: the browser's speech recognition, where available. Audio is not uploaded.
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -81,10 +200,23 @@ route("ai", async () => {
     voiceBtn.replaceChildren(h("span", { class: "spinner" }), "Listening… tap to stop");
   } }, icon("mic"), "Speak");
 
+  const progress = uploadProgress();
   const submit = h("button", { class: "btn ai lg", id: "start-matter", onclick: () => busy(submit, async () => {
     clear(err);
+    const description = text.value.trim();
+    if (description.length < 10 && !files.length) { err.append(errorBox(new Error("Describe the problem in a sentence or two, or add a document."))); return; }
+    // Read first, so an unreadable file is reported before the matter is created.
+    const docs = [];
+    for (const f of files) {
+      try { docs.push({ title: f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim() || f.name, filename: f.name, text: (typeof f.text === "string" ? f.text : await readTextFile(f)), mime_type: f.type || "text/plain" }); }
+      catch (e) { err.append(errorBox(e)); return; }
+    }
+    const first = [];
+    let size = 0;
+    while (docs.length && first.length < 10 && size + docs[0].text.length <= 1_400_000) { size += docs[0].text.length; first.push(docs.shift()); }
     try {
-      const m = await api("/matters", { body: { description: text.value.trim(), channel, ...(doc ? { document: doc } : {}) } });
+      const m = await api("/matters", { body: { description, channel, ...(first.length ? { documents: first } : {}) } });
+      if (docs.length) await uploadFiles(m.id, docs.map((d) => ({ name: d.filename, text: d.text, type: d.mime_type })), progress.set);
       go(`#/ai/${m.id}`);
     } catch (e) { err.append(errorBox(e)); }
   }) }, "Continue", icon("arrow"));
@@ -93,31 +225,33 @@ route("ai", async () => {
     h("button", { "aria-pressed": "true", class: "kind", "data-kind": "business" }, "Business"),
     h("button", { "aria-pressed": "false", "aria-disabled": "true", class: "kind", "data-kind": "contractor", title: "Coming soon", onclick: () => toast("Contractor & freelancer workspaces are coming soon.") }, "Contractor / Freelancer ", h("span", { class: "pill plain tiny" }, "Coming soon")));
 
+  const sample = (name, body) => { addFiles([{ name, size: body.length, text: body, type: "text/plain" }]); };
   return h("div", null,
     steps("describe"),
-    pageHead("Start a legal matter", "Describe the issue, upload a document or speak. GLD extracts the facts, asks only what it needs, then researches and answers.", kind),
+    pageHead("AI Legal Workspace", "Describe the problem in your own words. The AI identifies the legal issue, asks for the documents it needs, reads them and gives you structured findings.", kind),
     h("div", { class: "split" },
       h("section", { class: "card ai-card" },
         h("div", { class: "composer" },
-          h("label", { class: "label", for: "matter-text", style: { display: "block", marginBottom: "8px" } }, "What's happening?"),
-          text, drop, fileInput, fileChip,
+          h("label", { class: "label", for: "matter-text", style: { display: "block", marginBottom: "8px" } }, "What's the legal problem?"),
+          text, drop, fileInput, list, progress.box,
           h("div", { class: "capture" }, voiceBtn,
-            demo.enabled ? h("button", { class: "btn ghost", id: "sample-upload", onclick: () => { setDoc({ title: "Termination letter - Rohan Mehta", filename: "termination-letter-rohan-mehta.txt", text: demo.samples.termination_letter, mime_type: "text/plain" }); channel = "upload"; } }, icon("doc"), "Use sample termination letter") : null,
+            demo.enabled ? h("button", { class: "btn ghost", id: "sample-upload", onclick: () => sample("termination-letter-rohan-mehta.txt", demo.samples.termination_letter) }, icon("doc"), "Use sample termination letter") : null,
             demo.enabled ? h("button", { class: "btn ghost", id: "sample-voice", onclick: () => { text.value = demo.samples.voice_note; channel = "voice"; } }, icon("mic"), "Use sample voice note") : null,
             h("div", { style: { flex: 1 } }), submit),
           err)),
       h("div", { class: "stack" },
-        card("How it works", h("ol", { style: { margin: 0, paddingLeft: "18px", display: "grid", gap: "8px" } },
-          h("li", null, h("b", null, "Describe, upload or speak. "), h("span", { class: "muted" }, "We extract parties, dates, amounts and deadlines.")),
-          h("li", null, h("b", null, "Answer a few questions. "), h("span", { class: "muted" }, "Only what's missing. Edit anything we got wrong.")),
-          h("li", null, h("b", null, "Get your AI answer. "), h("span", { class: "muted" }, "Applicable law, findings, risk, confidence and next steps.")),
-          h("li", null, h("b", null, "Consult an attorney if you need to. "), h("span", { class: "muted" }, "Three verified matches and a fixed fee before you pay."))), { tag: layerTag("ai") }),
+        card("How it works", h("ol", { class: "how" },
+          h("li", null, h("b", null, "Describe the problem. "), h("span", { class: "muted" }, "In your own words. No forms.")),
+          h("li", null, h("b", null, "Upload what the AI asks for. "), h("span", { class: "muted" }, "It tells you which documents matter for your issue, and reads them for the facts.")),
+          h("li", null, h("b", null, "Confirm the details. "), h("span", { class: "muted" }, "Only essential questions the documents don't answer.")),
+          h("li", null, h("b", null, "Get your AI analysis. "), h("span", { class: "muted" }, "Findings, risks, confidence, sources and next steps.")),
+          h("li", null, h("b", null, "Consult an attorney if the AI recommends it. "), h("span", { class: "muted" }, "Matched to your jurisdiction and legal area."))), { tag: layerTag("ai") }),
         h("div", { class: "notice" }, icon("lock"), h("span", { class: "small" }, "Documents are encrypted at rest and visible only to your organisation, and to an attorney you engage.")))));
-}, { role: "customer", title: "AI Workspace" });
+}, { role: "customer", title: "AI Legal Workspace" });
 
 function steps(now) {
-  const order = ["describe", "clarify", "analyse", "answer", "attorney"];
-  const labels = { describe: "Describe", clarify: "Clarify", analyse: "Analyse", answer: "AI answer", attorney: "Attorney" };
+  const order = ["describe", "documents", "confirm", "analysis", "attorney"];
+  const labels = { describe: "Describe", documents: "Documents", confirm: "Confirm", analysis: "AI analysis", attorney: "Attorney" };
   const i = order.indexOf(now);
   return h("div", { class: "steps", "aria-label": "Progress" }, order.map((s, k) => [
     k ? h("span", { class: "step-sep" }) : null,
@@ -129,23 +263,25 @@ function steps(now) {
 route("ai/:id", async ({ id }) => {
   const data = await api(`/matters/${id}`);
   return matterView(data);
-}, { role: "customer", title: "AI Workspace" });
+}, { role: "customer", title: "AI Legal Workspace" });
 
 function matterView(data) {
   const m = data.matter;
-  const stage = m.ticket_id || data.pending ? "attorney" : m.answer ? "answer" : m.status === "processing" ? "analyse" : m.chat.length > 2 || m.triage?.missing_info.length ? "clarify" : "clarify";
-  const head = pageHead(m.title, null, h("div", { class: "row" }, statusPill(m.status), m.answer ? riskPill(m.answer.risk.level) : null, h("span", { class: "pill plain mono" }, m.number)));
+  const stage = m.ticket_id || data.pending ? "attorney" : m.answer || m.status === "processing" ? "analysis" : data.documents.length ? "confirm" : "documents";
+  const head = pageHead(m.title, null, h("div", { class: "row" }, statusPill(m.status), m.answer ? riskPill(m.answer.risk.level === "critical" ? "high" : m.answer.risk.level) : null, h("span", { class: "pill plain mono" }, m.number)));
   if (!m.answer) return h("div", null, steps(stage), head, intakeView(data));
   return h("div", null, steps(stage), head, answerView(data));
 }
 
+const reloadMatter = (id) => async () => clear($("#page")).append(matterView(await api(`/matters/${id}`)));
+
 function intakeView(data) {
   const m = data.matter;
   const t = m.triage;
+  const reload = reloadMatter(m.id);
   const chatBox = h("div", { class: "chat", id: "chat" });
-  for (const c of m.chat) chatBox.append(h("div", { class: `msg ${c.role}` }, h("div", { class: `avatar ${c.role === "assistant" ? "ai" : ""}` }, c.role === "assistant" ? "AI" : initials(GLD.state.me.user.name)), h("div", null, h("div", { class: "bubble" }, c.text), h("div", { class: "meta" }, c.role === "assistant" ? "GLD AI intake" : "You", " · ", when(c.at)))));
+  for (const c of m.chat) chatBox.append(h("div", { class: `msg ${c.role}` }, h("div", { class: `avatar ${c.role === "assistant" ? "ai" : ""}` }, c.role === "assistant" ? "AI" : initials(GLD.state.me.user.name)), h("div", null, h("div", { class: "bubble" }, c.text), h("div", { class: "meta" }, c.role === "assistant" ? "AI assistant" : "You", " · ", when(c.at)))));
   const next = t?.missing_info?.[0];
-  const reload = async () => clear($("#page")).append(matterView(await api(`/matters/${m.id}`)));
   const sendAnswer = async (btn, qid, value) => busy(btn, async () => { await api(`/matters/${m.id}/answers`, { body: { answers: { [qid]: value } } }); await reload(); });
   if (next) {
     const other = h("input", { class: "input", placeholder: "Or type your answer", "aria-label": next.question });
@@ -159,26 +295,27 @@ function intakeView(data) {
   }
   const free = h("input", { class: "input", placeholder: next ? "Add anything else relevant…" : "Add more detail, or confirm to continue", "aria-label": "Add detail" });
   const freeBtn = h("button", { class: "btn ai-soft", "aria-label": "Send", onclick: () => free.value.trim() && busy(freeBtn, async () => { await api(`/matters/${m.id}/answers`, { body: { answers: { additional_detail: free.value.trim() } } }); await reload(); }) }, icon("send"));
-  const addDoc = h("input", { type: "file", class: "sr-only", accept: GLD.UPLOAD_ACCEPT, onchange: async () => {
-    try { const f = addDoc.files[0]; const text = await readTextFile(f); await api(`/matters/${m.id}/documents`, { body: { title: f.name.replace(/\.[^.]+$/, ""), filename: f.name, text } }); await reload(); }
-    catch (e) { toast(e.message, "error"); }
-  } });
+  const uploadFromChat = h("button", { class: "btn ai-soft", id: "chat-upload", title: "Upload documents", "aria-label": "Upload documents", onclick: () => $("#documents input[type=file][multiple]")?.click() }, icon("upload"), h("span", { class: "hide-sm" }, "Upload"));
 
   const openReq = (t?.missing_info ?? []).filter((q) => q.required).length;
-  const confirm = h("button", { class: "btn ai lg", id: "confirm-analyse", style: { width: "100%" }, onclick: () => busy(confirm, async () => { await api(`/matters/${m.id}/analyse`, { body: {} }); await reload(); }), disabled: !t?.country }, icon("spark"), "Confirm & run analysis");
+  const wanted = (t?.document_request?.documents ?? []).filter((r) => r.required && !r.received);
+  const confirm = h("button", { class: "btn ai lg", id: "confirm-analyse", style: { width: "100%" }, onclick: () => busy(confirm, async () => { await api(`/matters/${m.id}/analyse`, { body: {} }); await reload(); }), disabled: !t?.country }, icon("spark"), "Confirm and Run Analysis");
 
   return h("div", { class: "split" },
     h("section", { class: "card ai-card" },
-      h("div", { class: "card-head" }, layerTag("ai"), h("h2", null, "Intake"), h("span", { class: "sub" }, t?.provenance?.label ?? "")),
+      h("div", { class: "card-head" }, layerTag("ai"), h("h2", null, "AI assistant"), h("span", { class: "sub" }, t ? `${cap(t.document_request?.issue_label ?? t.legal_area_label)}${t.country ? ` · ${t.country}` : ""}` : "")),
       chatBox,
-      h("div", { class: "chat-input" }, h("button", { class: "btn ghost icon-btn", title: "Add a document", "aria-label": "Add a document", onclick: () => addDoc.click() }, icon("upload")), addDoc, h("div", { style: { flex: 1 } }, free), freeBtn)),
+      h("div", { class: "chat-input" }, uploadFromChat, h("div", { style: { flex: 1 } }, free), freeBtn)),
     h("div", { class: "stack" },
+      documentsPanel(data, reload),
       factsCard(m),
-      h("div", { class: "card card-pad stack" },
-        openReq ? h("div", { class: "notice warn small" }, `${openReq} key question${openReq === 1 ? "" : "s"} open. You can still continue, but confidence will be lower.`) : h("div", { class: "notice ai small" }, icon("check"), "Everything needed is in. Check the details above, then confirm."),
-        !t?.country ? h("div", { class: "small muted" }, "Tell us the country first.") : null,
+      h("div", { class: "card card-pad stack", id: "confirm-card" },
+        !data.documents.length && wanted.length ? h("div", { class: "notice warn small" }, icon("doc"), h("span", null, `No documents yet. Upload ${wanted[0].label} for a document-based analysis, or continue with your description only.`))
+          : openReq ? h("div", { class: "notice warn small" }, `${openReq} key question${openReq === 1 ? "" : "s"} open. You can still continue, but confidence will be lower.`)
+          : h("div", { class: "notice ai small" }, icon("check"), "Check the details above, then confirm."),
+        !t?.country ? h("div", { class: "small muted" }, "Tell the assistant which country this is about first.") : null,
         confirm,
-        h("p", { class: "tiny muted" }, "Runs jurisdiction research, contract review (for contracts) and writes your AI answer. Included in your subscription."))));
+        h("p", { class: "tiny muted" }, "Reads your documents, researches the law for your jurisdiction, reviews contracts and writes your AI findings. Included in your subscription."))));
 }
 
 function factsCard(m) {
@@ -216,106 +353,167 @@ function editFact(m, f) {
   swap();
 }
 
-// ---------------------------------------------------------------- AI answer (11 sections)
+// ---------------------------------------------------------------- AI analysis results
+const LEVEL3 = (level) => (level === "critical" ? "high" : level);
 function meter(label, level, score, kind) {
   const color = kind === "risk" ? { low: "var(--ok)", medium: "var(--warn)", high: "var(--risk)", critical: "var(--crit)" }[level] : "var(--ai)";
-  return h("div", { class: "meter", "aria-label": `${label}: ${level}` }, h("div", { class: "lbl" }, label), h("div", { class: "val", style: { color } }, level), h("div", { class: "bar" }, h("i", { style: { width: `${score}%`, background: color } })), h("div", { class: "tiny muted" }, `${score}/100`));
+  const shown = cap(LEVEL3(level));
+  return h("div", { class: "meter", "aria-label": `${label}: ${shown}` }, h("div", { class: "lbl" }, label), h("div", { class: "val", style: { color } }, shown), h("div", { class: "bar" }, h("i", { style: { width: `${score}%`, background: color } })), h("div", { class: "tiny muted" }, kind === "risk" && level === "critical" ? "Critical · act quickly" : `${score}/100`));
 }
 function withCites(text) {
   const parts = String(text).split(/(\[\d+\])/g);
   return parts.map((p) => (/^\[\d+\]$/.test(p) ? h("span", { class: "cite" }, p.slice(1, -1)) : p));
 }
+/** The mandatory notice on every AI analysis. Never hidden. */
+const disclaimerBanner = () => h("div", { class: "notice warn disclaimer", role: "note", id: "ai-disclaimer" }, icon("shield"), h("div", null, h("b", null, "Important: "), AI_DISCLAIMER));
 
 function answerView(data) {
   const m = data.matter;
   const a = m.answer;
-  const sec = (n, title, body) => h("div", { class: "section" }, h("h3", null, h("span", { class: "num" }, String(n)), title), body);
-  const prov = a.provenance;
+  const t = m.triage;
+  const reload = reloadMatter(m.id);
+  let n = 0;
+  const sec = (title, body, id) => h("div", { class: "section", ...(id ? { id } : {}) }, h("h3", null, h("span", { class: "num" }, String(++n)), title), body);
   const research = a.research;
-  const answerCard = h("section", { class: "card ai-card", id: "ai-answer" },
-    h("div", { class: "card-head" }, layerTag("ai"), h("h2", null, "AI legal answer"),
-      h("div", { class: "right" }, h("span", { class: `prov ${prov.engine === "claude" || prov.engine === "gemini" ? "real" : ""}`, title: "Who wrote the summary" }, prov.label), research ? h("span", { class: "prov", title: "Research provenance" }, research.provenance.label) : null)),
-    h("div", { class: "card-body" }, h("div", { class: "answer-head" }, h("div", { style: { flex: "1 1 360px" } }, h("h3", { style: { marginBottom: "8px", display: "flex", gap: "10px", alignItems: "center" } }, h("span", { class: "num", style: { width: "22px", height: "22px", borderRadius: "6px", background: "var(--ai-50)", color: "var(--ai-700)", display: "grid", placeItems: "center", fontSize: "11.5px", fontWeight: 700 } }, "1"), "Executive summary"), h("p", { style: { fontSize: "15px", lineHeight: 1.6 } }, withCites(a.executive_summary))), h("div", { class: "row", style: { alignItems: "stretch" } }, meter("Risk", a.risk.level, a.risk.score, "risk"), meter("Confidence", a.confidence.level, a.confidence.score, "conf")))),
-    sec(2, "Matter overview", h("dl", { class: "kv" }, a.matter_overview.map((o) => [h("dt", null, o.label), h("dd", null, human(o.value))]))),
-    sec(3, "Important facts identified", a.important_facts.length ? h("ul", null, a.important_facts.map((f) => h("li", null, f))) : GLD.emptyInline("No specific facts were extracted.")),
-    sec(4, "Applicable laws and regulations", a.applicable_laws.length ? h("div", null, a.applicable_laws.map((l) => h("div", { class: "law" }, h("span", { class: "cite" }, String(l.n)), h("div", null, h("div", { style: { fontWeight: 600 } }, l.citation), h("div", { class: "small muted" }, `${l.title} · ${human(l.source_type)} · ${l.jurisdiction}`), l.url ? h("a", { class: "tiny", href: l.url, target: "_blank", rel: "noopener noreferrer" }, "Official source") : h("span", { class: "tiny faint" }, "No link available")), h("div", { class: "tiny muted nowrap" }, human(l.status), l.last_verified_on ? ` · ${a.research?.provenance.engine === "sample-data" ? "library date" : "retrieved"} ${l.last_verified_on}` : "")))) : emptyInline("No sources were found for this jurisdiction and area. We don't generate citations we can't source.")),
-    sec(5, "Legal findings", a.legal_findings.length ? a.legal_findings.map((f) => h("div", null, h("div", { class: "small muted", style: { marginBottom: "6px" } }, f.jurisdiction), h("ul", null, f.points.map((p) => h("li", null, p.text, p.citations.map((n) => h("span", { class: "cite" }, String(n)))))))) : h("p", { class: "muted" }, research?.interpretation || "No findings: research was unavailable for this matter.")),
-    sec(6, "Risk assessment", h("div", { class: "stack" }, h("div", { class: "row" }, riskPill(a.risk.level), h("span", { class: "small muted" }, "How serious the matter is, independent of how sure the analysis is.")), h("ul", null, a.risk.reasons.map((r) => h("li", null, r))), research?.changing_law?.length ? h("div", { class: "notice warn small" }, icon("clock"), h("div", null, h("b", null, "Changing law. "), research.changing_law.map((c) => c.message).join(" "))) : null)),
-    sec(7, "Confidence", h("div", { class: "stack" }, h("div", { class: "row" }, confPill(a.confidence.level), h("span", { class: "small muted" }, "How well supported the analysis is by sources and facts.")), h("ul", null, a.confidence.reasons.map((r) => h("li", null, r))))),
-    sec(8, "Recommended next steps", h("ol", { style: { margin: 0, paddingLeft: "18px", display: "grid", gap: "6px" } }, a.next_steps.map((s) => h("li", null, withCites(s))))),
-    sec(9, "Supporting documents", a.supporting_documents.length ? h("div", { class: "row" }, a.supporting_documents.map((d) => h("button", { class: "file-chip", onclick: () => openDocument(d.id) }, icon("doc"), d.title))) : emptyInline("No documents were provided."),
-      a.contract_review ? h("div", { class: "notice", style: { marginTop: "10px" } }, icon("doc"), h("div", null, h("b", null, `Contract review: ${human(a.contract_review.recommendation)}. `), a.contract_review.summary)) : null),
-    sec(10, "Limitations", h("ul", null, a.limitations.map((l) => h("li", null, l)))),
-    sec(11, "Disclaimer", h("p", { class: "small muted" }, a.disclaimer)));
+  const facts = (t?.facts ?? []).filter((f) => !["legal_area", "country"].includes(f.key));
+  const srcLabel = { document: "From your documents", description: "From your description", answer: "Your answer", customer: "Edited by you" };
+  const clauses = a.contract_clauses?.length ? a.contract_clauses : null;
+  const extraDocs = a.additional_documents ?? (t?.document_request?.documents ?? []).filter((d) => !d.received).map((d) => d.label);
+  const newDocs = data.documents.filter((d) => !a.supporting_documents.some((s) => s.id === d.id));
+  const canUpload = !m.ticket_id && m.status !== "processing";
+  const openUpload = () => $("#documents input[type=file][multiple]")?.click();
+  const rerunBtn = h("button", { class: "btn ai", id: "rerun-analysis", onclick: () => busy(rerunBtn, async () => { await api(`/matters/${m.id}/analyse`, { body: {} }); toast("Analysis updated with your new documents."); await reload(); }) }, icon("spark"), "Re-run analysis");
 
-  return h("div", { class: "stack", style: { gap: "18px" } }, answerCard, decision(data));
+  const answerCard = h("section", { class: "card ai-card", id: "ai-answer" },
+    h("div", { class: "card-head" }, layerTag("ai"), h("h2", null, "AI Analysis"),
+      h("div", { class: "right" }, h("span", { class: `prov ${a.provenance.engine === "rules" ? "" : "real"}` }, provLabel(a.provenance)), research ? h("span", { class: "prov" }, researchLabel(research)) : null, h("span", { class: "tiny muted nowrap" }, day(a.generated_at)))),
+    h("div", { class: "card-body" }, disclaimerBanner()),
+    h("div", { class: "card-body answer-hero" },
+      h("div", { style: { flex: "1 1 360px" } }, h("div", { class: "label" }, "Matter summary"), h("p", { class: "summary" }, withCites(a.executive_summary))),
+      h("div", { class: "row meters" }, meter("Risk level", a.risk.level, a.risk.score, "risk"), meter("AI confidence", a.confidence.level, a.confidence.score, "conf"))),
+    h("div", { class: "card-body" }, h("dl", { class: "issue-grid" },
+      h("div", null, h("dt", null, "Identified legal issue"), h("dd", null, cap(t?.document_request?.issue_label ?? `${a.matter_overview.find((o) => o.label === "Legal area")?.value ?? ""} matter`))),
+      h("div", null, h("dt", null, "Legal area"), h("dd", null, t?.legal_area_label ?? "—")),
+      h("div", null, h("dt", null, "Country"), h("dd", null, t?.country ?? "Not identified")),
+      h("div", null, h("dt", null, "Jurisdiction"), h("dd", null, t?.jurisdiction ?? t?.country ?? "Not identified")),
+      h("div", null, h("dt", null, "Matter type"), h("dd", null, cap(human(t?.matter_type ?? "")))),
+      h("div", null, h("dt", null, "Urgency"), h("dd", null, cap(t?.urgency ?? "—"))))),
+    newDocs.length && canUpload ? h("div", { class: "card-body" }, h("div", { class: "notice ai", id: "rerun-notice" }, icon("spark"), h("div", { style: { flex: 1 } }, h("b", null, `${newDocs.length} new document${newDocs.length === 1 ? "" : "s"} since this analysis. `), "Run it again to include ", newDocs.map((d) => d.filename).join(", "), "."), rerunBtn)) : null,
+    sec("Relevant facts extracted", facts.length ? h("div", { class: "facts" }, facts.map((f) => h("div", { class: "fact" }, h("div", { class: "k" }, f.label), h("div", null, h("div", { class: "v" }, f.value), h("div", { class: "src" }, srcLabel[f.source] ?? "")), h("span")))) : emptyInline("No specific facts were extracted. Upload the relevant documents for a more specific analysis.")),
+    sec("Important contract clauses", clauses
+      ? h("div", { class: "clauses" }, clauses.map((c) => h("div", { class: "clause" }, h("div", { class: "row between" }, h("b", null, c.title, c.clause ? h("span", { class: "muted small" }, ` · ${c.clause}`) : null), h("span", { class: `pill ${c.severity === "high" || c.severity === "critical" ? "risk" : c.severity === "medium" ? "warn" : "plain"}` }, cap(c.severity))), h("div", { class: "small muted" }, c.issue))))
+      : a.contract_review ? h("ul", null, a.contract_review.top_issues.map((i) => h("li", null, i)))
+      : h("div", { class: "row" }, emptyInline("No contract was reviewed for this matter. Upload the agreement to have its clauses checked."), canUpload ? h("button", { class: "btn sm ai-soft", onclick: openUpload }, icon("upload"), "Upload agreement") : null)),
+    sec("Potential legal risks", h("div", { class: "stack" }, h("div", { class: "row" }, riskPill(LEVEL3(a.risk.level)), h("span", { class: "small muted" }, "How serious the matter is, separate from how sure the analysis is.")), h("ul", null, a.risk.reasons.map((r) => h("li", null, r))), research?.changing_law?.length ? h("div", { class: "notice warn small" }, icon("clock"), h("div", null, h("b", null, "Changing law. "), research.changing_law.map((c) => c.message).join(" "))) : null)),
+    sec("Important findings", a.legal_findings.length ? a.legal_findings.map((f) => h("div", null, h("div", { class: "small muted", style: { marginBottom: "6px" } }, f.jurisdiction), h("ul", null, f.points.map((p) => h("li", null, p.text, p.citations.map((c) => h("span", { class: "cite" }, String(c)))))))) : h("p", { class: "muted" }, research?.interpretation || "No verified legal research was available for this matter, so no findings are stated. The limitations below explain why.")),
+    sec("Recommended next steps", h("ol", { class: "steps-list" }, a.next_steps.map((s) => h("li", null, withCites(s))))),
+    sec("Sources and citations", a.applicable_laws.length ? h("div", null, a.applicable_laws.map((l) => h("div", { class: "law" }, h("span", { class: "cite" }, String(l.n)), h("div", null, h("div", { style: { fontWeight: 600 } }, l.citation), h("div", { class: "small muted" }, `${l.title} · ${human(l.source_type)} · ${l.jurisdiction}`), l.url ? h("a", { class: "tiny", href: l.url, target: "_blank", rel: "noopener noreferrer" }, "Official source") : h("span", { class: "tiny faint" }, "No link available")), h("div", { class: "tiny muted nowrap" }, human(l.status), l.last_verified_on ? ` · ${research?.provenance.engine === "sample-data" ? "library date" : "retrieved"} ${l.last_verified_on}` : ""))),
+      research?.provenance.engine === "sample-data" ? h("p", { class: "tiny muted" }, "These come from a sample legal library used for demonstration. They have not been verified against official sources.") : null)
+      : emptyInline("No sources were found for this jurisdiction and legal area. The AI does not generate citations it can't source.")),
+    sec("AI confidence", h("div", { class: "stack" }, h("div", { class: "row" }, confPill(a.confidence.level), h("span", { class: "small muted" }, "How well the analysis is supported by sources and facts.")), h("ul", null, a.confidence.reasons.map((r) => h("li", null, r))))),
+    sec("Additional documents required", extraDocs.length
+      ? h("div", { class: "stack" }, h("ul", null, extraDocs.map((d) => h("li", null, cap(d)))), canUpload ? h("div", null, h("button", { class: "btn sm ai-soft", id: "upload-additional", onclick: openUpload }, icon("upload"), "Upload documents")) : null)
+      : h("p", { class: "small muted" }, "None. The AI had the documents it asked for.")),
+    sec("Limitations", h("ul", null, a.limitations.map((l) => h("li", null, l)))),
+    sec("Disclaimer", h("p", { class: "small" }, a.disclaimer.startsWith(AI_DISCLAIMER) ? a.disclaimer : `${AI_DISCLAIMER} ${a.disclaimer}`)));
+
+  return h("div", { class: "stack", style: { gap: "18px" } },
+    answerCard,
+    h("div", { class: "split" }, decision(data), documentsPanel(data, reload)));
 }
 
 function decision(data) {
   const m = data.matter;
   const a = m.answer;
+  const t = m.triage;
   if (data.ticket) {
-    const t = data.ticket;
-    return h("section", { class: "card at-card" }, h("div", { class: "card-body row between" }, h("div", null, layerTag("at"), h("h2", { style: { margin: "8px 0 4px" } }, `Attorney ticket ${t.ticket.number}`), h("p", { class: "muted small" }, `${t.attorney?.name ?? ""} · `, statusPill(t.status))), h("a", { class: "btn at", href: `#/tickets/${t.ticket.id}` }, "Open ticket", icon("arrow"))));
+    const tk = data.ticket;
+    return h("section", { class: "card at-card" }, h("div", { class: "card-body row between" }, h("div", null, layerTag("at"), h("h2", { style: { margin: "8px 0 4px" } }, `Attorney consultation ${tk.ticket.number}`), h("p", { class: "muted small" }, `${tk.attorney?.name ?? ""} · `, statusPill(tk.status))), h("a", { class: "btn at", href: `#/tickets/${tk.ticket.id}` }, "Open conversation", icon("arrow"))));
   }
   if (data.pending) {
     const p = data.pending;
-    return h("section", { class: "card at-card" }, h("div", { class: "card-body row between" }, h("div", null, layerTag("at"), h("h2", { style: { margin: "8px 0 4px" } }, "Complete payment to activate your attorney ticket"), h("p", { class: "muted small" }, `${p.attorney} · ${money(p.quote.total_minor, p.quote.currency)} incl. tax · ${p.quote.sla_hours}h SLA`)), h("button", { class: "btn at", onclick: () => payDialog(p.ticket, p.quote) }, "Complete payment")));
+    const go2 = h("button", { class: "btn at", id: "resume-payment", onclick: () => payDialog(p.ticket, p.quote) }, "Continue to payment");
+    return h("section", { class: "card at-card" }, h("div", { class: "card-body row between" }, h("div", null, layerTag("at"), h("h2", { style: { margin: "8px 0 4px" } }, "Confirm payment to start your consultation"), h("p", { class: "muted small" }, `${p.attorney} · written opinion within ${p.quote.sla_hours} hours of confirmation`)), go2));
   }
-  const fee = a.consult_fee;
+  const area = (t?.legal_area_label ?? "legal").toLowerCase();
+  const message = a.attorney_message ?? (a.attorney_recommended ? `Based on the issues identified in this matter, I recommend consulting a qualified ${area} attorney${t?.country ? ` in ${t.country}` : ""} for further guidance.` : null);
   const host = h("div", { id: "attorney-flow" });
-  const saveBtn = h("button", { class: "btn ai", id: "continue-ai", disabled: m.saved, onclick: () => busy(saveBtn, async () => { await api(`/matters/${m.id}/save`, { body: {} }); toast("Saved to My Matters and your legal record."); GLD.renderRoute(); }) }, m.saved ? [icon("check"), "Saved"] : "Continue with AI");
-  const consultBtn = h("button", { class: "btn at", id: "consult-attorney", onclick: () => busy(consultBtn, () => attorneyFlow(m, host)) }, "Consult an Attorney", icon("arrow"));
-  return h("div", { class: "stack", style: { gap: "18px" } },
-    h("div", { class: "decision" },
-      h("div", { class: "opt ai" }, layerTag("ai"), h("h2", null, "Continue with AI"), h("p", { class: "small muted" }, "Save this answer to your legal record and act on the next steps yourself. Included in your subscription."), h("div", null, saveBtn)),
-      h("div", { class: "opt at" }, layerTag("at"), h("h2", null, "Consult an Attorney"), a.attorney_recommended ? h("p", { class: "small", style: { color: "var(--at-700)" } }, "Recommended: ", a.attorney_reasons.join(" ")) : h("p", { class: "small muted" }, "Get a verified attorney's written opinion on this matter."),
-        fee ? h("div", null, h("div", { class: "fee" }, money(fee.total_minor, fee.currency)), h("div", { class: "tiny muted" }, `Fixed fee incl. tax · ${fee.sla_hours}h turnaround · shown before you pay`)) : h("div", { class: "small muted" }, "Fee confirmed in the quote before payment."),
-        h("div", null, consultBtn))),
+  const consultBtn = h("button", { class: message ? "btn at" : "btn at-soft", id: "consult-attorney", onclick: () => busy(consultBtn, () => attorneyFlow(m, host)) }, icon("scale"), "Consult an Attorney");
+  const saveBtn = h("button", { class: "btn ghost", id: "continue-ai", disabled: m.saved, onclick: () => busy(saveBtn, async () => { await api(`/matters/${m.id}/save`, { body: {} }); toast("Saved to My Matters."); GLD.renderRoute(); }) }, m.saved ? [icon("check"), "Saved to My Matters"] : "Save to My Matters");
+  return h("div", { class: "stack", style: { gap: "18px", minWidth: 0 } },
+    h("section", { class: `card ai-rec ${message ? "recommend" : ""}`, id: "ai-recommendation" },
+      h("div", { class: "card-body rec" },
+        h("div", { class: "avatar ai" }, "AI"),
+        h("div", { style: { flex: 1, minWidth: 0 } },
+          h("div", { class: "row", style: { marginBottom: "6px" } }, layerTag("ai"), h("span", { class: "tiny muted" }, "AI recommendation")),
+          h("p", { class: "rec-text" }, message ?? "Based on this analysis, you can act on the next steps yourself. If you would still like a qualified attorney's view, you can consult one."),
+          message && a.attorney_reasons.length ? h("ul", { class: "small muted", style: { margin: "0 0 12px" } }, a.attorney_reasons.map((r) => h("li", null, r))) : null,
+          h("div", { class: "row" }, consultBtn, saveBtn),
+          h("p", { class: "tiny muted", style: { marginTop: "10px" } }, "You'll see attorneys matched to this matter's jurisdiction and legal area. Nothing is shared with an attorney until you confirm.")))),
     host);
 }
 
-async function attorneyFlow(m, host) {
-  const r = await api(`/matters/${m.id}/attorneys`);
+async function attorneyFlow(m, host, params = {}) {
+  const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString();
+  const r = await api(`/matters/${m.id}/attorneys${qs ? `?${qs}` : ""}`);
   clear(host);
-  if (!r.recommendations.length) {
-    host.append(card("No verified attorney available", h("p", { class: "muted" }, "We don't have a verified attorney for this jurisdiction and practice area yet. GLD operations has been notified through the audit log; you can still save the AI answer."), { kind: "at" }));
-    return;
-  }
-  const quoteHost = h("div");
+  const countries = [...new Set([r.matter_country, ...r.countries])];
+  const countrySel = h("select", { class: "select", id: "match-country", "aria-label": "Country" }, countries.map((c) => h("option", { value: c, selected: c === r.country }, c === r.matter_country ? `${c} (this matter)` : c)));
+  const regionSel = h("select", { class: "select", id: "match-region", "aria-label": "Region" }, h("option", { value: "" }, "All regions"), r.regions.map((x) => h("option", { value: x, selected: x === r.region }, x)));
+  const refresh = (region) => attorneyFlow(m, host, { country: countrySel.value, region }).catch((e) => toast(e.message, "error"));
+  countrySel.onchange = () => refresh("");
+  regionSel.onchange = () => refresh(regionSel.value);
+  const quoteHost = h("div", { id: "engagement" });
   let chosen = null;
   const cards = r.recommendations.map((a) => {
     const sel = h("button", { class: "btn at-soft sm", onclick: () => busy(sel, async () => {
       chosen?.classList.remove("selected");
       chosen = el; el.classList.add("selected");
       const q = await api(`/matters/${m.id}/quote`, { body: { attorney_id: a.attorney_id } });
-      clear(quoteHost).append(quoteCard(q, a));
+      clear(quoteHost).append(engagementCard(q, a));
       quoteHost.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    }) }, "Select & get quote");
+    }) }, "Select attorney");
+    const avail = { available: ["ok", "Available now"], limited: ["warn", "Limited availability"], unavailable: ["risk", "Unavailable"] }[a.availability] ?? ["plain", human(a.availability)];
     const el = h("div", { class: "lawyer", "data-attorney": a.attorney_id },
-      h("div", { class: "row" }, h("div", { class: "avatar at" }, initials(a.name)), h("div", null, h("div", { class: "name" }, a.name), h("div", { class: "tiny muted" }, a.headline)), h("span", { class: "score" }, `${a.score}% match`)),
-      h("div", { class: "row" }, a.practice_areas.map((p) => h("span", { class: "pill at" }, p)), a.sample ? samplePill("Sample profile") : null),
-      h("div", { class: "small muted" }, a.credentials.map((c) => `${c.detail} (${c.year})`).join(" · ")),
-      h("div", { class: "row small" }, a.rating ? h("span", null, `★ ${a.rating.toFixed(1)} (${a.rating_count})`) : h("span", { class: "muted" }, "No ratings yet"), h("span", { class: "muted" }, `· ${Math.round(a.on_time_rate * 100)}% on time`), h("span", { class: "muted" }, `· ${a.languages.join(", ")}`)),
-      h("ul", { class: "small muted", style: { margin: 0, paddingLeft: "18px" } }, a.reasons.map((x) => h("li", null, x))),
+      h("div", { class: "lawyer-top" },
+        h("div", { class: "avatar at lg", "aria-hidden": "true" }, initials(a.name)),
+        h("div", { style: { flex: 1, minWidth: 0 } }, h("div", { class: "name" }, a.name), h("div", { class: "tiny muted" }, a.qualification ?? a.headline)),
+        h("div", { class: "match", title: "How well this attorney matches your matter" }, h("b", null, `${a.score}%`), h("span", null, "match"))),
+      a.sample ? samplePill("Sample profile · demo") : null,
+      h("dl", { class: "lawyer-facts" },
+        h("dt", null, "Location"), h("dd", null, [a.regions.join(", "), a.countries.join(", ")].filter(Boolean).join(", ")),
+        h("dt", null, "Admitted in"), h("dd", null, (a.jurisdictions.length ? a.jurisdictions : a.countries).join(", ")),
+        h("dt", null, "Experience"), h("dd", null, a.years_experience != null ? `${a.years_experience} years in practice` : "Not stated"),
+        h("dt", null, "Availability"), h("dd", null, h("span", { class: `pill ${avail[0]}` }, avail[1])),
+        h("dt", null, "Languages"), h("dd", null, a.languages.join(", "))),
+      h("div", { class: "row wrap" }, a.practice_areas.map((p) => h("span", { class: "pill at plain" }, p))),
+      h("ul", { class: "tiny muted reasons" }, a.reasons.map((x) => h("li", null, x))),
       h("div", null, sel));
     return el;
   });
-  host.append(card("Your top attorney matches", h("div", { class: "stack" }, h("div", { class: "grid g3" }, cards), quoteHost), { kind: "at", tag: layerTag("at"), sub: "Verified for this jurisdiction and practice area" }));
+  const anySample = r.recommendations.some((a) => a.sample);
+  host.append(h("section", { class: "card at-card", id: "attorney-matches" },
+    h("div", { class: "card-head" }, layerTag("at"), h("h2", null, "Attorneys matched to your matter"), h("span", { class: "sub" }, `${r.legal_area} · ranked by jurisdiction, region, expertise, experience and availability`)),
+    h("div", { class: "card-body stack" },
+      h("div", { class: "match-filters" },
+        h("label", { class: "field" }, h("span", null, "Country"), countrySel),
+        h("label", { class: "field" }, h("span", null, "Region"), regionSel),
+        h("div", { class: "tiny muted", style: { alignSelf: "end", paddingBottom: "8px" } }, `${r.recommendations.length} match${r.recommendations.length === 1 ? "" : "es"}`)),
+      anySample ? h("div", { class: "notice small" }, icon("flag"), h("span", null, h("b", null, "Sample profiles for demonstration. "), "These attorneys and their credentials are illustrative. They are not real lawyers.")) : null,
+      cards.length ? h("div", { class: "lawyer-grid" }, cards) : emptyInline(`No attorney is available for ${r.legal_area.toLowerCase()} in ${r.country}${r.region ? ` (${r.region})` : ""} yet. Try all regions or another country. GLD operations has been notified.`, "at"),
+      quoteHost)));
+  host.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-function quoteCard(q, a) {
-  const eq = q.escalation_quote;
-  const accept = h("button", { class: "btn at lg", id: "accept-quote", onclick: () => busy(accept, async () => { const r = await api(`/quotes/${q.id}/accept`, { body: {} }); payDialog(r.ticket, q); }) }, "Accept & continue to payment");
+/** What the chosen attorney will do. The amount is shown only on the payment step. */
+function engagementCard(q, a) {
+  const accept = h("button", { class: "btn at lg", id: "accept-quote", onclick: () => busy(accept, async () => { const r = await api(`/quotes/${q.id}/accept`, { body: {} }); payDialog(r.ticket, q); }) }, "Continue to secure payment", icon("arrow"));
   return h("div", { class: "quote", id: "quote" },
-    h("div", { class: "qhead" }, h("div", null, h("div", { class: "small muted" }, "Fixed-fee quotation"), h("div", { style: { fontWeight: 650 } }, `${a.name} · ${human(eq.matter_type)} · ${human(q.complexity)}`)), h("div", { class: "fee", style: { marginLeft: "auto" } }, money(q.total_minor, q.currency))),
+    h("div", { class: "qhead" }, h("div", null, h("div", { class: "small muted" }, "Your consultation"), h("div", { style: { fontWeight: 650 } }, `${a.name} · ${human(q.escalation_quote.matter_type)}`))),
     h("div", { class: "qbody" },
-      h("div", null, h("div", { class: "label" }, "Scope"), h("p", { class: "small" }, q.scope)),
-      h("div", null, eq.line_items.map((l) => h("div", { class: "line-item" }, h("span", null, human(l.label)), h("span", null, money(l.amount_minor, q.currency)))),
-        eq.tax_minor ? h("div", { class: "line-item" }, h("span", null, `Tax (${eq.tax_rate_percent}%)`), h("span", null, money(eq.tax_minor, q.currency))) : null,
-        h("div", { class: "line-item total" }, h("span", null, "Total"), h("span", null, money(q.total_minor, q.currency)))),
-      h("div", { class: "row small muted" }, icon("clock"), `Written opinion within ${q.sla_hours} hours of payment · quote valid until ${day(q.valid_until)}`),
-      h("div", { class: "notice small" }, icon("lock"), "Your ticket becomes active only after payment succeeds. The attorney sees your matter only then."),
+      h("div", null, h("div", { class: "label" }, "What the attorney will do"), h("p", { class: "small" }, q.scope)),
+      h("div", { class: "row small muted" }, icon("clock"), `Written opinion within ${q.sla_hours} hours of confirmation · offer valid until ${day(q.valid_until)}`),
+      h("div", { class: "notice small" }, icon("lock"), "The attorney sees your matter and documents only after you confirm. The amount is shown on the next step, before anything is charged."),
       h("div", null, accept)));
 }
 
@@ -323,15 +521,15 @@ function payDialog(ticket, quote) {
   const err = h("div");
   const pay = h("button", { class: "btn at", id: "pay-now" }, `Pay ${money(quote.total_minor, quote.currency)}`);
   const decline = h("button", { class: "btn ghost", id: "pay-decline" }, "Simulate a declined payment");
-  const dlg = modal("Payment", h("div", { class: "stack" },
+  const dlg = modal("Confirm and pay", h("div", { class: "stack" },
     h("div", { class: "notice warn small" }, icon("card"), h("div", null, h("b", null, "Sandbox payment. "), "No real money moves and no card details are collected. A live provider would open its own secure checkout here.")),
-    h("div", { class: "line-item total", style: { borderTop: 0 } }, h("span", null, `${ticket.number}`), h("span", null, money(quote.total_minor, quote.currency))),
+    h("div", { class: "line-item total", style: { borderTop: 0 } }, h("span", null, `Consultation ${ticket.number}, incl. tax`), h("span", null, money(quote.total_minor, quote.currency))),
     err), [decline, pay]);
   const run = (btn, scenario) => busy(btn, async () => {
     clear(err);
     const r = await api(`/tickets/${ticket.id}/pay`, { body: { scenario } });
-    if (r.payment.status === "succeeded") { dlg.close(); toast("Payment received. Your attorney ticket is active."); await GLD.refreshMe(); go(`#/tickets/${ticket.id}`); }
-    else err.append(errorBox(new Error(`${r.payment.failure_reason} Your ticket stays pending until payment succeeds; you can try again.`)));
+    if (r.payment.status === "succeeded") { dlg.close(); toast("Payment received. Your attorney consultation has started."); await GLD.refreshMe(); go(`#/tickets/${ticket.id}`); }
+    else err.append(errorBox(new Error(`${r.payment.failure_reason} Your consultation stays pending until payment succeeds; you can try again.`)));
   });
   pay.onclick = () => run(pay, "succeed");
   decline.onclick = () => run(decline, "decline");
@@ -405,21 +603,23 @@ route("vault", async () => {
         card("Legal record: opinions & advice", records.length ? h("div", { class: "stack" }, records.map((r) => h("div", null, h("div", { class: "small", style: { fontWeight: 600 } }, r.title), h("div", { class: "tiny muted" }, `${human(r.source_type)}${r.advised_by ? ` · ${r.advised_by}` : ""} · ${day(r.created_at)}`), r.summary ? h("p", { class: "small", style: { marginTop: "4px" } }, r.summary) : null))) : emptyInline("Final attorney opinions are saved here automatically.", "at"), { kind: "at" }))));
 }, { role: "customer", title: "Document Vault" });
 
-// ---------------------------------------------------------------- attorney services (customer)
-route("attorneys", async () => {
+// ---------------------------------------------------------------- messages: attorney conversations (customer)
+route("messages", async () => {
   const tickets = await api("/tickets");
   return h("div", null,
-    pageHead("Attorney Services", "Fixed-fee engagements with verified attorneys. Every message, document and opinion stays in the ticket."),
-    h("div", { class: "notice at", style: { marginBottom: "16px" } }, icon("scale"), h("span", { class: "small" }, "To engage an attorney, open a matter's AI answer and choose “Consult an Attorney”. You'll see three verified matches and the fixed fee before paying.")),
-    h("section", { class: "card at-card" }, h("div", { class: "card-head" }, layerTag("at"), h("h2", null, "Your tickets")),
+    pageHead("Messages", "Your conversations with attorneys on your matters. Every message, document and opinion stays with the matter."),
+    h("div", { class: "notice ai", style: { marginBottom: "16px" } }, icon("spark"), h("span", { class: "small" }, "An attorney consultation starts from an AI analysis that recommends one. Open a matter's analysis and choose “Consult an Attorney”.")),
+    h("section", { class: "card at-card" }, h("div", { class: "card-head" }, layerTag("at"), h("h2", null, "Attorney conversations")),
       tickets.length ? table([
-        { label: "Ticket", render: (t) => h("div", null, h("div", { class: "t-title" }, t.matter.title), h("div", { class: "tiny muted" }, `${t.ticket.number} · matter ${t.matter.number}`)) },
+        { label: "Matter", render: (t) => h("div", null, h("div", { class: "t-title" }, t.matter.title), h("div", { class: "tiny muted" }, `${t.ticket.number} · matter ${t.matter.number}`)) },
         { label: "Attorney", render: (t) => t.attorney ? h("div", { class: "row" }, h("span", null, t.attorney.name), t.attorney.sample ? samplePill() : null) : "—" },
-        { label: "Fee", render: (t) => t.quote ? money(t.quote.total_minor, t.quote.currency) : "—" },
         { label: "Status", render: (t) => statusPill(t.status) },
-        { label: "SLA", render: (t) => slaText(t) },
-      ], tickets, (t) => go(`#/tickets/${t.ticket.id}`)) : empty("No attorney tickets", "When you consult an attorney from an AI answer, the ticket appears here.", h("a", { class: "btn at-soft", href: "#/matters" }, "Go to My Matters"), { kind: "at", icon: "scale" })));
-}, { role: "customer", title: "Attorney Services" });
+        { label: "Response time", render: (t) => slaText(t) },
+      ], tickets, (t) => go(`#/tickets/${t.ticket.id}`)) : empty("No conversations yet", "When an AI analysis recommends an attorney and you consult one, the conversation appears here.", h("a", { class: "btn ai-soft", href: "#/matters" }, "Go to My Matters"), { kind: "at", icon: "chat" })));
+}, { role: "customer", title: "Messages" });
+
+// Old links (notifications, bookmarks) to the former attorney page land on Messages.
+route("attorneys", async () => { location.replace("#/messages"); return h("div"); }, { role: "customer", title: "Messages" });
 
 function slaText(t) {
   const s = t.sla;
@@ -488,7 +688,7 @@ function ticketPage(v) {
           h("dt", null, "Customer"), h("dd", null, `${v.customer.name}, ${v.customer.organisation}`),
           h("dt", null, "Attorney"), h("dd", null, v.attorney ? [v.attorney.name, v.attorney.sample ? " " : "", v.attorney.sample ? samplePill() : null] : "—"),
           h("dt", null, "Matter"), h("dd", null, `${v.matter.number} · ${v.matter.legal_area ?? ""} · ${v.matter.country ?? ""}`),
-          v.quote ? [h("dt", null, "Fixed fee"), h("dd", null, `${money(v.quote.total_minor, v.quote.currency)} incl. tax`)] : null,
+          v.quote && GLD.state.me.user.role !== "customer" ? [h("dt", null, "Fixed fee"), h("dd", null, `${money(v.quote.total_minor, v.quote.currency)} incl. tax`)] : null,
           v.quote ? [h("dt", null, "SLA"), h("dd", null, `${v.quote.sla_hours} hours`)] : null,
           h("dt", null, "Payment"), h("dd", null, v.payments.length ? [statusPill(v.payments.at(-1).status), h("div", { class: "tiny muted mono" }, v.payments.at(-1).reference)] : "—"),
           v.sla ? [h("dt", null, "Due"), h("dd", null, when(v.sla.due_at))] : null)),
@@ -566,7 +766,7 @@ route("billing", async () => {
     pageHead("Billing", "Your AI subscription and attorney engagements."),
     h("div", { class: "grid g2", style: { marginBottom: "18px" } },
       card("Subscription", s ? h("div", { class: "stack" }, h("div", { class: "row between" }, h("div", null, h("div", { style: { fontSize: "18px", fontWeight: 650 } }, human(s.plan)), h("div", { class: "small muted" }, `${s.seats} seats · renews ${day(s.renews_at)}`)), statusPill(s.status)), h("div", { class: "fee" }, money(s.price_minor, s.currency), h("span", { class: "small muted", style: { fontWeight: 500 } }, ` / ${s.interval}`)), h("p", { class: "small muted" }, "Includes the AI Legal Engine: triage, research, draft & review, document vault and AI answers."), samplePill("Demo plan")) : empty("No subscription", "Contact GLD to activate a plan."), { kind: "ai", tag: layerTag("ai") }),
-      card("Attorney payments", h("div", { class: "stack" }, h("p", { class: "small muted" }, "Attorney escalations are paid per matter at the fixed fee shown before payment."), h("div", { class: "notice warn small" }, icon("card"), `Payments run through: ${b.adapter.label}. Card details are never collected or stored by GLD.`)), { kind: "at", tag: layerTag("at") })),
+      card("Attorney consultation payments", h("div", { class: "stack" }, h("p", { class: "small muted" }, "Receipts for attorney consultations you have confirmed. The amount is shown at the payment step, before anything is charged."), h("div", { class: "notice warn small" }, icon("card"), `Payments run through: ${b.adapter.label}. Card details are never collected or stored by GLD.`)), { kind: "at", tag: layerTag("at") })),
     h("section", { class: "card" }, h("div", { class: "card-head" }, h("h2", null, "Payment history")),
       b.payments.length ? table([
         { label: "Date", render: (p) => h("span", { class: "nowrap" }, day(p.created_at)) },

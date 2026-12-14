@@ -5,7 +5,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { z } from "zod";
 import { GldError, parse, requireRole, requireUser, type Ctx } from "./core.js";
-import { LEGAL_AREA_LABELS, GLD_LEGAL_AREAS } from "./model.js";
+import { LEGAL_AREA_LABELS, GLD_LEGAL_AREAS, supportedCountry } from "./model.js";
 import type { Platform } from "./platform.js";
 import { DEMO_LOGINS, DEMO_PASSWORD, SAMPLE_TERMINATION_LETTER, SAMPLE_VOICE_NOTE } from "./seed.js";
 import { ProfileInputSchema } from "./services/attorneys.js";
@@ -79,6 +79,11 @@ export interface ApiOptions {
 
 const ExtractSchema = z.object({ filename: z.string().trim().min(1).max(255), data_base64: z.string().min(1).max(14 * 1024 * 1024) }).strict();
 const TextDocSchema = z.object({ title: z.string().trim().min(1).max(300), filename: z.string().trim().min(1).max(255), text: z.string().min(1).max(400_000), mime_type: z.string().max(150).optional() }).strict();
+const checkedCountryParam = (c: string): string => {
+  const country = supportedCountry(c);
+  if (!country) throw new GldError("validation", `"${c.slice(0, 60)}" isn't a country GLD covers.`);
+  return country;
+};
 
 export async function handleGldApi(p: Platform, req: IncomingMessage, url: URL, options: ApiOptions): Promise<ApiResult> {
   const method = req.method ?? "GET";
@@ -177,7 +182,11 @@ export async function handleGldApi(p: Platform, req: IncomingMessage, url: URL, 
     const m = p.matters.get(ctx, seg[1]!);
     return ok({ matter: m, documents: p.vault.list(ctx, { matter_id: m.id }), ticket: m.ticket_id ? await p.tickets.view(ctx, m.ticket_id).catch(() => null) : null, pending: pendingTicket(p, m.id) });
   }
-  if (is("POST", "/matters/:id/documents")) return ok(await p.matters.addDocument(ctx, seg[1]!, parse(TextDocSchema, body, "document")));
+  if (is("POST", "/matters/:id/documents")) {
+    const many = b && Array.isArray(b.documents);
+    return ok(await p.matters.addDocument(ctx, seg[1]!, many ? parse(z.object({ documents: z.array(TextDocSchema).min(1).max(10) }).strict(), body, "documents").documents : parse(TextDocSchema, body, "document")));
+  }
+  if (is("POST", "/matters/:id/documents/:doc/remove")) return ok(await p.matters.removeDocument(ctx, seg[1]!, seg[3]!));
   if (is("POST", "/matters/:id/answers")) return ok(await p.matters.answer(ctx, seg[1]!, body));
   if (is("POST", "/matters/:id/facts")) return ok(await p.matters.editFacts(ctx, seg[1]!, body));
   if (is("POST", "/matters/:id/analyse")) return ok(await p.matters.analyse(ctx, seg[1]!));
@@ -185,13 +194,18 @@ export async function handleGldApi(p: Platform, req: IncomingMessage, url: URL, 
   if (is("GET", "/matters/:id/attorneys")) {
     const m = p.matters.get(ctx, seg[1]!);
     if (!m.triage?.country) throw new GldError("validation", "The matter needs a jurisdiction first.");
-    const recs = await p.matching.recommend({ country: m.triage.country, legal_area: m.triage.legal_area });
-    p.audit.record(ctx, "matching.recommended", { type: "matter", id: m.id, label: m.number }, recs.length ? `Top ${recs.length}: ${recs.map((r) => r.name).join(", ")}.` : "No verified attorney available.", m.org_id);
-    return ok({ recommendations: recs, indicative_fee: p.rates.indicative(m.triage) });
+    // Attorney matching opens only from the AI analysis of this matter.
+    if (!m.answer) throw new GldError("conflict", "Run the AI analysis first. Attorney matching starts from its recommendation.");
+    const country = url.searchParams.get("country") ? checkedCountryParam(url.searchParams.get("country")!) : m.triage.country;
+    const region = url.searchParams.get("region")?.trim().slice(0, 100) || null;
+    const recs = await p.matching.recommend({ country, legal_area: m.triage.legal_area, ...(region ? { region } : {}) });
+    p.audit.record(ctx, "matching.recommended", { type: "matter", id: m.id, label: m.number }, recs.length ? `${country}${region ? `, ${region}` : ""}: ${recs.map((r) => `${r.name} ${r.score}%`).join(", ")}.` : `No verified attorney available in ${country}.`, m.org_id);
+    return ok({ country, region, matter_country: m.triage.country, legal_area: m.triage.legal_area_label, countries: p.matching.countries(m.triage.legal_area), regions: p.matching.regions(country, m.triage.legal_area), recommendations: recs });
   }
   if (is("POST", "/matters/:id/quote")) {
     requireRole(ctx, "customer");
     const m = p.matters.get(ctx, seg[1]!);
+    if (!m.answer) throw new GldError("conflict", "Run the AI analysis first. Attorney matching starts from its recommendation.");
     const attorneyId = parse(z.object({ attorney_id: z.string().min(1).max(100) }).strict(), body, "quote request").attorney_id;
     return ok(await p.rates.quote(ctx, m, attorneyId), 201);
   }

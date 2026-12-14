@@ -12,13 +12,16 @@ export const MAX_TEXT_CHARS = 400_000;
 
 export interface ExtractedText {
   text: string;
-  kind: "pdf" | "docx";
+  kind: "pdf" | "docx" | "doc";
   pages?: number;
   truncated: boolean;
 }
 
-export function kindOf(filename: string, bytes: Buffer): "pdf" | "docx" | null {
+const CFB_MAGIC = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+
+export function kindOf(filename: string, bytes: Buffer): "pdf" | "docx" | "doc" | null {
   if (bytes.subarray(0, 5).toString("latin1") === "%PDF-") return "pdf";
+  if (bytes.subarray(0, 8).equals(CFB_MAGIC) && /\.doc$/i.test(filename)) return "doc";
   if (bytes[0] === 0x50 && bytes[1] === 0x4b && /\.docx$/i.test(filename)) return "docx";
   return null;
 }
@@ -90,16 +93,32 @@ async function pdfText(bytes: Buffer): Promise<{ text: string; pages: number }> 
   return { text: pages.filter(Boolean).join("\n\n"), pages: totalPages };
 }
 
+/**
+ * Best-effort text from a Word 97-2003 (.doc) file. The body text is stored as runs of
+ * 8-bit or UTF-16 characters inside the compound file; this collects the readable runs that
+ * look like prose (several words) and drops style and font tables. Layout is not preserved.
+ */
+export function legacyDocText(bytes: Buffer): string {
+  const runs = (decoded: string) => (decoded.match(/[\p{L}\p{N}\p{P}\p{Zs}\r\n\t₹€£$%&+=/<>]{24,}/gu) ?? []).map((r) => r.replace(/\r/g, "\n").trim());
+  const prose = (r: string) => r.split(/\s+/).length >= 4 && !/^(Normal|Default Paragraph Font|Table Normal|No List|Times New Roman|Calibri|Arial|Heading \d)/.test(r);
+  const utf16 = runs(bytes.toString("utf16le")).filter(prose);
+  const ansi = runs(bytes.toString("latin1")).filter(prose);
+  const best = utf16.join("").length > ansi.join("").length ? utf16 : ansi;
+  return [...new Set(best)].join("\n\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
 export async function extractText(filename: string, base64: string): Promise<ExtractedText> {
   const bytes = Buffer.from(base64, "base64");
   if (!bytes.length) throw new GldError("validation", "The file is empty.");
   if (bytes.length > MAX_UPLOAD_BYTES) throw new GldError("validation", "Files can be up to 10 MB.");
-  if (/\.doc$/i.test(filename)) throw new GldError("validation", "Old Word files (.doc) can't be read. Save it as .docx or PDF and upload that.");
   const kind = kindOf(filename, bytes);
-  if (!kind) throw new GldError("validation", "Only PDF and Word (.docx) files are converted here. Upload text files directly.");
+  if (!kind && /\.doc$/i.test(filename)) throw new GldError("validation", "This isn't a valid Word (.doc) file. Save it as .docx or PDF and upload that.");
+  if (!kind) throw new GldError("validation", "Only PDF and Word (.doc, .docx) files are converted here. Upload text files directly.");
   let text: string;
   let pages: number | undefined;
-  if (kind === "docx") {
+  if (kind === "doc") {
+    text = legacyDocText(bytes);
+  } else if (kind === "docx") {
     const xml = readZipEntry(bytes, "word/document.xml");
     if (!xml) throw new GldError("validation", "This file isn't a valid Word document.");
     text = docxXmlToText(xml.toString("utf8"));
@@ -109,7 +128,7 @@ export async function extractText(filename: string, base64: string): Promise<Ext
   if (!text.trim()) {
     throw new GldError(
       "validation",
-      kind === "pdf" ? "This PDF has no selectable text. It's probably a scan. Use a PDF with a text layer, or paste the text." : "This Word document has no text.",
+      kind === "pdf" ? "This PDF has no selectable text. It's probably a scan. Use a PDF with a text layer, or paste the text." : kind === "doc" ? "No readable text was found in this older Word file. Save it as .docx or PDF and upload that." : "This Word document has no text.",
     );
   }
   const truncated = text.length > MAX_TEXT_CHARS;

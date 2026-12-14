@@ -69,7 +69,8 @@ describe("AI provider selection", () => {
     const failing = new AiProvider({ gemini: { generate: async () => { throw new Error("Gemini 429 RESOURCE_EXHAUSTED: quota"); } } });
     const f = await failing.summarise({ question: "q", country: null, context: "", fallback: "F" });
     expect(f).toMatchObject({ text: "F", error: "Gemini 429 RESOURCE_EXHAUSTED: quota" });
-    expect(f.provenance.label).toMatch(/Gemini call failed/);
+    expect(f.provenance.label).toMatch(/AI model was unavailable/);
+    expect(r.provenance.label).not.toMatch(/Gemini|Claude/);
   });
 
   it("uses Gemini for answers but keeps research on the sample library, with a free-tier warning", () => {

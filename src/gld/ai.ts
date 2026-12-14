@@ -94,17 +94,17 @@ export class AiProvider {
   }
 
   async summarise(req: SummaryRequest): Promise<SummaryResult> {
-    const rules: Provenance = { engine: "rules", label: "Written by the GLD rules engine (no AI model)", verified: false };
+    const rules: Provenance = { engine: "rules", label: "Rules-based analysis (demo: no AI model connected)", verified: false };
     const writer = this.#writer;
     if (!writer) return { text: req.fallback, provenance: rules, error: null };
     try {
-      const question = `${req.question}\n\nContext gathered by the platform (cite only the provisions listed here; note whether the research is labelled as sample data):\n${req.context}`.slice(0, 10_000);
+      const question = `${req.question}\n\nContext gathered by the platform, including extracts of the customer's documents (cite only the provisions listed here; note whether the research is labelled as sample data; never invent statutes or cases):\n${req.context}`.slice(0, 16_000);
       const request = { question, document_type: "none" as const, ...(req.country ? { jurisdiction: req.country } : {}) };
       const text = await writer.generator.generate({ ...request, document_type: "none" }, legacyTriage(request));
-      return { text: text.trim(), provenance: { engine: writer.id, label: `Written by ${writer.name}; not reviewed by a lawyer`, verified: false }, error: null };
+      return { text: text.trim(), provenance: { engine: writer.id, label: "AI Analysis · not reviewed by a lawyer", verified: false }, error: null };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      return { text: req.fallback, provenance: { ...rules, label: `Written by the GLD rules engine: the ${writer.id === "claude" ? "Claude" : "Gemini"} call failed` }, error: message };
+      return { text: req.fallback, provenance: { ...rules, label: "Rules-based analysis (the AI model was unavailable)" }, error: message };
     }
   }
 }

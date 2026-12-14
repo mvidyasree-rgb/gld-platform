@@ -75,6 +75,10 @@ export const TriageOutputSchema = z
     amounts: z.array(labelled),
     deadlines: z.array(s),
     missing_info: z.array(FollowUpSchema),
+    document_request: z
+      .object({ issue: s, issue_label: s, message: s, documents: z.array(z.object({ id: s, label: s, why: s, required: z.boolean(), received: z.boolean(), received_from: nullableString }).strict()) })
+      .strict()
+      .optional(),
     reasons: z.array(s),
   })
   .strict();
@@ -233,7 +237,7 @@ export const ComposeInputSchema = z
     triage: TriageOutputSchema,
     research: ResearchOutputSchema.nullable(),
     review: ReviewOutputSchema.nullable(),
-    documents: z.array(z.object({ id: s, title: s, doc_type: s }).strict()).max(50),
+    documents: z.array(z.object({ id: s, title: s, doc_type: s, excerpt: z.string().max(4_000).optional() }).strict()).max(50),
     consult_fee: FeeSchema.nullable(),
     now: z.date(),
   })
@@ -260,6 +264,10 @@ export const AnswerOutputSchema = z
     disclaimer: s,
     attorney_recommended: z.boolean(),
     attorney_reasons: z.array(s),
+    /** Contextual recommendation to consult an attorney; null when none is needed. Older answers lack it. */
+    attorney_message: nullableString.optional(),
+    contract_clauses: z.array(z.object({ title: s, clause: nullableString, severity: s, issue: s }).strict()).optional(),
+    additional_documents: z.array(s).optional(),
     consult_fee: FeeSchema.nullable(),
   })
   .strict();

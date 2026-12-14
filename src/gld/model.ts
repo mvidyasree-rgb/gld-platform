@@ -1,6 +1,8 @@
 // GLD domain model: the records every service shares, connected by matter id.
 
 import type { Quote } from "../attorney_escalation/index.js";
+import type { DocumentRequest } from "../triage/document_requests.js";
+export type { DocumentRequest };
 
 /** Countries GLD serves: offered in sign-up, follow-up questions and fact corrections. */
 export const GLD_COUNTRIES = ["India", "United Kingdom", "Germany", "France", "Ireland", "Singapore", "United States", "Australia", "Canada", "Netherlands", "Spain", "United Arab Emirates"] as const;
@@ -119,6 +121,9 @@ export interface TriageOutput {
   amounts: { label: string; value: string }[];
   deadlines: string[];
   missing_info: FollowUpQuestion[];
+  /** Documents the analysis needs for the issue described, and which uploads cover them. */
+  /** Optional: matters triaged before document-first intake don't have it until re-triaged. */
+  document_request?: DocumentRequest;
   reasons: string[];
 }
 
@@ -190,6 +195,9 @@ export interface AnswerOutput {
   disclaimer: string;
   attorney_recommended: boolean;
   attorney_reasons: string[];
+  attorney_message?: string | null;
+  contract_clauses?: { title: string; clause: string | null; severity: string; issue: string }[];
+  additional_documents?: string[];
   /** Indicative fee for consulting an attorney, shown before any commitment. */
   consult_fee: { total_minor: number; currency: string; sla_hours: number } | null;
 }
@@ -249,6 +257,8 @@ export interface AttorneyProfile {
   email: string;
   sample: boolean;
   countries: string[];
+  /** Cities or states the attorney practises from (older records may not have them). */
+  regions?: string[];
   practice_areas: GldLegalArea[];
   languages: string[];
   headline: string;

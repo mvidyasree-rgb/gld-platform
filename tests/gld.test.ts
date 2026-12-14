@@ -80,7 +80,9 @@ describe("AI provider", () => {
     const failing = new AiProvider({ claude: { generate: async () => { throw new Error("401 invalid key"); } } });
     const r = await failing.summarise({ question: "q", country: null, context: "", fallback: "F" });
     expect(r).toMatchObject({ text: "F", error: "401 invalid key" });
-    expect(r.provenance.label).toMatch(/Claude call failed/);
+    // Customer-facing labels never name the AI provider; the error is kept for operators.
+    expect(r.provenance.label).toMatch(/AI model was unavailable/);
+    expect(r.provenance.label).not.toMatch(/Claude|Gemini/);
     const ok = new AiProvider({ claude: { generate: async () => "Claude summary" } });
     expect((await ok.summarise({ question: "q", country: "India", context: "", fallback: "F" })).provenance.engine).toBe("claude");
   });
@@ -164,11 +166,25 @@ describe("GLD journeys over HTTP", () => {
     state.docId = a.supporting_documents[0].id;
   });
 
-  it("Journey B: consult → top 3 → fixed-fee quote → payment gate → active ticket", async () => {
+  it("Journey B: AI-recommended consult → 5+ matches by region → quote → payment gate → active ticket", async () => {
     const c = await as("ananya@acme.example");
     const recs = await c.get(`/matters/${state.matterId}/attorneys`);
-    expect(recs.body.recommendations.length).toBe(3);
+    expect(recs.body.recommendations.length).toBeGreaterThanOrEqual(5);
+    expect(recs.body.recommendations.length).toBeLessThanOrEqual(6);
     expect(recs.body.recommendations.map((r: any) => r.attorney_id)).not.toContain("att-tan"); // unverified never matched
+    expect(recs.body).not.toHaveProperty("indicative_fee"); // no attorney prices before the payment step
+    expect(recs.body.regions).toContain("Bengaluru");
+    for (const r of recs.body.recommendations) {
+      expect(r).toMatchObject({ sample: true, countries: ["India"] });
+      expect(r.score).toBeGreaterThan(0);
+      expect(r.qualification).toBeTruthy();
+      expect(r.years_experience).toBeGreaterThan(0);
+      expect(JSON.stringify(r)).not.toMatch(/fee|rate_card|price/);
+    }
+    const local = await c.get(`/matters/${state.matterId}/attorneys?country=India&region=Bengaluru`);
+    expect(local.body.recommendations[0]).toMatchObject({ attorney_id: "att-krishnan", regions: ["Bengaluru"] });
+    expect(local.body.recommendations[0].reasons).toContain("Based in Bengaluru");
+    expect((await c.get(`/matters/${state.matterId}/attorneys?country=Narnia`)).status).toBe(400);
     const q = await c.post(`/matters/${state.matterId}/quote`, { attorney_id: "att-krishnan" });
     expect(q.status).toBe(201);
     expect(q.body).toMatchObject({ total_minor: 1_770_000, currency: "INR", sla_hours: 72, complexity: "standard" });

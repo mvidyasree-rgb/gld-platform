@@ -30,15 +30,21 @@ import type { ResearchService } from "./research.js";
 import { TriageService } from "./triage.js";
 import type { DocumentVaultService } from "./vault.js";
 
+export const MatterDocumentSchema = z.object({ title: z.string().trim().min(1).max(300), filename: z.string().trim().min(1).max(255), text: z.string().max(400_000), mime_type: z.string().max(150).optional() }).strict();
+export type MatterDocumentInput = z.infer<typeof MatterDocumentSchema>;
+export const MAX_MATTER_DOCUMENTS = 20;
+
 export const CreateMatterSchema = z
   .object({
     description: z.string().trim().max(20_000).default(""),
     channel: z.enum(["web", "voice", "upload", "email", "slack", "teams", "api"]).default("web"),
     title: z.string().trim().max(300).optional(),
-    document: z.object({ title: z.string().trim().min(1).max(300), filename: z.string().trim().min(1).max(255), text: z.string().max(400_000), mime_type: z.string().max(150).optional() }).strict().optional(),
+    document: MatterDocumentSchema.optional(),
+    /** Several documents at once; `document` stays for older clients. */
+    documents: z.array(MatterDocumentSchema).max(10).optional(),
   })
   .strict()
-  .refine((m) => m.description.length >= 10 || (m.document && m.document.text.trim().length >= 20), { message: "Describe the issue in a sentence or two, or add a document." });
+  .refine((m) => m.description.length >= 10 || [m.document, ...(m.documents ?? [])].some((d) => d && d.text.trim().length >= 20), { message: "Describe the issue in a sentence or two, or add a document." });
 
 export const AnswerFollowUpSchema = z.object({ answers: z.record(z.string().max(60), z.string().trim().min(1).max(2_000)) }).strict();
 export const EditFactsSchema = z.object({ facts: z.record(z.string().max(60), z.string().trim().max(2_000)) }).strict();
@@ -115,8 +121,9 @@ export class MatterService {
 
   #title(m: Matter, docTitle: string | null): string {
     const t = m.triage;
-    if (docTitle) return docTitle.slice(0, 120);
+    // The customer's own words first; a document title only when they wrote nothing.
     const first = m.description.split(/[.\n?]/)[0]!.trim();
+    if (docTitle && first.length <= 8) return docTitle.slice(0, 120);
     const base = first.length > 8 ? first : `${t?.legal_area_label ?? "Legal"} matter${t?.country ? ` (${t.country})` : ""}`;
     return base.length <= 72 ? base : `${base.slice(0, 72).replace(/\s+\S*$/, "")}…`;
   }
@@ -131,7 +138,7 @@ export class MatterService {
       org_id: u.org_id!,
       created_by: u.id,
       title: data.title ?? "New matter",
-      channel: data.document && !data.description ? "upload" : data.channel,
+      channel: (data.document || data.documents?.length) && !data.description ? "upload" : data.channel,
       status: "intake",
       description: data.description,
       document_ids: [],
@@ -148,8 +155,8 @@ export class MatterService {
     };
     this.matters.put(m);
     if (data.description) m.chat.push({ role: "customer", text: data.description, at: ts });
-    if (data.document) {
-      const doc = await this.deps.vault.upload(ctx, m.org_id, { ...data.document, matter_id: m.id });
+    for (const d of [...(data.document ? [data.document] : []), ...(data.documents ?? [])]) {
+      const doc = await this.deps.vault.upload(ctx, m.org_id, { ...d, matter_id: m.id });
       m.document_ids.push(doc.id);
       m.chat.push({ role: "customer", text: `Uploaded ${doc.filename}`, at: ts });
     }
@@ -159,14 +166,47 @@ export class MatterService {
     return this.#save(m);
   }
 
-  async addDocument(ctx: Ctx, id: string, doc: { title: string; filename: string; text: string; mime_type?: string }) {
+  /**
+   * Add supporting documents at any stage before an attorney is engaged. After the AI
+   * analysis, they are kept for a re-run; the earlier findings stay until then.
+   */
+  async addDocument(ctx: Ctx, id: string, input: MatterDocumentInput | MatterDocumentInput[]) {
+    const docs = Array.isArray(input) ? input : [input];
     const m = this.#get(ctx, id);
-    if (m.confirmed_at) throw new GldError("conflict", "This matter has been analysed. Start a new matter or share the document on the attorney ticket.");
-    const saved = await this.deps.vault.upload(ctx, m.org_id, { ...doc, matter_id: m.id });
-    m.document_ids.push(saved.id);
-    m.chat.push({ role: "customer", text: `Uploaded ${saved.filename}`, at: this.deps.now().toISOString() });
+    if (m.ticket_id) throw new GldError("conflict", "An attorney is working on this matter. Share further documents on the attorney ticket.");
+    if (m.status === "processing") throw new GldError("conflict", "The analysis is running. Add the document when it has finished.");
+    if (m.document_ids.length + docs.length > MAX_MATTER_DOCUMENTS) throw new GldError("validation", `A matter can hold up to ${MAX_MATTER_DOCUMENTS} documents. Remove one first.`);
+    const names: string[] = [];
+    for (const doc of docs) {
+      const saved = await this.deps.vault.upload(ctx, m.org_id, { ...doc, matter_id: m.id });
+      m.document_ids.push(saved.id);
+      names.push(saved.filename);
+      m.chat.push({ role: "customer", text: `Uploaded ${saved.filename}`, at: this.deps.now().toISOString() });
+    }
+    const before = m.status;
     const t = await this.#triage(ctx, m);
-    m.chat.push({ role: "assistant", text: TriageService.message(t, true), at: this.deps.now().toISOString() });
+    if (m.answer) {
+      m.status = before === "closed" ? "answered" : before;
+      m.chat.push({ role: "assistant", text: `I've added ${names.join(", ")} to this matter. Run the analysis again to include ${names.length === 1 ? "it" : "them"} in the findings.`, at: this.deps.now().toISOString() });
+    } else {
+      m.chat.push({ role: "assistant", text: TriageService.message(t, true), at: this.deps.now().toISOString() });
+    }
+    return this.#save(m);
+  }
+
+  /** Remove a document that no analysis has used yet (before the analysis, or added after it). */
+  async removeDocument(ctx: Ctx, id: string, documentId: string) {
+    const m = this.#get(ctx, id);
+    if (!m.document_ids.includes(documentId)) throw new GldError("not_found", "That document isn't on this matter.");
+    if (m.ticket_id) throw new GldError("conflict", "An attorney is working on this matter, so its documents are kept.");
+    if (m.answer?.supporting_documents.some((d) => d.id === documentId)) throw new GldError("conflict", "This document was used in the AI analysis, so it is kept with the findings.");
+    const doc = this.deps.vault.get(ctx, documentId);
+    await this.deps.vault.remove(ctx, documentId);
+    m.document_ids = m.document_ids.filter((d) => d !== documentId);
+    m.chat.push({ role: "customer", text: `Removed ${doc.filename}`, at: this.deps.now().toISOString() });
+    const before = m.status;
+    await this.#triage(ctx, m);
+    if (m.answer) m.status = before;
     return this.#save(m);
   }
 
@@ -233,13 +273,13 @@ export class MatterService {
       : null;
 
     // Everything -> AI Answer.
-    const composeInput: ComposeInput = { question, triage: t, research, review, documents: docs.map(({ id, title, doc_type }) => ({ id, title, doc_type })), consult_fee: this.deps.rates.indicative(t), now: this.deps.now() };
+    const composeInput: ComposeInput = { question, triage: t, research, review, documents: docs.map(({ id, title, doc_type, text }) => ({ id, title, doc_type, excerpt: text.slice(0, 3_000) })), consult_fee: this.deps.rates.indicative(t), now: this.deps.now() };
     const answer = await runs.call(answerModule.contract, "compose", this.#scope(m, answerModule.engine), composeInput, (i: ComposeInput) => answerModule.compose(i), (a) => `risk ${a.risk.level}, confidence ${a.confidence.level}, engine ${a.provenance.engine}${a.ai_error ? " (AI call failed; rules fallback)" : ""}`);
     const { ai_error, ...stored } = answer;
     m.answer = stored;
     m.status = "answered";
-    m.chat.push({ role: "assistant", text: "Your AI legal answer is ready.", at: this.deps.now().toISOString() });
-    this.deps.audit.record(ctx, "matter.analysed", { type: "matter", id: m.id, label: m.number }, `AI answer generated (${answer.provenance.label}); risk ${answer.risk.level}, confidence ${answer.confidence.level}.${ai_error ? ` Claude call failed: ${ai_error.slice(0, 120)}` : ""}`, m.org_id);
+    m.chat.push({ role: "assistant", text: "Your AI analysis is ready: findings, risks and recommended next steps are below.", at: this.deps.now().toISOString() });
+    this.deps.audit.record(ctx, "matter.analysed", { type: "matter", id: m.id, label: m.number }, `AI answer generated (${answer.provenance.label}); risk ${answer.risk.level}, confidence ${answer.confidence.level}.${ai_error ? ` AI model call failed: ${ai_error.slice(0, 120)}` : ""}`, m.org_id);
     return this.#save(m);
   }
 

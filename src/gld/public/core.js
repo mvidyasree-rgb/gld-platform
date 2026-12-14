@@ -117,7 +117,7 @@ const riskPill = (r) => (r ? h("span", { class: `pill ${RISK[r] || ""}` }, `${hu
 // Confidence describes the AI's analysis, so it uses the AI colour; risk uses status colours.
 const confPill = (c) => (c ? h("span", { class: "pill ai" }, `${human(c)} confidence`) : null);
 const samplePill = (label = "Sample") => h("span", { class: "pill sample", title: "Demo data, not a real record" }, label);
-const layerTag = (kind) => h("span", { class: `layer-tag ${kind}` }, kind === "ai" ? "AI Legal Engine" : "Attorney Services");
+const layerTag = (kind) => h("span", { class: `layer-tag ${kind}` }, kind === "ai" ? "AI Legal Engine" : "Attorney support");
 
 // ---------------------------------------------------------------- API
 class ApiError extends Error {
@@ -202,10 +202,10 @@ function card(title, body, opts = {}) {
     title ? h("div", { class: "card-head" }, opts.tag || null, h("h2", null, title), opts.sub ? h("span", { class: "sub" }, opts.sub) : null, opts.right ? h("div", { class: "right" }, opts.right) : null) : null,
     h("div", { class: opts.flush ? "" : "card-body" }, body));
 }
-const UPLOAD_ACCEPT = ".pdf,.docx,.txt,.md,.eml,.csv,.json,.html,.htm,.rtf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const UPLOAD_ACCEPT = ".pdf,.doc,.docx,.txt,.md,.eml,.csv,.json,.html,.htm,.rtf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword";
 /** Reads an upload as text. PDF and Word (.docx) are converted on the server; only the text is kept. */
 async function readTextFile(file) {
-  if (/\.(pdf|docx)$/i.test(file.name)) {
+  if (/\.(pdf|docx?)$/i.test(file.name)) {
     if (file.size > 10 * 1024 * 1024) throw new Error(`${file.name} is larger than 10 MB.`);
     const data = await new Promise((resolve, reject) => {
       const r = new FileReader();
@@ -217,9 +217,8 @@ async function readTextFile(file) {
     if (out.truncated) toast(`${file.name} is long: only the first 400,000 characters were kept.`);
     return out.text;
   }
-  if (/\.doc$/i.test(file.name)) throw new Error(`${file.name}: old Word files (.doc) can't be read. Save it as .docx or PDF.`);
   const ok = /\.(txt|md|eml|csv|json|html?|rtf)$/i.test(file.name) || file.type.startsWith("text/");
-  if (!ok) throw new Error(`${file.name}: upload a PDF, Word (.docx) or text file.`);
+  if (!ok) throw new Error(`${file.name}: upload a PDF, Word (.doc or .docx) or text file.`);
   if (file.size > 400_000) throw new Error(`${file.name} is larger than 400 KB.`);
   return new Promise((resolve, reject) => {
     const r = new FileReader();

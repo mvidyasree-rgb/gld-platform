@@ -1,0 +1,141 @@
+/**
+ * Document-first intake: from the customer's description, work out which documents the
+ * analysis needs and whether the uploads already cover them. Pure and deterministic.
+ *
+ * The documents usually answer what a questionnaire would ask (parties, dates, notice,
+ * governing law), so intake asks for them first and only asks questions they leave open.
+ */
+
+export interface RequestedDocument {
+  id: string;
+  label: string;
+  why: string;
+  required: boolean;
+  received: boolean;
+  /** Title of the uploaded document that covers this request. */
+  received_from: string | null;
+}
+
+export interface DocumentRequest {
+  issue: string;
+  issue_label: string;
+  /** What the assistant asks for, e.g. "Please upload your vendor agreement and …". */
+  message: string;
+  documents: RequestedDocument[];
+}
+
+interface Need { id: string; label: string; why: string; required: boolean; match: RegExp }
+interface Issue { id: string; label: string; signal: RegExp; areas: string[]; needs: Need[] }
+
+const CORRESPONDENCE: Need = { id: "correspondence", label: "any relevant correspondence (emails, letters or notices)", why: "Shows what each side has said and when, which often decides the dispute.", required: false, match: /\b(dear|subject:|from:|sent:|re:|regards|sincerely)\b|letter|e-?mail|notice/i };
+
+const ISSUES: Issue[] = [
+  {
+    id: "investor", label: "an investor-related issue", areas: ["corporate"],
+    signal: /\b(investor|investment|shareholder|term sheet|equity|funding round|series [a-c]|share subscription|safe note|convertible|cap table|dilution|board seat)\b/i,
+    needs: [
+      { id: "investment_agreement", label: "your investment agreement", why: "The shareholders' or subscription agreement or term sheet sets out investor rights, vetoes, exits and warranties.", required: true, match: /shareholder|subscription|investment|term sheet|investor|safe/i },
+      { id: "constitution", label: "any relevant supporting documents, such as board resolutions or the articles", why: "They decide which approvals the company needs.", required: false, match: /articles|resolution|memorandum|minutes/i },
+      CORRESPONDENCE,
+    ],
+  },
+  {
+    id: "vendor", label: "a vendor dispute", areas: ["contracts", "disputes"],
+    signal: /\b(vendor|supplier|supply|procure|procurement|purchase order|outsourc|subcontract)/i,
+    needs: [
+      { id: "vendor_agreement", label: "your vendor agreement", why: "The obligations, service levels, liability caps and termination rights are in the agreement.", required: true, match: /agreement|contract|terms|master services|msa|purchase order|vendor|supplier/i },
+      { ...CORRESPONDENCE, label: "any relevant communications with the vendor" },
+      { id: "invoices", label: "related invoices or purchase orders", why: "They show what was ordered, delivered and paid.", required: false, match: /invoice|purchase order|\bp\.?o\.?\b|receipt|statement of account/i },
+    ],
+  },
+  {
+    id: "client_contract", label: "a client contract issue", areas: ["contracts"],
+    signal: /\b(client (contract|agreement)|statement of work|\bsow\b|services agreement|engagement letter|master services|consulting agreement|scope of work)/i,
+    needs: [
+      { id: "client_agreement", label: "the client agreement", why: "Scope, payment terms, liability and termination are defined there.", required: true, match: /agreement|contract|engagement|master services|msa|terms/i },
+      { id: "sow", label: "the related documents, such as the statement of work or change orders", why: "They show what was actually agreed to be delivered.", required: false, match: /statement of work|\bsow\b|change (order|request)|scope/i },
+      CORRESPONDENCE,
+    ],
+  },
+  {
+    id: "customer", label: "a customer dispute", areas: ["contracts", "disputes"],
+    signal: /\b(customer|client)s?\b.*\b(dispute|refus|complain|not paid|unpaid|refund|chargeback|cancel|breach|owe)|\b(dispute|refund|complaint)\b.*\bcustomer/i,
+    needs: [
+      { id: "customer_agreement", label: "your customer agreement or terms of sale", why: "Your rights to payment, refunds and remedies come from these terms.", required: true, match: /agreement|contract|terms|order form|conditions/i },
+      CORRESPONDENCE,
+      { id: "invoices", label: "the invoices or order records involved", why: "They show what was supplied and what is owed.", required: false, match: /invoice|order|receipt|statement/i },
+    ],
+  },
+  {
+    id: "employment", label: "an employment issue", areas: ["employment"],
+    signal: /\b(employ|employee|employer|staff|dismiss|terminat|fired|let go|redundan|retrench|resign|notice period|severance|salary|wages|appraisal|non-compete|hr\b|probation|gratuity|maternity|harass)/i,
+    needs: [
+      { id: "employment_contract", label: "your employment contract", why: "Notice, pay, restrictive covenants and termination terms are set there.", required: true, match: /employment|appointment|offer letter|contract of service|employee|employer/i },
+      { id: "policies", label: "any relevant company policies", why: "For example the HR handbook or disciplinary policy: they often set the process that must be followed.", required: false, match: /policy|handbook|code of conduct|procedure|standing orders/i },
+      { id: "letters", label: "any termination, warning or HR letters", why: "They record what was decided, when and why.", required: false, match: /terminat|warning|show cause|dismiss|relieving|letter|notice/i },
+    ],
+  },
+  {
+    id: "notice", label: "a legal notice you received", areas: ["disputes"],
+    signal: /\b(legal notice|court|summons|tribunal|demand letter|lawsuit|sued|regulator|authority|show cause|penalty notice|claim form)/i,
+    needs: [
+      { id: "notice_doc", label: "the notice or letter you received", why: "It sets the deadline and the claim you have to answer.", required: true, match: /notice|summons|court|tribunal|claim|demand|authority|regulator/i },
+      { id: "underlying", label: "the contract or documents the notice refers to", why: "The response depends on what was agreed.", required: false, match: /agreement|contract|terms|invoice/i },
+      CORRESPONDENCE,
+    ],
+  },
+  {
+    id: "data_privacy", label: "a data-protection matter", areas: ["data_privacy"],
+    signal: /\b(gdpr|dpdp|personal data|data protection|privacy|data breach|dsar|subject access)/i,
+    needs: [
+      { id: "privacy_docs", label: "your privacy policy or data processing agreement", why: "Your stated purposes and processor terms decide your obligations.", required: true, match: /privacy|data processing|\bdpa\b|data protection/i },
+      CORRESPONDENCE,
+    ],
+  },
+  {
+    id: "ip", label: "an intellectual-property issue", areas: ["intellectual_property"],
+    signal: /\b(trademark|trade mark|copyright|patent|infring|licen[cs]e agreement|brand|logo)/i,
+    needs: [
+      { id: "ip_records", label: "registration certificates or the licence agreement", why: "They show who owns the rights and on what terms.", required: true, match: /registration|certificate|licen[cs]e|assignment|trademark|patent|copyright/i },
+      { id: "evidence", label: "evidence of the infringement or use", why: "Dates and examples decide the remedies available.", required: false, match: /screenshot|evidence|listing|website|product/i },
+    ],
+  },
+];
+
+const GENERIC: Issue = {
+  id: "general", label: "your legal issue", areas: [], signal: /$^/,
+  needs: [
+    { id: "main_document", label: "the main agreement or document this issue is about", why: "I can read the parties, dates and key terms directly instead of asking you.", required: true, match: /agreement|contract|terms|letter|notice|policy/i },
+    CORRESPONDENCE,
+  ],
+};
+
+const joinList = (items: string[]) => (items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
+
+/** The issue in the customer's words: specific signals first, then the legal area. */
+export function detectIssue(description: string, legalArea: string): Issue {
+  const scored = ISSUES.map((i) => ({ i, n: (description.match(new RegExp(i.signal.source, "gi")) ?? []).length })).filter((x) => x.n > 0);
+  scored.sort((a, b) => b.n - a.n);
+  return scored[0]?.i ?? ISSUES.find((i) => i.id !== "notice" && i.areas[0] === legalArea) ?? GENERIC;
+}
+
+export function documentRequests(input: { description: string; legal_area: string; documents: { title: string; text: string }[] }): DocumentRequest {
+  const issue = detectIssue(input.description || input.documents.map((d) => d.title).join(" "), input.legal_area);
+  const unused = [...input.documents];
+  const documents: RequestedDocument[] = issue.needs.map((n) => {
+    const i = unused.findIndex((d) => n.match.test(`${d.title}\n${d.text.slice(0, 1_500)}`));
+    const hit = i >= 0 ? unused.splice(i, 1)[0]! : null;
+    return { id: n.id, label: n.label, why: n.why, required: n.required, received: !!hit, received_from: hit?.title ?? null };
+  });
+  // Anything uploaded that matched nothing still supports the matter: count it as correspondence.
+  const corr = documents.find((d) => d.id === "correspondence" && !d.received);
+  if (corr && unused.length) Object.assign(corr, { received: true, received_from: unused[0]!.title });
+
+  const open = documents.filter((d) => !d.received);
+  const message = !input.documents.length
+    ? `Please upload ${joinList(issue.needs.slice(0, 2).map((n) => n.label))}.`
+    : open.length
+      ? `If you have them, also upload ${joinList(open.map((d) => d.label))}.`
+      : "Thanks, I have the documents I need.";
+  return { issue: issue.id, issue_label: issue.label, message, documents };
+}

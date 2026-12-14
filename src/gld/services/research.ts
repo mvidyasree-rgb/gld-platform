@@ -198,7 +198,7 @@ function toOutput(memo: ResearchMemo, input: z.output<typeof ResearchInputSchema
     ...(memo.gaps.length ? [`Not covered: ${memo.gaps.join(", ")}.`] : []),
     sample
       ? "Research covers statute and guidance in the library only; case law and local practice may change the position."
-      : `Research is limited to official sources found by web search on ${memo.as_of}. Claude summarised them; a lawyer has not reviewed the analysis, and unsearched case law or local practice may change the position.`,
+      : `Research is limited to official sources found by web search on ${memo.as_of}. An AI model summarised them; a lawyer has not reviewed the analysis, and unsearched case law or local practice may change the position.`,
   ];
   return {
     version: RESEARCH_VERSION,

@@ -3,6 +3,7 @@
 // to end. Remove it before real clients use GLD.
 //
 //   npm run uat-data -- add      load attorneys, their logins and rate cards (once)
+//   npm run uat-data -- update   top up loaded data: new sample attorneys, regions, missing rate cards
 //   npm run uat-data -- status   show what is loaded
 //   npm run uat-data -- remove   take the sample attorneys out of matching, delete their logins
 //                                and the sample rate cards
@@ -18,8 +19,8 @@ const KEY = "uat_data";
 interface UatRecord { added_at: string; attorneys: string[]; rateCards: string[]; users: string[] }
 
 const command = process.argv[2];
-if (!command || !["add", "status", "remove"].includes(command)) {
-  console.error("Usage: uat-data <add|status|remove>");
+if (!command || !["add", "update", "status", "remove"].includes(command)) {
+  console.error("Usage: uat-data <add|update|status|remove>");
   process.exit(1);
 }
 if (process.env.GLD_MODE === "production" && !(process.env.GLD_DATA_KEY && process.env.GLD_URL_SECRET)) {
@@ -60,6 +61,27 @@ try {
       console.log(`Added ${attorneys.length} sample attorneys (${users.length} with logins) and ${rateCards.length} rate cards.`);
       for (const id of users) console.log(`  ${p.auth.getUser(id)!.email}`);
       console.log(`Attorney password (all UAT attorney logins): ${password}`);
+    }
+  } else if (command === "update") {
+    // Top up loaded UAT data: new sample attorneys (with logins), regions on older profiles, missing rate cards.
+    if (!record) {
+      console.log("No UAT data loaded. Run `add` first.");
+    } else {
+      const password = process.env.GLD_NEW_PASSWORD ?? randomBytes(12).toString("base64url");
+      if (password.length < 12) throw new Error("GLD_NEW_PASSWORD must be at least 12 characters.");
+      const { attorneys, rateCards } = seedNetwork(p);
+      const users: string[] = [];
+      for (const id of attorneys) {
+        const a = p.matching.profiles.get(id)!;
+        if (a.verification.status !== "verified" || p.auth.findByEmail(a.email)) continue;
+        users.push(p.auth.createUser({ email: a.email, name: a.name, role: "attorney", org_id: null, org_role: null, attorney_id: id, title: null, password }).id);
+      }
+      const merged: UatRecord = { ...record, attorneys: [...record.attorneys, ...attorneys], rateCards: [...record.rateCards, ...rateCards], users: [...record.users, ...users] };
+      p.db.setMeta(KEY, JSON.stringify(merged));
+      p.audit.record(systemCtx, "platform.uat_data_updated", { type: "platform", id: KEY }, `UAT data updated: ${attorneys.length} new sample attorneys, ${users.length} logins, ${rateCards.length} rate cards.`, null);
+      console.log(`Added ${attorneys.length} sample attorneys (${users.length} with logins) and ${rateCards.length} rate cards; regions filled in on existing profiles.`);
+      for (const id of users) console.log(`  ${p.auth.getUser(id)!.email}`);
+      if (users.length && !process.env.GLD_NEW_PASSWORD) console.log(`Attorney password (new UAT attorney logins): ${password}`);
     }
   } else if (command === "remove") {
     if (!record) {

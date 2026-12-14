@@ -65,16 +65,25 @@ export interface Recommendation {
   on_time_rate: number;
   availability: string;
   credentials: AttorneyProfile["credentials"];
+  /** Cities or states the attorney practises from. */
+  regions: string[];
+  /** Where the attorney is admitted to practise. */
+  jurisdictions: string[];
+  qualification: string | null;
+  years_experience: number | null;
   score: number;
   reasons: string[];
 }
 
-export const MatchInputSchema = z.object({ country: z.string().trim().min(2).max(100), legal_area: z.enum(Object.keys(LEGAL_AREA_LABELS) as [GldLegalArea, ...GldLegalArea[]]), language: z.string().max(50).optional() }).strict();
+export const MatchInputSchema = z.object({ country: z.string().trim().min(2).max(100), legal_area: z.enum(Object.keys(LEGAL_AREA_LABELS) as [GldLegalArea, ...GldLegalArea[]]), region: z.string().trim().min(1).max(100).optional(), language: z.string().max(50).optional() }).strict();
+
+/** How many matches a customer sees. */
+export const MATCH_LIMIT = 6;
 
 export const MATCHING_CONTRACT: ServiceContract = {
   name: "AttorneyMatchingService",
   version: MATCHING_VERSION,
-  description: "Ranks verified attorneys by jurisdiction, practice area, availability, rating and SLA history; returns the top three.",
+  description: "Ranks verified attorneys by jurisdiction, region, practice area, availability, rating and SLA history; returns up to six with a match percentage.",
   operations: { recommend: { input: MatchInputSchema as never, output: "Recommendation[]" } },
 };
 
@@ -85,6 +94,7 @@ export const ProfileInputSchema = z
     email: z.email(),
     headline: z.string().trim().max(300).default(""),
     countries: z.array(z.string().trim().min(2).max(100)).min(1),
+    regions: z.array(z.string().trim().min(1).max(100)).max(20).default([]),
     practice_areas: z.array(z.enum(Object.keys(LEGAL_AREA_LABELS) as [GldLegalArea, ...GldLegalArea[]])).min(1),
     languages: z.array(z.string().max(50)).default(["English"]),
     credentials: z.array(z.object({ kind: z.enum(["bar_admission", "certification", "degree"]), jurisdiction: z.string().max(100), detail: z.string().max(300), year: z.number().int().min(1950).max(2100) })).default([]),
@@ -123,6 +133,7 @@ export class AttorneyMatchingService {
       email: d.email.toLowerCase(),
       sample: d.sample,
       countries: d.countries,
+      regions: d.regions,
       practice_areas: d.practice_areas,
       languages: d.languages,
       headline: d.headline,
@@ -183,17 +194,25 @@ export class AttorneyMatchingService {
       if (!(error instanceof EscalationError && error.code === "no_match")) console.error("Attorney matching failed:", error);
       matches = [];
     }
-    // Prefer attorneys who list the exact GLD practice area (e.g. tax within "general").
+    // Prefer attorneys who list the exact GLD practice area (e.g. tax within "general"), then the region asked for.
+    const region = d.region?.toLowerCase();
     const ranked = matches
       .map((m) => {
         const p = this.profiles.get(m.attorney.id)!;
         const exact = p.practice_areas.includes(d.legal_area);
-        return { m, p, score: Math.round(m.score), exact };
+        const inRegion = !region || (p.regions ?? []).some((r) => r.toLowerCase() === region);
+        // Outside the chosen region still qualifies (admitted nationally) but matches less well.
+        const score = Math.max(1, Math.min(99, Math.round(m.score) - (inRegion ? 0 : 8)));
+        return { m, p, score, exact, inRegion };
       })
       .filter((x) => x.exact || ESCALATION_AREA[d.legal_area] !== "general")
-      .sort((a, b) => Number(b.exact) - Number(a.exact) || b.score - a.score)
-      .slice(0, 3);
-    return ranked.map(({ m, p, score, exact }) => ({
+      .sort((a, b) => Number(b.exact) - Number(a.exact) || Number(b.inRegion) - Number(a.inRegion) || b.score - a.score)
+      .slice(0, MATCH_LIMIT);
+    const year = this.now().getUTCFullYear();
+    return ranked.map(({ m, p, score, exact, inRegion }) => {
+      const bars = p.credentials.filter((c) => c.kind === "bar_admission");
+      const first = bars.length ? Math.min(...bars.map((c) => c.year)) : null;
+      return {
       attorney_id: p.id,
       name: p.name,
       headline: p.headline,
@@ -203,11 +222,34 @@ export class AttorneyMatchingService {
       languages: p.languages,
       rating: m.attorney.rating ?? null,
       rating_count: m.attorney.rating_count,
-      on_time_rate: m.attorney.sla_history.on_time_rate,
+      on_time_rate: m.attorney.sla_history?.on_time_rate ?? 0,
       availability: m.attorney.availability.status,
       credentials: p.credentials,
+      regions: p.regions ?? [],
+      jurisdictions: [...new Set(bars.map((c) => c.jurisdiction))],
+      qualification: bars[0]?.detail ?? p.credentials[0]?.detail ?? null,
+      years_experience: first ? Math.max(0, year - first) : null,
       score,
-      reasons: [`Admitted in ${d.country}`, ...(exact ? [`Practises ${LEGAL_AREA_LABELS[d.legal_area].toLowerCase()} law`] : []), ...m.reasons.slice(1, 3)],
-    }));
+      reasons: [
+        `Admitted in ${d.country}`,
+        ...(exact ? [`Practises ${LEGAL_AREA_LABELS[d.legal_area].toLowerCase()} law`] : []),
+        ...(d.region ? [inRegion ? `Based in ${d.region}` : `Not based in ${d.region}; advises nationally`] : []),
+        ...m.reasons.slice(1, 3),
+      ],
+    };
+    });
+  }
+
+  /** Countries with a verified attorney for this practice area, for the country picker. */
+  countries(area: GldLegalArea): string[] {
+    const esc = ESCALATION_AREA[area];
+    const ok = (p: AttorneyProfile) => p.verification.status === "verified" && (p.practice_areas.includes(area) || p.practice_areas.some((a) => ESCALATION_AREA[a] === esc && esc !== "general"));
+    return [...new Set(this.profiles.list().filter(ok).flatMap((p) => p.countries))].sort();
+  }
+
+  /** Regions (cities or states) of verified attorneys in a country, for the region picker. */
+  regions(country: string, area: GldLegalArea): string[] {
+    const esc = ESCALATION_AREA[area];
+    return [...new Set(this.profiles.list().filter((p) => p.verification.status === "verified" && p.countries.includes(country) && (p.practice_areas.includes(area) || p.practice_areas.some((a) => ESCALATION_AREA[a] === esc && esc !== "general"))).flatMap((p) => p.regions ?? []))].sort();
   }
 }
