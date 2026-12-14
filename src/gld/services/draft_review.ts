@@ -2,44 +2,12 @@
 // Reviews against the organisation's playbook (or the default vendor playbook) plus the
 // built-in local-law checks, and fills the module's templates.
 
-import { z } from "zod";
 import { DEFAULT_VENDOR_PLAYBOOK, reviewContract, type ContractReviewResult } from "../../draft_review/index.js";
-import { parse, type ServiceContract } from "../core.js";
-import type { Provenance } from "../model.js";
+import { parse } from "../core.js";
 
-export const DRAFT_REVIEW_VERSION = "draft_review@1.0.0";
-
-export const ReviewInputSchema = z
-  .object({
-    title: z.string().trim().max(300).optional(),
-    country: z.string().trim().min(2).max(100),
-    contract_type: z.enum(["vendor", "customer", "nda", "employment", "lease", "other"]).default("vendor"),
-    counterparty: z.string().trim().max(200).optional(),
-    text: z.string().trim().min(20).max(500_000),
-  })
-  .strict();
-export type ReviewInput = z.input<typeof ReviewInputSchema>;
-
-export interface ReviewOutput {
-  version: string;
-  provenance: Provenance;
-  recommendation: string;
-  overall: string;
-  score: number;
-  summary: string;
-  top_issues: string[];
-  findings: { title: string; severity: string; clause: string | null; issue: string; guidance: string; source: string }[];
-  redlines: { clause: string | null; action: string; original: string | null; proposed: string; rationale: string }[];
-  clauses_reviewed: number;
-  disclaimer: string;
-}
-
-export const DRAFT_REVIEW_CONTRACT: ServiceContract = {
-  name: "DraftReviewService",
-  version: DRAFT_REVIEW_VERSION,
-  description: "Contract review against playbooks and local-law checks, with risky clauses, suggested redlines and a recommendation.",
-  operations: { review: { input: ReviewInputSchema as never, output: "ReviewOutput" } },
-};
+import { DRAFT_REVIEW_CONTRACT, DRAFT_REVIEW_VERSION, ReviewInputSchema, type ReviewInput, type ReviewOutput } from "../contracts.js";
+export { DRAFT_REVIEW_CONTRACT, DRAFT_REVIEW_VERSION, ReviewInputSchema };
+export type { ReviewInput, ReviewOutput };
 
 export class DraftReviewService {
   readonly contract = DRAFT_REVIEW_CONTRACT;

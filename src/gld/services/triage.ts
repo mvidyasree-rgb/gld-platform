@@ -7,35 +7,14 @@
 // legal areas, facts, dates, amounts, urgency, a risk score and conversational follow-ups.
 // Deterministic rules: provenance says so.
 
-import { z } from "zod";
 import { triage } from "../../triage/index.js";
-import { extractIntake } from "../../web/intake_extract.js";
-import { parse, type ServiceContract } from "../core.js";
+import { extractIntake } from "../../triage/index.js";
+import { parse } from "../core.js";
 import { LEGAL_AREA_LABELS, type ExtractedFact, type FollowUpQuestion, type GldLegalArea, type GldRiskLevel, type TriageOutput, type Urgency } from "../model.js";
 
-export const TRIAGE_VERSION = "triage@1.0.0";
-
-export const TriageInputSchema = z
-  .object({
-    description: z.string().trim().max(20_000).default(""),
-    documents: z.array(z.object({ title: z.string().max(300), text: z.string().max(500_000) })).max(20).default([]),
-    channel: z.enum(["web", "voice", "upload", "email", "slack", "teams", "api"]).default("web"),
-    /** Answers to earlier follow-up questions, by question id. */
-    answers: z.record(z.string(), z.string().max(2_000)).default({}),
-    /** Facts the customer corrected, by fact key (country, deadline, ...). */
-    overrides: z.record(z.string(), z.string().max(2_000)).default({}),
-    entities: z.array(z.string()).default([]),
-  })
-  .strict()
-  .refine((i) => i.description.length >= 10 || i.documents.some((d) => d.text.trim().length >= 20), { message: "Describe the issue (10+ characters) or add a document." });
-export type TriageInput = z.input<typeof TriageInputSchema>;
-
-export const TRIAGE_CONTRACT: ServiceContract = {
-  name: "TriageService",
-  version: TRIAGE_VERSION,
-  description: "Legal intake: extraction, jurisdiction, legal area, matter type, urgency, risk, missing information and follow-up questions.",
-  operations: { analyse: { input: TriageInputSchema as never, output: "TriageOutput" } },
-};
+import { TRIAGE_CONTRACT, TRIAGE_VERSION, TriageInputSchema, type TriageInput } from "../contracts.js";
+export { TRIAGE_CONTRACT, TRIAGE_VERSION, TriageInputSchema };
+export type { TriageInput };
 
 // ---------------------------------------------------------------- classification
 const AREA_KEYWORDS: Record<GldLegalArea, RegExp[]> = {

@@ -1,23 +1,34 @@
-// Matters: the record that links every service run by one matter id.
+// Matters: the record that links every service run by one matter id, and the workflow that
+// connects the five AI modules.
 //
 // Journey: create (describe / upload / speak) → triage → follow-up answers and fact edits
 // (re-triage each time) → confirm → research + contract review + AI answer → save, or
 // consult an attorney (match → quote → pay → ticket).
+//
+// This is the only place one AI module's output becomes another's input. Every module call
+// goes through its contract (RunLogger.call checks input and output and logs the run), and
+// the translations between modules are the mapping functions in contracts.ts.
 
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { AuditService, GldError, RunLogger, assertOrgAccess, parse, requireRole, requireUser, type Ctx } from "../core.js";
 import type { GldDatabase, Repo } from "../db.js";
-import type { Matter, Organisation } from "../model.js";
-import type { AIAnswerService } from "./answer.js";
+import { GLD_COUNTRIES, supportedCountry, type AiRun, type Matter, type Organisation } from "../model.js";
+
+/** A country answer or correction must name a supported country; it is stored in canonical form. */
+function checkedCountry(value: string): string {
+  const c = supportedCountry(value);
+  if (!c) throw new GldError("validation", `"${value.slice(0, 60)}" isn't a country GLD covers. Choose one of: ${GLD_COUNTRIES.join(", ")}.`);
+  return c;
+}
+import { researchInputFrom, reviewInputFrom, type DocumentContext, type DocumentContextOutput, type ResearchInput, type ReviewInput, type ReviewOutput, type TriageInput } from "../contracts.js";
+import type { ResearchOutput, TriageOutput } from "../model.js";
+import type { AIAnswerService, ComposeInput } from "./answer.js";
 import type { DraftReviewService } from "./draft_review.js";
 import type { RateCardService } from "./rate_cards.js";
 import type { ResearchService } from "./research.js";
-import { TriageService, TRIAGE_VERSION } from "./triage.js";
+import { TriageService } from "./triage.js";
 import type { DocumentVaultService } from "./vault.js";
-import { RESEARCH_VERSION } from "./research.js";
-import { ANSWER_VERSION } from "./answer.js";
-import { DRAFT_REVIEW_VERSION } from "./draft_review.js";
 
 export const CreateMatterSchema = z
   .object({
@@ -78,23 +89,32 @@ export class MatterService {
     return m;
   }
 
-  async #triage(ctx: Ctx, m: Matter & { chat: ChatTurn[] }) {
+  #scope(m: Matter, engine: AiRunEngine) {
+    return { org_id: m.org_id, matter_id: m.id, engine };
+  }
+
+  /** Vault "context": the matter's documents, access-checked for the caller. */
+  async #documents(ctx: Ctx, m: Matter): Promise<DocumentContext[]> {
+    if (!m.document_ids.length) return [];
+    const { vault, runs } = this.deps;
+    const out = await runs.call(vault.contract, "context", this.#scope(m, "rules"), { ids: m.document_ids }, (input: { ids: string[] }) => vault.context(ctx, input), (o: DocumentContextOutput) => `${o.documents.length} document(s)`);
+    return out.documents;
+  }
+
+  async #triage(ctx: Ctx, m: Matter & { chat: ChatTurn[] }, docs?: DocumentContext[]) {
     const org = this.deps.orgs.get(m.org_id)!;
-    const documents = m.document_ids.map((id) => ({ title: this.deps.vault.docs.get(id)?.title ?? "Document", text: this.deps.vault.textFor(id) }));
-    const out = await this.deps.runs.run(
-      { service: "TriageService", version: TRIAGE_VERSION, operation: "analyse", org_id: m.org_id, matter_id: m.id, engine: "rules" },
-      async () => this.deps.triage.analyse({ description: m.description, documents, channel: m.channel, answers: m.answers, overrides: m.fact_overrides, entities: org.entities }),
-      (t) => `${t.legal_area_label}, ${t.country ?? "no country"}, ${t.risk_level} risk, ${t.missing_info.length} open question(s)`,
-    );
+    const documents = docs ?? (await this.#documents(ctx, m));
+    const { triage, runs } = this.deps;
+    const input: TriageInput = { description: m.description, documents: documents.map((d) => ({ title: d.title, text: d.text })), channel: m.channel, answers: m.answers, overrides: m.fact_overrides, entities: org.entities };
+    const out = await runs.call(triage.contract, "analyse", this.#scope(m, "rules"), input, (i: TriageInput) => triage.analyse(i), (t: TriageOutput) => `${t.legal_area_label}, ${t.country ?? "no country"}, ${t.risk_level} risk, ${t.missing_info.length} open question(s)`);
     m.triage = out;
     m.status = out.missing_info.some((q) => q.required) ? "awaiting_details" : "intake";
-    if (!m.title || m.title === "New matter") m.title = this.#title(m);
+    if (!m.title || m.title === "New matter") m.title = this.#title(m, documents[0]?.title ?? null);
     return out;
   }
 
-  #title(m: Matter): string {
+  #title(m: Matter, docTitle: string | null): string {
     const t = m.triage;
-    const docTitle = m.document_ids.length ? this.deps.vault.docs.get(m.document_ids[0]!)?.title : null;
     if (docTitle) return docTitle.slice(0, 120);
     const first = m.description.split(/[.\n?]/)[0]!.trim();
     const base = first.length > 8 ? first : `${t?.legal_area_label ?? "Legal"} matter${t?.country ? ` (${t.country})` : ""}`;
@@ -155,6 +175,7 @@ export class MatterService {
     const m = this.#get(ctx, id);
     if (m.confirmed_at) throw new GldError("conflict", "This matter has already been analysed.");
     const questions = new Map((m.triage?.missing_info ?? []).map((q) => [q.id, q.question]));
+    if (answers.country !== undefined && answers.country !== "Not provided") answers.country = checkedCountry(answers.country);
     for (const [k, v] of Object.entries(answers)) {
       m.answers[k] = v;
       m.chat.push({ role: "customer", text: questions.has(k) ? `${v}` : `${k.replace(/_/g, " ")}: ${v}`, at: this.deps.now().toISOString() });
@@ -172,6 +193,7 @@ export class MatterService {
     const { facts } = parse(EditFactsSchema, input, "facts");
     const m = this.#get(ctx, id);
     if (m.confirmed_at) throw new GldError("conflict", "This matter has already been analysed.");
+    if (facts.country) facts.country = checkedCountry(facts.country);
     for (const [k, v] of Object.entries(facts)) {
       if (v) m.fact_overrides[k] = v;
       else delete m.fact_overrides[k];
@@ -190,26 +212,29 @@ export class MatterService {
     m.status = "processing";
     m.confirmed_at ??= this.deps.now().toISOString();
     this.#save(m);
-    const question = m.description || `${this.#title(m)}. ${t.summary}`;
-    const runMeta = (service: string, version: string, operation: string, engine: "rules" | "sample-data" | "claude" | "gemini") => ({ service, version, operation, org_id: m.org_id, matter_id: m.id, engine });
+    const { research: researchModule, review: reviewModule, answer: answerModule, runs } = this.deps;
+    const docs = await this.#documents(ctx, m);
+    const question = m.description || `${this.#title(m, docs[0]?.title ?? null)}. ${t.summary}`;
 
-    const rInput = ResearchServiceInput(question, t);
+    // Triage -> Research. A failed run is logged and the answer says research is missing.
+    const rInput = researchInputFrom(question, t);
     const research = rInput
-      ? await this.deps.runs.run(runMeta("ResearchService", RESEARCH_VERSION, "research", this.deps.research.active().kind === "live" ? "claude" : "sample-data"), () => this.deps.research.research(rInput), (r) => `${r.applicable_laws.length} provision(s), confidence ${r.confidence}${r.provider_error ? ` (live research failed: ${r.provider_error})` : ""}`).catch(() => null)
+      ? await runs
+          .call(researchModule.contract, "research", this.#scope(m, researchModule.engine), rInput, (i: ResearchInput) => researchModule.research(i), (r: ResearchOutput) => `${r.applicable_laws.length} provision(s), confidence ${r.confidence}${r.provider_error ? ` (live research failed: ${r.provider_error})` : ""}`)
+          .catch(() => null)
       : null;
 
-    const contractDoc = m.document_ids.map((d) => this.deps.vault.docs.get(d)).find((d) => d && ["contract", "nda", "employment_contract"].includes(d.doc_type));
-    const review =
-      contractDoc && t.country
-        ? await this.deps.runs.run(runMeta("DraftReviewService", DRAFT_REVIEW_VERSION, "review", "rules"), async () => this.deps.review.review({ title: contractDoc.title, country: t.country!, contract_type: contractDoc.doc_type === "nda" ? "nda" : contractDoc.doc_type === "employment_contract" ? "employment" : "vendor", text: this.deps.vault.textFor(contractDoc.id) }), (r) => `${r.findings.length} finding(s), ${r.recommendation}`).catch(() => null)
-        : null;
+    // Vault -> Draft & Review, for the first contract-like document.
+    const vInput = reviewInputFrom(docs, t.country);
+    const review = vInput
+      ? await runs
+          .call(reviewModule.contract, "review", this.#scope(m, "rules"), vInput, (i: ReviewInput) => reviewModule.review(i), (r: ReviewOutput) => `${r.findings.length} finding(s), ${r.recommendation}`)
+          .catch(() => null)
+      : null;
 
-    const docs = m.document_ids.map((d) => this.deps.vault.docs.get(d)).filter((d) => d !== undefined);
-    const answer = await this.deps.runs.run(
-      runMeta("AIAnswerService", ANSWER_VERSION, "compose", this.deps.answer.engine),
-      () => this.deps.answer.compose({ question, triage: t, research, review, documents: docs, consult_fee: this.deps.rates.indicative(t), now: this.deps.now() }),
-      (a) => `risk ${a.risk.level}, confidence ${a.confidence.level}, engine ${a.provenance.engine}${a.ai_error ? " (AI call failed; rules fallback)" : ""}`,
-    );
+    // Everything -> AI Answer.
+    const composeInput: ComposeInput = { question, triage: t, research, review, documents: docs.map(({ id, title, doc_type }) => ({ id, title, doc_type })), consult_fee: this.deps.rates.indicative(t), now: this.deps.now() };
+    const answer = await runs.call(answerModule.contract, "compose", this.#scope(m, answerModule.engine), composeInput, (i: ComposeInput) => answerModule.compose(i), (a) => `risk ${a.risk.level}, confidence ${a.confidence.level}, engine ${a.provenance.engine}${a.ai_error ? " (AI call failed; rules fallback)" : ""}`);
     const { ai_error, ...stored } = answer;
     m.answer = stored;
     m.status = "answered";
@@ -241,12 +266,4 @@ export class MatterService {
   }
 }
 
-function ResearchServiceInput(question: string, t: Matter["triage"] & object) {
-  if (!t.country) return null;
-  return {
-    question: (question.length >= 10 ? question : `${t.legal_area_label} matter in ${t.country}`).slice(0, 5_000),
-    jurisdictions: [t.country],
-    legal_area: t.legal_area,
-    facts: t.facts.map((f) => `${f.label}: ${f.value}`).slice(0, 50),
-  };
-}
+type AiRunEngine = AiRun["engine"];

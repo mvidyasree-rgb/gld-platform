@@ -9,35 +9,15 @@
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { DocVault, DocType, VaultAdvice } from "../../doc_vault/index.js";
-import { AuditService, GldError, assertOrgAccess, parse, requireUser, type Ctx, type ServiceContract } from "../core.js";
+import { AuditService, GldError, assertOrgAccess, parse, requireUser, type Ctx } from "../core.js";
 import type { GldDatabase, Repo } from "../db.js";
 import type { ContractTerms, GldDocument, Organisation } from "../model.js";
 import type { Secrets } from "../secrets.js";
 
-export const VAULT_VERSION = "document_vault@1.0.0";
-const MAX_TEXT = 400_000;
-
-export const UploadSchema = z
-  .object({
-    title: z.string().trim().min(1).max(300),
-    filename: z.string().trim().min(1).max(255),
-    mime_type: z.string().trim().max(150).default("text/plain"),
-    text: z.string().max(MAX_TEXT),
-    matter_id: z.string().max(100).nullable().default(null),
-    doc_type: z.string().trim().max(60).optional(),
-    country: z.string().trim().max(100).optional(),
-    counterparty: z.string().trim().max(200).optional(),
-    size_bytes: z.number().int().nonnegative().optional(),
-  })
-  .strict();
-export type UploadInput = z.input<typeof UploadSchema>;
-
-export const VAULT_CONTRACT: ServiceContract = {
-  name: "DocumentVaultService",
-  version: VAULT_VERSION,
-  description: "Encrypted document storage per organisation with search, key-term extraction, renewal alerts, permissions, signed URLs and audit.",
-  operations: { upload: { input: UploadSchema as never, output: "GldDocument" } },
-};
+import { VAULT_CONTRACT, VAULT_VERSION, UploadSchema, DocumentContextInputSchema, type UploadInput, type DocumentContext, type DocumentContextOutput } from "../contracts.js";
+type DocumentContextInput = z.input<typeof DocumentContextInputSchema>;
+export { VAULT_CONTRACT, VAULT_VERSION, UploadSchema };
+export type { UploadInput };
 
 const MONTHS = "January|February|March|April|May|June|July|August|September|October|November|December";
 const DATE_RE = `(\\d{1,2}(?:st|nd|rd|th)? (?:${MONTHS}),? \\d{4}|\\d{4}-\\d{2}-\\d{2})`;
@@ -72,7 +52,10 @@ function classify(title: string, text: string): string {
   if (/termination of employment|employment[^.]{0,40}will end|notice of termination/.test(t)) return "termination_letter";
   if (/employment (agreement|contract)|offer letter/.test(t)) return "employment_contract";
   if (/non-disclosure|confidentiality agreement|\bnda\b/.test(t)) return "nda";
-  if (/claim form|summons|tribunal|court/.test(t)) return "court_filing";
+  // A contract names itself in its title or opening; its jurisdiction clause mentions courts too.
+  const head = `${title}\n${text.slice(0, 600)}`.toLowerCase();
+  if (/\b(agreement|contract)\b|master services|terms and conditions/.test(head) && !/claim form|summons|\bplaintiff\b|\bpetitioner\b/.test(head)) return "contract";
+  if (/claim form|summons|tribunal|\bin the [a-z ]{0,30}court\b|court of [a-z]+ at|\bplaintiff\b|\bpetitioner\b/.test(t)) return "court_filing";
   if (/regulator|supervisory authority|commissioner|authority/.test(t) && /notice|request|investigation/.test(t)) return "regulator_correspondence";
   if (/policy/.test(t)) return "policy";
   if (/agreement|contract|terms and conditions|master services/.test(t)) return "contract";
@@ -168,10 +151,23 @@ export class DocumentVaultService {
     return { document: strip(doc), text: this.secrets.decrypt(doc.content_enc) };
   }
 
-  /** Internal use by platform services (triage, research). Not exposed over HTTP. */
-  textFor(id: string): string {
-    const doc = this.docs.get(id);
-    return doc ? this.secrets.decrypt(doc.content_enc) : "";
+  /**
+   * Contract operation "context": the text and key facts of documents for the other AI modules,
+   * with the same access check as reading a document. Missing or unreadable ids are skipped.
+   */
+  context(ctx: Ctx, input: DocumentContextInput): DocumentContextOutput {
+    const { ids } = parse(DocumentContextInputSchema, input, "document context input");
+    const documents: DocumentContext[] = [];
+    for (const id of ids) {
+      let doc: GldDocument;
+      try {
+        doc = this.#readable(ctx, id);
+      } catch {
+        continue;
+      }
+      documents.push({ id: doc.id, title: doc.title, doc_type: doc.doc_type, country: doc.country, text: this.secrets.decrypt(doc.content_enc) });
+    }
+    return { provenance: { engine: "rules", label: "Document vault (decrypted for analysis)", verified: true }, documents };
   }
 
   list(ctx: Ctx, query: { org_id?: string; matter_id?: string; q?: string } = {}): PublicDocument[] {

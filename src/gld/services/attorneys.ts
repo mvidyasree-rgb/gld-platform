@@ -6,7 +6,7 @@
 // Customers see the top three recommendations only.
 
 import { z } from "zod";
-import type { Attorney, AttorneyDirectory, AttorneyInput, AttorneyMatch, EscalationService, LegalArea } from "../../attorney_escalation/index.js";
+import { AttorneySchema, EscalationError, type Attorney, type AttorneyDirectory, type AttorneyInput, type AttorneyMatch, type EscalationService, type LegalArea } from "../../attorney_escalation/index.js";
 import { AuditService, GldError, parse, requireRole, type Ctx, type ServiceContract } from "../core.js";
 import type { GldDatabase, Repo } from "../db.js";
 import { LEGAL_AREA_LABELS, type AttorneyProfile, type GldLegalArea } from "../model.js";
@@ -142,7 +142,8 @@ export class AttorneyMatchingService {
       availability: { status: "available", open_tickets: 0, max_open_tickets: d.max_open_tickets },
       ...(extra.sla_history ? { sla_history: extra.sla_history } : {}),
     };
-    this.directory.records.put(record as Attorney);
+    // Parse so defaults (empty SLA history, no ratings) are filled in: matching reads them.
+    this.directory.records.put(AttorneySchema.parse(record) as Attorney);
     this.audit.record(ctx, "attorney.added", { type: "attorney", id: d.id, label: d.name }, `Added to the directory (${profile.verification.status}).`, null);
     return profile;
   }
@@ -177,7 +178,9 @@ export class AttorneyMatchingService {
     let matches: AttorneyMatch[] = [];
     try {
       matches = await this.#escalation.matchAttorneys({ country: d.country, legal_area: ESCALATION_AREA[d.legal_area], limit: 10, ...(d.language ? { language: d.language } : {}) });
-    } catch {
+    } catch (error) {
+      // "No match" is a normal outcome; anything else is a bug and must not pass silently as "no attorneys".
+      if (!(error instanceof EscalationError && error.code === "no_match")) console.error("Attorney matching failed:", error);
       matches = [];
     }
     // Prefer attorneys who list the exact GLD practice area (e.g. tax within "general").

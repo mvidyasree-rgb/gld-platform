@@ -114,7 +114,8 @@ const STATUS = {
 const statusPill = (s) => { const [l, c] = STATUS[s] || [human(s), ""]; return h("span", { class: `pill ${c}` }, l); };
 const RISK = { low: "ok", medium: "warn", high: "risk", critical: "crit" };
 const riskPill = (r) => (r ? h("span", { class: `pill ${RISK[r] || ""}` }, `${human(r)} risk`) : null);
-const confPill = (c) => (c ? h("span", { class: "pill info" }, `${human(c)} confidence`) : null);
+// Confidence describes the AI's analysis, so it uses the AI colour; risk uses status colours.
+const confPill = (c) => (c ? h("span", { class: "pill ai" }, `${human(c)} confidence`) : null);
 const samplePill = (label = "Sample") => h("span", { class: "pill sample", title: "Demo data, not a real record" }, label);
 const layerTag = (kind) => h("span", { class: `layer-tag ${kind}` }, kind === "ai" ? "AI Legal Engine" : "Attorney Services");
 
@@ -128,6 +129,11 @@ async function api(path, options = {}) {
   const res = await fetch(`/api/v1${path}`, init);
   const body = await res.json().catch(() => ({}));
   if (res.status === 401 && !options.allow401) { GLD.state.me = null; renderLogin(); throw new ApiError(401, body); }
+  // A refusal can mean another tab signed in as someone else (one browser shares one session).
+  // Check that first, so the tester sees the account switch rather than "Your role can't do this."
+  if (res.status === 403 && !options.noSync && GLD.state.me && (await syncSession())) {
+    throw new ApiError(409, { error: "This browser is now signed in as a different account (changed in another tab), so this page was reloaded for that account." });
+  }
   if (!res.ok) throw new ApiError(res.status, body);
   return body;
 }
@@ -146,14 +152,23 @@ async function busy(btn, fn) {
   btn.disabled = true;
   btn.replaceChildren(h("span", { class: "spinner" }), " Working…");
   try { return await fn(); }
-  catch (e) { if (e.status !== 401) toast(e.message || String(e), "error"); return undefined; }
+  catch (e) {
+    const issue = e.body?.issues?.[0];
+    if (e.status !== 401) toast(issue ? `${e.message} ${issue.path ? human(issue.path.split(".")[0]) + ": " : ""}${issue.message}` : e.message || String(e), "error");
+    return undefined;
+  }
   finally { btn.disabled = false; btn.replaceChildren(...label); }
 }
 function loading(lines = 4) {
   return h("div", { class: "loading-block", "aria-busy": "true" }, Array.from({ length: lines }, (_, i) => h("div", { class: "skeleton", style: { width: `${92 - i * 13}%` } })));
 }
-function empty(title, text, action) {
-  return h("div", { class: "empty" }, h("h3", null, title), h("p", null, text), action || null);
+/** Empty state: an icon, what's missing and what happens next. opts.kind "ai" or "at" tints it to its layer. */
+function empty(title, text, action, opts = {}) {
+  return h("div", { class: `empty ${opts.kind || ""}` }, h("div", { class: "empty-ico", "aria-hidden": "true" }, icon(opts.icon || "inbox")), h("h3", null, title), h("p", null, text), action || null);
+}
+/** A one-line empty note inside a card or answer section. */
+function emptyInline(text, kind) {
+  return h("p", { class: `empty-inline ${kind || ""}` }, text);
 }
 function modal(title, body, foot, wide) {
   const close = () => ov.remove();
@@ -170,10 +185,14 @@ function modal(title, body, foot, wide) {
 function table(cols, rows, onRow) {
   return h("div", { class: "table-wrap" }, h("table", { class: "table" },
     h("thead", null, h("tr", null, cols.map((c) => h("th", { style: c.width ? { width: c.width } : null }, c.label)))),
-    h("tbody", null, rows.map((r) => h("tr", { class: onRow ? "click" : "", tabindex: onRow ? "0" : null, onclick: onRow ? () => onRow(r) : null, onkeydown: onRow ? (e) => { if (e.key === "Enter") onRow(r); } : null }, cols.map((c) => h("td", null, c.render(r))))))));
+    // data-label lets narrow screens show each row as a labelled card (see app.css).
+    h("tbody", null, rows.map((r) => h("tr", { class: onRow ? "click" : "", tabindex: onRow ? "0" : null, onclick: onRow ? () => onRow(r) : null, onkeydown: onRow ? (e) => { if (e.key === "Enter") onRow(r); } : null }, cols.map((c) => h("td", { "data-label": c.label || "" }, c.render(r))))))));
 }
-function stat(label, value, hint) {
-  return h("div", { class: "card stat" }, h("div", { class: "label" }, label), h("div", { class: "value" }, value), hint ? h("div", { class: "hint" }, hint) : null);
+/** A KPI tile. opts.kind: "ai" (AI Legal Engine), "at" (Attorney Services), "warn" (needs action); opts.icon names an icon. */
+function stat(label, value, hint, opts = {}) {
+  return h("div", { class: `card stat ${opts.kind || ""}` },
+    h("div", { class: "stat-top" }, h("div", { class: "label" }, label), opts.icon ? h("span", { class: "stat-ico", "aria-hidden": "true" }, icon(opts.icon)) : null),
+    h("div", { class: "value" }, value), hint ? h("div", { class: "hint" }, hint) : null);
 }
 function pageHead(title, lead, actions) {
   return h("div", { class: "page-head" }, h("div", null, h("h1", null, title), lead ? h("p", { class: "lead" }, lead) : null), actions ? h("div", { class: "actions" }, actions) : null);
@@ -291,14 +310,14 @@ function renderShell() {
         h("a", { class: "brand", href: "#/", "aria-label": "Global Legal Desk by Pynk, home" }, pynkLogo(), h("div", { class: "brand-name" }, "Global Legal Desk")),
         h("nav", { class: "nav" }, nav.map((n) => (n.section ? h("div", { class: "nav-label" }, n.section) : h("a", { href: n.href, class: n.layer ? `${n.layer}-link` : "" }, icon(n.icon), n.label)))),
         h("div", { class: "side-foot" },
-          h("div", { class: "who" }, h("div", { class: `avatar ${role === "attorney" ? "at" : role === "customer" ? "ai" : ""}` }, initials(me.user.name)), h("div", { style: { minWidth: 0 } }, h("div", { class: "who-name" }, me.user.name), h("div", { class: "who-role" }, roleLabel))),
+          h("div", { class: "who" }, h("div", { class: `avatar ${role === "attorney" ? "at" : ""}` }, initials(me.user.name)), h("div", { style: { minWidth: 0 } }, h("div", { class: "who-name" }, me.user.name), h("div", { class: "who-role" }, roleLabel))),
           h("div", { class: "row" }, themeButton(), h("button", { class: "btn ghost sm", onclick: signOut }, icon("out"), "Sign out")))),
       h("div", { class: "main" },
         h("header", { class: "top" },
           h("button", { class: "btn ghost icon-btn menu-btn", "aria-label": "Open menu", onclick: () => $(".side").classList.toggle("open") }, icon("menu")),
           h("div", { class: "crumbs" }, h("b", { id: "crumb" })),
           h("div", { class: "spacer" }),
-          role === "customer" ? h("a", { class: "btn ai sm", href: "#/ai" }, icon("plus"), "Start a legal matter") : null,
+          role === "customer" ? h("a", { class: "btn ai sm top-cta", href: "#/ai", "aria-label": "Start a legal matter" }, icon("plus"), h("span", { class: "cta-long" }, "Start a legal matter"), h("span", { class: "cta-short" }, "New")) : null,
           h("div", { class: "bell" }, h("button", { class: "btn ghost icon-btn", "aria-label": "Notifications", onclick: () => toggleNotifications(drawerHost, bellDot) }, icon("bell")), bellDot),
           drawerHost),
         h("main", { class: "page", id: "page", tabindex: "-1" }))));
@@ -314,6 +333,7 @@ async function toggleNotifications(host, dot) {
 }
 async function signOut() {
   await api("/auth/logout", { body: {} }).catch(() => {});
+  announceSession();
   GLD.state.me = null;
   location.hash = "";
   renderLogin();
@@ -335,7 +355,7 @@ function signInView(demo, cfg) {
     e.preventDefault();
     clear(err);
     await busy(submit, async () => {
-      try { await api("/auth/login", { body: { email: email.value, password: pw.value }, allow401: true }); location.hash = "#/"; await boot(); }
+      try { await api("/auth/login", { body: { email: email.value, password: pw.value }, allow401: true }); announceSession(); location.hash = "#/"; await boot(); }
       catch (x) { err.append(errorBox(x)); }
     });
   } },
@@ -349,7 +369,7 @@ function signInView(demo, cfg) {
     demo.enabled ? h("div", { class: "stack" },
       h("div", { class: "row between" }, h("span", { class: "label" }, "Demo accounts"), h("span", { class: "tiny muted" }, `Password: `, h("code", { class: "mono" }, demo.password))),
       h("div", { class: "demo-list" }, demo.logins.map((l) => h("button", { type: "button", class: "demo-item", onclick: () => { email.value = l.email; pw.value = demo.password; submit.focus(); } },
-        h("div", { class: `avatar ${l.role === "attorney" ? "at" : l.role === "customer" ? "ai" : ""}` }, initials(l.name)),
+        h("div", { class: `avatar ${l.role === "attorney" ? "at" : ""}` }, initials(l.name)),
         h("div", { style: { minWidth: 0 } }, h("div", { class: "small", style: { fontWeight: 600 } }, l.name, " ", h("span", { class: "pill plain", style: { marginLeft: "4px" } }, { customer: "Customer", attorney: "Counsel", admin: "Pynk Admin" }[l.role])), h("div", { class: "tiny muted" }, l.note))))),
       h("p", { class: "tiny muted" }, "Sample organisations, people and attorneys. No real client data.")) : null,
     h("div", { class: "row" }, themeButton(), demo.enabled ? h("a", { class: "small muted", href: "/bench" }, "Module test bench") : null));
@@ -396,6 +416,7 @@ function signUpView(cfg) {
       if (problem) return err.append(errorBox(problem));
       await api("/auth/signup/business", { body: { organisation: org.value, country: country.value, name: name.value, ...(title.value.trim() ? { title: title.value } : {}), email: email.value, password: pw.value() } });
       location.hash = "#/";
+      announceSession();
       await boot();
       toast("Welcome to GLD. Start by describing a legal issue.");
     });
@@ -422,6 +443,7 @@ function applyView(cfg) {
       if (!practice.length) return err.append(errorBox("Choose at least one practice area."));
       await api("/auth/signup/attorney", { body: { name: name.value, email: email.value, password: pw.value(), countries: [countries.value], practice_areas: practice, bar_admission: bar.value, year_admitted: Number(year.value), headline: headline.value } });
       location.hash = "#/profile";
+      announceSession();
       await boot();
       toast("Application received. GLD will verify your bar admission.");
     });
@@ -509,10 +531,37 @@ async function boot() {
   if (!GLD.state.meta) GLD.state.meta = await api("/meta");
   renderShell();
 }
+/**
+ * Makes this tab follow the browser's session. All tabs share one sign-in cookie, so signing in
+ * as another user (or signing out) in one tab changes who every other tab acts as.
+ * Returns true when the signed-in user changed and the page was re-rendered.
+ */
+let syncing = null;
+function syncSession() {
+  if (!syncing) syncing = (async () => {
+    const before = GLD.state.me?.user;
+    let now = null;
+    try { now = (await api("/session", { allow401: true, noSync: true })).signed_in ? await api("/me", { allow401: true, noSync: true }) : null; }
+    catch { return false; }
+    if (!before) return false;
+    if (!now) { GLD.state.me = null; location.hash = ""; renderLogin(); toast("You were signed out in another tab."); return true; }
+    if (now.user.id === before.id) return false;
+    GLD.state.me = now;
+    location.hash = "#/";
+    renderShell();
+    toast(`Another tab signed in as ${now.user.name} (${now.user.role}). This tab now shows that account.`);
+    return true;
+  })().finally(() => { syncing = null; });
+  return syncing;
+}
+/** Tells other open tabs that the sign-in changed, so they follow at once. */
+function announceSession() { try { localStorage.setItem("gld-session", String(Date.now())); } catch { /* storage blocked */ } }
+window.addEventListener("storage", (e) => { if (e.key === "gld-session" && GLD.state.me) syncSession(); });
+window.addEventListener("focus", () => { if (GLD.state.me) syncSession(); });
 async function refreshMe() {
   GLD.state.me = await api("/me");
   const dot = $(".bell .dot");
   if (dot) { dot.hidden = !GLD.state.me.unread; dot.textContent = String(GLD.state.me.unread || ""); }
 }
 GLD.start = boot;
-Object.assign(GLD, { h, append, $, $$, clear, icon, money, when, day, ago, human, initials, statusPill, riskPill, confPill, samplePill, layerTag, api, errorBox, toast, busy, loading, empty, modal, table, stat, pageHead, card, readTextFile, UPLOAD_ACCEPT, route, go, refreshMe, renderRoute });
+Object.assign(GLD, { COUNTRIES, h, append, $, $$, clear, icon, money, when, day, ago, human, initials, statusPill, riskPill, confPill, samplePill, layerTag, api, errorBox, toast, busy, loading, empty, emptyInline, modal, table, stat, pageHead, card, readTextFile, UPLOAD_ACCEPT, route, go, refreshMe, renderRoute });

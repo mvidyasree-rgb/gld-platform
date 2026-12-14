@@ -62,7 +62,8 @@ export interface ServiceContract {
   name: string;
   version: string;
   description: string;
-  operations: Record<string, { input: ZodType<unknown>; output: string }>;
+  /** Output is a schema for the AI modules (see contracts.ts); a type name for the others. */
+  operations: Record<string, { input: ZodType<unknown>; output: ZodType<unknown> | string }>;
 }
 
 /**
@@ -74,15 +75,56 @@ export class RunLogger {
   constructor(db: GldDatabase, private readonly now: () => Date) {
     this.runs = db.table<AiRun>("ai_runs", (r) => ({ org_id: r.org_id, ref: r.matter_id, status: r.status, owner_id: r.service }));
   }
+  /**
+   * Calls one operation of an AI module through its contract: the input is validated against
+   * the operation's input schema, the output against its output schema, and the run is logged
+   * under the contract's name and version. The engine comes from the output's provenance, so
+   * the log says what actually produced it (for example, sample data after a live fallback).
+   */
+  async call<O>(
+    contract: ServiceContract,
+    operation: string,
+    scope: { org_id: string | null; matter_id: string | null; engine: AiRun["engine"] },
+    input: unknown,
+    fn: (input: never) => O | Promise<O>,
+    summarize: (out: O) => string,
+  ): Promise<O> {
+    const op = contract.operations[operation];
+    if (!op || typeof op.output === "string") throw new Error(`${contract.name} has no schema-checked operation "${operation}".`);
+    const outputSchema = op.output;
+    const meta = { service: contract.name, version: contract.version, operation, org_id: scope.org_id, matter_id: scope.matter_id, engine: scope.engine };
+    let engine = scope.engine;
+    const out = await this.run(
+      meta,
+      async () => {
+        const parsed = parse(op.input, input, `${contract.name}.${operation} input`);
+        const result = await fn(parsed as never);
+        const checked = outputSchema.safeParse(result);
+        if (!checked.success) {
+          const issues = checked.error.issues.slice(0, 5).map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`).join("; ");
+          throw new GldError("unavailable", `${contract.name}.${operation} returned output that breaks its contract (${issues}).`);
+        }
+        const produced = (result as { provenance?: { engine?: AiRun["engine"] } }).provenance?.engine;
+        if (produced) engine = produced;
+        return result;
+      },
+      summarize,
+      () => engine,
+    );
+    return out;
+  }
+
   async run<T>(
     meta: { service: string; version: string; operation: string; org_id: string | null; matter_id: string | null; engine: AiRun["engine"] },
     fn: () => Promise<T>,
     summarize: (out: T) => string,
+    /** The engine to log, read after the call (it can depend on the output). */
+    engine: () => AiRun["engine"] = () => meta.engine,
   ): Promise<T> {
     const start = Date.now();
     try {
       const out = await fn();
-      this.runs.put({ id: randomUUID(), ...meta, status: "ok", duration_ms: Date.now() - start, summary: summarize(out).slice(0, 500), error: null, created_at: this.now().toISOString() });
+      this.runs.put({ id: randomUUID(), ...meta, engine: engine(), status: "ok", duration_ms: Date.now() - start, summary: summarize(out).slice(0, 500), error: null, created_at: this.now().toISOString() });
       return out;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

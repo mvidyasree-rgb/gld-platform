@@ -45,7 +45,8 @@ export function scoreAttorney(a: Attorney, serviceLevel: ServiceLevel): Pick<Att
   const rating = ((adjusted - 1) / 4) * w.rating;
   reasons.push(a.rating === undefined ? "No ratings yet" : `Rated ${a.rating.toFixed(1)} from ${a.rating_count} review${a.rating_count === 1 ? "" : "s"}`);
 
-  const h = a.sla_history;
+  // Records stored before defaults were applied may lack a history: treat them as new.
+  const h = a.sla_history ?? { tickets_completed: 0, on_time_rate: 0, avg_first_response_hours: 0 };
   let slaShare: number;
   if (h.tickets_completed < MIN_SLA_HISTORY) {
     slaShare = 0.5;

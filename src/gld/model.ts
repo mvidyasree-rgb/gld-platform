@@ -2,6 +2,14 @@
 
 import type { Quote } from "../attorney_escalation/index.js";
 
+/** Countries GLD serves: offered in sign-up, follow-up questions and fact corrections. */
+export const GLD_COUNTRIES = ["India", "United Kingdom", "Germany", "France", "Ireland", "Singapore", "United States", "Australia", "Canada", "Netherlands", "Spain", "United Arab Emirates"] as const;
+const COUNTRY_ALIASES: Record<string, string> = { uk: "United Kingdom", gb: "United Kingdom", "great britain": "United Kingdom", england: "United Kingdom", us: "United States", usa: "United States", "united states of america": "United States", uae: "United Arab Emirates", de: "Germany", deutschland: "Germany", in: "India", bharat: "India", fr: "France", ie: "Ireland", nl: "Netherlands", es: "Spain", sg: "Singapore", au: "Australia", ca: "Canada" };
+/** The supported country a customer typed (any case, common codes and aliases), or null. */
+export function supportedCountry(input: string): string | null {
+  const key = input.trim().toLowerCase().replace(/\s+/g, " ");
+  return GLD_COUNTRIES.find((c) => c.toLowerCase() === key) ?? COUNTRY_ALIASES[key] ?? null;
+}
 export const GLD_LEGAL_AREAS = ["employment", "contracts", "intellectual_property", "data_privacy", "corporate", "tax", "disputes", "immigration"] as const;
 export type GldLegalArea = (typeof GLD_LEGAL_AREAS)[number];
 export const LEGAL_AREA_LABELS: Record<GldLegalArea, string> = {

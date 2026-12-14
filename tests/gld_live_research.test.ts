@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { RICH_SOURCES } from "../src/web/fixtures.js";
 import type Anthropic from "@anthropic-ai/sdk";
 import { WebResearchProvider, domainsFor } from "../src/gld/services/live_research.js";
 import { ResearchService, SampleLibraryProvider } from "../src/gld/services/research.js";
@@ -122,7 +123,7 @@ describe("WebResearchProvider", () => {
 describe("ResearchService with the live provider", () => {
   it("labels live research and marks it verified only when sources were cited", async () => {
     const { client } = fakeClient({ create: [searchTurn()], parse: { stop_reason: "end_turn", parsed_output: draft } });
-    const svc = new ResearchService([new WebResearchProvider(true, { client, now }), new SampleLibraryProvider(now)], now);
+    const svc = new ResearchService([new WebResearchProvider(true, { client, now }), new SampleLibraryProvider(now, RICH_SOURCES)], now);
     const out = await svc.research({ question: "Notice and severance for retrenching an engineer?", jurisdictions: ["India"], legal_area: "employment" });
     expect(out.provenance).toMatchObject({ engine: "claude", verified: true });
     expect(out.provenance.label).toMatch(/official sources, retrieved 2026-12-14/);
@@ -132,7 +133,7 @@ describe("ResearchService with the live provider", () => {
 
   it("falls back to the sample library when live research fails, and says so", async () => {
     const { client } = fakeClient({ create: [new Error("401 invalid x-api-key")] });
-    const svc = new ResearchService([new WebResearchProvider(true, { client, now }), new SampleLibraryProvider(now)], now);
+    const svc = new ResearchService([new WebResearchProvider(true, { client, now }), new SampleLibraryProvider(now, RICH_SOURCES)], now);
     const out = await svc.research({ question: "Notice and severance for retrenching an engineer?", jurisdictions: ["India"], legal_area: "employment" });
     expect(out.provider_error).toBe("401 invalid x-api-key");
     expect(out.provenance.engine).toBe("sample-data");

@@ -20,6 +20,7 @@ import { PaymentService, SandboxPaymentAdapter } from "./services/payments.js";
 import { RateCardService } from "./services/rate_cards.js";
 import { ResearchService, SampleLibraryProvider, type LegalResearchProvider } from "./services/research.js";
 import { WebResearchProvider } from "./services/live_research.js";
+import { RICH_SOURCES } from "../web/fixtures.js";
 import { AccountService } from "./services/accounts.js";
 import { TicketService } from "./services/tickets.js";
 import { TriageService } from "./services/triage.js";
@@ -72,7 +73,7 @@ export function createPlatform(options: PlatformOptions = {}) {
   const liveResearch = options.research !== undefined
     ? options.research
     : new WebResearchProvider(ai.claudeConfigured && options.claude === undefined && env.GLD_RESEARCH !== "sample", { now });
-  const research = new ResearchService([...(liveResearch ? [liveResearch] : []), new SampleLibraryProvider(now)], now);
+  const research = new ResearchService([...(liveResearch ? [liveResearch] : []), new SampleLibraryProvider(now, RICH_SOURCES)], now);
   const triage = new TriageService(now);
   const review = new DraftReviewService();
   const answer = new AIAnswerService(ai);

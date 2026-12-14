@@ -4,6 +4,7 @@ import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { RICH_SOURCES } from "../src/web/fixtures.js";
 import { createPlatform, type Platform } from "../src/gld/platform.js";
 import { createGldServer } from "../src/gld/server.js";
 import { DEMO_PASSWORD, SAMPLE_TERMINATION_LETTER, seedDemo } from "../src/gld/seed.js";
@@ -54,7 +55,7 @@ describe("TriageService", () => {
 
 describe("ResearchService", () => {
   it("labels sample research as unverified and never invents URLs", async () => {
-    const r = new ResearchService([new UnconnectedProvider("live", "Live provider"), new SampleLibraryProvider(now)], now);
+    const r = new ResearchService([new UnconnectedProvider("live", "Live provider"), new SampleLibraryProvider(now, RICH_SOURCES)], now);
     expect(r.active().kind).toBe("sample");
     const out = await r.research({ question: "Termination of an engineer after six years: notice and severance?", jurisdictions: ["India"], legal_area: "employment" });
     expect(out.provenance).toMatchObject({ engine: "sample-data", verified: false });
@@ -64,7 +65,7 @@ describe("ResearchService", () => {
   });
 
   it("reports a gap instead of making up law for an uncovered jurisdiction", async () => {
-    const r = new ResearchService([new SampleLibraryProvider(now)], now);
+    const r = new ResearchService([new SampleLibraryProvider(now, RICH_SOURCES)], now);
     const out = await r.research({ question: "Can we change shift patterns for warehouse staff?", jurisdictions: ["Brazil"], legal_area: "employment" });
     expect(out.applicable_laws).toEqual([]);
     expect(out.gaps).toContain("Brazil");

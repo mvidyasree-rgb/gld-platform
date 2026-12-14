@@ -9,11 +9,9 @@
 
 import { z } from "zod";
 import { InMemorySourceLibrary, ResearchService as ResearchModule, type LegalSourceInput, type ResearchMemo } from "../../research/index.js";
-import { RICH_SOURCES } from "../../web/fixtures.js";
-import { parse, type ServiceContract } from "../core.js";
-import type { ResearchOutput, TriageOutput } from "../model.js";
+import { parse } from "../core.js";
+import type { ResearchOutput } from "../model.js";
 
-export const RESEARCH_VERSION = "research@1.0.0";
 
 export interface LegalResearchProvider {
   id: string;
@@ -89,14 +87,17 @@ const RAW_INDIA_SOURCES: LegalSourceInput[] = [
 // Findings list key points when a source has them, so the main summary leads the list.
 export const INDIA_SAMPLE_SOURCES: LegalSourceInput[] = RAW_INDIA_SOURCES.map((src) => (src.key_points?.length ? { ...src, key_points: [src.summary, ...src.key_points] } : src));
 
-/** The built-in provider: the research module over the sample library. */
+/**
+ * The built-in provider: the research module over a sample source library. The caller supplies
+ * the general sample sources (the platform passes the shared fixtures); India sources are built in.
+ */
 export class SampleLibraryProvider implements LegalResearchProvider {
   readonly id = "gld-sample-library";
   readonly label = "GLD sample source library";
   readonly kind = "sample" as const;
   readonly #module: ResearchModule;
-  constructor(now: () => Date, extra: LegalSourceInput[] = []) {
-    const library = new InMemorySourceLibrary([...RICH_SOURCES, ...INDIA_SAMPLE_SOURCES, ...extra]);
+  constructor(now: () => Date, sources: LegalSourceInput[] = []) {
+    const library = new InMemorySourceLibrary([...sources, ...INDIA_SAMPLE_SOURCES]);
     this.#module = new ResearchModule({ sources: library, now });
   }
   connected() {
@@ -133,23 +134,9 @@ const TOPICS: Record<string, string[]> = {
   immigration: ["immigration"],
 };
 
-export const ResearchInputSchema = z
-  .object({
-    question: z.string().trim().min(10).max(5_000),
-    jurisdictions: z.array(z.string().trim().min(2).max(100)).min(1).max(10),
-    legal_area: z.string().trim().max(50),
-    facts: z.array(z.string().max(500)).max(50).default([]),
-    title: z.string().trim().max(300).optional(),
-  })
-  .strict();
-export type ResearchInput = z.input<typeof ResearchInputSchema>;
-
-export const RESEARCH_CONTRACT: ServiceContract = {
-  name: "ResearchService",
-  version: RESEARCH_VERSION,
-  description: "Jurisdiction-specific research memo with applicable laws, findings, risks, changing law and limitations, from a replaceable provider.",
-  operations: { research: { input: ResearchInputSchema as never, output: "ResearchOutput" } },
-};
+import { RESEARCH_CONTRACT, RESEARCH_VERSION, ResearchInputSchema, type ResearchInput } from "../contracts.js";
+export { RESEARCH_CONTRACT, RESEARCH_VERSION, ResearchInputSchema };
+export type { ResearchInput };
 
 export class ResearchService {
   readonly contract = RESEARCH_CONTRACT;
@@ -166,14 +153,9 @@ export class ResearchService {
     return (live ?? sample)!;
   }
 
-  static inputFor(question: string, t: TriageOutput): ResearchInput | null {
-    if (!t.country) return null;
-    return {
-      question: question.length >= 10 ? question : `${t.legal_area_label} matter in ${t.country}: ${question}`,
-      jurisdictions: [t.country],
-      legal_area: t.legal_area,
-      facts: t.facts.map((f) => `${f.label}: ${f.value}`),
-    };
+  /** The engine the next call is expected to use; each output also states its own. */
+  get engine(): "claude" | "sample-data" {
+    return this.active().kind === "live" ? "claude" : "sample-data";
   }
 
   async research(input: ResearchInput): Promise<ResearchOutput> {

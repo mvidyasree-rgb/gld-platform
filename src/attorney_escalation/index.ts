@@ -1,5 +1,6 @@
 // Paid attorney / ticket escalation: matching, fixed-fee quotes, ticket lifecycle, hooks.
 export * from "./schemas.js";
+export { AttorneySchema } from "./schemas.js";
 export { EscalationError, EscalationValidationError, type EscalationErrorCode, type EscalationIssue } from "./errors.js";
 export { matchAttorneys, autoAssign, scoreAttorney, ineligibilityReason, SCORE_WEIGHTS, type AutoAssignResult } from "./matching.js";
 export { calculateQuote, parseFeeSchedule, findFeeEntry, taxRateFor, formatMoney } from "./quoting.js";

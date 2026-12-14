@@ -114,3 +114,15 @@ All six phases are implemented and nothing is committed yet.
   - The sign-in page uses a quiet `/session` probe, so it no longer triggers a 401.
   - Long matter titles are shortened.
   - The hidden notification badge stays hidden.
+
+## AI module contracts
+
+The five AI modules are Triage, Research, Draft & Review, Document Vault and AI Answer. Each one's input and output contract is defined in `src/gld/contracts.ts` as zod schemas, one pair per operation.
+
+- **Run-time checks.** `RunLogger.call()` checks every input and output against these schemas and logs the run under the contract's name and version. The engine it logs comes from the output's own provenance.
+- **Build-time checks.** Type assertions in `contracts.ts` fail the build if a schema drifts from the types in `model.ts`.
+- **Independence.** No module imports another module or the `web/` prototype. Sample research sources are passed in by `platform.ts`, and the intake extractor now lives in the `triage` module.
+- **One join point.** `MatterService` is the only place one module's output becomes another's input. It does this through `researchInputFrom` and `reviewInputFrom` in `contracts.ts`.
+- **Documents.** Other modules read documents only through the Vault's `context` operation, which applies the same access check as reading a document.
+
+`tests/gld_contracts.test.ts` enforces the import rules, the schemas and the end-to-end calls through contracts.

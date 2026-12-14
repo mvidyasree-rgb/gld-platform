@@ -131,8 +131,24 @@ export class TicketService {
   }
 
   // ------------------------------------------------------------------ lifecycle
-  /** Customer accepts a quote: creates the ticket in payment_pending with a payment to confirm. */
-  async open(ctx: Ctx, quoteId: string): Promise<{ ticket: GldTicket; payment: Payment }> {
+  /** Accepts in progress, by quote: a double-click or retry joins the first request. */
+  readonly #opening = new Map<string, Promise<{ ticket: GldTicket; payment: Payment }>>();
+
+  /**
+   * Customer accepts a quote: creates the ticket in payment_pending with a payment to confirm.
+   * Accepting the same quote again returns that ticket; accepting a different quote for the same
+   * matter (switching attorney before paying) replaces the unpaid ticket.
+   */
+  open(ctx: Ctx, quoteId: string): Promise<{ ticket: GldTicket; payment: Payment }> {
+    try { requireRole(ctx, "customer"); } catch (e) { return Promise.reject(e); }
+    const busy = this.#opening.get(quoteId);
+    if (busy) return busy;
+    const run = this.#open(ctx, quoteId).finally(() => this.#opening.delete(quoteId));
+    this.#opening.set(quoteId, run);
+    return run;
+  }
+
+  async #open(ctx: Ctx, quoteId: string): Promise<{ ticket: GldTicket; payment: Payment }> {
     const u = requireRole(ctx, "customer");
     const quote = this.deps.rates.quotes.get(quoteId);
     if (!quote) throw new GldError("not_found", "Quote not found.");
@@ -142,6 +158,10 @@ export class TicketService {
     const matter = this.deps.matters.get(quote.matter_id)!;
     const existing = this.tickets.list({ ref: matter.id }).find((t) => t.status !== "cancelled");
     if (existing && existing.status !== "payment_pending") throw new GldError("conflict", "This matter already has an active attorney ticket.");
+    if (existing && existing.quote_id === quote.id) {
+      const payment = existing.payment_id ? this.deps.payments.payments.get(existing.payment_id) : undefined;
+      if (payment) return { ticket: existing, payment };
+    }
     if (existing) {
       existing.status = "cancelled";
       this.#save(existing);
@@ -173,7 +193,17 @@ export class TicketService {
   }
 
   /** Confirms payment; on success activates the ticket. A failed payment leaves it pending. */
-  async pay(ctx: Ctx, ticketId: string, input: unknown): Promise<{ ticket: GldTicket; payment: Payment }> {
+  /** Runs payment confirmations for one ticket one at a time, so a double-click can't pay or activate twice. */
+  readonly #paying = new Map<string, Promise<unknown>>();
+  pay(ctx: Ctx, ticketId: string, input: unknown): Promise<{ ticket: GldTicket; payment: Payment }> {
+    const prev = this.#paying.get(ticketId) ?? Promise.resolve();
+    const run = prev.catch(() => undefined).then(() => this.#pay(ctx, ticketId, input));
+    const tail = run.catch(() => undefined).finally(() => { if (this.#paying.get(ticketId) === tail) this.#paying.delete(ticketId); });
+    this.#paying.set(ticketId, tail);
+    return run;
+  }
+
+  async #pay(ctx: Ctx, ticketId: string, input: unknown): Promise<{ ticket: GldTicket; payment: Payment }> {
     requireRole(ctx, "customer");
     const t = this.#get(ctx, ticketId);
     if (t.status !== "payment_pending") throw new GldError("conflict", "This ticket is already paid.");

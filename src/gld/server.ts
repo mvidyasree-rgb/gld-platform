@@ -11,6 +11,7 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { pathToFileURL } from "node:url";
 import { createWebServer } from "../web/server.js";
+import { EscalationError, EscalationValidationError } from "../attorney_escalation/index.js";
 import { GldError } from "./core.js";
 import { handleGldApi } from "./http.js";
 import { createPlatform, type Platform, type PlatformOptions } from "./platform.js";
@@ -90,7 +91,8 @@ export function createGldServer(options: GldServerOptions): Server {
       if (benchHandler && url.pathname.startsWith("/api/")) return benchHandler(req, res);
       send(res, 404, { error: "Not found." });
     } catch (error) {
-      if (error instanceof GldError) return send(res, error.status, { error: error.message, code: error.code, ...(error.issues ? { issues: error.issues } : {}) });
+      const e = asGldError(error);
+      if (e) return send(res, e.status, { error: e.message, code: e.code, ...(e.issues ? { issues: e.issues } : {}) });
       console.error(error);
       send(res, 500, { error: "Internal server error." });
     }
@@ -106,6 +108,28 @@ export async function startPlatform(options: PlatformOptions & { seed?: boolean 
   const p = createPlatform(options);
   if (options.seed ?? true) await seedDemo(p);
   return p;
+}
+
+/**
+ * Errors the API can explain to the user. The attorney-escalation engine raises its own error types
+ * for state rules (for example, starting a ticket twice); they become 4xx responses, not 500s.
+ */
+export function asGldError(error: unknown): GldError | null {
+  if (error instanceof GldError) return error;
+  if (error instanceof EscalationValidationError) return new GldError("validation", error.message, error.issues);
+  if (error instanceof EscalationError) {
+    const code = error.code === "not_found" ? "not_found" : error.code === "forbidden" || error.code === "not_assigned" ? "forbidden" : "conflict";
+    const friendly = error.code === "invalid_transition" ? friendlyTransition(error.message) : error.message;
+    return new GldError(code, friendly);
+  }
+  return null;
+}
+function friendlyTransition(message: string): string {
+  if (/is (resolved|closed|cancelled)\.?$/.test(message)) return `This ticket is ${/is (\w+)\.?$/.exec(message)![1]}, so it can't be changed any more.`;
+  const m = /cannot move from (\w+) to (\w+)/.exec(message);
+  if (m && m[1] === m[2]) return `This ticket is already ${m[1]!.replace(/_/g, " ")}.`;
+  if (m) return `This ticket is ${m[1]!.replace(/_/g, " ")}, so it can't move to ${m[2]!.replace(/_/g, " ")}.`;
+  return message;
 }
 
 /** Creates the first admin from GLD_ADMIN_EMAIL / GLD_ADMIN_PASSWORD when no admin exists yet. */

@@ -28,15 +28,15 @@ route("", async () => {
   return h("div", null,
     pageHead("Operations overview", "Live figures from the platform database. Payments are sandbox; organisations and attorneys are sample data."),
     h("div", { class: "grid g4", style: { marginBottom: "14px" } },
-      stat("Customers", k.customers, `${k.active_subscriptions} active subscriptions`),
-      stat("Matters", k.matters, `${k.ai_answers} AI answers`),
-      stat("Escalation rate", `${k.escalation_rate}%`, "Tickets per AI answer"),
-      stat("Paid revenue (sandbox)", revenueText(k.revenue))),
+      stat("Customers", k.customers, `${k.active_subscriptions} active subscriptions`, { icon: "users" }),
+      stat("Matters", k.matters, `${k.ai_answers} AI answers`, { kind: "ai", icon: "folder" }),
+      stat("Escalation rate", `${k.escalation_rate}%`, "Tickets per AI answer", { icon: "arrow" }),
+      stat("Paid revenue (sandbox)", revenueText(k.revenue), "Attorney engagements", { kind: "at", icon: "coins" })),
     h("div", { class: "grid g4", style: { marginBottom: "18px" } },
-      stat("Active tickets", k.active_tickets, `${k.payment_pending} awaiting payment`),
-      stat("Resolved tickets", k.resolved_tickets, k.sla_on_time === null ? "No SLA results yet" : `${k.sla_on_time}% on time`),
-      stat("Attorneys", k.attorneys_verified, `${k.attorneys_pending} pending verification`),
-      stat("AI service runs", k.ai_runs, `${k.ai_errors} errors · ${k.disputes_open} open disputes`)),
+      stat("Active tickets", k.active_tickets, `${k.payment_pending} awaiting payment`, { kind: "at", icon: "ticket" }),
+      stat("Resolved tickets", k.resolved_tickets, k.sla_on_time === null ? "No SLA results yet" : `${k.sla_on_time}% on time`, { kind: "at", icon: "check" }),
+      stat("Attorneys", k.attorneys_verified, `${k.attorneys_pending} pending verification`, { kind: k.attorneys_pending ? "warn" : "at", icon: "scale" }),
+      stat("AI service runs", k.ai_runs, `${k.ai_errors} errors · ${k.disputes_open} open disputes`, { kind: "ai", icon: "cpu" })),
     h("div", { class: "split" },
       h("div", { class: "stack" },
         card("Recent matters", o.matters.length ? table([
@@ -44,13 +44,13 @@ route("", async () => {
           { label: "Area", render: (m) => m.legal_area ?? "—" },
           { label: "Status", render: (m) => statusPill(m.status) },
           { label: "Risk", render: (m) => riskPill(m.risk) },
-        ], o.matters, (m) => go(`#/admin-matters/${m.id}`)) : empty("No matters", ""), { flush: true, right: h("a", { class: "btn sm ghost", href: "#/admin-matters" }, "All matters") }),
+        ], o.matters, (m) => go(`#/admin-matters/${m.id}`)) : empty("No matters", "Customer matters appear here once they're started.", null, { kind: "ai", icon: "folder" }), { flush: true, right: h("a", { class: "btn sm ghost", href: "#/admin-matters" }, "All matters") }),
         card("Tickets", o.tickets.length ? table([
           { label: "Ticket", render: (t) => h("div", null, h("div", { class: "t-title" }, t.matter.title), h("div", { class: "tiny muted" }, `${t.ticket.number} · ${t.customer.organisation}`)) },
           { label: "Attorney", render: (t) => t.attorney?.name ?? "—" },
           { label: "Status", render: (t) => statusPill(t.status) },
           { label: "SLA", render: (t) => GLD.slaText(t) },
-        ], o.tickets, (t) => go(`#/tickets/${t.ticket.id}`)) : empty("No tickets", ""), { flush: true, kind: "at" })),
+        ], o.tickets, (t) => go(`#/tickets/${t.ticket.id}`)) : empty("No tickets", "Paid attorney engagements appear here.", null, { kind: "at", icon: "ticket" }), { flush: true, kind: "at", tag: layerTag("at") })),
       card("Activity", h("div", { class: "timeline" }, o.audit.map(auditRow)), { right: h("a", { class: "btn sm ghost", href: "#/audit" }, "Audit log") })));
 }, { role: "admin", title: "Overview" });
 
@@ -78,7 +78,7 @@ route("admin-matters", async () => {
       { label: "Status", render: (m) => statusPill(m.status) },
       { label: "Risk / confidence", render: (m) => h("div", { class: "row" }, riskPill(m.risk), confPill(m.confidence)) },
       { label: "Updated", render: (m) => h("span", { class: "small muted nowrap" }, ago(m.updated_at)) },
-    ], rows, (m) => go(`#/admin-matters/${m.id}`)) : empty("No matters", "")));
+    ], rows, (m) => go(`#/admin-matters/${m.id}`)) : empty("No matters", "Customer matters appear here once they're started.", null, { kind: "ai", icon: "folder" })));
 }, { role: "admin", title: "Matters" });
 
 route("admin-matters/:id", async ({ id }) => {
@@ -93,11 +93,11 @@ route("admin-matters/:id", async ({ id }) => {
           { label: "Engine", render: (r) => h("span", { class: `pill ${r.engine === "claude" || r.engine === "gemini" ? "ai" : "plain"}` }, human(r.engine)) },
           { label: "Result", render: (r) => r.status === "ok" ? h("span", { class: "small" }, r.summary) : h("span", { class: "small", style: { color: "var(--risk)" } }, r.error) },
           { label: "Time", render: (r) => h("span", { class: "small muted nowrap" }, `${r.duration_ms} ms · ${when(r.created_at)}`) },
-        ], tr.runs) : empty("No runs", ""), { flush: true, kind: "ai", tag: layerTag("ai") }),
+        ], tr.runs) : empty("No runs", "AI service runs are logged here.", null, { kind: "ai", icon: "cpu" }), { flush: true, kind: "ai", tag: layerTag("ai") }),
         m.triage ? card("Structured matter (triage output)", h("div", { class: "stack" }, h("div", { class: "row" }, h("span", { class: "pill ai" }, m.triage.legal_area_label), h("span", { class: "pill plain" }, m.triage.country ?? "No country"), h("span", { class: "pill plain" }, human(m.triage.matter_type)), h("span", { class: "pill plain" }, `${human(m.triage.urgency)} urgency`), riskPill(m.triage.risk_level)), h("dl", { class: "kv" }, m.triage.facts.map((f) => [h("dt", null, f.label), h("dd", null, f.value)])), Object.keys(m.answers).length ? h("div", null, h("div", { class: "label" }, "Customer answers"), h("dl", { class: "kv" }, Object.entries(m.answers).map(([k, v]) => [h("dt", null, human(k)), h("dd", null, v)]))) : null)) : null,
         tr.tickets.map((t) => card(`Ticket ${t.ticket.number}`, h("div", { class: "stack" }, h("div", { class: "row" }, statusPill(t.status), h("span", { class: "small" }, t.attorney?.name ?? ""), t.quote ? h("span", { class: "small muted" }, money(t.quote.total_minor, t.quote.currency)) : null, t.payments.map((p) => h("span", { class: "pill plain mono" }, `${p.reference} · ${p.status}`))), h("a", { class: "btn sm at-soft", href: `#/tickets/${t.ticket.id}` }, "Open ticket")), { kind: "at" })),
-        card("Documents", tr.documents.length ? h("div", { class: "stack" }, tr.documents.map((d) => h("button", { class: "file-chip", style: { justifyContent: "flex-start" }, onclick: () => GLD.openDocument(d.id) }, icon("doc"), d.title, h("span", { class: "tiny faint" }, d.shared_with_attorneys.length ? ` · shared with ${d.shared_with_attorneys.join(", ")}` : "")))) : h("p", { class: "small muted" }, "No documents."))),
-      card("Audit trail", tr.audit.length ? h("div", { class: "timeline" }, tr.audit.map(auditRow)) : h("p", { class: "small muted" }, "No events."))));
+        card("Documents", tr.documents.length ? h("div", { class: "stack" }, tr.documents.map((d) => h("button", { class: "file-chip", style: { justifyContent: "flex-start" }, onclick: () => GLD.openDocument(d.id) }, icon("doc"), d.title, h("span", { class: "tiny faint" }, d.shared_with_attorneys.length ? ` · shared with ${d.shared_with_attorneys.join(", ")}` : "")))) : emptyInline("No documents."))),
+      card("Audit trail", tr.audit.length ? h("div", { class: "timeline" }, tr.audit.map(auditRow)) : emptyInline("No events."))));
 }, { role: "admin", title: "Matter trace" });
 
 route("admin-attorneys", async () => {
@@ -166,7 +166,7 @@ route("admin-tickets", async () => {
       { label: "Fee", render: (t) => t.quote ? money(t.quote.total_minor, t.quote.currency) : "—" },
       { label: "Status", render: (t) => statusPill(t.status) },
       { label: "SLA", render: (t) => GLD.slaText(t) },
-    ], tickets, (t) => go(`#/tickets/${t.ticket.id}`)) : empty("No tickets", "")));
+    ], tickets, (t) => go(`#/tickets/${t.ticket.id}`)) : empty("No tickets", "Paid attorney engagements appear here.", null, { kind: "at", icon: "ticket" })));
 }, { role: "admin", title: "Tickets" });
 
 route("payments", async () => {
@@ -178,7 +178,7 @@ route("payments", async () => {
       { label: "Amount", render: (p) => money(p.amount_minor, p.currency) },
       { label: "Status", render: (p) => h("div", null, statusPill(p.status), p.failure_reason ? h("div", { class: "tiny muted" }, p.failure_reason) : null) },
       { label: "Ticket", render: (p) => h("a", { class: "small", href: `#/tickets/${p.ticket_id}` }, "Open") },
-    ], r.payments) : empty("No payments", "")));
+    ], r.payments) : empty("No payments", "Attorney engagement payments appear here.", null, { kind: "at", icon: "card" })));
 }, { role: "admin", title: "Payments" });
 
 const INTEGRATION_PILL = { connected: "ok", sandbox: "warn", sample: "warn", built_in: "info", not_connected: "" };
@@ -208,7 +208,7 @@ route("ai-services", async () => {
       { label: "Engine", render: (x) => human(x.engine) },
       { label: "Result", render: (x) => x.status === "ok" ? h("span", { class: "small" }, x.summary) : h("span", { class: "small", style: { color: "var(--risk)" } }, x.error) },
       { label: "When", render: (x) => h("span", { class: "small muted nowrap" }, when(x.created_at)) },
-    ], r.recent, (x) => x.matter_id && go(`#/admin-matters/${x.matter_id}`)) : empty("No runs yet", "")));
+    ], r.recent, (x) => x.matter_id && go(`#/admin-matters/${x.matter_id}`)) : empty("No runs yet", "AI service runs are logged here.", null, { kind: "ai", icon: "cpu" })));
 }, { role: "admin", title: "AI Services" });
 
 route("rate-cards", async () => {
@@ -248,7 +248,7 @@ route("rate-cards", async () => {
       { label: "SLA", render: (c) => `${c.sla_hours}h` },
       { label: "Status", render: (c) => c.active ? h("span", { class: "pill ok" }, "Active") : h("span", { class: "pill" }, "Inactive") },
       { label: "Updated", render: (c) => h("span", { class: "tiny muted" }, `${day(c.updated_at)} · ${c.updated_by}`) },
-    ], cards, edit) : empty("No rate cards", "Add the first fixed fee.")));
+    ], cards, edit) : empty("No rate cards", "Add the first fixed fee.", null, { kind: "at", icon: "tag" })));
 }, { role: "admin", title: "Rate Cards" });
 
 route("audit", async () => {
@@ -264,7 +264,7 @@ route("audit", async () => {
       { label: "Action", render: (l) => h("span", { class: "mono" }, l.action) },
       { label: "Target", render: (l) => h("span", { class: "small" }, `${human(l.target.type)}${l.target.label ? ` · ${l.target.label}` : ""}`) },
       { label: "Detail", render: (l) => h("span", { class: "small muted" }, l.detail) },
-    ], rows, (l) => l.target.type === "matter" ? go(`#/admin-matters/${l.target.id}`) : l.target.type === "ticket" ? go(`#/tickets/${l.target.id}`) : null) : empty("No events", "Nothing matches the filter."));
+    ], rows, (l) => l.target.type === "matter" ? go(`#/admin-matters/${l.target.id}`) : l.target.type === "ticket" ? go(`#/tickets/${l.target.id}`) : null) : empty("No events", "Nothing matches the filter.", null, { icon: "list" }));
   };
   q.oninput = draw;
   draw();
@@ -318,7 +318,7 @@ route("users", async () => {
       { label: "Organisation", render: (u) => u.organisation ?? h("span", { class: "muted" }, "—") },
       { label: "Joined", render: (u) => h("span", { class: "small muted nowrap" }, day(u.created_at)) },
       { label: "", render: (u) => h("button", { class: "btn sm ghost", "data-reset": u.email, onclick: (e) => { e.stopPropagation(); resetLinkDialog(u); } }, "Reset password") },
-    ], rows) : empty("No users", "Nothing matches the search."));
+    ], rows) : empty("No users", "Nothing matches the search.", null, { icon: "users" }));
   };
   q.oninput = draw;
   draw();

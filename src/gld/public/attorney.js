@@ -29,21 +29,21 @@ route("", async () => {
   return h("div", null,
     pageHead(`Welcome, ${me.user.name.replace(/^(Adv\.|Dr\.)\s*/, "").split(" ")[0]}`, me.attorney ? `${me.attorney.headline} · ${me.attorney.verification.status === "verified" ? "Verified" : "Verification pending"}` : null),
     h("div", { class: "grid g4", style: { marginBottom: "18px" } },
-      stat("New paid matters", o.counts.new, "Paid and assigned to you"),
-      stat("In progress", o.counts.in_progress),
-      stat("Awaiting client", o.counts.awaiting_client, "SLA paused"),
-      stat("Due within 24h", o.counts.due_24h)),
+      stat("New paid matters", o.counts.new, "Paid and assigned to you", { kind: "at", icon: "inbox" }),
+      stat("In progress", o.counts.in_progress, "Clock running", { kind: "at", icon: "ticket" }),
+      stat("Awaiting client", o.counts.awaiting_client, "SLA paused", { icon: "chat" }),
+      stat("Due within 24h", o.counts.due_24h, o.counts.due_24h ? "Prioritise these" : "Nothing urgent", { kind: o.counts.due_24h ? "warn" : "", icon: "clock" })),
     h("div", { class: "split" },
-      card("Work queue", o.queue.length ? table(ticketCols, o.queue, (t) => go(`#/tickets/${t.ticket.id}`)) : empty("Queue is clear", "New paid matters assigned to you appear here."), { kind: "at", flush: true, tag: layerTag("at"), right: h("a", { class: "btn sm ghost", href: "#/queue" }, "Open queue") }),
+      card("Work queue", o.queue.length ? table(ticketCols, o.queue, (t) => go(`#/tickets/${t.ticket.id}`)) : empty("Queue is clear", "New paid matters assigned to you appear here.", null, { kind: "at", icon: "inbox" }), { kind: "at", flush: true, tag: layerTag("at"), right: h("a", { class: "btn sm ghost", href: "#/queue" }, "Open queue") }),
       h("div", { class: "stack" },
-        card("Earnings", earn.length ? h("div", { class: "stack" }, earn.map(([c, e]) => h("div", { class: "row between" }, h("div", null, h("div", { class: "fee" }, money(e.payout_minor, c)), h("div", { class: "tiny muted" }, `Your ${o.earnings.share_percent}% share of ${money(e.gross_minor, c)} net fees · ${e.tickets} ticket${e.tickets === 1 ? "" : "s"}`))))) : h("p", { class: "small muted" }, "Earnings appear once paid matters are assigned to you."), { right: h("a", { class: "btn sm ghost", href: "#/earnings" }, "Details") }),
-        card("In progress", o.active.length ? h("div", { class: "stack" }, o.active.map((t) => h("a", { href: `#/tickets/${t.ticket.id}`, class: "row between", style: { textDecoration: "none" } }, h("div", null, h("div", { class: "small", style: { fontWeight: 600 } }, t.matter.title), h("div", { class: "tiny muted" }, t.ticket.number)), statusPill(t.status)))) : h("p", { class: "small muted" }, "Nothing in progress.")))));
+        card("Earnings", earn.length ? h("div", { class: "stack" }, earn.map(([c, e]) => h("div", { class: "row between" }, h("div", null, h("div", { class: "fee" }, money(e.payout_minor, c)), h("div", { class: "tiny muted" }, `Your ${o.earnings.share_percent}% share of ${money(e.gross_minor, c)} net fees · ${e.tickets} ticket${e.tickets === 1 ? "" : "s"}`))))) : emptyInline("Earnings appear once paid matters are assigned to you.", "at"), { right: h("a", { class: "btn sm ghost", href: "#/earnings" }, "Details") }),
+        card("In progress", o.active.length ? h("div", { class: "stack" }, o.active.map((t) => h("a", { href: `#/tickets/${t.ticket.id}`, class: "row between", style: { textDecoration: "none" } }, h("div", null, h("div", { class: "small", style: { fontWeight: 600 } }, t.matter.title), h("div", { class: "tiny muted" }, t.ticket.number)), statusPill(t.status)))) : emptyInline("Nothing in progress.", "at")))));
 }, { role: "attorney", title: "Overview" });
 
 route("queue", async () => {
   const tickets = (await api("/tickets")).filter((t) => t.status === "open");
   return h("div", null, pageHead("Work Queue", "Paid matters assigned to you that you haven't started. The SLA clock is already running."),
-    h("section", { class: "card at-card" }, tickets.length ? table(ticketCols, tickets, (t) => go(`#/tickets/${t.ticket.id}`)) : empty("Queue is clear", "New paid matters assigned to you appear here.")));
+    h("section", { class: "card at-card" }, tickets.length ? table(ticketCols, tickets, (t) => go(`#/tickets/${t.ticket.id}`)) : empty("Queue is clear", "New paid matters assigned to you appear here.", null, { kind: "at", icon: "inbox" })));
 }, { role: "attorney", title: "Work Queue" });
 
 route("my-tickets", async () => {
@@ -54,7 +54,7 @@ route("my-tickets", async () => {
   const draw = (f) => {
     $$("button", seg).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.f === f)));
     const rows = tickets.filter((t) => f === "all" || (f === "active" ? ["open", "in_progress"].includes(t.status) : f === "done" ? ["resolved", "closed"].includes(t.status) : t.status === f));
-    clear(host).append(rows.length ? table(ticketCols, rows, (t) => go(`#/tickets/${t.ticket.id}`)) : empty("No tickets", "Nothing in this view."));
+    clear(host).append(rows.length ? table(ticketCols, rows, (t) => go(`#/tickets/${t.ticket.id}`)) : empty("No tickets", "Nothing in this view.", null, { kind: "at", icon: "ticket" }));
   };
   for (const [f, l] of filters) seg.append(h("button", { "data-f": f, onclick: () => draw(f) }, l));
   draw("all");
@@ -76,7 +76,7 @@ route("documents", async () => {
       { label: "Document", render: (d) => h("div", null, h("div", { class: "t-title" }, d.title), h("div", { class: "tiny muted" }, d.filename)) },
       { label: "Type", render: (d) => h("span", { class: "pill plain" }, GLD.state.meta?.doc_kinds?.[d.doc_type] ?? human(d.doc_type)) },
       { label: "Added", render: (d) => day(d.created_at) },
-    ], docs, (d) => GLD.openDocument(d.id)) : empty("No shared documents", "Documents appear when a client engages you.")));
+    ], docs, (d) => GLD.openDocument(d.id)) : empty("No shared documents", "Documents appear when a client engages you.", null, { icon: "doc" })));
 }, { role: "attorney", title: "Documents" });
 
 route("earnings", async () => {
@@ -90,12 +90,12 @@ route("earnings", async () => {
       { label: "Your share", render: (t) => money(Math.round((t.quote.escalation_quote.subtotal_minor * o.earnings.share_percent) / 100), t.quote.currency) },
       { label: "Paid", render: (t) => day(t.payments.find((p) => p.status === "succeeded").confirmed_at) },
       { label: "Status", render: (t) => statusPill(t.status) },
-    ], paid, (t) => go(`#/tickets/${t.ticket.id}`)) : empty("No earnings yet", "Paid tickets assigned to you appear here."), h("div", { class: "card-body" }, h("p", { class: "tiny muted" }, "Payouts are calculated, not transferred: payments run in sandbox mode."))));
+    ], paid, (t) => go(`#/tickets/${t.ticket.id}`)) : empty("No earnings yet", "Paid tickets assigned to you appear here.", null, { kind: "at", icon: "coins" }), h("div", { class: "card-body" }, h("p", { class: "tiny muted" }, "Payouts are calculated, not transferred: payments run in sandbox mode."))));
 }, { role: "attorney", title: "Earnings" });
 
 route("profile", async () => {
   const p = await api("/attorney/profile");
-  if (!p) return empty("No attorney profile", "Ask GLD operations to link your profile.");
+  if (!p) return empty("No attorney profile", "Ask GLD operations to link your profile.", null, { icon: "user" });
   const avail = p.stats?.availability.status ?? "available";
   const seg = h("div", { class: "seg", role: "group", "aria-label": "Availability" }, ["available", "limited", "unavailable"].map((s) => h("button", { "aria-pressed": String(s === avail), onclick: async (e) => { await api("/attorney/availability", { body: { status: s } }); $$("button", seg).forEach((b) => b.setAttribute("aria-pressed", String(b === e.currentTarget))); toast(`Availability set to ${s}.`); } }, human(s))));
   return h("div", null, pageHead(p.name, p.headline, p.sample ? samplePill("Sample profile") : null),
