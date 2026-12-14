@@ -1,0 +1,26 @@
+# Runs GLD behind Caddy, which terminates HTTPS with an automatic Let's Encrypt certificate.
+# Settings come from deploy/.env (created on the server by deploy/aws-lightsail.sh; never committed).
+services:
+  gld:
+    build: ..
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - gld-data:/data
+    expose:
+      - "3000"
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [gld]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      GLD_DOMAIN: ${GLD_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+volumes:
+  gld-data:
+  caddy-data:

@@ -29,6 +29,8 @@ const COUNTRIES: Array<[RegExp, string]> = [
   [/\b(netherlands|dutch|\bb\.v\.|amsterdam)\b/i, "Netherlands"],
   [/\b(spain|spanish|madrid|\bs\.l\.)\b/i, "Spain"],
   [/\b(italy|italian|\bs\.r\.l\.|milan|rome)\b/i, "Italy"],
+  [/\b(?:india|indian|bengaluru|bangalore|mumbai|new delhi|delhi|hyderabad|chennai|pune|karnataka|maharashtra|private limited|pvt\.? ltd|industrial disputes act|gratuity)\b|₹|\brs\.? ?\d/i, "India"],
+  [/\b(singapore|pte\.? ltd)\b/i, "Singapore"],
   [/\b(united states|usa|u\.s\.|delaware|new york|california)\b/i, "United States"],
 ];
 

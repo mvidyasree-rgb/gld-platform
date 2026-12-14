@@ -48,10 +48,89 @@ npm run demo -- --claude  # scenario 2 is answered by Claude (needs credentials)
 
 With `--claude`, only scenario 2 calls the API. The other two never reach the answer writer.
 
-## Web UI
+## Global Legal Desk (GLD)
 
 ```sh
-npm run web           # http://127.0.0.1:3000, rich sample data, in memory (PORT=4000 to change the port)
+npm run web          # http://127.0.0.1:3000. Data in data/gld.sqlite (gitignored) persists across restarts
+npm run web:fresh    # delete the local database and reseed the demo
+npm run web:memory   # in-memory demo, nothing saved
+```
+
+GLD is the product UI and API. It has two service layers:
+
+- **AI Legal Engine (purple).** Included in the subscription: triage, research, draft & review, document vault and AI answers.
+- **Attorney Services (teal).** Paid per matter: verified-attorney matching, fixed-fee quotes from admin rate cards, sandbox payment, and a GLD ticket. The ticket activates only after payment. All communication happens in the ticket, and the final opinion is saved to the customer's legal record.
+
+There are three workspaces:
+
+- **Customer (Business).** The Contractor/Freelancer entry is marked "coming soon".
+- **Counsel / Attorney.**
+- **Pynk Admin.**
+
+The audit and plan are in [docs/GLD_PLAN.md](docs/GLD_PLAN.md).
+
+**Demo logins.** These are listed on the sign-in page; the password for all of them is `gld-demo-2026`.
+
+- Customer: `ananya@acme.example`
+- Customer, second tenant: `katrin@northwind.example`
+- Attorneys: `meera@counsel.example`, `rahul@counsel.example`, `jonas@counsel.example`
+- Admin: `ops@gld.example`
+
+All organisations, people and attorneys are sample data.
+
+**Architecture.** The GLD code lives in `src/gld/`:
+
+- `platform.ts` is the composition root.
+- `services/` holds ten versioned services: Triage, Research, DraftReview, DocumentVault, AIAnswer, AttorneyMatching, RateCard, Payment, Ticket and Notification. A common matter ID links them.
+- The services wrap the existing modules (`triage`, `research`, `draft_review`, `doc_vault`, `attorney_escalation`, `ai_answer`) without changing them.
+
+Storage is SQLite through Node's built-in `node:sqlite`, so there are no new dependencies. Security measures:
+
+- scrypt password hashes, and hashed session tokens in HttpOnly, SameSite=Strict cookies;
+- a role check on every route, and organisation isolation in every service;
+- AES-256-GCM document encryption and expiring signed download links;
+- a CSRF header on writes, a strict CSP, and an audit log.
+
+**What is real and what is simulated.**
+
+| Component | Status |
+| --- | --- |
+| Triage and matching | Deterministic rules |
+| Research | Sample source library (summaries of real UK, EU, German, French, Irish and Indian provisions), labelled "not verified" everywhere |
+| Payments | Sandbox; no card data is ever collected |
+| Voice | The browser's speech recognition |
+| Email, Slack, Teams, cloud storage and live research providers | Adapter slots, shown as **Not connected** |
+| Claude | Writes the AI answer summary only when `ANTHROPIC_API_KEY` is set (or `ant auth login` plus `GLD_AI=claude`). Otherwise the summary is written by rules and labelled as such. A failed Claude call falls back to rules and is recorded. |
+
+**Keys.** `GLD_DATA_KEY` and `GLD_URL_SECRET` are each 32 bytes (hex). If they are not set, keys are generated into `data/gld.keys.json`, which is gitignored.
+
+The original module test bench is still served at `/bench`, and `npm run web:bench` runs it on its own.
+
+### Deploying GLD (AWS Lightsail)
+
+`bash deploy/aws-lightsail.sh` sets up an Ubuntu Lightsail instance (2 GB RAM, static IP, only ports 22, 80 and 443 open) and runs GLD there with Docker. [Caddy](https://caddyserver.com) serves it over HTTPS with an automatic certificate. You need AWS CLI credentials first (`aws login`). Set `GLD_DOMAIN` to use your own domain; otherwise the site is at `<ip>.sslip.io`. To take the deployment down, run `bash deploy/aws-lightsail.sh destroy`, which deletes the instance and its data.
+
+The deployment runs in **production mode** (`GLD_MODE=production`):
+
+- There is no demo data, demo login list or `/bench`.
+- Cookies are `Secure`.
+- `GLD_DATA_KEY` and `GLD_URL_SECRET` are required. The script generates them on the server, and re-running it keeps them.
+- On the first start, the first admin account is created from `GLD_ADMIN_EMAIL` and `GLD_ADMIN_PASSWORD`.
+
+Create the other accounts on the server:
+
+```sh
+sudo docker compose exec gld npm run accounts -- customer --org "Org" --country India --email you@org.com --name "Name"
+sudo docker compose exec gld npm run accounts -- attorney --email a@firm.com --name "Adv. Name" --countries India --areas employment,contracts --credential "Enrolled, Bar Council of ..." --year 2010
+sudo docker compose exec gld npm run accounts -- password --email you@org.com
+```
+
+New attorneys must be verified in **Attorneys** before they are matched. Rate cards start empty: add them in **Rate Cards** before customers can get quotes. Payments stay in sandbox mode, because no payment provider is connected.
+
+## Module test bench (Pynk)
+
+```sh
+npm run web:bench     # http://127.0.0.1:3000, rich sample data, in memory (PORT=4000 to change the port)
 npm run web:persist   # the same, but saved to data/workspace.json and reloaded on the next start
 npm run web:basic     # the small data set the tests use
 ```

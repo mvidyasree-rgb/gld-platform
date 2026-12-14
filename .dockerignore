@@ -1,0 +1,10 @@
+node_modules
+data
+.git
+tests
+docs
+deploy/.env
+*.log
+.env
+.env.*
+*.csv

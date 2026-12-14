@@ -1,0 +1,114 @@
+// Composition root: one instance of every GLD service over one SQLite database.
+
+import { dirname } from "node:path";
+import { docVaultAdviceRecorder, EscalationService, parseFeeSchedule } from "../attorney_escalation/index.js";
+import { DocVault } from "../doc_vault/index.js";
+import type { AnswerGenerator } from "../ai_answer/index.js";
+import { AiProvider } from "./ai.js";
+import { AuthService } from "./auth.js";
+import { AuditService, RunLogger, type ServiceContract } from "./core.js";
+import { GldDatabase, SqliteTicketStore, SqliteVaultStore, type Repo } from "./db.js";
+import { integrationCatalogue } from "./integrations.js";
+import type { Organisation, Subscription } from "./model.js";
+import { Secrets } from "./secrets.js";
+import { AIAnswerService } from "./services/answer.js";
+import { AttorneyMatchingService } from "./services/attorneys.js";
+import { DraftReviewService } from "./services/draft_review.js";
+import { MatterService } from "./services/matters.js";
+import { NotificationService } from "./services/notifications.js";
+import { PaymentService, SandboxPaymentAdapter } from "./services/payments.js";
+import { RateCardService } from "./services/rate_cards.js";
+import { ResearchService, SampleLibraryProvider, UnconnectedProvider } from "./services/research.js";
+import { TicketService } from "./services/tickets.js";
+import { TriageService } from "./services/triage.js";
+import { DocumentVaultService } from "./services/vault.js";
+
+export interface PlatformOptions {
+  /** SQLite file, or ":memory:" (default). */
+  dbFile?: string;
+  now?: () => Date;
+  env?: NodeJS.ProcessEnv;
+  /** Override the Claude writer (tests). null forces the rules writer. */
+  claude?: AnswerGenerator | null;
+}
+
+export type Platform = ReturnType<typeof createPlatform>;
+
+export function createPlatform(options: PlatformOptions = {}) {
+  const now = options.now ?? (() => new Date());
+  const dbFile = options.dbFile ?? ":memory:";
+  const db = new GldDatabase(dbFile);
+  const secrets = new Secrets(dbFile === ":memory:" ? null : dirname(dbFile), options.env);
+  const audit = new AuditService(db, now);
+  const runs = new RunLogger(db, now);
+  const auth = new AuthService(db, now);
+  const orgs: Repo<Organisation> = db.table<Organisation>("organisations", (o) => ({ status: o.type }));
+  const subscriptions: Repo<Subscription> = db.table<Subscription>("subscriptions", (s) => ({ org_id: s.org_id, status: s.status }));
+
+  const vaultModule = new DocVault({ store: new SqliteVaultStore(db), now });
+  const vault = new DocumentVaultService(db, vaultModule, secrets, audit, orgs, now);
+  const matching = new AttorneyMatchingService(db, audit, now);
+  const ticketStore = new SqliteTicketStore(db);
+  // The base schedule is never used for GLD quotes (rate cards price those); it satisfies the module.
+  const escalation = new EscalationService({
+    attorneys: matching.directory,
+    fees: parseFeeSchedule({ entries: [{ matter_type: "consultation", country: "*", currency: "USD", base_fee_minor: 100, sla_hours: 72, includes: "Placeholder; GLD prices from rate cards." }] }),
+    tickets: ticketStore,
+    postResolutionHooks: [docVaultAdviceRecorder(vaultModule)],
+    now,
+  });
+  matching.attach(escalation);
+  const rates = new RateCardService(db, ticketStore, matching.directory, audit, now);
+  const payments = new PaymentService(db, new SandboxPaymentAdapter(), audit, now);
+  const notifications = new NotificationService(db, [], now);
+  const ai = new AiProvider({ ...(options.claude !== undefined ? { claude: options.claude } : {}), ...(options.env ? { env: options.env } : {}) });
+  const research = new ResearchService([new UnconnectedProvider("research-live", "Live legal research provider"), new SampleLibraryProvider(now)], now);
+  const triage = new TriageService(now);
+  const review = new DraftReviewService();
+  const answer = new AIAnswerService(ai);
+  const matters = new MatterService(db, { triage, research, review, answer, vault, rates, runs, audit, orgs, now, counter: () => db.next("matter") });
+  const tickets = new TicketService(db, {
+    escalation,
+    payments,
+    rates,
+    vault,
+    matching,
+    notifications,
+    audit,
+    auth,
+    matters: matters.repo,
+    orgs,
+    onMatterChange: (m) => matters.matters.put({ ...(matters.matters.get(m.id) ?? { chat: [] }), ...m }),
+    now,
+  });
+
+  const contracts: ServiceContract[] = [triage.contract, research.contract, review.contract, vault.contract, answer.contract, matching.contract, rates.contract, payments.contract, tickets.contract, notifications.contract];
+
+  return {
+    db,
+    now,
+    secrets,
+    audit,
+    runs,
+    auth,
+    orgs,
+    subscriptions,
+    vaultModule,
+    vault,
+    matching,
+    escalation,
+    rates,
+    payments,
+    notifications,
+    ai,
+    research,
+    triage,
+    review,
+    answer,
+    matters,
+    tickets,
+    contracts,
+    integrations: () => integrationCatalogue({ claudeConfigured: ai.status()[0]!.configured, dbFile: dbFile === ":memory:" ? "memory (not persisted)" : dbFile, keySource: secrets.source, researchLive: research.providers.some((p) => p.kind === "live" && p.connected()) }),
+    close: () => db.close(),
+  };
+}

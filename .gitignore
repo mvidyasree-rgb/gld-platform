@@ -2,3 +2,5 @@ node_modules/
 dist/
 # Workspace snapshots written by npm run web:persist
 data/
+deploy/.env
+.env

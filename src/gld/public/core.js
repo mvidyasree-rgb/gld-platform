@@ -1,0 +1,353 @@
+// GLD client core: DOM helpers, API client, router, app shell and sign-in.
+// No framework. All user content is inserted as text nodes (never innerHTML).
+"use strict";
+
+const GLD = (window.GLD = { routes: [], navs: {}, state: { me: null, demo: null, meta: null } });
+
+// ---------------------------------------------------------------- DOM helpers
+function h(tag, attrs, ...children) {
+  const el = document.createElement(tag);
+  if (attrs) {
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v === undefined || v === null || v === false) continue;
+      if (k === "class") el.className = v;
+      else if (k === "style" && typeof v === "object") Object.assign(el.style, v);
+      else if (k.startsWith("on") && typeof v === "function") el.addEventListener(k.slice(2), v);
+      else if (k === "dataset") Object.assign(el.dataset, v);
+      else if (v === true) el.setAttribute(k, "");
+      else el.setAttribute(k, String(v));
+    }
+  }
+  append(el, children);
+  return el;
+}
+function append(el, children) {
+  for (const c of children.flat(Infinity)) {
+    if (c === null || c === undefined || c === false) continue;
+    el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return el;
+}
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); return el; }
+
+const ICONS = {
+  home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z",
+  spark: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z",
+  folder: "M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z",
+  doc: "M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm7 0v5h5M9 13h6M9 17h6",
+  scale: "M12 3v18M5 21h14M6 7h12M6 7l-3 7a3 3 0 0 0 6 0zm12 0-3 7a3 3 0 0 0 6 0z",
+  card: "M3 6.5A1.5 1.5 0 0 1 4.5 5h15A1.5 1.5 0 0 1 21 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5zM3 10h18M7 15h4",
+  gear: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm7.4-3a7.4 7.4 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-2-1.2L14.5 3h-5l-.4 2.6a7.5 7.5 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 2 1.2l.4 2.6h5l.4-2.6a7.5 7.5 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z",
+  inbox: "M3 13l3-8h12l3 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zm0 0h5l1 3h6l1-3h5",
+  ticket: "M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4zM10 6v12",
+  chat: "M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V6a1 1 0 0 1 1-1z",
+  coins: "M12 7c4.4 0 8-1.3 8-3s-3.6-3-8-3-8 1.3-8 3 3.6 3 8 3zM4 4v6c0 1.7 3.6 3 8 3s8-1.3 8-3V4M4 10v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6",
+  user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-8 9a8 8 0 0 1 16 0",
+  users: "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.1a4 4 0 0 1 0 7.8M18 14a7 7 0 0 1 4 7",
+  link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
+  list: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
+  cpu: "M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3M6 6h12v12H6zM9 9h6v6H9z",
+  tag: "M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9zM7.5 7.5h.01",
+  shield: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z",
+  bell: "M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 21h4",
+  moon: "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z",
+  sun: "M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4",
+  out: "M9 21H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h4M16 17l5-5-5-5M21 12H9",
+  menu: "M3 6h18M3 12h18M3 18h18",
+  mic: "M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zM5 11a7 7 0 0 0 14 0M12 18v3",
+  upload: "M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3",
+  send: "M21 3 10 14M21 3l-7 18-4-7-7-4z",
+  check: "M4 12l5 5L20 6",
+  x: "M6 6l12 12M18 6 6 18",
+  clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 3",
+  arrow: "M5 12h14M13 6l6 6-6 6",
+  pencil: "M4 20h4L19 9l-4-4L4 16zM14 6l4 4",
+  search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-4.3-4.3",
+  plus: "M12 5v14M5 12h14",
+  lock: "M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4",
+  flag: "M5 21V4M5 4h11l-2 4 2 4H5",
+};
+function icon(name, cls = "ico") {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.7");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("class", cls);
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("width", "18");
+  svg.setAttribute("height", "18");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", ICONS[name] || ICONS.doc);
+  svg.append(path);
+  return svg;
+}
+
+// ---------------------------------------------------------------- formatting
+const money = (minor, currency) => {
+  try { return new Intl.NumberFormat("en-GB", { style: "currency", currency, maximumFractionDigits: minor % 100 ? 2 : 0 }).format(minor / 100); }
+  catch { return `${(minor / 100).toFixed(2)} ${currency}`; }
+};
+const when = (iso) => (iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
+const day = (iso) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "");
+const ago = (iso) => {
+  const s = (Date.now() - Date.parse(iso)) / 1000;
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  return `${Math.floor(s / 86400)} d ago`;
+};
+const human = (s) => String(s ?? "").replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+const initials = (name) => String(name || "?").replace(/^(Adv\.|Dr\.)\s*/, "").split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+
+const STATUS = {
+  intake: ["Intake", "ai"], awaiting_details: ["Needs details", "warn"], processing: ["Analysing", "ai"], answered: ["AI answer ready", "ai"], escalated: ["With attorney", "at"], closed: ["Closed", ""],
+  payment_pending: ["Payment pending", "warn"], open: ["Open", "at"], in_progress: ["In progress", "at"], awaiting_client: ["Awaiting client", "warn"], resolved: ["Resolved", "ok"], cancelled: ["Cancelled", ""],
+  verified: ["Verified", "ok"], pending: ["Pending verification", "warn"], rejected: ["Rejected", "risk"],
+  succeeded: ["Paid", "ok"], failed: ["Failed", "risk"], requires_confirmation: ["Awaiting confirmation", "warn"], refunded: ["Refunded", ""],
+  active: ["Active", "ok"], trialing: ["Trial", "info"],
+};
+const statusPill = (s) => { const [l, c] = STATUS[s] || [human(s), ""]; return h("span", { class: `pill ${c}` }, l); };
+const RISK = { low: "ok", medium: "warn", high: "risk", critical: "crit" };
+const riskPill = (r) => (r ? h("span", { class: `pill ${RISK[r] || ""}` }, `${human(r)} risk`) : null);
+const confPill = (c) => (c ? h("span", { class: "pill info" }, `${human(c)} confidence`) : null);
+const samplePill = (label = "Sample") => h("span", { class: "pill sample", title: "Demo data, not a real record" }, label);
+const layerTag = (kind) => h("span", { class: `layer-tag ${kind}` }, kind === "ai" ? "AI Legal Engine" : "Attorney Services");
+
+// ---------------------------------------------------------------- API
+class ApiError extends Error {
+  constructor(status, body) { super(body?.error || `Request failed (${status})`); this.status = status; this.body = body; }
+}
+async function api(path, options = {}) {
+  const init = { method: options.method || (options.body ? "POST" : "GET"), headers: { accept: "application/json" }, credentials: "same-origin" };
+  if (init.method !== "GET") { init.headers["content-type"] = "application/json"; init.headers["x-gld-request"] = "1"; init.body = JSON.stringify(options.body || {}); }
+  const res = await fetch(`/api/v1${path}`, init);
+  const body = await res.json().catch(() => ({}));
+  if (res.status === 401 && !options.allow401) { GLD.state.me = null; renderLogin(); throw new ApiError(401, body); }
+  if (!res.ok) throw new ApiError(res.status, body);
+  return body;
+}
+function errorBox(err) {
+  const issues = err?.body?.issues;
+  return h("div", { class: "error", role: "alert" }, err?.message || String(err), issues?.length ? h("ul", { style: { margin: "6px 0 0", paddingLeft: "18px" } }, issues.map((i) => h("li", null, `${i.path ? i.path + ": " : ""}${i.message}`))) : null);
+}
+function toast(text, kind = "") {
+  const t = h("div", { class: `toast ${kind}` }, text);
+  $("#toasts").append(t);
+  setTimeout(() => t.remove(), 4200);
+}
+/** Runs an async action with the button busy; shows errors as a toast. Returns the result or undefined. */
+async function busy(btn, fn) {
+  const label = [...btn.childNodes];
+  btn.disabled = true;
+  btn.replaceChildren(h("span", { class: "spinner" }), " Working…");
+  try { return await fn(); }
+  catch (e) { if (e.status !== 401) toast(e.message || String(e), "error"); return undefined; }
+  finally { btn.disabled = false; btn.replaceChildren(...label); }
+}
+function loading(lines = 4) {
+  return h("div", { class: "loading-block", "aria-busy": "true" }, Array.from({ length: lines }, (_, i) => h("div", { class: "skeleton", style: { width: `${92 - i * 13}%` } })));
+}
+function empty(title, text, action) {
+  return h("div", { class: "empty" }, h("h3", null, title), h("p", null, text), action || null);
+}
+function modal(title, body, foot, wide) {
+  const close = () => ov.remove();
+  const ov = h("div", { class: "overlay", onclick: (e) => { if (e.target === ov) close(); } },
+    h("div", { class: `modal${wide ? " wide" : ""}`, role: "dialog", "aria-modal": "true", "aria-label": title },
+      h("div", { class: "modal-head" }, h("h2", null, title), h("button", { class: "btn ghost icon-btn", style: { marginLeft: "auto" }, "aria-label": "Close", onclick: close }, icon("x"))),
+      h("div", { class: "modal-body" }, body),
+      foot ? h("div", { class: "modal-foot" }, foot) : null));
+  document.addEventListener("keydown", function esc(e) { if (e.key === "Escape") { close(); document.removeEventListener("keydown", esc); } });
+  document.body.append(ov);
+  setTimeout(() => ov.querySelector("input, textarea, select, button.btn:not(.ghost)")?.focus(), 30);
+  return { close, el: ov };
+}
+function table(cols, rows, onRow) {
+  return h("div", { class: "table-wrap" }, h("table", { class: "table" },
+    h("thead", null, h("tr", null, cols.map((c) => h("th", { style: c.width ? { width: c.width } : null }, c.label)))),
+    h("tbody", null, rows.map((r) => h("tr", { class: onRow ? "click" : "", tabindex: onRow ? "0" : null, onclick: onRow ? () => onRow(r) : null, onkeydown: onRow ? (e) => { if (e.key === "Enter") onRow(r); } : null }, cols.map((c) => h("td", null, c.render(r))))))));
+}
+function stat(label, value, hint) {
+  return h("div", { class: "card stat" }, h("div", { class: "label" }, label), h("div", { class: "value" }, value), hint ? h("div", { class: "hint" }, hint) : null);
+}
+function pageHead(title, lead, actions) {
+  return h("div", { class: "page-head" }, h("div", null, h("h1", null, title), lead ? h("p", { class: "lead" }, lead) : null), actions ? h("div", { class: "actions" }, actions) : null);
+}
+function card(title, body, opts = {}) {
+  return h("section", { class: `card ${opts.kind ? opts.kind + "-card" : ""}` },
+    title ? h("div", { class: "card-head" }, opts.tag || null, h("h2", null, title), opts.sub ? h("span", { class: "sub" }, opts.sub) : null, opts.right ? h("div", { class: "right" }, opts.right) : null) : null,
+    h("div", { class: opts.flush ? "" : "card-body" }, body));
+}
+function readTextFile(file) {
+  return new Promise((resolve, reject) => {
+    const ok = /\.(txt|md|eml|csv|json|html?|rtf)$/i.test(file.name) || file.type.startsWith("text/");
+    if (!ok) return reject(new Error(`${file.name}: only text-based files (.txt, .md, .eml, .csv) can be read in this version. Paste the text of PDFs or Word files instead.`));
+    if (file.size > 400_000) return reject(new Error(`${file.name} is larger than 400 KB.`));
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = () => reject(new Error(`Could not read ${file.name}.`));
+    r.readAsText(file);
+  });
+}
+
+// ---------------------------------------------------------------- router
+function route(pattern, render, opts = {}) { GLD.routes.push({ parts: pattern.split("/").filter(Boolean), render, ...opts }); }
+function go(hash) { if (location.hash === hash) renderRoute(); else location.hash = hash; }
+function match(hash) {
+  const parts = hash.replace(/^#/, "").split("?")[0].split("/").filter(Boolean);
+  const role = GLD.state.me?.user.role;
+  for (const r of GLD.routes) {
+    if (r.role && r.role !== role) continue;
+    if (r.parts.length !== parts.length) continue;
+    const params = {};
+    if (r.parts.every((p, i) => (p.startsWith(":") ? ((params[p.slice(1)] = decodeURIComponent(parts[i])), true) : p === parts[i]))) return { r, params };
+  }
+  return null;
+}
+let renderSeq = 0;
+async function renderRoute() {
+  if (!GLD.state.me) return;
+  const hash = location.hash || "#/";
+  const m = match(hash) || match("#/");
+  const seq = ++renderSeq;
+  const page = $("#page");
+  if (!page) return renderShell();
+  highlightNav(hash);
+  $(".side")?.classList.remove("open");
+  clear(page).append(loading());
+  $("#crumb").textContent = m?.r.title || "";
+  try {
+    const node = await m.r.render(m.params);
+    if (seq !== renderSeq) return;
+    clear(page).append(node);
+    page.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  } catch (e) {
+    if (seq !== renderSeq || e.status === 401) return;
+    clear(page).append(pageHead("Something went wrong"), errorBox(e));
+  }
+}
+window.addEventListener("hashchange", renderRoute);
+
+// ---------------------------------------------------------------- shell
+function setTheme(next) {
+  document.documentElement.setAttribute("data-theme", next);
+  try { localStorage.setItem("gld.theme", next); } catch {}
+}
+function themeButton() {
+  const dark = () => document.documentElement.getAttribute("data-theme") === "dark";
+  const b = h("button", { class: "btn ghost icon-btn", "aria-label": "Toggle dark mode", title: "Toggle light / dark theme", onclick: () => { setTheme(dark() ? "light" : "dark"); b.replaceChildren(icon(dark() ? "sun" : "moon")); } }, icon(dark() ? "sun" : "moon"));
+  return b;
+}
+function highlightNav(hash) {
+  const path = hash.split("?")[0];
+  let best = null;
+  for (const a of $$(".nav a")) {
+    a.removeAttribute("aria-current");
+    const href = a.getAttribute("href");
+    if (path === href || (href !== "#/" && path.startsWith(href + "/")) || path === href) if (!best || href.length > best.getAttribute("href").length) best = a;
+  }
+  if (!best) best = $$(".nav a").find((a) => a.getAttribute("href") === "#/");
+  best?.setAttribute("aria-current", "page");
+}
+function renderShell() {
+  const me = GLD.state.me;
+  const role = me.user.role;
+  const nav = GLD.navs[role] || [];
+  const roleLabel = { customer: me.organisation ? `${me.organisation.name}` : "Customer", attorney: "Counsel · Attorney", admin: "Pynk Admin · GLD Ops" }[role];
+  const bellDot = h("span", { class: "dot", hidden: !me.unread }, String(me.unread || ""));
+  const drawerHost = h("div");
+  const root = $("#root");
+  clear(root).append(
+    h("div", { class: "app" },
+      h("aside", { class: "side", "aria-label": "Main navigation" },
+        h("a", { class: "brand", href: "#/" }, h("div", { class: "brand-mark" }, "GLD"), h("div", null, h("div", { class: "brand-name" }, "Global Legal Desk"), h("div", { class: "brand-sub" }, "by Pynk"))),
+        h("nav", { class: "nav" }, nav.map((n) => (n.section ? h("div", { class: "nav-label" }, n.section) : h("a", { href: n.href, class: n.layer ? `${n.layer}-link` : "" }, icon(n.icon), n.label)))),
+        h("div", { class: "side-foot" },
+          h("div", { class: "who" }, h("div", { class: `avatar ${role === "attorney" ? "at" : role === "customer" ? "ai" : ""}` }, initials(me.user.name)), h("div", { style: { minWidth: 0 } }, h("div", { class: "who-name" }, me.user.name), h("div", { class: "who-role" }, roleLabel))),
+          h("div", { class: "row" }, themeButton(), h("button", { class: "btn ghost sm", onclick: signOut }, icon("out"), "Sign out")))),
+      h("div", { class: "main" },
+        h("header", { class: "top" },
+          h("button", { class: "btn ghost icon-btn menu-btn", "aria-label": "Open menu", onclick: () => $(".side").classList.toggle("open") }, icon("menu")),
+          h("div", { class: "crumbs" }, h("b", { id: "crumb" })),
+          h("div", { class: "spacer" }),
+          role === "customer" ? h("a", { class: "btn ai sm", href: "#/ai" }, icon("plus"), "Start a legal matter") : null,
+          h("div", { class: "bell" }, h("button", { class: "btn ghost icon-btn", "aria-label": "Notifications", onclick: () => toggleNotifications(drawerHost, bellDot) }, icon("bell")), bellDot),
+          drawerHost),
+        h("main", { class: "page", id: "page", tabindex: "-1" }))));
+  renderRoute();
+}
+async function toggleNotifications(host, dot) {
+  if (host.firstChild) return clear(host);
+  const list = await api("/notifications");
+  const box = h("div", { class: "card drawer" },
+    h("div", { class: "card-head" }, h("h2", null, "Notifications"), h("div", { class: "right" }, h("button", { class: "btn sm ghost", onclick: async () => { await api("/notifications/read", { body: { id: "all" } }); dot.hidden = true; clear(host); } }, "Mark all read"))),
+    list.length ? list.map((n) => h("div", { class: `notif ${n.read ? "" : "unread"}`, onclick: async () => { await api("/notifications/read", { body: { id: n.id } }); clear(host); if (n.link) go(n.link); } }, h("b", { class: "small" }, n.title), h("span", { class: "small muted" }, n.body), h("span", { class: "tiny faint" }, ago(n.created_at)))) : empty("No notifications", "You're all caught up."));
+  host.append(box);
+}
+async function signOut() {
+  await api("/auth/logout", { body: {} }).catch(() => {});
+  GLD.state.me = null;
+  location.hash = "";
+  renderLogin();
+}
+
+// ---------------------------------------------------------------- sign-in
+async function renderLogin() {
+  const root = $("#root");
+  if (!GLD.state.demo) GLD.state.demo = await api("/demo", { allow401: true }).catch(() => ({ enabled: false }));
+  const demo = GLD.state.demo;
+  const email = h("input", { class: "input", type: "email", name: "email", autocomplete: "username", required: true, id: "login-email" });
+  const pw = h("input", { class: "input", type: "password", name: "password", autocomplete: "current-password", required: true, id: "login-password" });
+  const err = h("div");
+  const submit = h("button", { class: "btn dark lg", type: "submit" }, "Sign in");
+  const form = h("form", { class: "login-box", onsubmit: async (e) => {
+    e.preventDefault();
+    clear(err);
+    await busy(submit, async () => {
+      try { await api("/auth/login", { body: { email: email.value, password: pw.value }, allow401: true }); await boot(); }
+      catch (x) { err.append(errorBox(x)); }
+    });
+  } },
+    h("div", null, h("h1", null, "Sign in"), h("p", { class: "muted", style: { marginTop: "4px" } }, "Your legal desk for every jurisdiction you operate in.")),
+    h("label", { class: "field" }, h("span", null, "Work email"), email),
+    h("label", { class: "field" }, h("span", null, "Password"), pw),
+    err, submit,
+    demo.enabled ? h("div", { class: "stack" },
+      h("div", { class: "row between" }, h("span", { class: "label" }, "Demo accounts"), h("span", { class: "tiny muted" }, `Password: `, h("code", { class: "mono" }, demo.password))),
+      h("div", { class: "demo-list" }, demo.logins.map((l) => h("button", { type: "button", class: "demo-item", onclick: () => { email.value = l.email; pw.value = demo.password; submit.focus(); } },
+        h("div", { class: `avatar ${l.role === "attorney" ? "at" : l.role === "customer" ? "ai" : ""}` }, initials(l.name)),
+        h("div", { style: { minWidth: 0 } }, h("div", { class: "small", style: { fontWeight: 600 } }, l.name, " ", h("span", { class: "pill plain", style: { marginLeft: "4px" } }, { customer: "Customer", attorney: "Counsel", admin: "Pynk Admin" }[l.role])), h("div", { class: "tiny muted" }, l.note))))),
+      h("p", { class: "tiny muted" }, "Sample organisations, people and attorneys. No real client data.")) : null,
+    h("div", { class: "row" }, themeButton(), demo.enabled ? h("a", { class: "small muted", href: "/bench" }, "Module test bench") : null));
+  clear(root).append(h("div", { class: "login" },
+    h("div", { class: "login-art" },
+      h("div", { class: "brand" }, h("div", { class: "brand-mark" }, "GLD"), h("div", null, h("div", { class: "brand-name", style: { color: "#fff" } }, "Global Legal Desk"), h("div", { class: "brand-sub", style: { color: "#a59fb3" } }, "by Pynk"))),
+      h("h1", null, "Legal answers first. Attorneys when it matters."),
+      h("p", { style: { color: "#bdb6ca", maxWidth: "46ch" } }, "Describe a legal issue, upload a document or just speak. GLD's AI legal engine triages it, researches the law in your jurisdiction and writes a structured answer. If you need a lawyer, you get three verified attorneys and a fixed fee before you pay anything."),
+      h("div", { class: "layers" },
+        h("div", { class: "layer", style: { "--c": "#9b84ff" } }, h("div", { class: "t" }, "AI Legal Engine · included in your subscription"), h("p", null, "Triage, research, draft & review, document vault and AI answers.")),
+        h("div", { class: "layer", style: { "--c": "#2fc29c" } }, h("div", { class: "t" }, "Attorney Services · pay per matter"), h("p", null, "Matching, fixed-fee quotes, secure payment, GLD tickets and a final written opinion.")))),
+    h("div", { class: "login-form" }, form)));
+  email.focus();
+}
+
+async function boot() {
+  try { GLD.state.me = (await api("/session", { allow401: true })).signed_in ? await api("/me", { allow401: true }) : null; }
+  catch { GLD.state.me = null; }
+  if (!GLD.state.me) return renderLogin();
+  if (!GLD.state.meta) GLD.state.meta = await api("/meta");
+  renderShell();
+}
+async function refreshMe() {
+  GLD.state.me = await api("/me");
+  const dot = $(".bell .dot");
+  if (dot) { dot.hidden = !GLD.state.me.unread; dot.textContent = String(GLD.state.me.unread || ""); }
+}
+GLD.start = boot;
+Object.assign(GLD, { h, append, $, $$, clear, icon, money, when, day, ago, human, initials, statusPill, riskPill, confPill, samplePill, layerTag, api, errorBox, toast, busy, loading, empty, modal, table, stat, pageHead, card, readTextFile, route, go, refreshMe, renderRoute });

@@ -1,0 +1,417 @@
+// TicketService v1: the GLD ticket, the record of a paid attorney engagement.
+//
+// A ticket is created from an accepted quote in "payment_pending". Only when the payment
+// adapter confirms payment is the `attorney_escalation` ticket created and assigned:
+// that starts the SLA clock, gives the attorney access and shares the matter's documents.
+// All communication (messages, information requests, files, the final opinion) happens on
+// the escalation ticket. On resolution the opinion is saved to the customer's legal record
+// (doc_vault, through the module's post-resolution hook) and as an opinion document.
+
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import type { Actor, EscalationService, SlaStatus, Ticket } from "../../attorney_escalation/index.js";
+import { AuditService, GldError, assertOrgAccess, parse, requireRole, requireUser, systemCtx, type Ctx, type ServiceContract } from "../core.js";
+import type { GldDatabase, Repo } from "../db.js";
+import type { AuthService } from "../auth.js";
+import type { AttorneyProfile, Dispute, GldQuote, GldTicket, GldTicketStatus, Matter, Organisation, Payment } from "../model.js";
+import type { NotificationService } from "./notifications.js";
+import type { PaymentService } from "./payments.js";
+import type { RateCardService } from "./rate_cards.js";
+import type { DocumentVaultService, PublicDocument } from "./vault.js";
+import type { AttorneyMatchingService } from "./attorneys.js";
+
+export const TICKET_VERSION = "tickets@1.0.0";
+const SYSTEM: Actor = { role: "system", id: "gld-platform" };
+
+export const MessageSchema = z.object({ body: z.string().trim().min(1).max(20_000) }).strict();
+export const RequestInfoSchema = z.object({ body: z.string().trim().min(5).max(20_000) }).strict();
+export const OpinionSchema = z
+  .object({
+    summary: z.string().trim().min(5).max(1_000),
+    advice: z.string().trim().min(20).max(50_000),
+    caveats: z.array(z.string().trim().min(1).max(1_000)).max(20).default([]),
+    follow_up_recommended: z.boolean().default(false),
+  })
+  .strict();
+export const DisputeSchema = z.object({ reason: z.string().trim().min(10).max(5_000) }).strict();
+
+export const TICKET_CONTRACT: ServiceContract = {
+  name: "TicketService",
+  version: TICKET_VERSION,
+  description: "GLD tickets: payment-gated activation, SLA, in-ticket communication, information requests, final opinion, closure, disputes and audit.",
+  operations: {
+    message: { input: MessageSchema as never, output: "TicketView" },
+    request_info: { input: RequestInfoSchema as never, output: "TicketView" },
+    resolve: { input: OpinionSchema as never, output: "TicketView" },
+    dispute: { input: DisputeSchema as never, output: "Dispute" },
+  },
+};
+
+export interface TicketView {
+  ticket: GldTicket;
+  status: GldTicketStatus;
+  matter: { id: string; number: string; title: string; country: string | null; legal_area: string | null; risk: string | null; urgency: string | null };
+  ai: { summary: string | null; findings: string[]; laws: { n: number; citation: string; title: string }[]; research_label: string | null; facts: string[] } | null;
+  customer: { name: string; organisation: string };
+  attorney: Pick<AttorneyProfile, "id" | "name" | "headline" | "sample" | "countries"> | null;
+  quote: GldQuote | null;
+  payments: Payment[];
+  sla: (SlaStatus & { hours: number }) | null;
+  messages: { id: string; author_role: string; author_name: string; body: string; at: string; kind: "message" | "info_request" | "system" }[];
+  files: { id: string; name: string; document_id: string | null; uploaded_by: string; at: string }[];
+  documents: PublicDocument[];
+  opinion: Ticket["opinion"];
+  history: { from: string | null; to: string; at: string; by: string; note: string | null }[];
+  disputes: Dispute[];
+}
+
+export class TicketService {
+  readonly contract = TICKET_CONTRACT;
+  readonly tickets: Repo<GldTicket>;
+  readonly disputes: Repo<Dispute>;
+  constructor(
+    db: GldDatabase,
+    private readonly deps: {
+      escalation: EscalationService;
+      payments: PaymentService;
+      rates: RateCardService;
+      vault: DocumentVaultService;
+      matching: AttorneyMatchingService;
+      notifications: NotificationService;
+      audit: AuditService;
+      auth: AuthService;
+      matters: Repo<Matter>;
+      orgs: Repo<Organisation>;
+      onMatterChange: (m: Matter) => void;
+      now: () => Date;
+    },
+  ) {
+    this.tickets = db.table<GldTicket>("tickets", (t) => ({ org_id: t.org_id, ref: t.matter_id, status: t.status, owner_id: t.attorney_id }));
+    this.disputes = db.table<Dispute>("disputes", (d) => ({ org_id: d.org_id, ref: d.ticket_id, status: d.status }));
+  }
+
+  // ------------------------------------------------------------------ access
+  #get(ctx: Ctx, id: string): GldTicket {
+    const t = this.tickets.get(id);
+    if (!t) throw new GldError("not_found", "Ticket not found.");
+    const u = requireUser(ctx);
+    if (u.role === "admin") return t;
+    if (u.role === "customer" && u.org_id === t.org_id) return t;
+    // Attorneys see a ticket only once it is paid and assigned to them.
+    if (u.role === "attorney" && u.attorney_id === t.attorney_id && t.esc_ticket_id) return t;
+    throw new GldError("not_found", "Ticket not found.");
+  }
+
+  #attorneyActor(ctx: Ctx, t: GldTicket): Actor {
+    const u = requireRole(ctx, "attorney");
+    if (u.attorney_id !== t.attorney_id) throw new GldError("forbidden", "This ticket is assigned to another attorney.");
+    return { role: "attorney", id: t.attorney_id };
+  }
+
+  #save(t: GldTicket, status?: GldTicketStatus): GldTicket {
+    if (status) t.status = status;
+    t.updated_at = this.deps.now().toISOString();
+    this.tickets.put(t);
+    return t;
+  }
+
+  async #sync(t: GldTicket): Promise<GldTicket> {
+    if (!t.esc_ticket_id || t.status === "closed") return t;
+    const esc = await this.deps.escalation.get(t.esc_ticket_id);
+    if (esc && esc.status !== t.status) this.#save(t, esc.status);
+    return t;
+  }
+
+  async #notifyCustomer(t: GldTicket, kind: string, title: string, body: string) {
+    await this.deps.notifications.notify({ user_id: t.customer_user_id, org_id: t.org_id, kind, title, body, link: `#/tickets/${t.id}` });
+  }
+  async #notifyAttorney(t: GldTicket, kind: string, title: string, body: string) {
+    const u = this.deps.auth.userForAttorney(t.attorney_id);
+    if (u) await this.deps.notifications.notify({ user_id: u.id, org_id: null, kind, title, body, link: `#/tickets/${t.id}` });
+  }
+
+  // ------------------------------------------------------------------ lifecycle
+  /** Customer accepts a quote: creates the ticket in payment_pending with a payment to confirm. */
+  async open(ctx: Ctx, quoteId: string): Promise<{ ticket: GldTicket; payment: Payment }> {
+    const u = requireRole(ctx, "customer");
+    const quote = this.deps.rates.quotes.get(quoteId);
+    if (!quote) throw new GldError("not_found", "Quote not found.");
+    assertOrgAccess(ctx, quote.org_id);
+    if (quote.status !== "offered") throw new GldError("conflict", "This quote has already been accepted.");
+    if (Date.parse(quote.valid_until) < this.deps.now().getTime()) throw new GldError("conflict", "This quote has expired. Request a new one.");
+    const matter = this.deps.matters.get(quote.matter_id)!;
+    const existing = this.tickets.list({ ref: matter.id }).find((t) => t.status !== "cancelled");
+    if (existing && existing.status !== "payment_pending") throw new GldError("conflict", "This matter already has an active attorney ticket.");
+    if (existing) {
+      existing.status = "cancelled";
+      this.#save(existing);
+    }
+    const ts = this.deps.now().toISOString();
+    const n = this.tickets.list().length + 1;
+    const ticket: GldTicket = {
+      id: randomUUID(),
+      number: `GLD-T-${String(n).padStart(5, "0")}`,
+      org_id: quote.org_id,
+      matter_id: matter.id,
+      customer_user_id: u.id,
+      attorney_id: quote.attorney_id,
+      quote_id: quote.id,
+      payment_id: null,
+      esc_ticket_id: null,
+      status: "payment_pending",
+      closed_at: null,
+      created_at: ts,
+      updated_at: ts,
+    };
+    this.tickets.put(ticket);
+    const payment = await this.deps.payments.create(ctx, { org_id: quote.org_id, matter_id: matter.id, ticket_id: ticket.id, quote_id: quote.id, amount_minor: quote.total_minor, currency: quote.currency, description: `${ticket.number}: ${matter.title}` });
+    ticket.payment_id = payment.id;
+    this.#save(ticket);
+    this.deps.audit.record(ctx, "ticket.created", { type: "ticket", id: ticket.id, label: ticket.number }, `Created for matter ${matter.number}; awaiting payment.`, ticket.org_id);
+    this.deps.audit.record(ctx, "ticket.created", { type: "matter", id: matter.id, label: matter.number }, `Ticket ${ticket.number} created; awaiting payment.`, ticket.org_id);
+    return { ticket, payment };
+  }
+
+  /** Confirms payment; on success activates the ticket. A failed payment leaves it pending. */
+  async pay(ctx: Ctx, ticketId: string, input: unknown): Promise<{ ticket: GldTicket; payment: Payment }> {
+    requireRole(ctx, "customer");
+    const t = this.#get(ctx, ticketId);
+    if (t.status !== "payment_pending") throw new GldError("conflict", "This ticket is already paid.");
+    let payment = t.payment_id ? this.deps.payments.payments.get(t.payment_id) : undefined;
+    const quote = this.deps.rates.quotes.get(t.quote_id)!;
+    if (!payment || payment.status === "failed") {
+      payment = await this.deps.payments.create(ctx, { org_id: t.org_id, matter_id: t.matter_id, ticket_id: t.id, quote_id: quote.id, amount_minor: quote.total_minor, currency: quote.currency, description: t.number });
+      t.payment_id = payment.id;
+      this.#save(t);
+    }
+    payment = await this.deps.payments.confirm(ctx, payment.id, input);
+    if (payment.status !== "succeeded") {
+      await this.#notifyCustomer(t, "payment.failed", "Payment failed", `${payment.failure_reason ?? "The payment did not go through."} Your ticket is not active yet.`);
+      return { ticket: t, payment };
+    }
+    await this.#activate(ctx, t, quote);
+    return { ticket: t, payment };
+  }
+
+  async #activate(ctx: Ctx, t: GldTicket, quote: GldQuote): Promise<void> {
+    const matter = this.deps.matters.get(t.matter_id)!;
+    const org = this.deps.orgs.get(t.org_id)!;
+    const customer = this.deps.auth.getUser(t.customer_user_id)!;
+    const a = matter.answer;
+    const tri = matter.triage;
+    const docs = this.deps.vault.docs.list({ ref: matter.id });
+    const question = [matter.description || matter.title, tri ? `\nExtracted facts:\n${tri.facts.map((f) => `- ${f.label}: ${f.value}`).join("\n")}` : "", Object.keys(matter.answers).length ? `\nCustomer answers:\n${Object.entries(matter.answers).map(([k, v]) => `- ${k.replace(/_/g, " ")}: ${v}`).join("\n")}` : ""]
+      .join("\n")
+      .trim()
+      .padEnd(10, ".");
+    const { ticket: esc } = await this.deps.escalation.createTicket({
+      quote_id: quote.id,
+      client: { id: customer.id, name: customer.name, entity: org.entities[0] ?? org.name },
+      title: matter.title,
+      question: question.slice(0, 20_000),
+      ...(a
+        ? { ai_context: { status: a.attorney_recommended ? "escalated" : "answered", answer: a.executive_summary, risk_level: a.risk.level === "critical" ? "high" : a.risk.level, high_risk_flag: a.risk.level === "critical" || a.risk.level === "high", missing_info_questions: tri?.missing_info.map((m) => m.question) ?? [] } }
+        : {}),
+      sources: (a?.applicable_laws ?? []).slice(0, 20).map((l) => ({ kind: "research" as const, label: l.title, citation: l.citation, ...(l.url ? { url: l.url } : {}) })),
+      files: docs.map((d) => ({ name: d.filename, mime_type: d.mime_type, size_bytes: Math.max(1, d.size_bytes), storage_ref: `gld-doc:${d.id}` })),
+    });
+    await this.deps.escalation.assign(esc.id, t.attorney_id, SYSTEM);
+    await this.deps.escalation.addMessage(esc.id, { author: SYSTEM, body: `Payment received (${(quote.total_minor / 100).toFixed(2)} ${quote.currency}). Ticket ${t.number} is active and assigned; the ${quote.sla_hours}-hour SLA has started.` });
+    this.deps.vault.share(systemCtx, docs.map((d) => d.id), t.attorney_id);
+    t.esc_ticket_id = esc.id;
+    this.#save(t, "open");
+    quote.status = "accepted";
+    this.deps.rates.quotes.put(quote);
+    matter.status = "escalated";
+    matter.ticket_id = t.id;
+    this.deps.onMatterChange(matter);
+    this.deps.audit.record(ctx, "ticket.activated", { type: "ticket", id: t.id, label: t.number }, `Paid and assigned to ${this.deps.matching.profiles.get(t.attorney_id)?.name ?? t.attorney_id}; SLA ${quote.sla_hours}h started; ${docs.length} document(s) shared.`, t.org_id);
+    this.deps.audit.record(ctx, "ticket.activated", { type: "matter", id: matter.id, label: matter.number }, `Ticket ${t.number} paid and active.`, t.org_id);
+    await this.#notifyAttorney(t, "ticket.assigned", `New paid matter: ${matter.title}`, `${t.number} · ${tri?.legal_area_label ?? ""} · ${tri?.country ?? ""}. SLA ${quote.sla_hours}h.`);
+    await this.#notifyCustomer(t, "ticket.active", "Your attorney ticket is active", `${t.number} is paid and assigned. You'll be notified when the attorney responds.`);
+  }
+
+  async start(ctx: Ctx, id: string) {
+    const t = this.#get(ctx, id);
+    await this.deps.escalation.start(this.#esc(t), this.#attorneyActor(ctx, t));
+    this.deps.audit.record(ctx, "ticket.started", { type: "ticket", id: t.id, label: t.number }, "Attorney started work.", t.org_id);
+    await this.#notifyCustomer(t, "ticket.in_progress", "Your attorney has started", `${t.number} is in progress.`);
+    return this.view(ctx, id);
+  }
+
+  #esc(t: GldTicket): string {
+    if (!t.esc_ticket_id) throw new GldError("conflict", "This ticket is not active until payment is confirmed.");
+    return t.esc_ticket_id;
+  }
+
+  async message(ctx: Ctx, id: string, input: unknown) {
+    const { body } = parse(MessageSchema, input, "message");
+    const t = this.#get(ctx, id);
+    const u = requireUser(ctx);
+    if (u.role === "admin") throw new GldError("forbidden", "Admins can view the thread but not post in it.");
+    const author: Actor = u.role === "attorney" ? this.#attorneyActor(ctx, t) : { role: "client", id: t.customer_user_id };
+    const before = (await this.deps.escalation.getOrThrow(this.#esc(t))).status;
+    await this.deps.escalation.addMessage(this.#esc(t), { author, body: u.role === "customer" && u.id !== t.customer_user_id ? `${u.name}: ${body}` : body });
+    await this.#sync(t);
+    this.deps.audit.record(ctx, "ticket.message", { type: "ticket", id: t.id, label: t.number }, `${u.role === "attorney" ? "Attorney" : "Customer"} message${before === "awaiting_client" && u.role === "customer" ? " (information provided; work resumed)" : ""}.`, t.org_id);
+    if (u.role === "attorney") await this.#notifyCustomer(t, "ticket.message", "New message from your attorney", body.slice(0, 140));
+    else await this.#notifyAttorney(t, "ticket.message", `Client replied on ${t.number}`, body.slice(0, 140));
+    return this.view(ctx, id);
+  }
+
+  async requestInfo(ctx: Ctx, id: string, input: unknown) {
+    const { body } = parse(RequestInfoSchema, input, "information request");
+    const t = this.#get(ctx, id);
+    await this.deps.escalation.requestClientInfo(this.#esc(t), this.#attorneyActor(ctx, t), body);
+    await this.#sync(t);
+    this.deps.audit.record(ctx, "ticket.info_requested", { type: "ticket", id: t.id, label: t.number }, "Attorney requested more information; SLA paused while awaiting client.", t.org_id);
+    await this.#notifyCustomer(t, "ticket.awaiting_client", "Your attorney needs more information", body.slice(0, 160));
+    return this.view(ctx, id);
+  }
+
+  /** Customer or attorney attaches a document to the ticket (stored in the customer's vault). */
+  async attach(ctx: Ctx, id: string, input: { title: string; filename: string; text: string; mime_type?: string }) {
+    const t = this.#get(ctx, id);
+    const u = requireUser(ctx);
+    if (u.role === "admin") throw new GldError("forbidden", "Admins cannot add files to a ticket.");
+    const actor: Actor = u.role === "attorney" ? this.#attorneyActor(ctx, t) : { role: "client", id: t.customer_user_id };
+    const doc = await this.deps.vault.upload(u.role === "attorney" ? systemCtx : ctx, t.org_id, { ...input, matter_id: t.matter_id });
+    this.deps.vault.share(systemCtx, [doc.id], t.attorney_id);
+    await this.deps.escalation.attachFile(this.#esc(t), { name: doc.filename, mime_type: doc.mime_type, size_bytes: Math.max(1, doc.size_bytes), storage_ref: `gld-doc:${doc.id}` }, actor);
+    this.deps.audit.record(ctx, "ticket.file", { type: "ticket", id: t.id, label: t.number }, `${u.role === "attorney" ? "Attorney" : "Customer"} shared "${doc.title}".`, t.org_id);
+    return this.view(ctx, id);
+  }
+
+  async resolve(ctx: Ctx, id: string, input: unknown) {
+    const o = parse(OpinionSchema, input, "final opinion");
+    const t = this.#get(ctx, id);
+    const actor = this.#attorneyActor(ctx, t);
+    const esc = await this.deps.escalation.getOrThrow(this.#esc(t));
+    if (esc.status === "open") await this.deps.escalation.start(esc.id, actor);
+    const done = await this.deps.escalation.resolve(esc.id, actor, o);
+    // The opinion also becomes a document in the customer's vault (the legal record).
+    const profile = this.deps.matching.profiles.get(t.attorney_id);
+    const text = `${t.number}: Final attorney opinion\nAttorney: ${profile?.name ?? t.attorney_id}\nDate: ${done.resolved_at}\n\nSummary\n${o.summary}\n\nOpinion\n${o.advice}${o.caveats.length ? `\n\nCaveats\n${o.caveats.map((c) => `- ${c}`).join("\n")}` : ""}`;
+    const doc = await this.deps.vault.upload(systemCtx, t.org_id, { title: `Attorney opinion: ${this.deps.matters.get(t.matter_id)?.title ?? t.number}`, filename: `${t.number}-opinion.txt`, text, matter_id: t.matter_id, doc_type: "opinion" });
+    this.deps.vault.share(systemCtx, [doc.id], t.attorney_id);
+    this.#save(t, "resolved");
+    this.deps.audit.record(ctx, "ticket.resolved", { type: "ticket", id: t.id, label: t.number }, `Final opinion delivered and saved to the customer's legal record${done.post_resolution.some((p) => p.ok) ? " (doc_vault advice recorded)" : ""}.`, t.org_id);
+    this.deps.audit.record(ctx, "ticket.resolved", { type: "matter", id: t.matter_id }, `Final opinion delivered on ${t.number}.`, t.org_id);
+    await this.#notifyCustomer(t, "ticket.resolved", "Final opinion delivered", `${profile?.name ?? "Your attorney"} delivered the final opinion on ${t.number}.`);
+    return this.view(ctx, id);
+  }
+
+  async close(ctx: Ctx, id: string) {
+    const u = requireRole(ctx, "customer", "admin");
+    const t = this.#get(ctx, id);
+    await this.#sync(t);
+    if (t.status !== "resolved") throw new GldError("conflict", "Only a resolved ticket can be closed.");
+    t.closed_at = this.deps.now().toISOString();
+    this.#save(t, "closed");
+    const m = this.deps.matters.get(t.matter_id);
+    if (m) {
+      m.status = "closed";
+      this.deps.onMatterChange(m);
+    }
+    this.deps.audit.record(ctx, "ticket.closed", { type: "ticket", id: t.id, label: t.number }, `Closed by ${u.role === "admin" ? "GLD admin" : "the customer"}.`, t.org_id);
+    return this.view(ctx, id);
+  }
+
+  async dispute(ctx: Ctx, id: string, input: unknown): Promise<Dispute> {
+    const { reason } = parse(DisputeSchema, input, "dispute");
+    const u = requireRole(ctx, "customer");
+    const t = this.#get(ctx, id);
+    const d: Dispute = { id: randomUUID(), org_id: t.org_id, ticket_id: t.id, raised_by: u.id, reason, status: "open", resolution: null, created_at: this.deps.now().toISOString() };
+    this.disputes.put(d);
+    this.deps.audit.record(ctx, "dispute.opened", { type: "ticket", id: t.id, label: t.number }, reason.slice(0, 200), t.org_id);
+    for (const admin of this.deps.auth.listUsers({ role: "admin" })) await this.deps.notifications.notify({ user_id: admin.id, org_id: null, kind: "dispute.opened", title: `Dispute on ${t.number}`, body: reason.slice(0, 160), link: `#/tickets/${t.id}` });
+    return d;
+  }
+
+  resolveDispute(ctx: Ctx, disputeId: string, resolution: string): Dispute {
+    requireRole(ctx, "admin");
+    const d = this.disputes.get(disputeId);
+    if (!d) throw new GldError("not_found", "Dispute not found.");
+    if (resolution.trim().length < 5) throw new GldError("validation", "Describe the resolution.");
+    d.status = "resolved";
+    d.resolution = resolution.trim();
+    this.disputes.put(d);
+    this.deps.audit.record(ctx, "dispute.resolved", { type: "ticket", id: d.ticket_id }, d.resolution.slice(0, 200), d.org_id);
+    return d;
+  }
+
+  /** Admin: reassign an active ticket to another verified attorney. */
+  async reassign(ctx: Ctx, id: string, attorneyId: string) {
+    requireRole(ctx, "admin");
+    const t = this.#get(ctx, id);
+    await this.deps.escalation.assign(this.#esc(t), attorneyId, SYSTEM);
+    const from = t.attorney_id;
+    t.attorney_id = attorneyId;
+    this.#save(t);
+    this.deps.vault.share(systemCtx, this.deps.vault.docs.list({ ref: t.matter_id }).map((d) => d.id), attorneyId);
+    this.deps.audit.record(ctx, "ticket.reassigned", { type: "ticket", id: t.id, label: t.number }, `Reassigned from ${from} to ${attorneyId}.`, t.org_id);
+    await this.#notifyAttorney(t, "ticket.assigned", `Matter assigned: ${t.number}`, "An admin assigned this ticket to you.");
+    return this.view(ctx, id);
+  }
+
+  // ------------------------------------------------------------------ reads
+  async list(ctx: Ctx, query: { status?: string; org_id?: string } = {}): Promise<TicketView[]> {
+    const u = requireUser(ctx);
+    let rows: GldTicket[];
+    if (u.role === "customer") rows = this.tickets.list({ org_id: u.org_id! });
+    else if (u.role === "attorney") rows = this.tickets.list({ owner_id: u.attorney_id! }).filter((t) => t.esc_ticket_id);
+    else rows = this.tickets.list(query.org_id ? { org_id: query.org_id } : {});
+    rows = rows.filter((t) => t.status !== "cancelled");
+    const views = await Promise.all(rows.map((t) => this.view(ctx, t.id)));
+    return views.filter((v) => !query.status || v.status === query.status).reverse();
+  }
+
+  async view(ctx: Ctx, id: string): Promise<TicketView> {
+    const t = await this.#sync(this.#get(ctx, id));
+    const matter = this.deps.matters.get(t.matter_id)!;
+    const org = this.deps.orgs.get(t.org_id);
+    const customer = this.deps.auth.getUser(t.customer_user_id);
+    const profile = this.deps.matching.profiles.get(t.attorney_id) ?? null;
+    const esc = t.esc_ticket_id ? await this.deps.escalation.get(t.esc_ticket_id) : undefined;
+    const sla = esc ? { ...(await this.deps.escalation.sla(esc.id)), hours: esc.quote.sla_hours } : null;
+    const nameOf = (a: Actor) => (a.role === "attorney" ? (profile?.name ?? "Attorney") : a.role === "client" ? (this.deps.auth.getUser(a.id)?.name ?? "Customer") : "GLD");
+    const infoAt = new Set((esc?.history ?? []).filter((h) => h.to === "awaiting_client").map((h) => h.at));
+    const a = matter.answer;
+    return {
+      ticket: t,
+      status: t.status,
+      matter: { id: matter.id, number: matter.number, title: matter.title, country: matter.triage?.country ?? null, legal_area: matter.triage?.legal_area_label ?? null, risk: a?.risk.level ?? matter.triage?.risk_level ?? null, urgency: matter.triage?.urgency ?? null },
+      ai: a
+        ? {
+            summary: a.executive_summary,
+            findings: a.legal_findings.flatMap((f) => f.points.map((p) => `${p.text}${p.citations.map((n) => ` [${n}]`).join("")}`)),
+            laws: a.applicable_laws.map((l) => ({ n: l.n, citation: l.citation, title: l.title })),
+            research_label: a.research?.provenance.label ?? null,
+            facts: a.important_facts,
+          }
+        : null,
+      customer: { name: customer?.name ?? "Customer", organisation: org?.name ?? "" },
+      attorney: profile ? { id: profile.id, name: profile.name, headline: profile.headline, sample: profile.sample, countries: profile.countries } : null,
+      quote: this.deps.rates.quotes.get(t.quote_id) ?? null,
+      payments: this.deps.payments.forTicket(t.id),
+      sla,
+      messages: (esc?.messages ?? []).map((m) => ({
+        id: m.id,
+        author_role: m.author.role,
+        author_name: nameOf(m.author),
+        body: m.body,
+        at: m.created_at,
+        kind: m.author.role === "system" ? "system" : m.author.role === "attorney" && infoAt.has(m.created_at) ? "info_request" : "message",
+      })),
+      files: (esc?.files ?? []).map((f) => ({ id: f.id, name: f.name, document_id: f.storage_ref.startsWith("gld-doc:") ? f.storage_ref.slice(8) : null, uploaded_by: nameOf(f.uploaded_by), at: f.uploaded_at })),
+      documents: this.deps.vault.list(ctx, { matter_id: matter.id }),
+      opinion: esc?.opinion ?? null,
+      history: [
+        { from: null, to: "payment_pending", at: t.created_at, by: customer?.name ?? "Customer", note: "Quote accepted" },
+        ...(esc?.history ?? []).map((h) => ({ from: h.from, to: h.to, at: h.at, by: nameOf(h.by), note: h.note })),
+        ...(t.closed_at ? [{ from: "resolved", to: "closed", at: t.closed_at, by: "", note: null }] : []),
+      ],
+      disputes: this.disputes.list({ ref: t.id }),
+    };
+  }
+}

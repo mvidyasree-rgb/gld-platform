@@ -1,0 +1,361 @@
+// GLD domain model: the records every service shares, connected by matter id.
+
+import type { Quote } from "../attorney_escalation/index.js";
+
+export const GLD_LEGAL_AREAS = ["employment", "contracts", "intellectual_property", "data_privacy", "corporate", "tax", "disputes", "immigration"] as const;
+export type GldLegalArea = (typeof GLD_LEGAL_AREAS)[number];
+export const LEGAL_AREA_LABELS: Record<GldLegalArea, string> = {
+  employment: "Employment",
+  contracts: "Contracts",
+  intellectual_property: "Intellectual Property",
+  data_privacy: "Data Privacy",
+  corporate: "Corporate",
+  tax: "Tax",
+  disputes: "Disputes",
+  immigration: "Immigration",
+};
+export const RISK_LEVELS = ["low", "medium", "high", "critical"] as const;
+export type GldRiskLevel = (typeof RISK_LEVELS)[number];
+export type Urgency = "low" | "normal" | "high" | "urgent";
+export type Role = "customer" | "attorney" | "admin";
+
+/** Where an output came from, shown next to it in the UI. */
+export interface Provenance {
+  engine: "rules" | "claude" | "sample-data" | "mock" | "human";
+  label: string;
+  /** False for sample research data and demo outputs. */
+  verified: boolean;
+}
+
+export interface Organisation {
+  id: string;
+  name: string;
+  type: "business" | "contractor";
+  country: string;
+  /** Entities (companies) the organisation acts for; vault records are scoped by these. */
+  entities: string[];
+  sample: boolean;
+  created_at: string;
+}
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+  org_id: string | null;
+  org_role: "owner" | "member" | null;
+  attorney_id: string | null;
+  password_hash: string;
+  title: string | null;
+  created_at: string;
+}
+export type PublicUser = Omit<User, "password_hash">;
+
+export interface Session {
+  id: string; // sha256 of the token
+  user_id: string;
+  expires_at: string;
+  created_at: string;
+}
+
+export interface Subscription {
+  id: string;
+  org_id: string;
+  plan: "business_essentials" | "business_pro" | "contractor";
+  status: "active" | "trialing" | "cancelled";
+  seats: number;
+  price_minor: number;
+  currency: string;
+  interval: "month" | "year";
+  started_at: string;
+  renews_at: string;
+}
+
+export interface ExtractedFact {
+  key: string;
+  label: string;
+  value: string;
+  source: "document" | "description" | "answer" | "customer";
+  editable: boolean;
+}
+
+export interface FollowUpQuestion {
+  id: string;
+  question: string;
+  why: string;
+  field: string;
+  options?: string[];
+  required: boolean;
+}
+
+/** TriageService output: the structured matter. */
+export interface TriageOutput {
+  version: string;
+  provenance: Provenance;
+  country: string | null;
+  jurisdiction: string | null;
+  legal_area: GldLegalArea;
+  legal_area_label: string;
+  secondary_areas: GldLegalArea[];
+  matter_type: "question_review" | "document_review" | "contract_review" | "drafting" | "notice_response" | "consultation";
+  urgency: Urgency;
+  risk_level: GldRiskLevel;
+  risk_score: number;
+  attorney_review_required: boolean;
+  flags: string[];
+  summary: string;
+  facts: ExtractedFact[];
+  parties: { role: string; name: string }[];
+  dates: { label: string; value: string }[];
+  amounts: { label: string; value: string }[];
+  deadlines: string[];
+  missing_info: FollowUpQuestion[];
+  reasons: string[];
+}
+
+export type MatterStatus = "intake" | "awaiting_details" | "processing" | "answered" | "escalated" | "closed";
+
+export interface Matter {
+  id: string;
+  number: string;
+  org_id: string;
+  created_by: string;
+  title: string;
+  channel: "web" | "voice" | "upload" | "email" | "slack" | "teams" | "api";
+  status: MatterStatus;
+  description: string;
+  document_ids: string[];
+  /** Customer answers to follow-up questions, by question id. */
+  answers: Record<string, string>;
+  /** Facts the customer edited or confirmed, by key. */
+  fact_overrides: Record<string, string>;
+  triage: TriageOutput | null;
+  confirmed_at: string | null;
+  answer: AnswerOutput | null;
+  ticket_id: string | null;
+  saved: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ResearchFinding {
+  jurisdiction: string;
+  points: { text: string; citations: number[] }[];
+}
+export interface ResearchOutput {
+  version: string;
+  provenance: Provenance;
+  research_date: string;
+  jurisdictions: string[];
+  applicable_laws: { citation: string; title: string; jurisdiction: string; source_type: string; status: string; effective_from: string | null; last_verified_on: string | null; url: string | null; n: number }[];
+  findings: ResearchFinding[];
+  relevant_facts: string[];
+  interpretation: string;
+  risks: string[];
+  changing_law: { message: string; severity: string }[];
+  conflicts: string[];
+  gaps: string[];
+  limitations: string[];
+  confidence: "high" | "medium" | "low";
+  confidence_reasons: string[];
+}
+
+export interface AnswerOutput {
+  version: string;
+  provenance: Provenance;
+  generated_at: string;
+  executive_summary: string;
+  matter_overview: { label: string; value: string }[];
+  important_facts: string[];
+  applicable_laws: ResearchOutput["applicable_laws"];
+  legal_findings: ResearchFinding[];
+  risk: { level: GldRiskLevel; score: number; reasons: string[] };
+  confidence: { level: "high" | "medium" | "low"; score: number; reasons: string[] };
+  next_steps: string[];
+  supporting_documents: { id: string; title: string; kind: string }[];
+  contract_review: { recommendation: string; overall: string; summary: string; top_issues: string[] } | null;
+  research: ResearchOutput | null;
+  limitations: string[];
+  disclaimer: string;
+  attorney_recommended: boolean;
+  attorney_reasons: string[];
+  /** Indicative fee for consulting an attorney, shown before any commitment. */
+  consult_fee: { total_minor: number; currency: string; sla_hours: number } | null;
+}
+
+export interface GldDocument {
+  id: string;
+  org_id: string;
+  matter_id: string | null;
+  title: string;
+  filename: string;
+  mime_type: string;
+  size_bytes: number;
+  doc_type: string;
+  country: string | null;
+  entity: string | null;
+  counterparty: string | null;
+  sha256: string;
+  /** AES-256-GCM encrypted content (base64 iv.tag.ciphertext). */
+  content_enc: string;
+  uploaded_by: string;
+  /** Who besides the organisation may read it: attorneys on the matter's ticket. */
+  shared_with_attorneys: string[];
+  terms: ContractTerms;
+  vault_record_id: string | null;
+  sample: boolean;
+  created_at: string;
+}
+
+export interface ContractTerms {
+  governing_law: string | null;
+  renewal_date: string | null;
+  expiry_date: string | null;
+  notice_period: string | null;
+  liability_cap: string | null;
+  auto_renewal: boolean | null;
+  parties: string[];
+}
+
+export interface AiRun {
+  id: string;
+  org_id: string | null;
+  matter_id: string | null;
+  service: string;
+  version: string;
+  operation: string;
+  engine: Provenance["engine"];
+  status: "ok" | "error";
+  duration_ms: number;
+  summary: string;
+  error: string | null;
+  created_at: string;
+}
+
+export interface AttorneyProfile {
+  id: string; // same id as the attorney_escalation directory
+  name: string;
+  email: string;
+  sample: boolean;
+  countries: string[];
+  practice_areas: GldLegalArea[];
+  languages: string[];
+  headline: string;
+  credentials: { kind: "bar_admission" | "certification" | "degree"; jurisdiction: string; detail: string; year: number }[];
+  verification: { status: "verified" | "pending" | "rejected"; checked_at: string | null; checked_by: string | null; note: string | null };
+  payout_share_percent: number;
+}
+
+export type Complexity = "standard" | "complex";
+export interface RateCard {
+  id: string;
+  country: string; // or "*"
+  legal_area: GldLegalArea | "*";
+  matter_type: TriageOutput["matter_type"];
+  complexity: Complexity;
+  fee_minor: number;
+  currency: string;
+  sla_hours: number;
+  scope: string;
+  tax_percent: number;
+  active: boolean;
+  updated_by: string;
+  updated_at: string;
+}
+
+export interface GldQuote {
+  id: string;
+  org_id: string;
+  matter_id: string;
+  attorney_id: string;
+  rate_card_id: string;
+  escalation_quote: Quote;
+  complexity: Complexity;
+  scope: string;
+  sla_hours: number;
+  total_minor: number;
+  currency: string;
+  valid_until: string;
+  status: "offered" | "accepted" | "expired";
+  created_at: string;
+}
+
+export type PaymentStatus = "requires_confirmation" | "succeeded" | "failed" | "refunded";
+export interface Payment {
+  id: string;
+  org_id: string;
+  matter_id: string;
+  ticket_id: string;
+  quote_id: string;
+  amount_minor: number;
+  currency: string;
+  status: PaymentStatus;
+  adapter: string;
+  reference: string;
+  failure_reason: string | null;
+  created_by: string;
+  created_at: string;
+  confirmed_at: string | null;
+}
+
+export type GldTicketStatus = "payment_pending" | "open" | "in_progress" | "awaiting_client" | "resolved" | "closed" | "cancelled";
+export interface GldTicket {
+  id: string;
+  number: string;
+  org_id: string;
+  matter_id: string;
+  customer_user_id: string;
+  attorney_id: string;
+  quote_id: string;
+  payment_id: string | null;
+  /** The attorney_escalation ticket, created only after payment succeeds. */
+  esc_ticket_id: string | null;
+  status: GldTicketStatus;
+  closed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Dispute {
+  id: string;
+  org_id: string;
+  ticket_id: string;
+  raised_by: string;
+  reason: string;
+  status: "open" | "resolved";
+  resolution: string | null;
+  created_at: string;
+}
+
+export interface Notification {
+  id: string;
+  user_id: string;
+  org_id: string | null;
+  kind: string;
+  title: string;
+  body: string;
+  link: string | null;
+  read: boolean;
+  created_at: string;
+}
+
+export interface AuditLog {
+  id: string;
+  org_id: string | null;
+  actor: { user_id: string | null; role: Role | "system"; name: string };
+  action: string;
+  target: { type: string; id: string; label?: string };
+  detail: string;
+  created_at: string;
+}
+
+export interface Playbook {
+  id: string;
+  org_id: string;
+  name: string;
+  contract_type: string;
+  approved_clauses: { title: string; text: string }[];
+  preferences: string[];
+  updated_at: string;
+}

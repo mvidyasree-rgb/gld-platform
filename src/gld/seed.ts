@@ -1,0 +1,170 @@
+// Demo data, created through the services themselves so every record is consistent and
+// audited. Everything here is sample data: organisations, people and attorneys are
+// fictional and marked as samples in the UI. Emails use the reserved .example domain.
+
+import { systemCtx, type Ctx } from "./core.js";
+import type { PublicUser } from "./model.js";
+import type { Platform } from "./platform.js";
+
+export const DEMO_PASSWORD = "gld-demo-2026";
+
+export const DEMO_LOGINS = [
+  { role: "customer", email: "ananya@acme.example", name: "Ananya Iyer", note: "Head of HR, Acme Technologies India (business customer)" },
+  { role: "customer", email: "katrin@northwind.example", name: "Katrin Vogel", note: "HR Director, Northwind Retail GmbH (second tenant)" },
+  { role: "attorney", email: "meera@counsel.example", name: "Adv. Meera Krishnan", note: "Employment & disputes, India" },
+  { role: "attorney", email: "rahul@counsel.example", name: "Adv. Rahul Desai", note: "Corporate, tax & contracts, India" },
+  { role: "attorney", email: "jonas@counsel.example", name: "Dr. Jonas Becker", note: "Employment & data privacy, Germany" },
+  { role: "admin", email: "ops@gld.example", name: "Riya Kapoor", note: "Pynk Admin, GLD operations" },
+] as const;
+
+export const SAMPLE_TERMINATION_LETTER = `ACME TECHNOLOGIES INDIA PRIVATE LIMITED
+Registered office: 4th Floor, Prestige Tech Park, Bengaluru 560103, Karnataka, India
+
+Date: 2 December 2026
+
+To: Mr. Rohan Mehta
+Employee ID: ATI-0417
+Designation: Senior Software Engineer
+
+Subject: Termination of employment
+
+Dear Mr. Mehta,
+
+This letter confirms that your employment with Acme Technologies India Private Limited, which began on 1 December 2020, will end with effect from 31 December 2026 due to the restructuring of the Platform Engineering team.
+
+Your final settlement, including salary up to your last working day and encashment of earned leave, will be processed within 30 days of your last working day. Please return all company property to the IT desk before your last working day.
+
+Yours sincerely,
+Ananya Iyer
+Head of Human Resources`;
+
+export const SAMPLE_VOICE_NOTE = "We need to let go of one of our engineers in Bengaluru because his team is being restructured. He has been with us about six years. What do we owe him and what process do we have to follow?";
+
+const msaText = (renewal: string) => `MASTER SERVICES AGREEMENT
+
+This Master Services Agreement is made between Acme Technologies India Private Limited ("Customer") and CloudNova Hosting Private Limited ("Supplier").
+
+1. Services. Supplier shall provide managed cloud hosting services described in the Order Form.
+2. Term and renewal. This Agreement commences on 1 February 2025 and shall automatically renew for successive twelve-month periods on ${renewal} unless either party gives 60 days' prior written notice of non-renewal.
+3. Fees. Customer shall pay the fees in the Order Form within 30 days of invoice.
+4. Limitation of liability. Supplier's aggregate liability under this Agreement shall not exceed the fees paid in the three months preceding the claim.
+5. Data protection. Supplier shall process personal data only on Customer's documented instructions.
+6. Governing law. This Agreement shall be governed by the laws of India and the courts at Bengaluru shall have exclusive jurisdiction.`;
+
+const HANDBOOK = `ACME TECHNOLOGIES INDIA - EMPLOYEE HANDBOOK (EXTRACT)
+
+Notice period. Confirmed employees must give, and are entitled to receive, a notice period of 60 days. The company may pay salary in lieu of notice.
+Leave encashment. Unused earned leave up to 45 days is encashed on separation.
+Grievances. Employees may raise grievances with HR within 30 days.`;
+
+export async function seedDemo(p: Platform): Promise<void> {
+  if (p.db.meta("seeded")) return;
+  const now = p.now();
+  const day = 86_400_000;
+  const iso = (offsetDays: number) => new Date(now.getTime() + offsetDays * day).toISOString();
+
+  // Dates relative to today so renewals and deadlines stay current whenever the demo is seeded.
+  const renewal = new Date(now.getTime() + 75 * day);
+  const noticeBy = new Date(renewal.getTime() - 60 * day);
+  const longDate = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
+  // ------------------------------------------------------------ organisations
+  p.orgs.put({ id: "org-acme", name: "Acme Technologies India Pvt Ltd", type: "business", country: "India", entities: ["Acme Technologies India Private Limited"], sample: true, created_at: iso(-200) });
+  p.orgs.put({ id: "org-northwind", name: "Northwind Retail GmbH", type: "business", country: "Germany", entities: ["Northwind Retail GmbH"], sample: true, created_at: iso(-150) });
+  p.subscriptions.put({ id: "sub-acme", org_id: "org-acme", plan: "business_pro", status: "active", seats: 10, price_minor: 4_900_00, currency: "INR", interval: "month", started_at: iso(-200), renews_at: iso(17) });
+  p.subscriptions.put({ id: "sub-northwind", org_id: "org-northwind", plan: "business_essentials", status: "active", seats: 5, price_minor: 149_00, currency: "EUR", interval: "month", started_at: iso(-150), renews_at: iso(9) });
+
+  // ------------------------------------------------------------ attorneys (sample profiles)
+  const att = (id: string, name: string, email: string, headline: string, countries: string[], areas: string[], languages: string[], credentials: { kind: "bar_admission" | "certification" | "degree"; jurisdiction: string; detail: string; year: number }[], stats: { rating: number; rating_count: number; done: number; onTime: number; first: number }, verified = true) =>
+    p.matching.addProfile(systemCtx, { id, name, email, headline, countries, practice_areas: areas as never, languages, credentials, sample: true }, { rating: stats.rating, rating_count: stats.rating_count, sla_history: { tickets_completed: stats.done, on_time_rate: stats.onTime, avg_first_response_hours: stats.first }, verified });
+  att("att-krishnan", "Adv. Meera Krishnan", "meera@counsel.example", "Employment and workplace disputes, Bengaluru", ["India"], ["employment", "disputes"], ["English", "Hindi", "Kannada", "Tamil"], [{ kind: "bar_admission", jurisdiction: "India", detail: "Enrolled, Bar Council of Karnataka", year: 2009 }], { rating: 4.9, rating_count: 41, done: 63, onTime: 0.97, first: 3 });
+  att("att-desai", "Adv. Rahul Desai", "rahul@counsel.example", "Corporate, tax and commercial contracts, Mumbai", ["India"], ["corporate", "tax", "contracts", "employment"], ["English", "Hindi", "Marathi", "Gujarati"], [{ kind: "bar_admission", jurisdiction: "India", detail: "Enrolled, Bar Council of Maharashtra & Goa", year: 2012 }], { rating: 4.7, rating_count: 28, done: 39, onTime: 0.92, first: 5 });
+  att("att-menon", "Adv. Arjun Menon", "arjun@counsel.example", "Employment, immigration and HR compliance, Delhi", ["India"], ["employment", "immigration"], ["English", "Hindi", "Malayalam"], [{ kind: "bar_admission", jurisdiction: "India", detail: "Enrolled, Bar Council of Delhi", year: 2014 }], { rating: 4.6, rating_count: 17, done: 22, onTime: 0.9, first: 6 });
+  att("att-price", "Eleanor Price", "eleanor@counsel.example", "Employment and commercial disputes, London", ["United Kingdom"], ["employment", "contracts", "disputes"], ["English"], [{ kind: "bar_admission", jurisdiction: "England & Wales", detail: "Solicitor of the Senior Courts of England and Wales", year: 2010 }], { rating: 4.8, rating_count: 35, done: 51, onTime: 0.95, first: 4 });
+  att("att-becker", "Dr. Jonas Becker", "jonas@counsel.example", "Arbeitsrecht and data protection, Munich", ["Germany"], ["employment", "data_privacy"], ["German", "English"], [{ kind: "bar_admission", jurisdiction: "Germany", detail: "Rechtsanwalt, Rechtsanwaltskammer München", year: 2011 }, { kind: "certification", jurisdiction: "Germany", detail: "Fachanwalt für Arbeitsrecht", year: 2016 }], { rating: 4.8, rating_count: 22, done: 30, onTime: 0.93, first: 5 });
+  att("att-ortiz", "Samantha Ortiz", "samantha@counsel.example", "Commercial contracts, IP and immigration, New York", ["United States"], ["contracts", "intellectual_property", "immigration"], ["English", "Spanish"], [{ kind: "bar_admission", jurisdiction: "New York", detail: "Admitted, New York State Bar", year: 2013 }], { rating: 4.7, rating_count: 19, done: 26, onTime: 0.91, first: 6 });
+  att("att-tan", "Wei Ling Tan", "weiling@counsel.example", "Corporate and venture financing, Singapore", ["Singapore"], ["corporate", "contracts"], ["English", "Mandarin"], [{ kind: "bar_admission", jurisdiction: "Singapore", detail: "Advocate & Solicitor, Supreme Court of Singapore", year: 2015 }], { rating: 4.5, rating_count: 6, done: 7, onTime: 0.86, first: 8 }, false);
+
+  // ------------------------------------------------------------ users
+  const mk = (u: { id: string; email: string; name: string; role: "customer" | "attorney" | "admin"; org_id?: string; attorney_id?: string; title?: string }): PublicUser =>
+    p.auth.createUser({ id: u.id, email: u.email, name: u.name, role: u.role, org_id: u.org_id ?? null, org_role: u.org_id ? "owner" : null, attorney_id: u.attorney_id ?? null, title: u.title ?? null, password: DEMO_PASSWORD });
+  const ananya = mk({ id: "usr-ananya", email: "ananya@acme.example", name: "Ananya Iyer", role: "customer", org_id: "org-acme", title: "Head of HR" });
+  const katrin = mk({ id: "usr-katrin", email: "katrin@northwind.example", name: "Katrin Vogel", role: "customer", org_id: "org-northwind", title: "HR Director" });
+  const meera = mk({ id: "usr-meera", email: "meera@counsel.example", name: "Adv. Meera Krishnan", role: "attorney", attorney_id: "att-krishnan" });
+  const rahul = mk({ id: "usr-rahul", email: "rahul@counsel.example", name: "Adv. Rahul Desai", role: "attorney", attorney_id: "att-desai" });
+  const jonas = mk({ id: "usr-jonas", email: "jonas@counsel.example", name: "Dr. Jonas Becker", role: "attorney", attorney_id: "att-becker" });
+  mk({ id: "usr-arjun", email: "arjun@counsel.example", name: "Adv. Arjun Menon", role: "attorney", attorney_id: "att-menon" });
+  mk({ id: "usr-eleanor", email: "eleanor@counsel.example", name: "Eleanor Price", role: "attorney", attorney_id: "att-price" });
+  mk({ id: "usr-samantha", email: "samantha@counsel.example", name: "Samantha Ortiz", role: "attorney", attorney_id: "att-ortiz" });
+  mk({ id: "usr-ops", email: "ops@gld.example", name: "Riya Kapoor", role: "admin", title: "GLD Operations" });
+  void meera;
+  const asUser = (u: PublicUser): Ctx => ({ user: u });
+
+  // ------------------------------------------------------------ rate cards (sample fees)
+  const rc = (country: string, legal_area: string, matter_type: string, complexity: "standard" | "complex", fee: number, currency: string, sla: number, tax: number, scope: string) =>
+    p.rates.upsert(systemCtx, { country, legal_area: legal_area as never, matter_type: matter_type as never, complexity, fee_minor: fee * 100, currency, sla_hours: sla, tax_percent: tax, scope });
+  rc("India", "employment", "document_review", "standard", 15_000, "INR", 72, 18, "Review of the employment document and facts, written opinion on obligations and next steps, one follow-up call (30 min).");
+  rc("India", "employment", "document_review", "complex", 25_000, "INR", 96, 18, "As standard, plus analysis of statutory dues, risk of claims and a draft communication to the employee.");
+  rc("India", "employment", "question_review", "standard", 12_000, "INR", 72, 18, "Written answer to one employment question with the applicable law and practical next steps.");
+  rc("India", "*", "consultation", "standard", 10_000, "INR", 72, 18, "60-minute consultation with a written summary of advice.");
+  rc("India", "corporate", "document_review", "standard", 30_000, "INR", 120, 18, "Review of one corporate document (up to 30 pages) with a marked-up copy and issues list.");
+  rc("India", "contracts", "contract_review", "standard", 20_000, "INR", 96, 18, "Clause-by-clause review against your playbook with redlines and a negotiation note.");
+  rc("India", "contracts", "question_review", "standard", 12_000, "INR", 72, 18, "Written answer on one contract question, with recommended wording where useful.");
+  rc("India", "disputes", "notice_response", "complex", 35_000, "INR", 48, 18, "Assessment of the notice, response strategy and a draft reply ready to send.");
+  rc("United Kingdom", "employment", "document_review", "standard", 450, "GBP", 72, 20, "Review and written opinion on the employment document and facts.");
+  rc("United Kingdom", "contracts", "contract_review", "standard", 650, "GBP", 96, 20, "Contract review with redlines and a negotiation note.");
+  rc("United Kingdom", "disputes", "notice_response", "complex", 900, "GBP", 48, 20, "Assessment of the claim or notice and a draft response.");
+  rc("Germany", "employment", "question_review", "standard", 450, "EUR", 72, 19, "Schriftliche Einschätzung zu einer arbeitsrechtlichen Frage (written opinion).");
+  rc("Germany", "employment", "document_review", "standard", 600, "EUR", 72, 19, "Review of the document and a written opinion, including works-council steps.");
+  rc("Germany", "data_privacy", "notice_response", "complex", 950, "EUR", 48, 19, "Response strategy and draft reply to a data-protection authority.");
+  rc("United States", "contracts", "contract_review", "standard", 900, "USD", 96, 0, "Contract review with redlines and an issues memo.");
+  rc("United States", "intellectual_property", "question_review", "standard", 700, "USD", 72, 0, "Written answer on one IP question.");
+  rc("*", "*", "consultation", "standard", 400, "USD", 72, 0, "60-minute consultation with a written summary of advice.");
+
+  // ------------------------------------------------------------ documents
+  const acme = asUser(ananya);
+  await p.vault.upload(acme, "org-acme", { title: "Master Services Agreement: CloudNova Hosting", filename: "CloudNova-MSA-2025.txt", text: msaText(longDate(renewal)), country: "India" }, { sample: true });
+  await p.vault.upload(acme, "org-acme", { title: "Employee handbook (extract)", filename: "Acme-Handbook-2026.txt", text: HANDBOOK, country: "India", doc_type: "policy" }, { sample: true });
+
+  // ------------------------------------------------------------ matter 1: paid ticket, in progress (Acme · contracts)
+  const m1 = await p.matters.create(acme, { description: "Our cloud hosting supplier CloudNova wants to raise fees by 25% at the February renewal of our master services agreement. Can we refuse, and what notice do we have to give in India?", channel: "web" });
+  await p.matters.answer(acme, m1.id, { answers: { paper: "Theirs" } }).catch(() => undefined);
+  await p.matters.analyse(acme, m1.id);
+  const q1 = await p.rates.quote(acme, p.matters.get(acme, m1.id), "att-desai");
+  const t1 = await p.tickets.open(acme, q1.id);
+  await p.tickets.pay(acme, t1.ticket.id, { scenario: "succeed" });
+  const rahulCtx = asUser(rahul);
+  await p.tickets.start(rahulCtx, t1.ticket.id);
+  await p.tickets.message(rahulCtx, t1.ticket.id, { body: `Thanks, Ananya. I've read the MSA summary. Clause 2 lets you give 60 days' written notice of non-renewal before the ${longDate(renewal)} renewal, so the notice must reach CloudNova by ${longDate(noticeBy)} at the latest — please confirm whether any notice has gone out.` });
+  await p.tickets.message(acme, t1.ticket.id, { body: "No notice yet. Procurement only received the price-increase email last week." });
+
+  // ------------------------------------------------------------ matter 2: quote accepted, payment pending (Acme · corporate)
+  const m2 = await p.matters.create(acme, { description: "We are raising a seed round from two angel investors and need the shareholders' agreement reviewed before signing. The investors want a board seat and veto rights. Company is incorporated in India.", channel: "web" });
+  await p.matters.analyse(acme, m2.id);
+  const q2 = await p.rates.quote(acme, p.matters.get(acme, m2.id), "att-desai");
+  await p.tickets.open(acme, q2.id);
+
+  // ------------------------------------------------------------ matter 3: resolved and closed (Northwind · Germany)
+  const nw = asUser(katrin);
+  const m3 = await p.matters.create(nw, { description: "We want to change shift patterns at our Munich warehouse from January. Do we need to consult the works council in Germany, and what happens if we don't?", channel: "web" });
+  await p.matters.analyse(nw, m3.id);
+  const q3 = await p.rates.quote(nw, p.matters.get(nw, m3.id), "att-becker");
+  const t3 = await p.tickets.open(nw, q3.id);
+  await p.tickets.pay(nw, t3.ticket.id, { scenario: "succeed" });
+  const jonasCtx = asUser(jonas);
+  await p.tickets.start(jonasCtx, t3.ticket.id);
+  await p.tickets.requestInfo(jonasCtx, t3.ticket.id, { body: "Is there an existing works agreement (Betriebsvereinbarung) on working time at the Munich site? Please upload it if so." });
+  await p.tickets.message(nw, t3.ticket.id, { body: "Yes, a 2022 agreement on shift scheduling exists. Uploading it now." });
+  await p.tickets.attach(nw, t3.ticket.id, { title: "Works agreement on shift scheduling (2022)", filename: "BV-Schichtplanung-2022.txt", text: "Betriebsvereinbarung Schichtplanung (sample). Changes to shift patterns require co-determination with the works council and four weeks' notice to employees." });
+  await p.tickets.resolve(jonasCtx, t3.ticket.id, {
+    summary: "Shift-pattern changes need the works council's agreement before they take effect.",
+    advice: "Changing the start and end of daily working time and the distribution of hours across the week is subject to co-determination under § 87(1) No. 2 BetrVG, and your 2022 works agreement adds a four-week notice period. Present the proposal to the works council now, negotiate an amendment to the 2022 agreement, and only roll out the new shifts once it is signed (or the conciliation committee has decided).",
+    caveats: ["Based on the 2022 works agreement provided; check for any company-level agreement that overrides it."],
+    follow_up_recommended: false,
+  });
+  await p.tickets.close(nw, t3.ticket.id);
+
+  // ------------------------------------------------------------ an admin note on the paid tickets
+  p.audit.record(systemCtx, "platform.seeded", { type: "platform", id: "seed" }, "Demo data created (sample organisations, attorneys, rate cards, documents, matters and tickets).", null);
+  p.db.setMeta("seeded", now.toISOString());
+}

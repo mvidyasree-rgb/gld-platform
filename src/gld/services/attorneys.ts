@@ -1,0 +1,210 @@
+// AttorneyMatchingService v1 and the verified attorney directory.
+//
+// Profiles (credentials, verification, practice areas) live in GLD. The matching itself is
+// the `attorney_escalation` module's scorer, fed through a directory that only lists
+// verified, active attorneys, so an unverified profile can never be matched or assigned.
+// Customers see the top three recommendations only.
+
+import { z } from "zod";
+import type { Attorney, AttorneyDirectory, AttorneyInput, AttorneyMatch, EscalationService, LegalArea } from "../../attorney_escalation/index.js";
+import { AuditService, GldError, parse, requireRole, type Ctx, type ServiceContract } from "../core.js";
+import type { GldDatabase, Repo } from "../db.js";
+import { LEGAL_AREA_LABELS, type AttorneyProfile, type GldLegalArea } from "../model.js";
+
+export const MATCHING_VERSION = "attorney_matching@1.0.0";
+
+/** GLD's eight legal areas onto the escalation module's six. */
+export const ESCALATION_AREA: Record<GldLegalArea, LegalArea> = {
+  employment: "employment",
+  contracts: "contracts",
+  intellectual_property: "intellectual_property",
+  data_privacy: "privacy",
+  disputes: "litigation_regulatory",
+  corporate: "general",
+  tax: "general",
+  immigration: "general",
+};
+
+/** SQLite directory for the escalation module. Lists verified, active attorneys only. */
+export class VerifiedAttorneyDirectory implements AttorneyDirectory {
+  readonly records: Repo<Attorney>;
+  constructor(
+    db: GldDatabase,
+    private readonly profiles: Repo<AttorneyProfile>,
+  ) {
+    this.records = db.table<Attorney>("esc_attorneys");
+  }
+  #verified(a: Attorney): boolean {
+    return a.active && this.profiles.get(a.id)?.verification.status === "verified";
+  }
+  async list(): Promise<Attorney[]> {
+    return this.records.list().filter((a) => this.#verified(a));
+  }
+  async get(id: string): Promise<Attorney | undefined> {
+    const a = this.records.get(id);
+    return a && this.#verified(a) ? a : undefined;
+  }
+  async adjustOpenTickets(id: string, delta: number): Promise<void> {
+    const a = this.records.get(id);
+    if (!a) throw new GldError("not_found", `Attorney ${id} not found.`);
+    a.availability.open_tickets = Math.max(0, a.availability.open_tickets + delta);
+    this.records.put(a);
+  }
+}
+
+export interface Recommendation {
+  attorney_id: string;
+  name: string;
+  headline: string;
+  sample: boolean;
+  countries: string[];
+  practice_areas: string[];
+  languages: string[];
+  rating: number | null;
+  rating_count: number;
+  on_time_rate: number;
+  availability: string;
+  credentials: AttorneyProfile["credentials"];
+  score: number;
+  reasons: string[];
+}
+
+export const MatchInputSchema = z.object({ country: z.string().trim().min(2).max(100), legal_area: z.enum(Object.keys(LEGAL_AREA_LABELS) as [GldLegalArea, ...GldLegalArea[]]), language: z.string().max(50).optional() }).strict();
+
+export const MATCHING_CONTRACT: ServiceContract = {
+  name: "AttorneyMatchingService",
+  version: MATCHING_VERSION,
+  description: "Ranks verified attorneys by jurisdiction, practice area, availability, rating and SLA history; returns the top three.",
+  operations: { recommend: { input: MatchInputSchema as never, output: "Recommendation[]" } },
+};
+
+export const ProfileInputSchema = z
+  .object({
+    id: z.string().trim().min(1).max(100),
+    name: z.string().trim().min(1).max(200),
+    email: z.email(),
+    headline: z.string().trim().max(300).default(""),
+    countries: z.array(z.string().trim().min(2).max(100)).min(1),
+    practice_areas: z.array(z.enum(Object.keys(LEGAL_AREA_LABELS) as [GldLegalArea, ...GldLegalArea[]])).min(1),
+    languages: z.array(z.string().max(50)).default(["English"]),
+    credentials: z.array(z.object({ kind: z.enum(["bar_admission", "certification", "degree"]), jurisdiction: z.string().max(100), detail: z.string().max(300), year: z.number().int().min(1950).max(2100) })).default([]),
+    max_open_tickets: z.number().int().min(1).max(100).default(8),
+    payout_share_percent: z.number().min(0).max(100).default(80),
+    sample: z.boolean().default(false),
+  })
+  .strict();
+
+export class AttorneyMatchingService {
+  readonly contract = MATCHING_CONTRACT;
+  readonly profiles: Repo<AttorneyProfile>;
+  readonly directory: VerifiedAttorneyDirectory;
+  #escalation: EscalationService | null = null;
+
+  constructor(
+    db: GldDatabase,
+    private readonly audit: AuditService,
+    private readonly now: () => Date,
+  ) {
+    this.profiles = db.table<AttorneyProfile>("attorney_profiles", (p) => ({ status: p.verification.status }));
+    this.directory = new VerifiedAttorneyDirectory(db, this.profiles);
+  }
+  attach(escalation: EscalationService): void {
+    this.#escalation = escalation;
+  }
+
+  /** Admin: add an attorney (pending verification until checked). */
+  addProfile(ctx: Ctx, input: z.input<typeof ProfileInputSchema>, extra: Partial<Pick<AttorneyInput, "rating" | "rating_count" | "sla_history">> & { verified?: boolean } = {}): AttorneyProfile {
+    if (!ctx.system) requireRole(ctx, "admin");
+    const d = parse(ProfileInputSchema, input, "attorney profile");
+    if (this.profiles.get(d.id)) throw new GldError("conflict", `Attorney ${d.id} already exists.`);
+    const profile: AttorneyProfile = {
+      id: d.id,
+      name: d.name,
+      email: d.email.toLowerCase(),
+      sample: d.sample,
+      countries: d.countries,
+      practice_areas: d.practice_areas,
+      languages: d.languages,
+      headline: d.headline,
+      credentials: d.credentials,
+      verification: extra.verified ? { status: "verified", checked_at: this.now().toISOString(), checked_by: "GLD admin", note: "Credentials checked." } : { status: "pending", checked_at: null, checked_by: null, note: null },
+      payout_share_percent: d.payout_share_percent,
+    };
+    this.profiles.put(profile);
+    const record: AttorneyInput = {
+      id: d.id,
+      name: d.name,
+      countries: d.countries,
+      legal_areas: [...new Set(d.practice_areas.map((a) => ESCALATION_AREA[a]))],
+      languages: d.languages,
+      active: true,
+      ...(extra.rating !== undefined ? { rating: extra.rating, rating_count: extra.rating_count ?? 1 } : {}),
+      availability: { status: "available", open_tickets: 0, max_open_tickets: d.max_open_tickets },
+      ...(extra.sla_history ? { sla_history: extra.sla_history } : {}),
+    };
+    this.directory.records.put(record as Attorney);
+    this.audit.record(ctx, "attorney.added", { type: "attorney", id: d.id, label: d.name }, `Added to the directory (${profile.verification.status}).`, null);
+    return profile;
+  }
+
+  verify(ctx: Ctx, id: string, decision: "verified" | "rejected", note: string): AttorneyProfile {
+    const u = requireRole(ctx, "admin");
+    const p = this.profiles.get(id);
+    if (!p) throw new GldError("not_found", "Attorney not found.");
+    p.verification = { status: decision, checked_at: this.now().toISOString(), checked_by: u.name, note: note || null };
+    this.profiles.put(p);
+    this.audit.record(ctx, `attorney.${decision}`, { type: "attorney", id, label: p.name }, note || `Marked ${decision}.`, null);
+    return p;
+  }
+
+  setAvailability(ctx: Ctx, id: string, status: "available" | "limited" | "unavailable"): void {
+    const u = requireRole(ctx, "attorney", "admin");
+    if (u.role === "attorney" && u.attorney_id !== id) throw new GldError("forbidden", "You can only change your own availability.");
+    const a = this.directory.records.get(id);
+    if (!a) throw new GldError("not_found", "Attorney not found.");
+    a.availability.status = status;
+    this.directory.records.put(a);
+    this.audit.record(ctx, "attorney.availability", { type: "attorney", id, label: a.name }, `Availability set to ${status}.`, null);
+  }
+
+  list(): (AttorneyProfile & { stats: Attorney | null })[] {
+    return this.profiles.list().map((p) => ({ ...p, stats: this.directory.records.get(p.id) ?? null }));
+  }
+
+  async recommend(input: z.input<typeof MatchInputSchema>): Promise<Recommendation[]> {
+    const d = parse(MatchInputSchema, input, "match request");
+    if (!this.#escalation) throw new GldError("unavailable", "Matching is not ready.");
+    let matches: AttorneyMatch[] = [];
+    try {
+      matches = await this.#escalation.matchAttorneys({ country: d.country, legal_area: ESCALATION_AREA[d.legal_area], limit: 10, ...(d.language ? { language: d.language } : {}) });
+    } catch {
+      matches = [];
+    }
+    // Prefer attorneys who list the exact GLD practice area (e.g. tax within "general").
+    const ranked = matches
+      .map((m) => {
+        const p = this.profiles.get(m.attorney.id)!;
+        const exact = p.practice_areas.includes(d.legal_area);
+        return { m, p, score: Math.round(m.score), exact };
+      })
+      .filter((x) => x.exact || ESCALATION_AREA[d.legal_area] !== "general")
+      .sort((a, b) => Number(b.exact) - Number(a.exact) || b.score - a.score)
+      .slice(0, 3);
+    return ranked.map(({ m, p, score, exact }) => ({
+      attorney_id: p.id,
+      name: p.name,
+      headline: p.headline,
+      sample: p.sample,
+      countries: p.countries,
+      practice_areas: p.practice_areas.map((a) => LEGAL_AREA_LABELS[a]),
+      languages: p.languages,
+      rating: m.attorney.rating ?? null,
+      rating_count: m.attorney.rating_count,
+      on_time_rate: m.attorney.sla_history.on_time_rate,
+      availability: m.attorney.availability.status,
+      credentials: p.credentials,
+      score,
+      reasons: [`Admitted in ${d.country}`, ...(exact ? [`Practises ${LEGAL_AREA_LABELS[d.legal_area].toLowerCase()} law`] : []), ...m.reasons.slice(1, 3)],
+    }));
+  }
+}

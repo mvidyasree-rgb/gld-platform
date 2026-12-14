@@ -1,0 +1,360 @@
+// GLD HTTP API (/api/v1). Session cookie auth; every route checks the role, and services
+// enforce organisation isolation. Mutating requests must carry `X-GLD-Request: 1` (a
+// header a cross-site form cannot set), on top of the SameSite=Strict cookie.
+
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { z } from "zod";
+import { GldError, parse, requireRole, requireUser, type Ctx } from "./core.js";
+import { LEGAL_AREA_LABELS, GLD_LEGAL_AREAS } from "./model.js";
+import type { Platform } from "./platform.js";
+import { DEMO_LOGINS, DEMO_PASSWORD, SAMPLE_TERMINATION_LETTER, SAMPLE_VOICE_NOTE } from "./seed.js";
+import { ProfileInputSchema } from "./services/attorneys.js";
+import { DOC_KIND_LABELS } from "./services/vault.js";
+
+const MAX_BODY = 2 * 1024 * 1024;
+const COOKIE = "gld_session";
+
+export interface ApiResult {
+  status: number;
+  body: unknown;
+  headers?: Record<string, string>;
+  raw?: { contentType: string; data: string; filename?: string };
+}
+
+async function readBody(req: IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += (chunk as Buffer).length;
+    if (size > MAX_BODY) throw new GldError("validation", "Request body too large (2 MB limit).");
+    chunks.push(chunk as Buffer);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+  } catch {
+    throw new GldError("validation", "Request body is not valid JSON.");
+  }
+}
+
+function cookieToken(req: IncomingMessage): string | undefined {
+  const raw = req.headers.cookie ?? "";
+  for (const part of raw.split(";")) {
+    const [k, ...v] = part.trim().split("=");
+    if (k === COOKIE) return decodeURIComponent(v.join("="));
+  }
+  return undefined;
+}
+
+/** Simple sign-in throttle: 8 failures per email per 15 minutes. */
+const failures = new Map<string, number[]>();
+function throttle(email: string, now: number): void {
+  const recent = (failures.get(email) ?? []).filter((t) => now - t < 15 * 60_000);
+  failures.set(email, recent);
+  if (recent.length >= 8) throw new GldError("forbidden", "Too many attempts. Try again in a few minutes.");
+}
+
+const TextDocSchema = z.object({ title: z.string().trim().min(1).max(300), filename: z.string().trim().min(1).max(255), text: z.string().min(1).max(400_000), mime_type: z.string().max(150).optional() }).strict();
+
+export async function handleGldApi(p: Platform, req: IncomingMessage, url: URL, options: { demo: boolean; secureCookies: boolean }): Promise<ApiResult> {
+  const method = req.method ?? "GET";
+  const path = url.pathname.replace(/^\/api\/v1/, "") || "/";
+  const token = cookieToken(req);
+  const ctx: Ctx = p.auth.resolve(token);
+  if (method !== "GET" && req.headers["x-gld-request"] !== "1") throw new GldError("forbidden", "Missing request header.");
+  const body = method === "GET" ? {} : await readBody(req);
+  const seg = path.split("/").filter(Boolean);
+  const is = (m: string, pattern: string): boolean => {
+    if (m !== method) return false;
+    const ps = pattern.split("/").filter(Boolean);
+    return ps.length === seg.length && ps.every((x, i) => x.startsWith(":") || x === seg[i]);
+  };
+  const ok = (b: unknown, status = 200): ApiResult => ({ status, body: b });
+  const b = body as Record<string, unknown>;
+
+  // ---------------------------------------------------------------- auth
+  if (is("POST", "/auth/login")) {
+    const email = String(b.email ?? "").toLowerCase();
+    throttle(email, Date.now());
+    try {
+      const s = p.auth.signIn(body);
+      p.audit.record({ user: s.user }, "auth.signed_in", { type: "user", id: s.user.id, label: s.user.email }, "Signed in.", s.user.org_id);
+      const cookie = `${COOKIE}=${encodeURIComponent(s.token)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${12 * 3600}${options.secureCookies ? "; Secure" : ""}`;
+      return { status: 200, body: { user: s.user }, headers: { "set-cookie": cookie } };
+    } catch (error) {
+      failures.get(email)?.push(Date.now()) ?? failures.set(email, [Date.now()]);
+      throw error;
+    }
+  }
+  if (is("POST", "/auth/logout")) {
+    p.auth.signOut(token);
+    return { status: 200, body: { ok: true }, headers: { "set-cookie": `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0` } };
+  }
+  if (is("GET", "/demo")) {
+    return ok(options.demo ? { enabled: true, password: DEMO_PASSWORD, logins: DEMO_LOGINS, samples: { termination_letter: SAMPLE_TERMINATION_LETTER, voice_note: SAMPLE_VOICE_NOTE } } : { enabled: false });
+  }
+  if (is("GET", "/meta")) return ok({ legal_areas: GLD_LEGAL_AREAS.map((a) => ({ id: a, label: LEGAL_AREA_LABELS[a] })), doc_kinds: DOC_KIND_LABELS });
+
+  // Signed-in check that never fails, so the sign-in page loads without a 401.
+  if (is("GET", "/session")) return ok({ signed_in: !!ctx.user });
+
+  const user = requireUser(ctx);
+
+  if (is("GET", "/me")) {
+    const org = user.org_id ? p.orgs.get(user.org_id) : null;
+    const sub = user.org_id ? p.subscriptions.list({ org_id: user.org_id })[0] ?? null : null;
+    const unread = p.notifications.list(ctx, 200).filter((n) => !n.read).length;
+    const attorney = user.attorney_id ? p.matching.profiles.get(user.attorney_id) ?? null : null;
+    return ok({ user, organisation: org, subscription: sub, attorney, unread, ai: p.ai.status() });
+  }
+
+  // ---------------------------------------------------------------- notifications
+  if (is("GET", "/notifications")) return ok(p.notifications.list(ctx));
+  if (is("POST", "/notifications/read")) {
+    p.notifications.markRead(ctx, typeof b.id === "string" ? b.id : "all");
+    return ok({ ok: true });
+  }
+
+  // ---------------------------------------------------------------- overview (role-aware)
+  if (is("GET", "/overview")) return ok(await overview(p, ctx));
+
+  // ---------------------------------------------------------------- matters
+  if (is("POST", "/matters")) return ok(await p.matters.create(ctx, body), 201);
+  if (is("GET", "/matters")) return ok(p.matters.list(ctx, { ...(url.searchParams.get("org_id") ? { org_id: url.searchParams.get("org_id")! } : {}), ...(url.searchParams.get("status") ? { status: url.searchParams.get("status")! } : {}) }).map(matterSummary));
+  if (is("GET", "/matters/:id")) {
+    const m = p.matters.get(ctx, seg[1]!);
+    return ok({ matter: m, documents: p.vault.list(ctx, { matter_id: m.id }), ticket: m.ticket_id ? await p.tickets.view(ctx, m.ticket_id).catch(() => null) : null, pending: pendingTicket(p, m.id) });
+  }
+  if (is("POST", "/matters/:id/documents")) return ok(await p.matters.addDocument(ctx, seg[1]!, parse(TextDocSchema, body, "document")));
+  if (is("POST", "/matters/:id/answers")) return ok(await p.matters.answer(ctx, seg[1]!, body));
+  if (is("POST", "/matters/:id/facts")) return ok(await p.matters.editFacts(ctx, seg[1]!, body));
+  if (is("POST", "/matters/:id/analyse")) return ok(await p.matters.analyse(ctx, seg[1]!));
+  if (is("POST", "/matters/:id/save")) return ok(p.matters.save(ctx, seg[1]!));
+  if (is("GET", "/matters/:id/attorneys")) {
+    const m = p.matters.get(ctx, seg[1]!);
+    if (!m.triage?.country) throw new GldError("validation", "The matter needs a jurisdiction first.");
+    const recs = await p.matching.recommend({ country: m.triage.country, legal_area: m.triage.legal_area });
+    p.audit.record(ctx, "matching.recommended", { type: "matter", id: m.id, label: m.number }, recs.length ? `Top ${recs.length}: ${recs.map((r) => r.name).join(", ")}.` : "No verified attorney available.", m.org_id);
+    return ok({ recommendations: recs, indicative_fee: p.rates.indicative(m.triage) });
+  }
+  if (is("POST", "/matters/:id/quote")) {
+    requireRole(ctx, "customer");
+    const m = p.matters.get(ctx, seg[1]!);
+    const attorneyId = parse(z.object({ attorney_id: z.string().min(1).max(100) }).strict(), body, "quote request").attorney_id;
+    return ok(await p.rates.quote(ctx, m, attorneyId), 201);
+  }
+  if (is("POST", "/quotes/:id/accept")) return ok(await p.tickets.open(ctx, seg[1]!), 201);
+
+  // ---------------------------------------------------------------- tickets
+  if (is("GET", "/tickets")) return ok(await p.tickets.list(ctx, { ...(url.searchParams.get("status") ? { status: url.searchParams.get("status")! } : {}), ...(url.searchParams.get("org_id") ? { org_id: url.searchParams.get("org_id")! } : {}) }));
+  if (is("GET", "/tickets/:id")) return ok(await p.tickets.view(ctx, seg[1]!));
+  if (is("POST", "/tickets/:id/pay")) return ok(await p.tickets.pay(ctx, seg[1]!, body));
+  if (is("POST", "/tickets/:id/start")) return ok(await p.tickets.start(ctx, seg[1]!));
+  if (is("POST", "/tickets/:id/messages")) return ok(await p.tickets.message(ctx, seg[1]!, body));
+  if (is("POST", "/tickets/:id/request-info")) return ok(await p.tickets.requestInfo(ctx, seg[1]!, body));
+  if (is("POST", "/tickets/:id/attachments")) return ok(await p.tickets.attach(ctx, seg[1]!, parse(TextDocSchema, body, "attachment")));
+  if (is("POST", "/tickets/:id/resolve")) return ok(await p.tickets.resolve(ctx, seg[1]!, body));
+  if (is("POST", "/tickets/:id/close")) return ok(await p.tickets.close(ctx, seg[1]!));
+  if (is("POST", "/tickets/:id/disputes")) return ok(await p.tickets.dispute(ctx, seg[1]!, body), 201);
+  if (is("POST", "/tickets/:id/reassign")) return ok(await p.tickets.reassign(ctx, seg[1]!, String(b.attorney_id ?? "")));
+
+  // ---------------------------------------------------------------- documents
+  if (is("GET", "/documents")) return ok(p.vault.list(ctx, { ...(url.searchParams.get("q") ? { q: url.searchParams.get("q")! } : {}), ...(url.searchParams.get("org_id") ? { org_id: url.searchParams.get("org_id")! } : {}) }));
+  if (is("POST", "/documents")) {
+    requireRole(ctx, "customer");
+    return ok(await p.vault.upload(ctx, user.org_id!, parse(TextDocSchema, body, "document")), 201);
+  }
+  if (is("GET", "/documents/alerts")) {
+    requireRole(ctx, "customer");
+    return ok(p.vault.alerts(ctx, user.org_id!));
+  }
+  if (is("GET", "/documents/:id")) return ok(p.vault.content(ctx, seg[1]!));
+  if (is("POST", "/documents/:id/link")) return ok(p.vault.signedUrl(ctx, seg[1]!));
+  if (is("GET", "/records")) {
+    requireRole(ctx, "customer");
+    return ok(await p.vault.advice(ctx, user.org_id!));
+  }
+
+  // ---------------------------------------------------------------- billing
+  if (is("GET", "/billing")) {
+    requireRole(ctx, "customer");
+    const quotes = p.rates.quotes.list({ org_id: user.org_id! });
+    return ok({ subscription: p.subscriptions.list({ org_id: user.org_id! })[0] ?? null, payments: p.payments.list(user.org_id!).map((x) => ({ ...x, quote: quotes.find((q) => q.id === x.quote_id) ?? null })), adapter: { label: p.payments.adapter.label, mode: p.payments.adapter.mode } });
+  }
+
+  // ---------------------------------------------------------------- attorney
+  if (is("POST", "/attorney/availability")) {
+    const u = requireRole(ctx, "attorney");
+    p.matching.setAvailability(ctx, u.attorney_id!, String(b.status) as never);
+    return ok({ ok: true });
+  }
+  if (is("GET", "/attorney/profile")) {
+    const u = requireRole(ctx, "attorney");
+    return ok(p.matching.list().find((a) => a.id === u.attorney_id) ?? null);
+  }
+
+  // ---------------------------------------------------------------- admin
+  if (seg[0] === "admin") {
+    requireRole(ctx, "admin");
+    if (is("GET", "/admin/customers")) {
+      return ok(
+        p.orgs.list().map((o) => ({
+          ...o,
+          subscription: p.subscriptions.list({ org_id: o.id })[0] ?? null,
+          users: p.auth.listUsers({ org_id: o.id }),
+          matters: p.matters.matters.count({ org_id: o.id }),
+          tickets: p.tickets.tickets.list({ org_id: o.id }).filter((t) => t.status !== "cancelled").length,
+          documents: p.vault.docs.count({ org_id: o.id }),
+        })),
+      );
+    }
+    if (is("GET", "/admin/matters/:id/trace")) {
+      const m = p.matters.get(ctx, seg[2]!);
+      const ticketIds = p.tickets.tickets.list({ ref: m.id }).map((t) => t.id);
+      const audit = [...p.audit.list({ target_id: m.id }), ...ticketIds.flatMap((id) => p.audit.list({ target_id: id }))].sort((a, c) => a.created_at.localeCompare(c.created_at));
+      return ok({ matter: m, runs: p.runs.runs.list({ ref: m.id }), audit, documents: p.vault.list(ctx, { matter_id: m.id }), tickets: await Promise.all(ticketIds.map((id) => p.tickets.view(ctx, id))), quotes: p.rates.quotes.list({ ref: m.id }) });
+    }
+    if (is("GET", "/admin/attorneys")) return ok(p.matching.list().map((a) => ({ ...a, user: p.auth.userForAttorney(a.id) ?? null, tickets: p.tickets.tickets.list({ owner_id: a.id }).filter((t) => t.esc_ticket_id).length })));
+    if (is("POST", "/admin/attorneys")) return ok(p.matching.addProfile(ctx, parse(ProfileInputSchema, body, "attorney")), 201);
+    if (is("POST", "/admin/attorneys/:id/verify")) return ok(p.matching.verify(ctx, seg[2]!, b.decision === "rejected" ? "rejected" : "verified", String(b.note ?? "")));
+    if (is("GET", "/admin/matching")) {
+      const country = url.searchParams.get("country") ?? "India";
+      const area = (url.searchParams.get("legal_area") ?? "employment") as never;
+      return ok({ country, legal_area: area, recommendations: await p.matching.recommend({ country, legal_area: area }) });
+    }
+    if (is("GET", "/admin/payments")) return ok({ payments: p.payments.list(), adapter: { label: p.payments.adapter.label, mode: p.payments.adapter.mode } });
+    if (is("GET", "/admin/ai-services")) {
+      const runs = p.runs.runs.list();
+      const byService = new Map<string, { runs: number; errors: number; avg_ms: number }>();
+      for (const r of runs) {
+        const s = byService.get(r.service) ?? { runs: 0, errors: 0, avg_ms: 0 };
+        s.avg_ms = (s.avg_ms * s.runs + r.duration_ms) / (s.runs + 1);
+        s.runs++;
+        if (r.status === "error") s.errors++;
+        byService.set(r.service, s);
+      }
+      return ok({ contracts: p.contracts.map((c) => ({ name: c.name, version: c.version, description: c.description, operations: Object.keys(c.operations) })), stats: Object.fromEntries(byService), recent: runs.slice(-30).reverse(), providers: p.ai.status(), research: p.research.providers.map((r) => ({ id: r.id, label: r.label, kind: r.kind, connected: r.connected() })), integrations: p.integrations() });
+    }
+    if (is("GET", "/admin/rate-cards")) return ok(p.rates.list());
+    if (is("POST", "/admin/rate-cards")) return ok(p.rates.upsert(ctx, body as never), 201);
+    if (is("POST", "/admin/rate-cards/:id")) return ok(p.rates.upsert(ctx, body as never, seg[2]!));
+    if (is("GET", "/admin/audit")) return ok(p.audit.list({ ...(url.searchParams.get("org_id") ? { org_id: url.searchParams.get("org_id")! } : {}), ...(url.searchParams.get("target") ? { target_id: url.searchParams.get("target")! } : {}), limit: 300 }));
+    if (is("GET", "/admin/disputes")) return ok(p.tickets.disputes.list().reverse());
+    if (is("POST", "/admin/disputes/:id/resolve")) return ok(p.tickets.resolveDispute(ctx, seg[2]!, String(b.resolution ?? "")));
+    if (is("GET", "/admin/settings")) return ok({ integrations: p.integrations(), secrets: p.secrets.source, database: p.db.file === ":memory:" ? "in memory" : p.db.file });
+  }
+
+  throw new GldError("not_found", "Not found.");
+}
+
+function matterSummary(m: ReturnType<Platform["matters"]["list"]>[number]) {
+  return {
+    id: m.id,
+    number: m.number,
+    org_id: m.org_id,
+    title: m.title,
+    status: m.status,
+    channel: m.channel,
+    legal_area: m.triage?.legal_area_label ?? null,
+    country: m.triage?.country ?? null,
+    risk: m.answer?.risk.level ?? m.triage?.risk_level ?? null,
+    confidence: m.answer?.confidence.level ?? null,
+    urgency: m.triage?.urgency ?? null,
+    ticket_id: m.ticket_id,
+    saved: m.saved,
+    created_at: m.created_at,
+    updated_at: m.updated_at,
+  };
+}
+
+function pendingTicket(p: Platform, matterId: string) {
+  const t = p.tickets.tickets.list({ ref: matterId }).find((x) => x.status === "payment_pending");
+  if (!t) return null;
+  return { ticket: t, quote: p.rates.quotes.get(t.quote_id) ?? null, attorney: p.matching.profiles.get(t.attorney_id)?.name ?? null };
+}
+
+async function overview(p: Platform, ctx: Ctx) {
+  const u = requireUser(ctx);
+  const now = p.now().getTime();
+  if (u.role === "customer") {
+    const matters = p.matters.list(ctx);
+    const tickets = await p.tickets.list(ctx);
+    return {
+      role: "customer",
+      matters: matters.slice(0, 6).map(matterSummary),
+      counts: {
+        matters: matters.length,
+        open_matters: matters.filter((m) => !["closed"].includes(m.status)).length,
+        active_tickets: tickets.filter((t) => ["open", "in_progress", "awaiting_client"].includes(t.status)).length,
+        awaiting_you: tickets.filter((t) => t.status === "awaiting_client" || t.status === "payment_pending").length,
+        documents: p.vault.docs.count({ org_id: u.org_id! }),
+      },
+      tickets: tickets.slice(0, 5),
+      alerts: p.vault.alerts(ctx, u.org_id!),
+    };
+  }
+  if (u.role === "attorney") {
+    const tickets = await p.tickets.list(ctx);
+    const quotes = tickets.map((t) => t.quote).filter((q) => q !== null);
+    const paid = tickets.filter((t) => t.payments.some((x) => x.status === "succeeded"));
+    const share = p.matching.profiles.get(u.attorney_id!)?.payout_share_percent ?? 80;
+    const byCurrency: Record<string, { gross_minor: number; payout_minor: number; tickets: number }> = {};
+    for (const t of paid) {
+      const q = t.quote!;
+      const e = (byCurrency[q.currency] ??= { gross_minor: 0, payout_minor: 0, tickets: 0 });
+      const net = q.escalation_quote.subtotal_minor;
+      e.gross_minor += net;
+      e.payout_minor += Math.round((net * share) / 100);
+      e.tickets++;
+    }
+    void quotes;
+    return {
+      role: "attorney",
+      queue: tickets.filter((t) => t.status === "open"),
+      active: tickets.filter((t) => ["in_progress", "awaiting_client"].includes(t.status)),
+      done: tickets.filter((t) => ["resolved", "closed"].includes(t.status)),
+      counts: {
+        new: tickets.filter((t) => t.status === "open").length,
+        in_progress: tickets.filter((t) => t.status === "in_progress").length,
+        awaiting_client: tickets.filter((t) => t.status === "awaiting_client").length,
+        resolved: tickets.filter((t) => ["resolved", "closed"].includes(t.status)).length,
+        due_24h: tickets.filter((t) => t.sla && !t.sla.paused && t.sla.met === null && t.sla.minutes_remaining <= 24 * 60).length,
+      },
+      earnings: { share_percent: share, by_currency: byCurrency },
+    };
+  }
+  // admin
+  const matters = p.matters.list(ctx);
+  const tickets = await p.tickets.list(ctx);
+  const payments = p.payments.list();
+  const revenue: Record<string, number> = {};
+  for (const x of payments.filter((y) => y.status === "succeeded")) revenue[x.currency] = (revenue[x.currency] ?? 0) + x.amount_minor;
+  const answered = matters.filter((m) => m.answer).length;
+  const escalated = tickets.length;
+  const resolvedT = tickets.filter((t) => t.sla && t.sla.met !== null);
+  const runs = p.runs.runs.list();
+  return {
+    role: "admin",
+    kpis: {
+      customers: p.orgs.count(),
+      active_subscriptions: p.subscriptions.list({ status: "active" }).length,
+      matters: matters.length,
+      ai_answers: answered,
+      escalation_rate: answered ? Math.round((escalated / answered) * 100) : 0,
+      payment_pending: tickets.filter((t) => t.status === "payment_pending").length,
+      active_tickets: tickets.filter((t) => ["open", "in_progress", "awaiting_client"].includes(t.status)).length,
+      resolved_tickets: tickets.filter((t) => ["resolved", "closed"].includes(t.status)).length,
+      sla_on_time: resolvedT.length ? Math.round((resolvedT.filter((t) => t.sla!.met).length / resolvedT.length) * 100) : null,
+      sla_breached: tickets.filter((t) => t.sla?.breached).length,
+      attorneys_verified: p.matching.profiles.list({ status: "verified" }).length,
+      attorneys_pending: p.matching.profiles.list({ status: "pending" }).length,
+      ai_runs: runs.length,
+      ai_errors: runs.filter((r) => r.status === "error").length,
+      disputes_open: p.tickets.disputes.list({ status: "open" }).length,
+      revenue,
+    },
+    matters: matters.slice(0, 8).map(matterSummary),
+    tickets: tickets.slice(0, 8),
+    audit: p.audit.list({ limit: 12 }),
+    now,
+  };
+}

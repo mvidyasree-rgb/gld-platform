@@ -1,0 +1,252 @@
+// Matters: the record that links every service run by one matter id.
+//
+// Journey: create (describe / upload / speak) → triage → follow-up answers and fact edits
+// (re-triage each time) → confirm → research + contract review + AI answer → save, or
+// consult an attorney (match → quote → pay → ticket).
+
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import { AuditService, GldError, RunLogger, assertOrgAccess, parse, requireRole, requireUser, type Ctx } from "../core.js";
+import type { GldDatabase, Repo } from "../db.js";
+import type { Matter, Organisation } from "../model.js";
+import type { AIAnswerService } from "./answer.js";
+import type { DraftReviewService } from "./draft_review.js";
+import type { RateCardService } from "./rate_cards.js";
+import type { ResearchService } from "./research.js";
+import { TriageService, TRIAGE_VERSION } from "./triage.js";
+import type { DocumentVaultService } from "./vault.js";
+import { RESEARCH_VERSION } from "./research.js";
+import { ANSWER_VERSION } from "./answer.js";
+import { DRAFT_REVIEW_VERSION } from "./draft_review.js";
+
+export const CreateMatterSchema = z
+  .object({
+    description: z.string().trim().max(20_000).default(""),
+    channel: z.enum(["web", "voice", "upload", "email", "slack", "teams", "api"]).default("web"),
+    title: z.string().trim().max(300).optional(),
+    document: z.object({ title: z.string().trim().min(1).max(300), filename: z.string().trim().min(1).max(255), text: z.string().max(400_000), mime_type: z.string().max(150).optional() }).strict().optional(),
+  })
+  .strict()
+  .refine((m) => m.description.length >= 10 || (m.document && m.document.text.trim().length >= 20), { message: "Describe the issue in a sentence or two, or add a document." });
+
+export const AnswerFollowUpSchema = z.object({ answers: z.record(z.string().max(60), z.string().trim().min(1).max(2_000)) }).strict();
+export const EditFactsSchema = z.object({ facts: z.record(z.string().max(60), z.string().trim().max(2_000)) }).strict();
+
+export interface ChatTurn {
+  role: "assistant" | "customer";
+  text: string;
+  at: string;
+}
+
+export class MatterService {
+  readonly matters: Repo<Matter & { chat: ChatTurn[] }>;
+  constructor(
+    db: GldDatabase,
+    private readonly deps: {
+      triage: TriageService;
+      research: ResearchService;
+      review: DraftReviewService;
+      answer: AIAnswerService;
+      vault: DocumentVaultService;
+      rates: RateCardService;
+      runs: RunLogger;
+      audit: AuditService;
+      orgs: Repo<Organisation>;
+      now: () => Date;
+      counter: () => number;
+    },
+  ) {
+    this.matters = db.table("matters", (m) => ({ org_id: m.org_id, status: m.status, owner_id: m.created_by, ref: m.number }));
+  }
+
+  get repo(): Repo<Matter> {
+    return this.matters as unknown as Repo<Matter>;
+  }
+
+  #get(ctx: Ctx, id: string): Matter & { chat: ChatTurn[] } {
+    const m = this.matters.get(id);
+    if (!m) throw new GldError("not_found", "Matter not found.");
+    const u = requireUser(ctx);
+    if (u.role === "attorney") throw new GldError("not_found", "Matter not found.");
+    assertOrgAccess(ctx, m.org_id);
+    return m;
+  }
+
+  #save(m: Matter & { chat: ChatTurn[] }) {
+    m.updated_at = this.deps.now().toISOString();
+    this.matters.put(m);
+    return m;
+  }
+
+  async #triage(ctx: Ctx, m: Matter & { chat: ChatTurn[] }) {
+    const org = this.deps.orgs.get(m.org_id)!;
+    const documents = m.document_ids.map((id) => ({ title: this.deps.vault.docs.get(id)?.title ?? "Document", text: this.deps.vault.textFor(id) }));
+    const out = await this.deps.runs.run(
+      { service: "TriageService", version: TRIAGE_VERSION, operation: "analyse", org_id: m.org_id, matter_id: m.id, engine: "rules" },
+      async () => this.deps.triage.analyse({ description: m.description, documents, channel: m.channel, answers: m.answers, overrides: m.fact_overrides, entities: org.entities }),
+      (t) => `${t.legal_area_label}, ${t.country ?? "no country"}, ${t.risk_level} risk, ${t.missing_info.length} open question(s)`,
+    );
+    m.triage = out;
+    m.status = out.missing_info.some((q) => q.required) ? "awaiting_details" : "intake";
+    if (!m.title || m.title === "New matter") m.title = this.#title(m);
+    return out;
+  }
+
+  #title(m: Matter): string {
+    const t = m.triage;
+    const docTitle = m.document_ids.length ? this.deps.vault.docs.get(m.document_ids[0]!)?.title : null;
+    if (docTitle) return docTitle.slice(0, 120);
+    const first = m.description.split(/[.\n?]/)[0]!.trim();
+    const base = first.length > 8 ? first : `${t?.legal_area_label ?? "Legal"} matter${t?.country ? ` (${t.country})` : ""}`;
+    return base.length <= 72 ? base : `${base.slice(0, 72).replace(/\s+\S*$/, "")}…`;
+  }
+
+  async create(ctx: Ctx, input: unknown): Promise<Matter & { chat: ChatTurn[] }> {
+    const u = requireRole(ctx, "customer");
+    const data = parse(CreateMatterSchema, input, "matter");
+    const ts = this.deps.now().toISOString();
+    const m: Matter & { chat: ChatTurn[] } = {
+      id: randomUUID(),
+      number: `M-${String(this.deps.counter()).padStart(5, "0")}`,
+      org_id: u.org_id!,
+      created_by: u.id,
+      title: data.title ?? "New matter",
+      channel: data.document && !data.description ? "upload" : data.channel,
+      status: "intake",
+      description: data.description,
+      document_ids: [],
+      answers: {},
+      fact_overrides: {},
+      triage: null,
+      confirmed_at: null,
+      answer: null,
+      ticket_id: null,
+      saved: false,
+      created_at: ts,
+      updated_at: ts,
+      chat: [],
+    };
+    this.matters.put(m);
+    if (data.description) m.chat.push({ role: "customer", text: data.description, at: ts });
+    if (data.document) {
+      const doc = await this.deps.vault.upload(ctx, m.org_id, { ...data.document, matter_id: m.id });
+      m.document_ids.push(doc.id);
+      m.chat.push({ role: "customer", text: `Uploaded ${doc.filename}`, at: ts });
+    }
+    const t = await this.#triage(ctx, m);
+    m.chat.push({ role: "assistant", text: TriageService.message(t, m.document_ids.length > 0), at: this.deps.now().toISOString() });
+    this.deps.audit.record(ctx, "matter.created", { type: "matter", id: m.id, label: m.number }, `Created via ${m.channel}; triaged as ${t.legal_area_label}${t.country ? ` in ${t.country}` : ""}.`, m.org_id);
+    return this.#save(m);
+  }
+
+  async addDocument(ctx: Ctx, id: string, doc: { title: string; filename: string; text: string; mime_type?: string }) {
+    const m = this.#get(ctx, id);
+    if (m.confirmed_at) throw new GldError("conflict", "This matter has been analysed. Start a new matter or share the document on the attorney ticket.");
+    const saved = await this.deps.vault.upload(ctx, m.org_id, { ...doc, matter_id: m.id });
+    m.document_ids.push(saved.id);
+    m.chat.push({ role: "customer", text: `Uploaded ${saved.filename}`, at: this.deps.now().toISOString() });
+    const t = await this.#triage(ctx, m);
+    m.chat.push({ role: "assistant", text: TriageService.message(t, true), at: this.deps.now().toISOString() });
+    return this.#save(m);
+  }
+
+  async answer(ctx: Ctx, id: string, input: unknown) {
+    const { answers } = parse(AnswerFollowUpSchema, input, "answers");
+    const m = this.#get(ctx, id);
+    if (m.confirmed_at) throw new GldError("conflict", "This matter has already been analysed.");
+    const questions = new Map((m.triage?.missing_info ?? []).map((q) => [q.id, q.question]));
+    for (const [k, v] of Object.entries(answers)) {
+      m.answers[k] = v;
+      m.chat.push({ role: "customer", text: questions.has(k) ? `${v}` : `${k.replace(/_/g, " ")}: ${v}`, at: this.deps.now().toISOString() });
+    }
+    const t = await this.#triage(ctx, m);
+    m.chat.push({
+      role: "assistant",
+      text: t.missing_info.length ? `Thanks. ${t.missing_info.filter((q) => q.required).length ? "One more thing:" : "Optional, but it helps:"} ${t.missing_info[0]!.question}` : "Thanks, that's everything I need. Check the details on the right, then confirm to run the analysis.",
+      at: this.deps.now().toISOString(),
+    });
+    return this.#save(m);
+  }
+
+  async editFacts(ctx: Ctx, id: string, input: unknown) {
+    const { facts } = parse(EditFactsSchema, input, "facts");
+    const m = this.#get(ctx, id);
+    if (m.confirmed_at) throw new GldError("conflict", "This matter has already been analysed.");
+    for (const [k, v] of Object.entries(facts)) {
+      if (v) m.fact_overrides[k] = v;
+      else delete m.fact_overrides[k];
+    }
+    await this.#triage(ctx, m);
+    this.deps.audit.record(ctx, "matter.facts_edited", { type: "matter", id: m.id, label: m.number }, `Customer corrected: ${Object.keys(facts).join(", ")}.`, m.org_id);
+    return this.#save(m);
+  }
+
+  /** Confirm the facts and run research, review and the AI answer. */
+  async analyse(ctx: Ctx, id: string) {
+    const m = this.#get(ctx, id);
+    const t = m.triage ?? (await this.#triage(ctx, m));
+    const blocking = t.missing_info.filter((q) => q.required && q.field === "country");
+    if (blocking.length) throw new GldError("validation", "Tell us which country this is about first.");
+    m.status = "processing";
+    m.confirmed_at ??= this.deps.now().toISOString();
+    this.#save(m);
+    const question = m.description || `${this.#title(m)}. ${t.summary}`;
+    const runMeta = (service: string, version: string, operation: string, engine: "rules" | "sample-data" | "claude") => ({ service, version, operation, org_id: m.org_id, matter_id: m.id, engine });
+
+    const rInput = ResearchServiceInput(question, t);
+    const research = rInput
+      ? await this.deps.runs.run(runMeta("ResearchService", RESEARCH_VERSION, "research", "sample-data"), () => this.deps.research.research(rInput), (r) => `${r.applicable_laws.length} provision(s), confidence ${r.confidence}`).catch(() => null)
+      : null;
+
+    const contractDoc = m.document_ids.map((d) => this.deps.vault.docs.get(d)).find((d) => d && ["contract", "nda", "employment_contract"].includes(d.doc_type));
+    const review =
+      contractDoc && t.country
+        ? await this.deps.runs.run(runMeta("DraftReviewService", DRAFT_REVIEW_VERSION, "review", "rules"), async () => this.deps.review.review({ title: contractDoc.title, country: t.country!, contract_type: contractDoc.doc_type === "nda" ? "nda" : contractDoc.doc_type === "employment_contract" ? "employment" : "vendor", text: this.deps.vault.textFor(contractDoc.id) }), (r) => `${r.findings.length} finding(s), ${r.recommendation}`).catch(() => null)
+        : null;
+
+    const docs = m.document_ids.map((d) => this.deps.vault.docs.get(d)).filter((d) => d !== undefined);
+    const answer = await this.deps.runs.run(
+      runMeta("AIAnswerService", ANSWER_VERSION, "compose", "rules"),
+      () => this.deps.answer.compose({ question, triage: t, research, review, documents: docs, consult_fee: this.deps.rates.indicative(t), now: this.deps.now() }),
+      (a) => `risk ${a.risk.level}, confidence ${a.confidence.level}, engine ${a.provenance.engine}${a.ai_error ? " (Claude failed; rules fallback)" : ""}`,
+    );
+    const { ai_error, ...stored } = answer;
+    m.answer = stored;
+    m.status = "answered";
+    m.chat.push({ role: "assistant", text: "Your AI legal answer is ready.", at: this.deps.now().toISOString() });
+    this.deps.audit.record(ctx, "matter.analysed", { type: "matter", id: m.id, label: m.number }, `AI answer generated (${answer.provenance.label}); risk ${answer.risk.level}, confidence ${answer.confidence.level}.${ai_error ? ` Claude call failed: ${ai_error.slice(0, 120)}` : ""}`, m.org_id);
+    return this.#save(m);
+  }
+
+  save(ctx: Ctx, id: string) {
+    const m = this.#get(ctx, id);
+    if (!m.answer) throw new GldError("conflict", "There is no answer to save yet.");
+    m.saved = true;
+    if (m.status === "answered") m.status = "closed";
+    this.deps.audit.record(ctx, "matter.saved", { type: "matter", id: m.id, label: m.number }, "AI answer saved to the legal record.", m.org_id);
+    return this.#save(m);
+  }
+
+  get(ctx: Ctx, id: string) {
+    return this.#get(ctx, id);
+  }
+
+  list(ctx: Ctx, query: { org_id?: string; status?: string } = {}) {
+    const u = requireUser(ctx);
+    if (u.role === "attorney") throw new GldError("forbidden", "Attorneys see matters through their tickets.");
+    const orgId = u.role === "customer" ? u.org_id! : query.org_id;
+    return this.matters
+      .list({ ...(orgId ? { org_id: orgId } : {}), ...(query.status ? { status: query.status } : {}) })
+      .reverse();
+  }
+}
+
+function ResearchServiceInput(question: string, t: Matter["triage"] & object) {
+  if (!t.country) return null;
+  return {
+    question: (question.length >= 10 ? question : `${t.legal_area_label} matter in ${t.country}`).slice(0, 5_000),
+    jurisdictions: [t.country],
+    legal_area: t.legal_area,
+    facts: t.facts.map((f) => `${f.label}: ${f.value}`).slice(0, 50),
+  };
+}
