@@ -92,6 +92,35 @@ Attorney matching is only available as `recommended_attorneys` in the triage res
 
 Validation errors return 400 with field paths. Missing records return 404, actions a role may not take return 403, and actions the matter's current state doesn't allow return 409. Choosing an attorney who isn't recommended for the matter also returns 409.
 
+### Views and guided demo
+
+A **Viewing as** switcher in the header shows the same data as three people would see it. It is a stand-in for sign-in with no authentication, and the escalation module still enforces every permission.
+
+- **Client**, for example Priya Shah at Acme Ltd:
+  - Sees two tabs: **New request** (intake) and **My matters**, which lists only their own matters.
+  - Gets the AI legal engine's answer. When a lawyer is needed, they get the recommended attorneys and a fixed fee they accept as themselves.
+  - In a matter, they see a plain-language status line and a progress strip (fee accepted → attorney assigned → work started → opinion delivered). They can message their attorney, reply to an information request (which resumes the deadline), attach files, or cancel before work starts.
+  - Engine settings, pipeline steps, status history and raw JSON are hidden.
+- **Counsel**, an attorney from the network:
+  - Sees **My caseload**, which lists only the matters assigned to them.
+  - Can start work, message the client, ask for information (which pauses the SLA), attach files, and resolve with an opinion. **Fill sample opinion** gives a ready-made answer.
+  - Other attorneys' matters are read-only.
+- **Admin** (legal operations):
+  - Sees everything: intake on a client's behalf, **All matters** with "action needed" flags, assigning or reassigning from the recommended attorneys, cancelling, the engine modules, and the data source.
+
+**Guided demo**, top right, walks one matter through the whole flow in seven steps, switching views as it goes:
+1. The client submits the employment tribunal claim.
+2. The AI legal engine assesses it and recommends attorneys with a fixed fee.
+3. The client accepts the fee.
+4. Counsel starts work and asks for information.
+5. The client replies.
+6. Counsel resolves the matter.
+7. The client reads the opinion, which is now also in the doc vault.
+
+Each step is ticked off from the matter's real state.
+
+The personas come from `GET /api/personas`. That route is a demo sign-in list, not an attorney directory: clients never see it, and it can't be searched. `GET /api/escalation/tickets` also accepts `client_id` and `attorney_id` filters.
+
 ### Sample data and persistence
 
 `npm run web` starts with rich fixtures (`src/web/fixtures.ts`), so every tab has something to show. All of it is fictional:
@@ -155,6 +184,7 @@ The tests never call a real API: the Claude tests use a fake client. They cover:
 - **`tests/claude_generator.test.ts`**: what is sent to Claude, that Claude is never called for `needs_info` or high-risk requests, and how refusals, truncated answers and empty answers fall back to `open_matter`.
 - **`tests/demo.test.ts`**: the three demo scenarios produce their expected results.
 - **`tests/web_persistence.test.ts`**: the rich fixtures (valid for every module; matters at every stage; contract outcomes; research; every intake sample), saving and reloading the JSON snapshot, refusing corrupt files, and the `npm run web` options.
+- **`tests/web_views.test.ts`**: the view switcher and guided demo on the page, the personas route, matter filters by client and attorney, and the walkthrough with each view's own actor (including the 403s the module returns).
 - **`tests/web.test.ts`** and **`tests/web_api.test.ts`**: the Phase 1 view and endpoint, and every web API route over real HTTP, including the escalation gate, a full ticket lifecycle, and the mapping of errors to status codes.
 
 ## Usage

@@ -181,8 +181,28 @@ async function attorneyNames(ws: Workspace, tickets: Ticket[]): Promise<Record<s
 route("POST", "/api/escalation/quote", async (ws, req) => ({ quote: await ws.escalation.quote((await obj(req)) as never) }));
 route("GET", "/api/escalation/tickets", async (ws, { query: q }) => {
   const status = param(q, "status");
-  const tickets = await ws.escalation.list(status ? { status: status as TicketStatus } : {});
+  const clientId = param(q, "client_id");
+  const attorneyId = param(q, "attorney_id");
+  const tickets = await ws.escalation.list({
+    ...(status ? { status: status as TicketStatus } : {}),
+    ...(clientId ? { client_id: clientId } : {}),
+    ...(attorneyId ? { attorney_id: attorneyId } : {}),
+  });
   return { tickets, attorney_names: await attorneyNames(ws, tickets) };
+});
+
+/**
+ * Demo sign-in personas for the client, counsel and admin views. It stands in for a
+ * login: the page uses it to choose who it acts as. It is not an attorney directory:
+ * clients never see it, and it can't be searched or filtered. There is no
+ * authentication; the escalation module still enforces what each role may do.
+ */
+export const DEMO_CLIENT = { id: "client-1", name: "Priya Shah", entity: "Acme Ltd" };
+route("GET", "/api/personas", async (ws) => {
+  const clients = new Map<string, { id: string; name: string; entity: string | null }>([[DEMO_CLIENT.id, DEMO_CLIENT]]);
+  for (const t of await ws.escalation.list()) if (!clients.has(t.client.id)) clients.set(t.client.id, t.client);
+  const counsel = (await ws.attorneys.list()).map((a) => ({ id: a.id, name: a.name, countries: a.countries }));
+  return { clients: [...clients.values()], counsel, admin: { id: "ops-console", name: "Legal operations" } };
 });
 /**
  * Accepts a quote and opens the matter. Optional extras from intake:
