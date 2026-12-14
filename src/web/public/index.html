@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Legal Triage · Phase 1</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --ink: #1c2330; --muted: #5d6778; --line: #e2e6ec;
+    --accent: #2f5bd3; --accent-ink: #ffffff;
+    --ok: #1f7a4d; --ok-bg: #e6f4ec; --warn: #8a5a00; --warn-bg: #fff4dc; --bad: #a3261f; --bad-bg: #fde8e6;
+    --radius: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151b; --panel: #1b2029; --ink: #e7eaf0; --muted: #9aa3b2; --line: #2b313c;
+      --accent: #6d8ff0; --accent-ink: #0d1117;
+      --ok: #6fd39f; --ok-bg: #173225; --warn: #f0c068; --warn-bg: #332914; --bad: #f08a82; --bad-bg: #3a1d1b;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { padding: 20px 28px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { margin: 0; font-size: 19px; font-weight: 650; }
+  header p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
+  main { display: grid; grid-template-columns: minmax(320px, 420px) 1fr; gap: 20px; padding: 20px 28px; max-width: 1280px; margin: 0 auto; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  .presets { display: grid; gap: 8px; margin-bottom: 18px; }
+  .preset { text-align: left; padding: 9px 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; cursor: pointer; font: inherit; }
+  .preset:hover { border-color: var(--accent); }
+  .preset b { display: block; font-size: 14px; }
+  .preset span { color: var(--muted); font-size: 12.5px; }
+  label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 4px; }
+  textarea, input[type=text], select { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; }
+  textarea { min-height: 110px; resize: vertical; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .toggle { display: flex; align-items: flex-start; gap: 8px; margin-top: 14px; font-size: 14px; font-weight: 500; cursor: pointer; }
+  .toggle input { margin-top: 4px; }
+  .toggle small { display: block; color: var(--muted); font-weight: 400; font-size: 12.5px; }
+  .submit { margin-top: 16px; width: 100%; padding: 11px; border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 650; cursor: pointer; }
+  .submit:disabled { opacity: .6; cursor: progress; }
+  .empty { color: var(--muted); text-align: center; padding: 60px 20px; }
+  .banner { border-radius: 8px; padding: 14px 16px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .banner .title { font-weight: 700; font-size: 16px; }
+  .banner .sub { font-size: 13px; opacity: .9; }
+  .banner.close_matter { background: var(--ok-bg); color: var(--ok); }
+  .banner.open_paid_ticket { background: var(--bad-bg); color: var(--bad); }
+  .banner.awaiting_info { background: var(--warn-bg); color: var(--warn); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .stat { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .stat .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .stat .v { font-size: 16px; font-weight: 650; margin-top: 2px; word-break: break-word; }
+  .pill { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 13px; font-weight: 650; }
+  .lvl-low { background: var(--ok-bg); color: var(--ok); }
+  .lvl-medium { background: var(--warn-bg); color: var(--warn); }
+  .lvl-high { background: var(--bad-bg); color: var(--bad); }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; margin-top: 6px; overflow: hidden; }
+  .bar > div { height: 100%; background: var(--accent); }
+  section.block { margin-bottom: 16px; }
+  ul { margin: 0; padding-left: 20px; }
+  li { margin: 3px 0; }
+  .answer { white-space: pre-wrap; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .questions li { color: var(--warn); font-weight: 500; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .action::first-letter { text-transform: uppercase; }
+  .action { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font: inherit; cursor: pointer; }
+  .action.recommended { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; font-weight: 650; }
+  .action.close_matter.recommended { border-color: var(--ok); box-shadow: 0 0 0 1px var(--ok) inset; color: var(--ok); }
+  .action.open_paid_ticket.recommended { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad) inset; color: var(--bad); }
+  .disclaimer { font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding-left: 10px; }
+  .notice { margin-top: 10px; font-size: 13.5px; padding: 8px 12px; border-radius: 8px; background: var(--bg); border: 1px dashed var(--line); }
+  .error { background: var(--bad-bg); color: var(--bad); border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; }
+  .meta { font-size: 12.5px; color: var(--muted); margin-bottom: 12px; }
+  details { margin-top: 8px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  pre { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow: auto; font-size: 12px; max-height: 420px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Legal Triage · Phase 1</h1>
+  <p>Local test bench for <code>triage</code> + <code>aiAnswer</code>. Nothing leaves this machine unless “Use Claude” is on.</p>
+</header>
+
+<main>
+  <div class="panel">
+    <h2>Presets</h2>
+    <div class="presets">
+      <button class="preset" data-preset="missing"><b>1 · Missing jurisdiction</b><span>Employment question, no country given</span></button>
+      <button class="preset" data-preset="standard"><b>2 · Standard self-serve</b><span>Notice period, Germany (try with Claude on)</span></button>
+      <button class="preset" data-preset="court"><b>3 · High-risk court notice</b><span>Unfair dismissal claim, United Kingdom</span></button>
+      <button class="preset" data-preset="regulator"><b>3b · High-risk regulator notice</b><span>Data protection regulator inquiry, France</span></button>
+    </div>
+
+    <h2>Request</h2>
+    <form id="form">
+      <label for="question">Question</label>
+      <textarea id="question" required minlength="10" placeholder="Describe the legal question…"></textarea>
+      <div class="row">
+        <div>
+          <label for="country">Country</label>
+          <input id="country" type="text" placeholder="e.g. Germany">
+        </div>
+        <div>
+          <label for="document_type">Document received</label>
+          <select id="document_type">
+            <option value="none">None</option>
+            <option value="contract">Contract</option>
+            <option value="policy">Policy</option>
+            <option value="court_notice">Court notice</option>
+            <option value="regulator_notice">Regulator notice</option>
+            <option value="demand_letter">Demand letter</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+      </div>
+      <label for="deadline">Deadline (optional)</label>
+      <input id="deadline" type="text" placeholder="e.g. respond within 14 days">
+      <label class="toggle"><input id="useClaude" type="checkbox"><span>Use Claude answer generator<small>Self-serve requests only · needs Anthropic credentials</small></span></label>
+      <button class="submit" id="submit" type="submit">Run triage</button>
+    </form>
+  </div>
+
+  <div class="panel" id="results">
+    <div class="empty">Pick a preset or enter a question, then run triage.</div>
+  </div>
+</main>
+
+<script>
+const PRESETS = {
+  missing: { question: "Can we change an employee's working hours without their consent?", country: "", document_type: "none", deadline: "" },
+  standard: { question: "What is the statutory notice period for an employee who resigns?", country: "Germany", document_type: "none", deadline: "" },
+  court: { question: "We received a court notice from a former employee's lawyer claiming unfair dismissal.", country: "United Kingdom", document_type: "court_notice", deadline: "" },
+  regulator: { question: "We received a notice from the data protection regulator requesting information about a customer complaint.", country: "France", document_type: "regulator_notice", deadline: "30 days" },
+};
+
+const $ = (id) => document.getElementById(id);
+const form = $("form"), results = $("results"), submit = $("submit");
+
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") node.className = v; else if (k === "style") node.style.cssText = v; else node.setAttribute(k, v);
+  }
+  for (const c of children.flat()) if (c != null) node.append(c instanceof Node ? c : String(c));
+  return node;
+}
+const human = (s) => String(s).replace(/_/g, " ");
+const levelPill = (lvl) => el("span", { class: `pill lvl-${lvl}` }, lvl);
+const stat = (k, v) => el("div", { class: "stat" }, el("div", { class: "k" }, k), el("div", { class: "v" }, v));
+
+const RESOLUTION_TEXT = {
+  close_matter: ["Self-serve: can be closed", "The requester can close the matter after reading the answer."],
+  open_paid_ticket: ["Escalate: open paid ticket", "A lawyer should handle this. Open a paid ticket."],
+  awaiting_info: ["Awaiting information", "Ask the requester the questions below, then run triage again."],
+};
+
+function render(data) {
+  const v = data.view;
+  const [title, sub] = RESOLUTION_TEXT[v.resolution];
+  const notice = el("div", { class: "notice", hidden: "" });
+
+  const actions = v.next_actions.map((a) => {
+    const btn = el("button", { class: `action ${a}${a === v.recommended_action ? " recommended" : ""}`, type: "button" }, human(a));
+    btn.addEventListener("click", () => {
+      notice.hidden = false;
+      notice.textContent =
+        a === "close_matter" ? "Matter closed (demo only: nothing was saved)." :
+        a === "open_paid_ticket" ? "Paid ticket opened (demo only: no ticket system is connected)." :
+        a === "provide_more_info" ? "Answer the questions above in the form and run triage again." :
+        "Follow-up noted (demo only).";
+    });
+    return btn;
+  });
+
+  results.replaceChildren(...[
+    el("div", { class: `banner ${v.resolution}` },
+      el("div", {}, el("div", { class: "title" }, title), el("div", { class: "sub" }, sub)),
+      v.high_risk_flag ? el("span", { class: "pill lvl-high" }, "HIGH RISK") : null),
+    el("div", { class: "meta" }, `Answer writer: ${v.generator === "claude" ? "Claude" : "template (offline)"} · route: ${human(v.route)} · status: ${v.status}`),
+    v.fallback_reason ? el("div", { class: "error" }, `Answer writer fell back to escalation: ${v.fallback_reason}`) : null,
+    el("div", { class: "grid" },
+      stat("Country", v.country ?? "Not provided"),
+      stat("Legal area", human(v.legal_area)),
+      stat("Urgency", levelPill(v.urgency)),
+      stat("Risk level", levelPill(v.risk_level)),
+      el("div", { class: "stat", title: "Rule-based heuristic, not a model probability" },
+        el("div", { class: "k" }, "Confidence"),
+        el("div", { class: "v" }, `${Math.round(v.confidence * 100)}%`),
+        el("div", { class: "bar" }, el("div", { style: `width:${Math.round(v.confidence * 100)}%` })))),
+    el("section", { class: "block" }, el("h2", {}, "Key facts"), el("ul", {}, v.key_facts.map((f) => el("li", {}, f)))),
+    v.missing_info_questions.length
+      ? el("section", { class: "block" }, el("h2", {}, "Missing information"),
+          el("ul", { class: "questions" }, v.missing_info_questions.map((q) => el("li", {}, q))))
+      : null,
+    v.answer ? el("section", { class: "block" }, el("h2", {}, "Answer"), el("div", { class: "answer" }, v.answer)) : null,
+    el("section", { class: "block" }, el("h2", {}, "Next step"), el("div", { class: "actions" }, actions), notice),
+    el("section", { class: "block" }, el("h2", {}, "Disclaimer"), el("div", { class: "disclaimer" }, v.disclaimer)),
+    el("details", {}, el("summary", {}, "Raw JSON (request, triage, answer, view)"), el("pre", {}, JSON.stringify(data, null, 2))),
+  ].filter(Boolean));
+}
+
+function renderError(message, issues) {
+  results.replaceChildren(...[
+    el("div", { class: "error" }, message),
+    issues?.length ? el("ul", {}, issues.map((i) => el("li", {}, `${i.path || "request"}: ${i.message}`))) : null,
+  ].filter(Boolean));
+}
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const country = $("country").value.trim();
+  const deadline = $("deadline").value.trim();
+  const request = { question: $("question").value, document_type: $("document_type").value };
+  if (country) { request.jurisdiction = country; request.employee_country = country; }
+  if (deadline) request.deadline = deadline;
+
+  submit.disabled = true;
+  submit.textContent = $("useClaude").checked ? "Running (asking Claude)…" : "Running…";
+  try {
+    const res = await fetch("/api/triage", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ request, useClaude: $("useClaude").checked }),
+    });
+    const data = await res.json();
+    if (!res.ok) renderError(data.error ?? `Request failed (${res.status})`, data.issues);
+    else render(data);
+  } catch (err) {
+    renderError(`Could not reach the server: ${err.message}`);
+  } finally {
+    submit.disabled = false;
+    submit.textContent = "Run triage";
+  }
+});
+
+document.querySelectorAll(".preset").forEach((btn) => btn.addEventListener("click", () => {
+  const p = PRESETS[btn.dataset.preset];
+  $("question").value = p.question;
+  $("country").value = p.country;
+  $("document_type").value = p.document_type;
+  $("deadline").value = p.deadline;
+  form.requestSubmit();
+}));
+</script>
+</body>
+</html>

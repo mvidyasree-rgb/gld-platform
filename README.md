@@ -48,6 +48,22 @@ npm run demo -- --claude  # scenario 2 is answered by Claude (needs credentials)
 
 With `--claude`, only scenario 2 calls the API. The other two never reach the answer writer.
 
+## Web UI
+
+```sh
+npm run web        # http://127.0.0.1:3000  (PORT=4000 npm run web to change the port)
+```
+
+A local page for trying `triage` + `aiAnswer` interactively. It has preset buttons for a missing jurisdiction, a standard self-serve question, a court notice and a regulator notice, plus a **Use Claude** toggle. It shows the country, legal area, urgency, key facts, missing-information questions, confidence, risk level, answer and disclaimer, and the outcome: `close_matter`, `open_paid_ticket` or awaiting information.
+
+The server uses Node's built-in `http` module and listens on 127.0.0.1 only. Its endpoint is `POST /api/triage` with `{ request, useClaude }`. These display fields are calculated in `src/web/view_model.ts` from the existing triage and answer output:
+- `country` is the resolved jurisdiction and `legal_area` is the triage category.
+- `urgency` is high for high-risk requests, and medium when the request states a deadline or uses urgent wording.
+- `confidence` is a rule-based score, not a model probability.
+- `open_paid_ticket` is the display name for `open_matter`.
+
+With Claude turned on and no credentials set, the page shows "Claude request failed: …" instead of an answer.
+
 To ask a question of your own against Claude:
 
 ```sh
