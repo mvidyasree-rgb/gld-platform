@@ -229,6 +229,40 @@ table.rows;              // aspect × jurisdiction, with values, citations and `
   - `formatMemoForPrompt(memo)` turns a memo into compact text for a prompt.
 - **Validation:** failures throw `ResearchValidationError`, whose `issues` give each problem's field path.
 
+## Attorney escalation
+
+`src/attorney_escalation/` handles paid escalation to an attorney: matching, fixed-fee quotes, and the ticket lifecycle. Existing modules don't import it; it reads `ai_answer` output structurally and imports `doc_vault` only as types.
+
+```ts
+import { EscalationService, InMemoryAttorneyDirectory, parseFeeSchedule,
+         docVaultAdviceRecorder, escalationFromAiAnswer, shouldOfferEscalation } from "./src/attorney_escalation/index.js";
+
+const service = new EscalationService({
+  attorneys: new InMemoryAttorneyDirectory(attorneys),
+  fees: parseFeeSchedule(feeSchedule),
+  postResolutionHooks: [docVaultAdviceRecorder(vault)],   // optional
+});
+
+if (shouldOfferEscalation(answer)) {
+  const draft = escalationFromAiAnswer(request, answer, triageResult);
+  const quote = await service.quote({ matter_type: "question_review", country: draft.country!, legal_area: draft.legal_area });
+  // ...client accepts the quote...
+  const { ticket } = await service.createTicket({ quote_id: quote.id, client, title: draft.title, question: draft.question,
+                                                  ai_context: draft.ai_context, sources: draft.sources, auto_assign: true });
+}
+```
+
+- **Matching:** attorneys are filtered by country, legal area, language, active status and free capacity, then scored 0–100 on availability (40), rating (30) and SLA history (30). Ratings with few reviews are pulled toward 3.5, and attorneys with little history get a neutral SLA score. Rush work weights capacity and SLA more. `matchAttorneys` returns the top matches with reasons; `autoAssign` picks the best one above a minimum score (default 40).
+- **Quotes:** a fixed fee is quoted before a ticket can be created. The fee schedule picks the most specific price (country and legal area, then country, then the `"*"` default) and adds extra pages, a rush surcharge and per-country tax. Amounts are in minor units (cents). A quote expires after 7 days by default and can be used for one ticket only.
+- **Tickets:** each ticket carries the AI answer context, sources, a message thread, file references (not file contents), the quote, an SLA timer and its status history.
+  - Statuses: `open → in_progress ⇄ awaiting_client → resolved`, plus `open → cancelled`. `resolved` and `cancelled` are final.
+  - Only the assigned attorney can start work, ask the client for information, or resolve with a final opinion. Only the client or the system can cancel, and only before work starts. A client reply to a ticket awaiting them resumes work.
+  - The SLA clock pauses while the ticket waits on the client and pushes the due time back. `service.sla(id)` reports time remaining and breaches; on resolution the ticket records whether the SLA was met.
+  - Reassigning returns the ticket to `open`, and attorneys' open-ticket counts are kept up to date.
+- **After resolution:** each `PostResolutionHook` runs once. `docVaultAdviceRecorder(vault)` saves the final opinion as external-counsel advice. A failing hook is recorded on the ticket and never undoes the resolution.
+- **Errors:** bad input throws `EscalationValidationError` with field paths. A valid request that the current state doesn't allow throws `EscalationError` with a `code` such as `invalid_transition`, `forbidden`, `not_assigned`, `attorney_ineligible`, `no_fee`, `quote_expired` or `quote_used`.
+- **Storage:** `AttorneyDirectory` and `TicketStore` are interfaces with in-memory defaults.
+
 ## Project layout
 
 ```
@@ -241,6 +275,7 @@ src/
   doc_vault/                  Phase 2: schemas, store, DocVault, query/deadlines, context hooks
   draft_review/               Phase 3: contract review, playbooks, local law, drafting templates, workflows
   research/                   Phase 4: source library, memos, comparisons, changing-law flags, hooks
+  attorney_escalation/        Paid escalation: attorney matching, fixed-fee quotes, tickets, SLA, hooks
   web/                        npm run web (server, view model, UI page)
   cli/demo.ts                 npm run demo
   index.ts                    public exports
