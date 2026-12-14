@@ -41,7 +41,7 @@ export const PipelineInputSchema = z
 export type PipelineInput = z.input<typeof PipelineInputSchema>;
 export type ParsedPipelineInput = z.output<typeof PipelineInputSchema>;
 
-export const PipelineStepNameSchema = z.enum(["triage", "vault_context", "research", "contract_review", "answer", "record_answer", "escalation_quote"]);
+export const PipelineStepNameSchema = z.enum(["triage", "vault_context", "research", "contract_review", "answer", "record_answer", "escalation_quote", "attorney_recommendation"]);
 export type PipelineStepName = z.infer<typeof PipelineStepNameSchema>;
 
 export interface PipelineStep {

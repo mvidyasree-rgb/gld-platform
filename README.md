@@ -54,29 +54,41 @@ With `--claude`, only scenario 2 calls the API. The other two never reach the an
 npm run web        # http://127.0.0.1:3000  (PORT=4000 npm run web to change the port)
 ```
 
-A local test bench for every module, with one tab each. It listens on 127.0.0.1 only and uses Node's built-in `http` module. All data is held in memory, seeded with fictional demo records (`src/web/demo_data.ts`), and resets when the server restarts.
+The page is built around one flow: **intake → AI legal engine → answer, or attorney recommendation with a fixed-fee quote → matter with the chosen attorney**. Attorneys appear only as recommendations for a specific matter. There is no attorney directory to browse or search. The server listens on 127.0.0.1 only and uses Node's built-in `http` module. All data is held in memory, seeded with fictional demo records (`src/web/demo_data.ts`), and resets when the server restarts.
 
-- **Overview:** counts of records, sources, attorneys and tickets.
-- **1 · Triage & answer:** preset buttons (missing jurisdiction, standard self-serve, court notice, regulator notice), plus toggles for doc vault context, a research memo and the **Use Claude** answer writer. It shows the country, legal area, urgency, key facts, missing-information questions, confidence, risk level, answer and disclaimer, and the outcome: `close_matter`, `open_paid_ticket` or awaiting information. The request runs through the pipeline, so when escalation is needed an **escalation gate** shows the fixed-fee quote, and accepting it opens a ticket.
-- **2 · Doc vault:** keyword search with filters, adding documents or advice, deleting records, and upcoming deadlines.
-- **3 · Review & drafting:**
-  - Contract review against the vendor playbook and local law, with findings and suggested redlines, optionally using vault context. A risky sample contract is pre-filled.
-  - Drafting from each template, with example inputs pre-filled as JSON.
-  - The vendor-review and offboarding-checklist workflows.
-- **4 · Research:** cited memos, multi-country comparison tables, and the source library, where you can add sources as JSON.
-- **Attorney escalation:**
-  - Attorney matching with score breakdowns.
-  - Fixed-fee quotes, and opening a ticket from a quote.
-  - The ticket list and the full lifecycle. You act as the client, the attorney or the system to start work, send messages, attach file references, request information (which pauses the SLA), resume, reassign, resolve with an opinion (which is recorded in the vault), or cancel.
+- **Intake & AI engine:**
+  - **Sample requests:** missing jurisdiction, standard self-serve, tribunal claim, regulator letter, a vendor contract to sign, and a supplier demand letter. Each sample fills in the question, country, entity, deadline and an attached fictional document. You can also pick a sample document from **Attach a document**, or paste your own text.
+  - **AI legal engine:** the request runs through the pipeline: triage, doc vault context, legal research, contract review (when a contract is attached) and the answer, optionally written by **Use Claude**. The page shows the outcome:
+    - answered;
+    - more information needed;
+    - a lawyer should handle this.
+
+    When any engine step escalates, such as a contract review that recommends counsel, the outcome is escalation, and a self-serve answer is labelled preliminary.
+  - **Attorney recommendation:** the reasons a lawyer is needed, the fixed-fee quote, and the best-fitting attorneys for that matter's country, legal area and service level, with score breakdowns.
+  - **Opening the matter:** the client picks a recommended attorney and accepts the quote. This opens the matter with the AI output and cited sources attached. Any intake document is filed in the doc vault and attached to the matter.
+- **Matters:** escalated matters and their full lifecycle. You act as the client, the attorney or the system to:
+  - start work;
+  - send messages and attach file references;
+  - request information, which pauses the SLA;
+  - resume;
+  - reassign to another recommended attorney;
+  - resolve with an opinion, which is recorded in the vault;
+  - cancel.
+- **Engine modules**, for testing each one on its own:
+  - **Doc vault:** keyword search with filters, adding documents or advice, deleting records, and upcoming deadlines.
+  - **Contract review & drafting:** contract review with findings and redlines (also reachable from intake via **Open full review with redlines**), drafting from each template with example inputs, and the two workflows.
+  - **Legal research:** cited memos, multi-country comparison tables, and the source library.
+- **Overview:** counts across all modules.
 
 The page talks to a JSON API (`src/web/api.ts`) that calls each module's public functions:
-- `POST /api/triage`, `GET /api/overview`
-- `/api/vault/*`
-- `/api/draft/*`
-- `/api/research/*`
-- `/api/escalation/*`
+- `POST /api/triage`, which also accepts an optional `document` attached at intake.
+- `GET /api/intake/samples` and `GET /api/overview`.
+- `/api/vault/*`, `/api/draft/*` and `/api/research/*`.
+- `/api/escalation/quote` and `/api/escalation/tickets`. Creating a ticket accepts an optional `attorney_id` (one of the recommendations) and an optional intake `document`.
 
-Validation errors return 400 with field paths. Missing records return 404, actions a role may not take return 403, and actions the ticket's current state doesn't allow return 409.
+Attorney matching is only available as `recommended_attorneys` in the triage result and as `GET /api/escalation/tickets/:id/matches` for an open matter.
+
+Validation errors return 400 with field paths. Missing records return 404, actions a role may not take return 403, and actions the matter's current state doesn't allow return 409. Choosing an attorney who isn't recommended for the matter also returns 409.
 
 These Phase 1 display fields are calculated in `src/web/view_model.ts`:
 - `country` is the resolved jurisdiction and `legal_area` is the triage category.
@@ -301,10 +313,12 @@ const result = await pipeline.run({
 });
 result.steps;        // each step: ok, skipped or failed, with a reason
 result.answer;       // the aiAnswer result
-result.escalation;   // offered?, reasons, fixed-fee quote, ticket prefill
+result.escalation;   // offered?, reasons, fixed-fee quote, recommended attorneys, ticket prefill
 
 // Once the client accepts the quote:
 const { ticket } = await pipeline.acceptQuote(result, { id: "client-1", name: "Priya Shah" });
+// or with the client's choice from result.escalation.recommended_attorneys:
+// await pipeline.acceptQuote(result, client, { attorney_id: "att-becker" });
 ```
 
 - **Steps:**
@@ -315,6 +329,7 @@ const { ticket } = await pipeline.acceptQuote(result, { id: "client-1", name: "P
   5. The answer.
   6. Saving a self-serve answer to the vault, if `recordAnswers` is on and `entity` is given.
   7. An escalation quote.
+  8. Attorney recommendations for the matter: the best-fitting attorneys for its country, legal area and service level. This step is recorded only when escalation is offered.
 - **Failures:** a failing optional step is recorded as `failed` and the run continues.
 - **Answer context:** `aiAnswer` is unchanged. To use the gathered context, pass `answerGenerator` as a factory `(ctx) => generator`; `ctx.context_text` holds the vault context, research memo and contract risk as one prompt-ready block.
 - **Escalation:** offered when the answer recommends `open_matter` (high risk, or the answer writer was unavailable) or the contract review recommends counsel. The pipeline only quotes; `acceptQuote` opens the ticket, carrying the AI answer and the research and vault sources.

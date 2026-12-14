@@ -117,6 +117,19 @@
   .thread .msg.attorney { border-color: var(--accent); }
   .thread .msg.client { border-color: var(--ok); }
   .money { font-variant-numeric: tabular-nums; }
+  .flow-intro { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 14px; font-size: 13.5px; }
+  .flow-intro.compact { margin-bottom: 12px; }
+  .flow-step { border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; background: var(--panel, #fff); }
+  .flow-step.done { color: var(--ok); border-color: var(--ok); }
+  .flow-step.current { font-weight: 600; }
+  .flow-step.current.close_matter { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
+  .flow-step.current.open_paid_ticket { background: var(--bad-bg); color: var(--bad); border-color: var(--bad); }
+  .flow-step.current.awaiting_info { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
+  .flow-arrow { color: var(--muted); }
+  .nav-sep { align-self: center; color: var(--muted); font-size: 12.5px; margin-left: 10px; }
+  label.card.rec { display: block; cursor: pointer; font-weight: 400; }
+  label.card.rec:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  label.card.rec input { width: auto; margin: 0 8px 0 0; }
   .hint { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
   .inline-form { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 4px; }
 </style>
@@ -124,14 +137,15 @@
 <body>
 <header>
   <h1>Legal Ops Test Bench</h1>
-  <p>Local test bench for every module. Data is in memory and seeded with fictional demo records; it resets when the server restarts. Nothing leaves this machine unless “Use Claude” is on.</p>
+  <p>Intake → AI legal engine → attorney recommendation. Local test bench for every module. Data is in memory and seeded with fictional demo records; it resets when the server restarts. Nothing leaves this machine unless “Use Claude” is on.</p>
   <nav role="tablist">
+    <button role="tab" data-tab="triage" aria-selected="true">Intake &amp; AI engine</button>
+    <button role="tab" data-tab="escalation">Matters</button>
+    <span class="nav-sep">Engine modules:</span>
+    <button role="tab" data-tab="vault">Doc vault</button>
+    <button role="tab" data-tab="draft">Contract review &amp; drafting</button>
+    <button role="tab" data-tab="research">Legal research</button>
     <button role="tab" data-tab="overview">Overview</button>
-    <button role="tab" data-tab="triage" aria-selected="true">1 · Triage &amp; answer</button>
-    <button role="tab" data-tab="vault">2 · Doc vault</button>
-    <button role="tab" data-tab="draft">3 · Review &amp; drafting</button>
-    <button role="tab" data-tab="research">4 · Research</button>
-    <button role="tab" data-tab="escalation">Attorney escalation</button>
   </nav>
 </header>
 
@@ -141,23 +155,31 @@
   <div class="panel">
     <h2>Modules</h2>
     <div id="overview" class="grid"></div>
-    <p class="meta">Each tab calls one module through the local JSON API (<code>/api/…</code>). Phase 1 runs through the pipeline, which can add vault context and research and quotes a fixed fee when escalation is needed.</p>
+    <p class="meta">Each tab calls one module through the local JSON API (<code>/api/…</code>). Intake runs the whole flow: triage, vault context, research, contract review and the answer, then, when a lawyer is needed, attorney recommendations for that matter and a fixed-fee quote.</p>
   </div>
 </div>
 
-<!-- ============================== PHASE 1 ============================== -->
+<!-- ============================== INTAKE ============================== -->
 <div class="tab active" id="tab-triage">
+<div class="flow-intro">
+  <span class="flow-step">1 · Intake</span><span class="flow-arrow">→</span>
+  <span class="flow-step">2 · AI legal engine</span><span class="flow-arrow">→</span>
+  <span class="flow-step">3 · Answer, or attorney recommendation + fixed fee</span><span class="flow-arrow">→</span>
+  <span class="flow-step">4 · Matter with the chosen attorney</span>
+</div>
 <div class="split">
   <div class="panel">
-    <h2>Presets</h2>
+    <h2>Sample requests</h2>
     <div class="presets">
       <button class="preset" data-preset="missing"><b>1 · Missing jurisdiction</b><span>Employment question, no country given</span></button>
       <button class="preset" data-preset="standard"><b>2 · Standard self-serve</b><span>Notice period, Germany (try with Claude on)</span></button>
-      <button class="preset" data-preset="court"><b>3 · High-risk court notice</b><span>Unfair dismissal claim, United Kingdom</span></button>
-      <button class="preset" data-preset="regulator"><b>3b · High-risk regulator notice</b><span>Data protection regulator inquiry, France</span></button>
+      <button class="preset" data-preset="court"><b>3 · Tribunal claim received</b><span>Unfair dismissal, United Kingdom · document attached</span></button>
+      <button class="preset" data-preset="regulator"><b>3b · Regulator letter received</b><span>Data protection inquiry, France · document attached</span></button>
+      <button class="preset" data-preset="contract"><b>4 · Contract to sign</b><span>Vendor SaaS agreement, Germany · contract reviewed</span></button>
+      <button class="preset" data-preset="demand"><b>5 · Demand letter</b><span>Supplier payment demand, United Kingdom · document attached</span></button>
     </div>
 
-    <h2>Request</h2>
+    <h2>Intake</h2>
     <form id="form">
       <label for="question">Question</label>
       <textarea id="question" required minlength="10" placeholder="Describe the legal question…"></textarea>
@@ -189,15 +211,26 @@
           <input id="entity" type="text" placeholder="e.g. Acme GmbH">
         </div>
       </div>
-      <label class="toggle"><input id="useVault" type="checkbox"><span>Add doc vault context<small>Related documents, past advice and deadlines</small></span></label>
-      <label class="toggle"><input id="useResearch" type="checkbox"><span>Add research memo<small>Cited sources for the country and topic</small></span></label>
+      <label for="doc-sample">Attach a document (optional)</label>
+      <select id="doc-sample"><option value="">No document</option></select>
+      <div id="doc-box" hidden>
+        <div class="row">
+          <div><label for="doc-title">Document title</label><input id="doc-title" type="text"></div>
+          <div><label for="doc-counterparty">Counterparty</label><input id="doc-counterparty" type="text"></div>
+        </div>
+        <label for="doc-text">Document text</label>
+        <textarea id="doc-text" class="code" style="min-height:150px" spellcheck="false"></textarea>
+        <p class="hint">Contracts are reviewed against the vendor playbook. If the matter is escalated, the document is filed in the doc vault and attached to the matter.</p>
+      </div>
+      <label class="toggle"><input id="useVault" type="checkbox" checked><span>Use doc vault context<small>Related documents, past advice and deadlines</small></span></label>
+      <label class="toggle"><input id="useResearch" type="checkbox" checked><span>Use legal research<small>Cited sources for the country and topic</small></span></label>
       <label class="toggle"><input id="useClaude" type="checkbox"><span>Use Claude answer generator<small>Self-serve requests only · needs Anthropic credentials</small></span></label>
-      <button class="submit" id="submit" type="submit">Run triage</button>
+      <button class="submit" id="submit" type="submit">Run intake</button>
     </form>
   </div>
 
   <div class="panel" id="results">
-    <div class="empty">Pick a preset or enter a question, then run triage.</div>
+    <div class="empty">Pick a sample request or describe a legal question. The AI legal engine answers it, or, when a lawyer is needed, recommends attorneys for the matter with a fixed-fee quote.</div>
   </div>
 </div>
 </div>
@@ -387,59 +420,19 @@
   </div>
 </div>
 
-<!-- ============================== ESCALATION ============================== -->
+<!-- ============================== MATTERS ============================== -->
 <div class="tab" id="tab-escalation">
-  <div class="seg" id="esc-seg"><button type="button" data-sub="tickets" aria-pressed="true">Tickets</button><button type="button" data-sub="quote" aria-pressed="false">Quote &amp; new ticket</button><button type="button" data-sub="match" aria-pressed="false">Attorney matching</button></div>
-
-  <div class="split" data-sub-panel="tickets">
-    <div class="panel">
-      <h2>Tickets</h2>
-      <div class="actions" style="margin-bottom:10px">
-        <select id="tk-filter" style="width:auto"><option value="">All statuses</option><option>open</option><option>in_progress</option><option>awaiting_client</option><option>resolved</option><option>cancelled</option></select>
-        <button class="btn" id="tk-refresh" type="button">Refresh</button>
-      </div>
-      <div id="ticket-list"></div>
+<div class="split">
+  <div class="panel">
+    <h2>Matters</h2>
+    <div class="actions" style="margin-bottom:10px">
+      <select id="tk-filter" style="width:auto"><option value="">All statuses</option><option>open</option><option>in_progress</option><option>awaiting_client</option><option>resolved</option><option>cancelled</option></select>
+      <button class="btn" id="tk-refresh" type="button">Refresh</button>
     </div>
-    <div class="panel" id="ticket-detail"><div class="empty">No ticket selected. Open one from Phase 1, or create one under “Quote &amp; new ticket”.</div></div>
+    <div id="ticket-list"></div>
   </div>
-
-  <div class="split" data-sub-panel="quote" hidden>
-    <div class="panel">
-      <h2>Fixed-fee quote</h2>
-      <form id="quote-form">
-        <div class="row">
-          <div><label for="q-matter">Matter type</label><select id="q-matter"><option>question_review</option><option>document_review</option><option>contract_review</option><option>drafting</option><option>notice_response</option><option>consultation</option></select></div>
-          <div><label for="q-area">Legal area</label><select id="q-area"><option>employment</option><option>contracts</option><option>privacy</option><option>intellectual_property</option><option>litigation_regulatory</option><option>general</option></select></div>
-        </div>
-        <div class="row3">
-          <div><label for="q-country">Country</label><input id="q-country" type="text" value="Germany" required></div>
-          <div><label for="q-level">Service</label><select id="q-level"><option>standard</option><option>rush</option></select></div>
-          <div><label for="q-pages">Pages</label><input id="q-pages" type="number" min="1"></div>
-        </div>
-        <button class="submit" type="submit">Get quote</button>
-      </form>
-    </div>
-    <div class="panel" id="quote-result"><div class="empty">A quote is required before a ticket can be opened.</div></div>
-  </div>
-
-  <div class="split" data-sub-panel="match" hidden>
-    <div class="panel">
-      <h2>Find attorneys</h2>
-      <form id="match-form">
-        <div class="row">
-          <div><label for="m-country">Country</label><input id="m-country" type="text" value="Germany" required></div>
-          <div><label for="m-area">Legal area</label><select id="m-area"><option>employment</option><option>contracts</option><option>privacy</option><option>intellectual_property</option><option>litigation_regulatory</option><option>general</option></select></div>
-        </div>
-        <div class="row">
-          <div><label for="m-level">Service</label><select id="m-level"><option>standard</option><option>rush</option></select></div>
-          <div><label for="m-lang">Language (optional)</label><input id="m-lang" type="text"></div>
-        </div>
-        <button class="submit" type="submit">Match</button>
-      </form>
-      <div id="match-result" style="margin-top:14px"></div>
-    </div>
-    <div class="panel"><h2>All attorneys</h2><div id="attorney-list"></div></div>
-  </div>
+  <div class="panel" id="ticket-detail"><div class="empty">No matter selected. Matters are opened from intake: run a request that needs a lawyer, accept the fixed-fee quote and choose one of the recommended attorneys.</div></div>
+</div>
 </div>
 </main>
 
@@ -524,24 +517,62 @@ loaders.overview = async () => {
       stat("Today", o.today),
       stat("Vault documents", o.vault.documents), stat("Vault advice", o.vault.advice), stat("Deadlines ≤ 30 days", o.vault.deadlines_30_days),
       stat("Legal sources", o.research.sources), stat("Templates", o.drafting.templates), stat("Workflows", o.drafting.workflows),
-      stat("Attorneys", o.escalation.attorneys), stat("Tickets", o.escalation.tickets), stat("Open tickets", o.escalation.open_tickets));
+      stat("Attorneys in network", o.escalation.attorneys), stat("Matters", o.escalation.tickets), stat("Open matters", o.escalation.open_tickets));
   } catch (err) { put($("overview"), errorBox(err)); }
 };
 
-// ---------------------------------------------------------------- phase 1
+// ---------------------------------------------------------------- intake → AI legal engine → attorney recommendation
 const PRESETS = {
   missing: { question: "Can we change an employee's working hours without their consent?", country: "", document_type: "none", deadline: "", entity: "" },
   standard: { question: "What is the statutory notice period for an employee who resigns?", country: "Germany", document_type: "none", deadline: "", entity: "Acme GmbH" },
-  court: { question: "We received a court notice from a former employee's lawyer claiming unfair dismissal.", country: "United Kingdom", document_type: "court_notice", deadline: "", entity: "Acme Ltd" },
-  regulator: { question: "We received a notice from the data protection regulator requesting information about a customer complaint.", country: "France", document_type: "regulator_notice", deadline: "30 days", entity: "Acme SAS" },
+  court: { sample: "tribunal_claim", deadline: "28 days" },
+  regulator: { sample: "dpa_letter", deadline: "30 days" },
+  contract: { sample: "cloudco_contract", deadline: "" },
+  demand: { sample: "demand_letter", deadline: "14 days" },
 };
 const form = $("form"), results = $("results"), submit = $("submit");
 const RESOLUTION_TEXT = {
-  close_matter: ["Self-serve: can be closed", "The requester can close the matter after reading the answer."],
-  open_paid_ticket: ["Escalate: open paid ticket", "A lawyer should handle this. See the fixed-fee quote below."],
-  awaiting_info: ["Awaiting information", "Ask the requester the questions below, then run triage again."],
+  close_matter: ["Answered: no lawyer needed", "The requester can close the matter after reading the answer."],
+  open_paid_ticket: ["A lawyer should handle this", "See the recommended attorneys and the fixed-fee quote below."],
+  awaiting_info: ["More information needed", "Ask the requester the questions below, then run intake again."],
 };
 
+// ----- intake documents (fictional samples from the server)
+let samples = { documents: [] };
+const samplesReady = api("GET", "/api/intake/samples").then((s) => {
+  samples = s;
+  $("doc-sample").append(...s.documents.map((d) => el("option", { value: d.id }, d.label)));
+}).catch(() => {});
+
+function setDocument(sample) {
+  $("doc-sample").value = sample?.id ?? "";
+  $("doc-box").hidden = !sample;
+  $("doc-title").value = sample?.title ?? "";
+  $("doc-counterparty").value = sample?.counterparty ?? "";
+  $("doc-text").value = sample?.text ?? "";
+}
+$("doc-sample").addEventListener("change", () => {
+  const s = samples.documents.find((d) => d.id === $("doc-sample").value);
+  setDocument(s);
+  if (!s) return;
+  $("document_type").value = s.document_type;
+  if (!$("country").value.trim()) $("country").value = s.country;
+  if (!$("entity").value.trim()) $("entity").value = s.entity;
+  if (!$("question").value.trim()) $("question").value = s.question;
+});
+function intakeDocument() {
+  if ($("doc-box").hidden || !$("doc-text").value.trim()) return null;
+  const s = samples.documents.find((d) => d.id === $("doc-sample").value);
+  return {
+    text: $("doc-text").value,
+    ...($("doc-title").value.trim() ? { title: $("doc-title").value.trim() } : {}),
+    ...($("doc-counterparty").value.trim() ? { counterparty: $("doc-counterparty").value.trim() } : {}),
+    ...($("document_type").value === "contract" ? { contract_type: s?.contract_type ?? "vendor" } : {}),
+  };
+}
+const vaultDocType = (t) => ({ contract: "contract", policy: "policy", court_notice: "court_filing", regulator_notice: "regulator_correspondence" })[t] ?? "other";
+
+// ----- quote and recommendations
 function quoteTable(q) {
   return el("table", {},
     el("tbody", {},
@@ -551,63 +582,99 @@ function quoteTable(q) {
 }
 function quoteCard(q) {
   return el("div", { class: "card" },
-    el("div", { class: "top" }, el("h3", {}, `${human(q.matter_type)} · ${q.country}`), el("span", { class: "meta" }, `${human(q.service_level)} · SLA ${q.sla_hours}h`)),
+    el("div", { class: "top" }, el("h3", {}, `Fixed fee · ${human(q.matter_type)} · ${q.country}`), el("span", { class: "meta" }, `${human(q.service_level)} · SLA ${q.sla_hours}h`)),
     el("div", { class: "meta", style: "margin-bottom:6px" }, q.includes),
     quoteTable(q),
     el("div", { class: "meta", style: "margin-top:6px" }, `Quote ${q.id} · valid until ${when(q.valid_until)}`));
 }
-/** Form to accept a quote and open a ticket. `extra` adds AI context and sources. */
-function acceptQuoteForm(quote, defaults, extra = {}) {
+/** Attorneys recommended for one matter. With `radioName` each card is a choice (best match preselected); with `onAssign` each has an Assign button. */
+function recommendationCards(matches, { radioName, onAssign } = {}) {
+  if (!matches.length) return el("div", { class: "muted" }, "No attorney is available for this country and legal area right now. The matter can still be opened and assigned later.");
+  return el("div", {}, matches.map((m, i) => el(radioName ? "label" : "div", { class: "card rec" },
+    el("div", { class: "top" },
+      el("span", {},
+        radioName ? el("input", { type: "radio", name: radioName, value: m.attorney.id, checked: i === 0 }) : null,
+        el("b", {}, m.attorney.name), i === 0 ? [" ", pill("best match", "lvl-low")] : null),
+      el("span", {}, el("b", {}, m.score), el("span", { class: "meta" }, " / 100 fit"))),
+    el("div", { class: "bar" }, el("div", { style: `width:${m.score}%` })),
+    el("div", { class: "meta", style: "margin-top:4px" }, `availability ${m.breakdown.availability} · rating ${m.breakdown.rating} · SLA record ${m.breakdown.sla}`),
+    el("ul", { style: "font-size:13.5px" }, m.reasons.map((r) => el("li", {}, r))),
+    onAssign ? el("button", { class: "btn small", type: "button", onclick: () => onAssign(m.attorney.id) }, "Assign") : null)));
+}
+
+/** Accept the quote: opens the matter with the chosen recommended attorney, the AI context and the intake document. */
+function acceptForm(g, doc) {
   const out = el("div");
   const f = el("form", { class: "inline-form" },
+    el("h3", {}, "Choose an attorney"),
+    recommendationCards(g.recommended_attorneys, { radioName: "attorney" }),
     el("div", { class: "row" },
-      el("div", {}, el("label", {}, "Client name"), el("input", { type: "text", name: "name", required: true, value: defaults.name ?? "Priya Shah" })),
-      el("div", {}, el("label", {}, "Client id"), el("input", { type: "text", name: "id", required: true, value: defaults.id ?? "client-1" }))),
-    el("label", {}, "Entity"), el("input", { type: "text", name: "entity", value: defaults.entity ?? "" }),
-    el("label", {}, "Title"), el("input", { type: "text", name: "title", required: true, value: defaults.title ?? "" }),
-    el("label", {}, "Question"), el("textarea", { name: "question", required: true, style: "min-height:70px" }, defaults.question ?? ""),
-    el("label", { class: "toggle" }, el("input", { type: "checkbox", name: "auto", checked: true }), el("span", {}, "Auto-assign the best-matching attorney")),
-    el("button", { class: "submit", type: "submit" }, "Accept quote & open ticket"));
+      el("div", {}, el("label", {}, "Client name"), el("input", { type: "text", name: "name", required: true, value: "Priya Shah" })),
+      el("div", {}, el("label", {}, "Client id"), el("input", { type: "text", name: "id", required: true, value: "client-1" }))),
+    el("label", {}, "Entity"), el("input", { type: "text", name: "entity", value: $("entity").value.trim() }),
+    el("label", {}, "Matter title"), el("input", { type: "text", name: "title", required: true, value: doc?.title ?? g.title }),
+    doc ? el("div", { class: "hint" }, `“${doc.title ?? "Intake document"}” will be filed in the doc vault and attached to the matter.`) : null,
+    el("button", { class: "submit", type: "submit" }, `Accept ${money(g.quote.total_minor, g.quote.currency)} fixed fee & open matter`));
   f.addEventListener("submit", (e) => {
     e.preventDefault();
     busy(f, out, async () => {
       const v = (n) => f.elements[n].value.trim();
+      const chosen = f.querySelector("input[name=attorney]:checked")?.value;
       const data = await api("POST", "/api/escalation/tickets", {
-        quote_id: quote.id,
+        quote_id: g.quote.id,
         client: { id: v("id"), name: v("name"), ...(v("entity") ? { entity: v("entity") } : {}) },
-        title: v("title"), question: v("question"),
-        auto_assign: f.elements.auto.checked,
-        ...extra,
+        title: v("title"),
+        question: g.question,
+        ...(g.ai_context ? { ai_context: g.ai_context } : {}),
+        sources: g.sources,
+        ...(chosen ? { attorney_id: chosen } : { auto_assign: true }),
+        ...(doc ? { document: { title: doc.title ?? "Intake document", text: doc.text, doc_type: vaultDocType($("document_type").value) } } : {}),
       });
       put(out, el("div", { class: "success" },
-        `Ticket ${data.ticket.number} opened (${data.ticket.status}). `,
-        data.assignment ? `${data.assignment.reason} ` : "",
-        el("button", { class: "btn small", type: "button", onclick: () => openTicket(data.ticket.id) }, "View ticket")));
-      f.querySelector("[type=submit]").disabled = true;
+        `Matter ${data.ticket.number} opened. ${data.assignment?.reason ?? ""} `,
+        data.vault_document_id ? "The document was filed in the doc vault. " : "",
+        el("button", { class: "btn small", type: "button", onclick: () => openTicket(data.ticket.id) }, "Open matter")));
+      f.querySelectorAll("input, button").forEach((x) => (x.disabled = true));
     });
   });
   return el("div", {}, f, out);
 }
 
-function renderGate(data) {
+function renderRecommendation(data, doc) {
   const p = data.pipeline;
-  if (!p) return null;
+  if (!p?.escalation.offered) return null;
   const g = p.escalation;
   const quoteStep = p.steps.find((s) => s.step === "escalation_quote");
-  if (!g.offered) {
-    return el("section", { class: "block", id: "gate" }, el("h2", {}, "Escalation gate"), el("div", { class: "notice" }, "No escalation needed: the request can be handled without a lawyer."));
-  }
   return el("section", { class: "block", id: "gate" },
-    el("h2", {}, "Escalation gate"),
-    el("ul", {}, g.reasons.map((r) => el("li", {}, r))),
+    el("h2", {}, "Attorney recommendation"),
+    el("div", { class: "notice", style: "margin:0 0 10px" }, el("b", {}, "Why a lawyer: "), g.reasons.join(" ")),
     g.quote
-      ? [quoteCard(g.quote), acceptQuoteForm(g.quote,
-          { title: g.title, question: g.question, entity: $("entity").value.trim() },
-          { ...(g.ai_context ? { ai_context: g.ai_context } : {}), sources: g.sources })]
-      : el("div", { class: "notice" }, `No quote: ${quoteStep?.detail ?? "unavailable"}`));
+      ? [quoteCard(g.quote), acceptForm(g, doc)]
+      : [el("div", { class: "notice" }, `No fixed-fee quote: ${quoteStep?.detail ?? "unavailable"}`),
+         g.recommended_attorneys.length ? [el("h3", { style: "margin-top:12px" }, "Recommended attorneys"), recommendationCards(g.recommended_attorneys)] : null]);
 }
 
-function renderPipelineExtras(data) {
+function renderContractReview(data, doc) {
+  const r = data.pipeline?.contract_review;
+  if (!r) return null;
+  const [cls, label] = RECO[r.risk_summary.recommendation];
+  return el("section", { class: "block" }, el("h2", {}, "Contract review"),
+    el("div", { class: `banner ${cls}` }, el("div", {}, el("div", { class: "title" }, label), el("div", { class: "sub" }, r.risk_summary.text)), levelPill(r.risk_summary.overall)),
+    r.risk_summary.top_issues.length ? el("ul", {}, r.risk_summary.top_issues.map((i) => el("li", {}, i))) : null,
+    el("button", { class: "btn", type: "button", onclick: async () => {
+      await loadExamples();
+      $("rv-country").value = r.country;
+      $("rv-type").value = r.contract_type;
+      $("rv-counterparty").value = r.counterparty ?? "";
+      $("rv-entity").value = $("entity").value.trim();
+      $("rv-text").value = doc.text;
+      showTab("draft");
+      document.querySelector("#draft-seg [data-sub=review]").click();
+      $("review-form").requestSubmit();
+    } }, "Open full review with redlines"));
+}
+
+function renderSupporting(data) {
   const p = data.pipeline;
   if (!p) return [];
   const blocks = [];
@@ -616,32 +683,47 @@ function renderPipelineExtras(data) {
     blocks.push(el("section", { class: "block" }, el("h2", {}, "Doc vault context"),
       v.documents.length + v.advice.length + v.upcoming_deadlines.length === 0 ? el("div", { class: "muted" }, "Nothing related on file.") : el("ul", {},
         v.documents.map((d) => el("li", {}, `Document: ${d.title} (${human(d.doc_type)})`)),
-        v.advice.map((a) => el("li", {}, `Advice: ${a.title} — ${a.summary || a.advice}`)),
+        v.advice.map((a) => el("li", {}, `Past advice: ${a.title}: ${a.summary || a.advice}`)),
         v.upcoming_deadlines.map((d) => el("li", {}, `Deadline ${d.date}: ${d.label} (${d.title})`)))));
   }
-  if (p.research_memo) blocks.push(el("section", { class: "block" }, el("h2", {}, "Research memo"), memoView(p.research_memo)));
-  blocks.push(el("section", { class: "block" }, el("h2", {}, "Pipeline steps"),
+  if (p.research_memo) {
+    const m = p.research_memo;
+    blocks.push(el("details", { class: "block" }, el("summary", {}, `Legal research: ${m.citations.length} cited source(s), confidence ${m.confidence}`), memoView(m)));
+  }
+  blocks.push(el("details", { class: "block" }, el("summary", {}, "How the AI legal engine handled this (pipeline steps)"),
     el("table", {}, el("tbody", {}, p.steps.map((s) => el("tr", {}, el("td", {}, human(s.step)), el("td", {}, statusPill(s.status)), el("td", { class: "muted" }, s.detail)))))));
   return blocks;
 }
 
-function render(data) {
+function flowStrip(v) {
+  const outcome = { open_paid_ticket: "Attorney recommended", close_matter: "Answered", awaiting_info: "Needs information" }[v.resolution];
+  return el("div", { class: "flow-intro compact" },
+    el("span", { class: "flow-step done" }, "Intake ✓"), el("span", { class: "flow-arrow" }, "→"),
+    el("span", { class: "flow-step done" }, "AI legal engine ✓"), el("span", { class: "flow-arrow" }, "→"),
+    el("span", { class: `flow-step current ${v.resolution}` }, outcome));
+}
+
+function render(data, doc) {
   const v = data.view;
   const [title, sub] = RESOLUTION_TEXT[v.resolution];
+  // The answer was written as self-serve, but another engine step (such as the contract review) escalated the matter.
+  const preliminary = v.status === "answered" && !!data.pipeline?.escalation.offered;
   const notice = el("div", { class: "notice", hidden: true });
   const actions = v.next_actions.map((a) => el("button", {
     class: `action ${a}${a === v.recommended_action ? " recommended" : ""}`, type: "button",
     onclick: () => {
-      if (a === "open_paid_ticket") { $("gate")?.scrollIntoView({ behavior: "smooth" }); return; }
+      if (a === "open_paid_ticket" && $("gate")) { $("gate").scrollIntoView({ behavior: "smooth" }); return; }
       notice.hidden = false;
       notice.textContent =
+        a === "open_paid_ticket" ? "Add the country and run intake again to get attorney recommendations and a fixed-fee quote." :
         a === "close_matter" ? "Matter closed (demo only: nothing was saved)." :
-        a === "provide_more_info" ? "Answer the questions above in the form and run triage again." :
+        a === "provide_more_info" ? "Answer the questions above in the form and run intake again." :
         "Follow-up noted (demo only).";
     },
   }, human(a)));
 
-  put(results, ...[
+  put(results,
+    flowStrip(v),
     el("div", { class: `banner ${v.resolution}` },
       el("div", {}, el("div", { class: "title" }, title), el("div", { class: "sub" }, sub)),
       v.high_risk_flag ? el("span", { class: "pill lvl-high" }, "HIGH RISK") : null),
@@ -660,13 +742,15 @@ function render(data) {
     v.missing_info_questions.length
       ? el("section", { class: "block" }, el("h2", {}, "Missing information"), el("ul", { class: "questions" }, v.missing_info_questions.map((q) => el("li", {}, q))))
       : null,
-    v.answer ? el("section", { class: "block" }, el("h2", {}, "Answer"), el("div", { class: "answer" }, v.answer)) : null,
+    v.answer ? el("section", { class: "block" }, el("h2", {}, preliminary ? "Preliminary answer" : "Answer"),
+      preliminary ? el("div", { class: "hint", style: "margin:0 0 6px" }, `General guidance only: ${data.pipeline.escalation.reasons.join(" ")} Rely on the attorney instead.`) : null,
+      el("div", { class: "answer" }, v.answer)) : null,
+    renderContractReview(data, doc),
     el("section", { class: "block" }, el("h2", {}, "Next step"), el("div", { class: "actions" }, actions), notice),
-    renderGate(data),
-    ...renderPipelineExtras(data),
+    renderRecommendation(data, doc),
+    renderSupporting(data),
     el("section", { class: "block" }, el("h2", {}, "Disclaimer"), el("div", { class: "disclaimer" }, v.disclaimer)),
-    rawJson("Raw JSON (request, triage, answer, view, pipeline)", data),
-  ].filter(Boolean));
+    rawJson("Raw JSON (request, triage, answer, view, pipeline)", data));
 }
 
 form.addEventListener("submit", async (event) => {
@@ -677,6 +761,7 @@ form.addEventListener("submit", async (event) => {
   const request = { question: $("question").value, document_type: $("document_type").value };
   if (country) { request.jurisdiction = country; request.employee_country = country; }
   if (deadline) request.deadline = deadline;
+  const doc = intakeDocument();
 
   submit.disabled = true;
   submit.textContent = $("useClaude").checked ? "Running (asking Claude)…" : "Running…";
@@ -684,22 +769,26 @@ form.addEventListener("submit", async (event) => {
     render(await api("POST", "/api/triage", {
       request, useClaude: $("useClaude").checked, useVault: $("useVault").checked, useResearch: $("useResearch").checked,
       ...(entity ? { entity } : {}),
-    }));
+      ...(doc ? { document: doc } : {}),
+    }), doc);
   } catch (err) {
     put(results, errorBox(err));
   } finally {
     submit.disabled = false;
-    submit.textContent = "Run triage";
+    submit.textContent = "Run intake";
   }
 });
 
-document.querySelectorAll(".preset").forEach((btn) => btn.addEventListener("click", () => {
+document.querySelectorAll(".preset").forEach((btn) => btn.addEventListener("click", async () => {
   const p = PRESETS[btn.dataset.preset];
-  $("question").value = p.question;
-  $("country").value = p.country;
-  $("document_type").value = p.document_type;
+  await samplesReady;
+  const s = p.sample ? samples.documents.find((d) => d.id === p.sample) : null;
+  $("question").value = s?.question ?? p.question ?? "";
+  $("country").value = s?.country ?? p.country ?? "";
+  $("document_type").value = s?.document_type ?? p.document_type ?? "none";
   $("deadline").value = p.deadline;
-  $("entity").value = p.entity;
+  $("entity").value = s?.entity ?? p.entity ?? "";
+  setDocument(s);
   form.requestSubmit();
 }));
 
@@ -953,62 +1042,23 @@ $("source-form").addEventListener("submit", (e) => {
 });
 loaders.research = () => {};
 
-// ---------------------------------------------------------------- escalation
-const showEscSub = segmented("esc-seg", (sub) => { if (sub === "match") loadAttorneys(); if (sub === "tickets") loadTickets(); });
+// ---------------------------------------------------------------- matters (escalated from intake)
+// Attorneys appear only as recommendations for a specific matter; there is no directory to browse or search.
 let selectedTicket = null;
-let attorneyNames = {};
-
-async function loadAttorneys() {
-  try {
-    const { attorneys } = await api("GET", "/api/escalation/attorneys");
-    attorneyNames = Object.fromEntries(attorneys.map((a) => [a.id, a.name]));
-    put($("attorney-list"), el("table", {},
-      el("thead", {}, el("tr", {}, el("th", {}, "Attorney"), el("th", {}, "Countries / areas"), el("th", {}, "Rating"), el("th", {}, "Load"), el("th", {}, "On time"))),
-      el("tbody", {}, attorneys.map((a) => el("tr", {},
-        el("td", {}, el("b", {}, a.name), el("div", { class: "meta" }, a.id)),
-        el("td", {}, a.countries.join(", "), el("div", { class: "meta" }, a.legal_areas.map(human).join(", "))),
-        el("td", {}, a.rating ? `${a.rating.toFixed(1)} (${a.rating_count})` : "—"),
-        el("td", {}, `${a.availability.open_tickets}/${a.availability.max_open_tickets}`, el("div", { class: "meta" }, human(a.availability.status))),
-        el("td", {}, a.sla_history.tickets_completed ? `${Math.round(a.sla_history.on_time_rate * 100)}%` : "new"))))));
-  } catch (err) { put($("attorney-list"), errorBox(err)); }
-}
-function matchCards(matches, onAssign) {
-  if (!matches.length) return el("div", { class: "muted" }, "No eligible attorney for this country and legal area.");
-  return el("div", {}, matches.map((m, i) => el("div", { class: "card" },
-    el("div", { class: "top" }, el("b", {}, `${i + 1}. ${m.attorney.name}`), el("span", {}, el("b", {}, m.score), el("span", { class: "meta" }, " / 100"))),
-    el("div", { class: "bar" }, el("div", { style: `width:${m.score}%` })),
-    el("div", { class: "meta", style: "margin-top:4px" }, `availability ${m.breakdown.availability} · rating ${m.breakdown.rating} · SLA ${m.breakdown.sla}`),
-    el("ul", { style: "font-size:13.5px" }, m.reasons.map((r) => el("li", {}, r))),
-    onAssign ? el("button", { class: "btn small", type: "button", onclick: () => onAssign(m.attorney.id) }, "Assign") : null)));
-}
-$("match-form").addEventListener("submit", (e) => {
-  e.preventDefault();
-  busy(e.target, $("match-result"), async () => {
-    const body = { country: $("m-country").value.trim(), legal_area: $("m-area").value, service_level: $("m-level").value, limit: 5 };
-    if ($("m-lang").value.trim()) body.language = $("m-lang").value.trim();
-    const { matches } = await api("POST", "/api/escalation/match", body);
-    put($("match-result"), matchCards(matches));
-  });
-});
-$("quote-form").addEventListener("submit", (e) => {
-  e.preventDefault();
-  busy(e.target, $("quote-result"), async () => {
-    const body = { matter_type: $("q-matter").value, legal_area: $("q-area").value, country: $("q-country").value.trim(), service_level: $("q-level").value };
-    if ($("q-pages").value) body.page_count = Number($("q-pages").value);
-    const { quote } = await api("POST", "/api/escalation/quote", body);
-    put($("quote-result"), quoteCard(quote), acceptQuoteForm(quote, { title: "", question: "", entity: "" }));
-  });
-});
+const attorneyNames = {};
+const nameOf = (id) => attorneyNames[id] ?? id;
 
 async function loadTickets() {
   try {
     const status = $("tk-filter").value;
-    const [{ tickets }] = await Promise.all([api("GET", `/api/escalation/tickets${status ? `?status=${status}` : ""}`), Object.keys(attorneyNames).length ? null : loadAttorneys()]);
-    put($("ticket-list"), tickets.length ? el("div", {}, tickets.slice().reverse().map((t) => el("div", {
+    const data = await api("GET", `/api/escalation/tickets${status ? `?status=${status}` : ""}`);
+    Object.assign(attorneyNames, data.attorney_names);
+    put($("ticket-list"), data.tickets.length ? data.tickets.slice().reverse().map((t) => el("div", {
       class: `card selectable${t.id === selectedTicket ? " selected" : ""}`, onclick: () => openTicket(t.id),
     }, el("div", { class: "top" }, el("b", {}, t.number), statusPill(t.status)),
       el("div", {}, t.title),
-      el("div", { class: "meta" }, `${t.country} · ${human(t.legal_area)} · ${t.attorney_id ? attorneyNames[t.attorney_id] ?? t.attorney_id : "unassigned"}`)))) : el("div", { class: "empty" }, "No tickets yet."));
+      el("div", { class: "meta" }, `${t.country} · ${human(t.legal_area)} · ${t.attorney_id ? nameOf(t.attorney_id) : "unassigned"}`)))
+      : el("div", { class: "empty" }, "No matters yet. Open one from Intake: run a sample that needs a lawyer and accept the quote."));
   } catch (err) { put($("ticket-list"), errorBox(err)); }
 }
 $("tk-refresh").addEventListener("click", loadTickets);
@@ -1017,9 +1067,9 @@ $("tk-filter").addEventListener("change", loadTickets);
 async function openTicket(id) {
   selectedTicket = id;
   showTab("escalation");
-  showEscSub("tickets");
   try {
     const [detail, matches] = await Promise.all([api("GET", `/api/escalation/tickets/${encodeURIComponent(id)}`), api("GET", `/api/escalation/tickets/${encodeURIComponent(id)}/matches`)]);
+    Object.assign(attorneyNames, detail.attorney_names);
     renderTicket(detail.ticket, detail.sla, matches.matches);
   } catch (err) { put($("ticket-detail"), errorBox(err)); }
 }
@@ -1036,11 +1086,12 @@ function renderTicket(t, sla, matches) {
   const act = async (action, body) => {
     try {
       const data = await api("POST", `/api/escalation/tickets/${encodeURIComponent(t.id)}/${action}`, { actor: actor(), ...body });
+      Object.assign(attorneyNames, data.attorney_names);
       renderTicket(data.ticket, data.sla, data.matches);
       loadTickets();
     } catch (err) { put(out, errorBox(err)); }
   };
-  // Acting as: role plus id; ids default to this ticket's client and attorney.
+  // Acting as: role plus id; ids default to this matter's client and attorney.
   const roleSel = el("select", { style: "width:auto" }, ["attorney", "client", "system"].map((r) => el("option", { value: r }, r)));
   const idInput = el("input", { type: "text", style: "width:170px" });
   const syncId = () => { idInput.value = roleSel.value === "client" ? t.client.id : roleSel.value === "attorney" ? t.attorney_id ?? "" : "ops-console"; };
@@ -1060,7 +1111,7 @@ function renderTicket(t, sla, matches) {
     const quick = [];
     if (t.status === "open" && t.attorney_id) quick.push(el("button", { class: "btn primary", type: "button", onclick: () => act("start") }, "Start work (attorney)"));
     if (t.status === "awaiting_client") quick.push(el("button", { class: "btn", type: "button", onclick: () => act("resume", { note: "Information received" }) }, "Resume work"));
-    if (t.status === "open") quick.push(el("button", { class: "btn danger", type: "button", onclick: () => act("cancel", { reason: prompt("Reason for cancelling?", "No longer needed") ?? "Cancelled" }) }, "Cancel ticket"));
+    if (t.status === "open") quick.push(el("button", { class: "btn danger", type: "button", onclick: () => act("cancel", { reason: prompt("Reason for cancelling?", "No longer needed") ?? "Cancelled" }) }, "Cancel matter"));
     if (quick.length) forms.push(el("div", { class: "actions", style: "margin-top:10px" }, quick));
 
     forms.push(textForm("Message", "Send message", el("textarea", { name: "body", style: "min-height:60px", required: true }), (f) => act("messages", { body: f.elements.body.value })));
@@ -1068,7 +1119,7 @@ function renderTicket(t, sla, matches) {
       forms.push(textForm("Ask the client for information (pauses the SLA)", "Request info",
         el("textarea", { name: "body", style: "min-height:60px", required: true }, "Please send the signed contract and any related correspondence."),
         (f) => act("request-info", { body: f.elements.body.value })));
-      forms.push(textForm("Resolve with final opinion", "Resolve ticket", [
+      forms.push(textForm("Resolve with final opinion", "Resolve matter", [
         el("label", {}, "Summary"), el("input", { type: "text", name: "summary", required: true }),
         el("label", {}, "Advice"), el("textarea", { name: "advice", required: true, style: "min-height:90px" }),
         el("label", {}, "Caveats (one per line)"), el("textarea", { name: "caveats", style: "min-height:50px" }),
@@ -1083,29 +1134,29 @@ function renderTicket(t, sla, matches) {
       el("input", { type: "number", name: "size", placeholder: "size in bytes", min: "1", required: true }),
       el("input", { type: "text", name: "ref", placeholder: "storage reference", required: true })),
       (f) => act("files", { file: { name: f.elements.name.value, mime_type: "application/octet-stream", size_bytes: Number(f.elements.size.value), storage_ref: f.elements.ref.value } })));
-    if (matches?.length) forms.push(el("div", { class: "inline-form" }, el("h3", {}, t.attorney_id ? "Reassign (system)" : "Assign an attorney (system)"),
-      matchCards(matches, (attorneyId) => { roleSel.value = "system"; syncId(); act("assign", { attorney_id: attorneyId }); })));
+    if (matches?.length) forms.push(el("div", { class: "inline-form" }, el("h3", {}, t.attorney_id ? "Other recommended attorneys for this matter (reassign as system)" : "Recommended attorneys for this matter (assign as system)"),
+      recommendationCards(matches, { onAssign: (attorneyId) => { roleSel.value = "system"; syncId(); act("assign", { attorney_id: attorneyId }); } })));
   }
 
   const [slaLabel, slaCls] = slaText(sla);
   put($("ticket-detail"), 
     el("div", { class: "top", style: "display:flex;justify-content:space-between;align-items:baseline;gap:10px" }, el("h3", {}, `${t.number} · ${t.title}`), statusPill(t.status)),
     el("div", { class: "grid", style: "margin-top:10px" },
-      stat("Attorney", t.attorney_id ? attorneyNames[t.attorney_id] ?? t.attorney_id : "Unassigned"),
+      stat("Attorney", t.attorney_id ? nameOf(t.attorney_id) : "Unassigned"),
       stat("Client", `${t.client.name}${t.client.entity ? ` (${t.client.entity})` : ""}`),
       stat("Fixed fee", money(t.quote.total_minor, t.quote.currency)),
       stat("SLA", pill(slaLabel, slaCls)),
       stat("Due", when(sla.due_at))),
     el("div", { class: "meta" }, `${t.country} · ${human(t.legal_area)} · ${human(t.matter_type)} · ${human(t.service_level)} · opened ${when(t.created_at)}${t.sla.first_response_at ? ` · first response ${when(t.sla.first_response_at)}` : ""}`),
     el("section", { class: "block", style: "margin-top:12px" }, el("h2", {}, "Question"), el("div", { class: "answer" }, t.question)),
-    t.ai_context ? el("section", { class: "block" }, el("h2", {}, "AI answer context"),
+    t.ai_context ? el("section", { class: "block" }, el("h2", {}, "AI legal engine output"),
       el("div", { class: "chips" }, statusPill(t.ai_context.status), levelPill(t.ai_context.risk_level), t.ai_context.high_risk_flag ? pill("high risk", "lvl-high") : null),
       t.ai_context.answer ? el("div", { class: "answer", style: "margin-top:6px" }, t.ai_context.answer) : null,
       t.ai_context.fallback_reason ? el("div", { class: "meta" }, `Fallback: ${t.ai_context.fallback_reason}`) : null) : null,
     t.sources.length ? el("section", { class: "block" }, el("h2", {}, "Sources"), el("ul", {}, t.sources.map((s) => el("li", {}, pill(s.kind, "tag"), " ", s.citation ? `${s.citation}: ` : "", s.label, s.date ? el("span", { class: "meta" }, ` (${s.date})`) : null)))) : null,
-    t.files.length ? el("section", { class: "block" }, el("h2", {}, "Files"), el("ul", {}, t.files.map((f) => el("li", {}, `${f.name} `, el("span", { class: "meta" }, `${Math.round(f.size_bytes / 1024)} KB · ${f.storage_ref} · by ${f.uploaded_by.role} · id ${f.id}`))))) : null,
+    t.files.length ? el("section", { class: "block" }, el("h2", {}, "Files"), el("ul", {}, t.files.map((f) => el("li", {}, `${f.name} `, el("span", { class: "meta" }, `${Math.max(1, Math.round(f.size_bytes / 1024))} KB · ${f.storage_ref.startsWith("vault://") ? `filed in the doc vault (${f.storage_ref.slice(8)})` : f.storage_ref} · by ${f.uploaded_by.role}`))))) : null,
     el("section", { class: "block thread" }, el("h2", {}, "Thread"), t.messages.length ? t.messages.map((m) => el("div", { class: `msg ${m.author.role}` },
-      el("div", { class: "meta" }, `${m.author.role === "attorney" ? attorneyNames[m.author.id] ?? m.author.id : m.author.role === "client" ? t.client.name : "System"} · ${when(m.created_at)}${m.file_ids.length ? ` · ${m.file_ids.length} file(s)` : ""}`), m.body)) : el("div", { class: "muted" }, "No messages yet.")),
+      el("div", { class: "meta" }, `${m.author.role === "attorney" ? nameOf(m.author.id) : m.author.role === "client" ? t.client.name : "System"} · ${when(m.created_at)}${m.file_ids.length ? ` · ${m.file_ids.length} file(s)` : ""}`), m.body)) : el("div", { class: "muted" }, "No messages yet.")),
     t.opinion ? el("section", { class: "block" }, el("h2", {}, "Final attorney opinion"),
       el("div", { class: "banner ok" }, el("div", {}, el("div", { class: "title" }, t.opinion.summary), el("div", { class: "sub" }, `${t.opinion.attorney_name} · ${when(t.opinion.issued_at)}${t.opinion.follow_up_recommended ? " · follow-up recommended" : ""}`))),
       el("div", { class: "answer" }, t.opinion.advice),

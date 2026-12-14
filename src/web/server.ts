@@ -12,7 +12,7 @@ import { claudeAnswerGenerator, templateAnswerGenerator, type AnswerGenerator } 
 import { LegalPipeline } from "../pipeline/index.js";
 import { LegalRequestSchema } from "../schemas.js";
 import { errorResponse, handleApi, HttpError } from "./api.js";
-import { buildPhase1View } from "./view_model.js";
+import { buildPhase1View, type Phase1View } from "./view_model.js";
 import { createWorkspace, type Workspace } from "./workspace.js";
 
 const MAX_BODY_BYTES = 64 * 1024;
@@ -46,6 +46,48 @@ async function readJsonBody(req: IncomingMessage): Promise<unknown> {
   }
 }
 
+/**
+ * The answer alone can say "self-serve" while another engine step (such as the contract
+ * review) still recommends a lawyer. The page then shows the escalation outcome, so the
+ * banner and the attorney recommendation never contradict each other.
+ */
+function escalatedView(view: Phase1View, escalationOffered: boolean): Phase1View {
+  if (!escalationOffered || view.resolution !== "close_matter") return view;
+  return {
+    ...view,
+    resolution: "open_paid_ticket",
+    recommended_action: "open_paid_ticket",
+    next_actions: ["open_paid_ticket", ...view.next_actions.filter((a) => a !== "open_paid_ticket" && a !== "close_matter")],
+  };
+}
+
+interface IntakeDocument {
+  text: string;
+  title?: string;
+  contract_type?: "vendor" | "customer" | "nda" | "employment" | "lease" | "other";
+  counterparty?: string;
+}
+
+/** Reads the optional document attached at intake; ignores anything malformed or empty. */
+function intakeDocument(value: unknown): IntakeDocument | null {
+  if (typeof value !== "object" || value === null) return null;
+  const v = value as Record<string, unknown>;
+  const text = typeof v.text === "string" ? v.text.trim() : "";
+  if (!text) return null;
+  const str = (x: unknown) => (typeof x === "string" && x.trim() ? x.trim() : undefined);
+  const types = ["vendor", "customer", "nda", "employment", "lease", "other"] as const;
+  const contract_type = types.find((t) => t === v.contract_type);
+  return {
+    text,
+    ...(str(v.title) ? { title: str(v.title)! } : {}),
+    ...(contract_type ? { contract_type } : {}),
+    ...(str(v.counterparty) ? { counterparty: str(v.counterparty)! } : {}),
+  };
+}
+
+/** Rough page count for quoting (about 400 words a page). */
+const estimatePages = (text: string) => Math.max(1, Math.ceil(text.split(/\s+/).filter(Boolean).length / 400));
+
 export function createWebServer(options: WebServerOptions = {}): Server {
   const html = readFileSync(new URL("./public/index.html", import.meta.url), "utf8");
   const templateGenerator = options.templateGenerator ?? templateAnswerGenerator;
@@ -59,7 +101,7 @@ export function createWebServer(options: WebServerOptions = {}): Server {
    * quote a fixed fee. Vault context and research are opt-in from the UI.
    */
   async function handleTriage(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const body = (await readJsonBody(req)) as { request?: unknown; useClaude?: unknown; useVault?: unknown; useResearch?: unknown; entity?: unknown };
+    const body = (await readJsonBody(req)) as { request?: unknown; useClaude?: unknown; useVault?: unknown; useResearch?: unknown; entity?: unknown; document?: unknown };
     const request = LegalRequestSchema.parse(body.request ?? {});
     const useClaude = body.useClaude === true;
     const generator = useClaude ? (claudeGenerator ??= claudeAnswerGenerator()) : templateGenerator;
@@ -71,9 +113,21 @@ export function createWebServer(options: WebServerOptions = {}): Server {
       answerGenerator: generator,
     });
 
+    // A contract attached at intake is reviewed by the pipeline; other documents travel with the matter.
+    const doc = intakeDocument(body.document);
+    const contract =
+      doc && request.document_type === "contract" && doc.text.length >= 20
+        ? { text: doc.text, contract_type: doc.contract_type ?? "vendor", ...(doc.counterparty ? { counterparty: doc.counterparty } : {}), ...(doc.title ? { title: doc.title } : {}) }
+        : undefined;
+
     let result;
     try {
-      result = await pipeline.run({ request, ...(typeof body.entity === "string" && body.entity.trim() ? { entity: body.entity.trim() } : {}) });
+      result = await pipeline.run({
+        request,
+        ...(typeof body.entity === "string" && body.entity.trim() ? { entity: body.entity.trim() } : {}),
+        ...(contract ? { contract } : {}),
+        ...(doc ? { escalation: { page_count: estimatePages(doc.text) } } : {}),
+      });
     } catch (error) {
       // Not an AnswerUnavailableError: e.g. missing credentials or network failure.
       const message = error instanceof Error ? error.message : String(error);
@@ -83,8 +137,8 @@ export function createWebServer(options: WebServerOptions = {}): Server {
       request,
       triage: result.triage,
       answer: result.answer,
-      view: buildPhase1View(request, result.triage, result.answer, useClaude ? "claude" : "template"),
-      pipeline: { steps: result.steps, escalation: result.escalation, vault_context: result.vault_context, research_memo: result.research_memo },
+      view: escalatedView(buildPhase1View(request, result.triage, result.answer, useClaude ? "claude" : "template"), result.escalation.offered),
+      pipeline: { steps: result.steps, escalation: result.escalation, vault_context: result.vault_context, research_memo: result.research_memo, contract_review: result.contract_review },
     });
   }
 

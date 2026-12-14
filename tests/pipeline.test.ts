@@ -249,6 +249,25 @@ describe("escalation end to end", () => {
   });
 });
 
+describe("attorney recommendation", () => {
+  it("recommends attorneys for the escalated matter only, and opens the ticket with the client's choice", async () => {
+    const pipeline = new LegalPipeline({ escalation });
+    const selfServe = await pipeline.run({ request: { question: NOTICE_QUESTION, employee_country: "Germany" } });
+    expect(selfServe.escalation.recommended_attorneys).toEqual([]);
+    expect(statuses(selfServe)).not.toHaveProperty("attorney_recommendation");
+
+    const failing: AnswerGenerator = { generate: vi.fn(async () => { throw new AnswerUnavailableError("model overloaded"); }) };
+    const result = await new LegalPipeline({ escalation, answerGenerator: failing }).run({ request: { question: NOTICE_QUESTION, employee_country: "Germany" } });
+    expect(result.escalation.legal_area).toBe("employment");
+    expect(result.escalation.recommended_attorneys.map((m) => m.attorney.id)).toEqual(["att-anna"]);
+    expect(statuses(result).attorney_recommendation).toBe("ok");
+
+    const { ticket, assignment } = await pipeline.acceptQuote(result, { id: "client-1", name: "Priya Shah" }, { attorney_id: "att-anna" });
+    expect(ticket).toMatchObject({ status: "open", attorney_id: "att-anna" });
+    expect(assignment).toMatchObject({ assigned: true });
+  });
+});
+
 describe("failure isolation", () => {
   it("records failed optional steps and carries on", async () => {
     const broken: SourceProvider = { findSources: async () => { throw new Error("research index offline"); } };

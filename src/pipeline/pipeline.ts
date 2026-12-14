@@ -8,7 +8,9 @@ import {
   EscalationError,
   escalationFromAiAnswer,
   shouldOfferEscalation,
+  type AttorneyMatch,
   type CreateTicketResult,
+  type LegalArea,
   type EscalationService,
   type MatterType,
   type Quote,
@@ -51,7 +53,10 @@ export interface EscalationOffer {
   offered: boolean;
   reasons: string[];
   matter_type: MatterType | null;
+  legal_area: LegalArea;
   quote: Quote | null;
+  /** Top attorneys for this matter (country, legal area, service level), best first, with reasons. */
+  recommended_attorneys: AttorneyMatch[];
   /** Ticket prefill for createTicket once the client accepts the quote. */
   ai_context: ReturnType<typeof escalationFromAiAnswer>["ai_context"] | null;
   sources: TicketSource[];
@@ -227,7 +232,9 @@ export class LegalPipeline {
       offered: reasons.length > 0,
       reasons,
       matter_type: null,
+      legal_area: draft.legal_area,
       quote: null,
+      recommended_attorneys: [],
       ai_context: reasons.length ? draft.ai_context : null,
       sources: reasons.length ? draft.sources : [],
       title: contract?.title ?? draft.title,
@@ -252,28 +259,53 @@ export class LegalPipeline {
       }
     }
 
+    // 8. attorney recommendation for this matter (not a directory search)
+    // Recorded only when an escalation is offered and can be quoted, so non-escalated runs keep the same steps.
+    if (offer.offered && o.escalation && country) {
+      try {
+        offer.recommended_attorneys = await o.escalation.matchAttorneys({ country, legal_area: draft.legal_area, service_level: data.escalation.service_level, limit: 3 });
+        record(
+          "attorney_recommendation",
+          offer.recommended_attorneys.length ? "ok" : "skipped",
+          offer.recommended_attorneys.length
+            ? `Recommended ${offer.recommended_attorneys.map((m) => `${m.attorney.name} (${m.score})`).join(", ")}.`
+            : `No available attorney for ${draft.legal_area.replace(/_/g, " ")} in ${country}.`,
+        );
+      } catch (e) {
+        record("attorney_recommendation", "failed", message(e));
+      }
+    }
+
     return { request, entity, triage: tri, vault_context, research_memo, contract_review, answer, recorded_advice_id, escalation: offer, steps };
   }
 
-  /** After the client accepts the quote: opens the ticket with the answer and source context attached. */
+  /**
+   * After the client accepts the quote: opens the ticket with the answer and source
+   * context attached. Pass attorney_id to choose one of the recommended attorneys;
+   * otherwise the best match is assigned automatically.
+   */
   async acceptQuote(
     result: PipelineResult,
     client: { id: string; name: string; entity?: string },
-    options: { auto_assign?: boolean } = {},
+    options: { auto_assign?: boolean; attorney_id?: string } = {},
   ): Promise<CreateTicketResult> {
-    if (!this.options.escalation) throw new Error("No escalation service configured.");
+    const escalation = this.options.escalation;
+    if (!escalation) throw new Error("No escalation service configured.");
     const { quote, ai_context, sources, title, question } = result.escalation;
     if (!quote) throw new Error("This result has no quote to accept.");
     const entity = client.entity ?? result.entity ?? undefined;
-    return this.options.escalation.createTicket({
+    const created = await escalation.createTicket({
       quote_id: quote.id,
       client: { id: client.id, name: client.name, ...(entity ? { entity } : {}) },
       title,
       question,
       ...(ai_context ? { ai_context } : {}),
       sources,
-      auto_assign: options.auto_assign ?? true,
+      auto_assign: options.attorney_id ? false : (options.auto_assign ?? true),
     });
+    if (!options.attorney_id) return created;
+    const ticket = await escalation.assign(created.ticket.id, options.attorney_id, { role: "system", id: "pipeline" });
+    return { ticket, assignment: { assigned: true, reason: `Assigned to the client's chosen attorney (${options.attorney_id}).` } };
   }
 }
 

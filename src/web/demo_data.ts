@@ -287,3 +287,87 @@ export function demoWorkflowInputs(): Record<string, unknown> {
     },
   };
 }
+
+export interface IntakeSampleDocument {
+  id: string;
+  label: string;
+  title: string;
+  document_type: "contract" | "court_notice" | "regulator_notice" | "demand_letter";
+  /** Intake defaults that go with the document. */
+  country: string;
+  entity: string;
+  question: string;
+  /** For contracts: drives the contract review step. */
+  contract_type?: "vendor";
+  counterparty?: string;
+  text: string;
+}
+
+/** Fictional documents a requester can attach at intake. */
+export const DEMO_INTAKE_DOCUMENTS: IntakeSampleDocument[] = [
+  {
+    id: "cloudco_contract",
+    label: "Vendor contract to sign (CloudCo, Germany)",
+    title: "CloudCo SaaS agreement",
+    document_type: "contract",
+    country: "Germany",
+    entity: "Acme GmbH",
+    question: "Can we sign this cloud software agreement with CloudCo as it stands?",
+    contract_type: "vendor",
+    counterparty: "CloudCo Ltd",
+    text: DEMO_CONTRACT,
+  },
+  {
+    id: "tribunal_claim",
+    label: "Employment tribunal claim (United Kingdom)",
+    title: "Tribunal claim: J. Doe v Acme Ltd",
+    document_type: "court_notice",
+    country: "United Kingdom",
+    entity: "Acme Ltd",
+    question: "We received an employment tribunal claim from a former employee alleging unfair dismissal. What should we do?",
+    text: `EMPLOYMENT TRIBUNAL: NOTICE OF CLAIM
+
+Claimant: J. Doe
+Respondent: Acme Ltd
+Case number: 0000000/2026 (sample)
+
+The claimant alleges unfair dismissal and failure to pay notice pay following the termination of their employment.
+The respondent must submit a response within 28 days of the date this notice was sent. If no response is received, a judgment may be issued without a hearing.
+
+This is a fictional document for testing.`,
+  },
+  {
+    id: "dpa_letter",
+    label: "Data protection authority letter (France)",
+    title: "Authority request for information, complaint 2026-114",
+    document_type: "regulator_notice",
+    country: "France",
+    entity: "Acme SAS",
+    question: "The data protection authority has asked how we handled a customer's access request. How should we respond?",
+    text: `Data protection authority: request for information
+
+To: Acme SAS
+Reference: complaint 2026-114 (sample)
+
+We have received a complaint from a customer who says their request for access to personal data was not answered.
+Please explain within 30 days how you handled the request, and provide your procedure for responding to access requests.
+
+This is a fictional document for testing.`,
+  },
+  {
+    id: "demand_letter",
+    label: "Supplier demand letter (United Kingdom)",
+    title: "Northwind Supplies demand for payment",
+    document_type: "demand_letter",
+    country: "United Kingdom",
+    entity: "Acme Ltd",
+    question: "A supplier's lawyers demand payment of two invoices under our supply contract within 14 days and threaten proceedings. Do we have to pay?",
+    text: `Dear Sirs,
+
+Northwind Supplies Ltd v Acme Ltd: invoices NS-1182 and NS-1190
+
+Our client demands payment of GBP 48,300 within 14 days, failing which it will issue proceedings without further notice.
+
+This is a fictional document for testing.`,
+  },
+];

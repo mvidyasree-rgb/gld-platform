@@ -86,6 +86,92 @@ describe("Phase 1 via the pipeline", () => {
   });
 });
 
+describe("intake → AI legal engine → attorney recommendation", () => {
+  it("serves fictional intake documents that each carry their own intake defaults", async () => {
+    const { documents } = await ok("GET", "/api/intake/samples");
+    expect(documents.map((d: any) => d.id)).toEqual(["cloudco_contract", "tribunal_claim", "dpa_letter", "demand_letter"]);
+    for (const d of documents) {
+      expect(d.text.length).toBeGreaterThan(100);
+      expect(d.country && d.entity && d.question.length >= 10).toBeTruthy();
+    }
+  });
+
+  it("recommends attorneys for the matter instead of exposing a directory", async () => {
+    expect((await call("GET", "/api/escalation/attorneys")).status).toBe(404);
+    expect((await call("POST", "/api/escalation/match", { country: "Germany", legal_area: "employment" })).status).toBe(404);
+
+    const selfServe = await ok("POST", "/api/triage", { request: { question: "What is the statutory notice period for an employee who resigns?", jurisdiction: "Germany" } });
+    expect(selfServe.pipeline.escalation.offered).toBe(false);
+    expect(selfServe.pipeline.escalation.recommended_attorneys).toEqual([]);
+
+    const notice = await ok("POST", "/api/triage", {
+      request: { question: "We received a court notice from a former employee's lawyer claiming unfair dismissal.", employee_country: "United Kingdom", document_type: "court_notice" },
+    });
+    const recs = notice.pipeline.escalation.recommended_attorneys;
+    expect(recs[0].attorney.id).toBe("att-price");
+    expect(recs.every((m: any) => m.attorney.countries.includes("United Kingdom"))).toBe(true);
+    expect(notice.pipeline.steps.find((s: any) => s.step === "attorney_recommendation")).toMatchObject({ status: "ok" });
+  });
+
+  it("reviews an attached contract, then opens the matter with the chosen attorney and files the document", async () => {
+    const { documents } = await ok("GET", "/api/intake/samples");
+    const sample = documents.find((d: any) => d.id === "cloudco_contract");
+    const data = await ok("POST", "/api/triage", {
+      request: { question: sample.question, jurisdiction: sample.country, document_type: "contract" },
+      entity: sample.entity,
+      useVault: true,
+      document: { text: sample.text, title: sample.title, counterparty: sample.counterparty, contract_type: "vendor" },
+    });
+    const g = data.pipeline.escalation;
+    expect(data.pipeline.contract_review.risk_summary.recommendation).toBe("escalate_to_counsel");
+    expect(g.offered).toBe(true);
+    expect(g.reasons).toContain("The contract review recommends counsel.");
+    expect(g.quote).toMatchObject({ matter_type: "contract_review", country: "Germany", currency: "EUR" });
+    expect(g.recommended_attorneys.map((m: any) => m.attorney.id)).toEqual(["att-becker"]);
+
+    // A choice that isn't a recommendation is refused before anything is created.
+    const before = (await ok("GET", "/api/vault/records")).records.length;
+    const refused = await call("POST", "/api/escalation/tickets", {
+      quote_id: g.quote.id, client: { id: "c2", name: "Priya Shah" }, title: g.title, question: g.question,
+      attorney_id: "att-moreau", document: { title: sample.title, text: sample.text, doc_type: "contract" },
+    });
+    expect(refused.status).toBe(409);
+
+    const opened = await ok("POST", "/api/escalation/tickets", {
+      quote_id: g.quote.id,
+      client: { id: "c2", name: "Priya Shah", entity: sample.entity },
+      title: g.title,
+      question: g.question,
+      ai_context: g.ai_context,
+      sources: g.sources,
+      attorney_id: "att-becker",
+      document: { title: sample.title, text: sample.text, doc_type: "contract" },
+    });
+    expect(opened.ticket).toMatchObject({ status: "open", attorney_id: "att-becker", country: "Germany" });
+    expect(opened.attorney_names["att-becker"]).toBe("Anna Becker");
+    expect(opened.ticket.files[0].storage_ref).toBe(`vault://${opened.vault_document_id}`);
+    const records = (await ok("GET", "/api/vault/records")).records;
+    expect(records.length).toBe(before + 1);
+    expect(records.find((r: any) => r.record.id === opened.vault_document_id)?.record).toMatchObject({ kind: "document", title: sample.title, country: "Germany" });
+    // Keep the shared vault as seeded for the other tests.
+    await ok("DELETE", `/api/vault/records/${opened.vault_document_id}`);
+  });
+
+  it("runs each sample request through to an outcome", async () => {
+    const { documents } = await ok("GET", "/api/intake/samples");
+    for (const d of documents) {
+      const data = await ok("POST", "/api/triage", {
+        request: { question: d.question, jurisdiction: d.country, employee_country: d.country, document_type: d.document_type },
+        entity: d.entity, useVault: true, useResearch: true,
+        document: { text: d.text, title: d.title, ...(d.counterparty ? { counterparty: d.counterparty } : {}), ...(d.contract_type ? { contract_type: d.contract_type } : {}) },
+      });
+      expect(data.view.resolution, d.id).toBe("open_paid_ticket");
+      expect(data.pipeline.escalation.quote, d.id).not.toBeNull();
+      expect(data.pipeline.escalation.recommended_attorneys.length, d.id).toBeGreaterThan(0);
+    }
+  });
+});
+
 describe("Phase 2: doc_vault", () => {
   it("lists, searches, adds, deletes and lists deadlines", async () => {
     expect((await ok("GET", "/api/vault/records")).records).toHaveLength(5);
@@ -169,9 +255,10 @@ describe("Phase 4: research", () => {
 });
 
 describe("attorney_escalation", () => {
-  it("matches attorneys and quotes fees", async () => {
-    const { matches } = await ok("POST", "/api/escalation/match", { country: "Germany", legal_area: "employment" });
-    expect(matches.map((m: any) => m.attorney.id)).toEqual(["att-becker", "att-hoffmann"]);
+  it("quotes fees and recommends attorneys only for a specific matter", async () => {
+    const { quote: q } = await ok("POST", "/api/escalation/quote", { matter_type: "question_review", country: "Germany", legal_area: "employment" });
+    const { ticket: t } = await ok("POST", "/api/escalation/tickets", { quote_id: q.id, client: { id: "c0", name: "Priya Shah" }, title: "Notice", question: "What notice must we give after five years?" });
+    expect((await ok("GET", `/api/escalation/tickets/${t.id}/matches`)).matches.map((m: any) => m.attorney.id)).toEqual(["att-becker", "att-hoffmann"]);
     const { quote } = await ok("POST", "/api/escalation/quote", { matter_type: "contract_review", country: "Germany", legal_area: "contracts", page_count: 12 });
     expect([quote.subtotal_minor, quote.tax_minor, quote.total_minor]).toEqual([65_000, 12_350, 77_350]);
   });

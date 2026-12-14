@@ -2,10 +2,10 @@
 // modules' public functions only; validation errors surface with their field paths.
 
 import { z } from "zod";
-import { EscalationError, type Actor, type TicketStatus } from "../attorney_escalation/index.js";
+import { EscalationError, type Actor, type CreateTicketInput, type Ticket, type TicketStatus } from "../attorney_escalation/index.js";
 import { VaultNotFoundError, type DeadlineQueryInput, type VaultQueryInput } from "../doc_vault/index.js";
 import { DEFAULT_VENDOR_PLAYBOOK, docVaultContextSource, draftDocument, reviewContract, runWorkflow, type ContractReviewInput } from "../draft_review/index.js";
-import { DEMO_CONTRACT, demoTemplateInputs, demoWorkflowInputs } from "./demo_data.js";
+import { DEMO_CONTRACT, DEMO_INTAKE_DOCUMENTS, demoTemplateInputs, demoWorkflowInputs, demoVaultRecords } from "./demo_data.js";
 import type { Workspace } from "./workspace.js";
 
 export class HttpError extends Error {
@@ -70,6 +70,13 @@ route("GET", "/api/overview", async (ws) => {
     escalation: { attorneys: attorneys.length, tickets: tickets.length, open_tickets: tickets.filter((t) => t.status !== "resolved" && t.status !== "cancelled").length },
     drafting: { templates: ws.templates.list().length, workflows: Object.keys(ws.workflows).length },
   };
+});
+
+// ---------- intake samples ----------
+
+route("GET", "/api/intake/samples", async (ws) => {
+  const { documents, advice } = demoVaultRecords(ws.vault.today());
+  return { documents: DEMO_INTAKE_DOCUMENTS, vault_document: documents[0], vault_advice: advice[0] };
 });
 
 // ---------- doc_vault ----------
@@ -152,15 +159,79 @@ const actorOf = (body: Record<string, unknown>): Actor => {
 };
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
-route("GET", "/api/escalation/attorneys", async (ws) => ({ attorneys: await ws.attorneys.list() }));
-route("POST", "/api/escalation/match", async (ws, req) => ({ matches: await ws.escalation.matchAttorneys((await obj(req)) as never) }));
+// Attorneys are only ever shown as recommendations for a specific matter (from intake,
+// or for an open ticket), never as a browsable or searchable directory.
+
+/** Names of the attorneys referenced by these tickets. */
+async function attorneyNames(ws: Workspace, tickets: Ticket[]): Promise<Record<string, string>> {
+  const ids = [...new Set(tickets.flatMap((t) => [t.attorney_id, ...t.messages.map((m) => (m.author.role === "attorney" ? m.author.id : null))]).filter((x): x is string => !!x))];
+  const found = await Promise.all(ids.map(async (id) => [id, (await ws.attorneys.get(id))?.name ?? id] as const));
+  return Object.fromEntries(found);
+}
+
 route("POST", "/api/escalation/quote", async (ws, req) => ({ quote: await ws.escalation.quote((await obj(req)) as never) }));
 route("GET", "/api/escalation/tickets", async (ws, { query: q }) => {
   const status = param(q, "status");
-  return { tickets: await ws.escalation.list(status ? { status: status as TicketStatus } : {}) };
+  const tickets = await ws.escalation.list(status ? { status: status as TicketStatus } : {});
+  return { tickets, attorney_names: await attorneyNames(ws, tickets) };
 });
-route("POST", "/api/escalation/tickets", async (ws, req) => ws.escalation.createTicket((await obj(req)) as never));
-route("GET", "/api/escalation/tickets/:id", async (ws, _req, { id }) => ({ ticket: await ws.escalation.getOrThrow(id!), sla: await ws.escalation.sla(id!) }));
+/**
+ * Accepts a quote and opens the matter. Optional extras from intake:
+ * - attorney_id: one of the recommended attorneys, chosen by the client (else auto-assign)
+ * - document: { title, text } attached at intake; filed in doc_vault and referenced on the ticket
+ */
+route("POST", "/api/escalation/tickets", async (ws, req) => {
+  const { attorney_id, document, ...input } = await obj(req);
+  const ticketInput = input as CreateTicketInput;
+  const files = [...(ticketInput.files ?? [])];
+  const chosen = typeof attorney_id === "string" && attorney_id ? attorney_id : null;
+  // Check the client's choice before anything is created, so a bad choice leaves no ticket, used quote or filed document behind.
+  if (chosen) {
+    const quote = await ws.escalation.getQuote(String(ticketInput.quote_id ?? ""));
+    if (!quote) throw new EscalationError("not_found", `Quote ${String(ticketInput.quote_id)} not found.`);
+    const fits = await ws.escalation.matchAttorneys({ country: quote.country, legal_area: quote.legal_area, service_level: quote.service_level, limit: 50 });
+    if (!fits.some((m) => m.attorney.id === chosen)) {
+      throw new EscalationError("attorney_ineligible", `Attorney ${chosen} is not one of the recommended attorneys for this matter.`);
+    }
+  }
+  let filed: string | null = null;
+  if (document !== undefined) {
+    const doc = document as { title?: unknown; text?: unknown; doc_type?: unknown };
+    if (typeof doc.text !== "string" || !doc.text.trim()) throw new HttpError(400, "document.text is required.");
+    const quote = await ws.escalation.getQuote(String(ticketInput.quote_id ?? ""));
+    if (!quote) throw new EscalationError("not_found", `Quote ${String(ticketInput.quote_id)} not found.`);
+    const client = ticketInput.client as { name?: string; entity?: string } | undefined;
+    const title = typeof doc.title === "string" && doc.title.trim() ? doc.title.trim() : "Document submitted at intake";
+    const record = await ws.vault.addDocument({
+      title,
+      entity: client?.entity || client?.name || "Unknown",
+      country: quote.country,
+      doc_type: typeof doc.doc_type === "string" ? (doc.doc_type as never) : "other",
+      content: doc.text,
+      summary: "Submitted with an escalated matter at intake.",
+      tags: ["intake"],
+    });
+    filed = record.id;
+    files.push({ name: `${title}.txt`, mime_type: "text/plain", size_bytes: Buffer.byteLength(doc.text, "utf8"), storage_ref: `vault://${record.id}` });
+  }
+  let created;
+  try {
+    created = await ws.escalation.createTicket({ ...ticketInput, files, ...(chosen ? { auto_assign: false } : {}) });
+  } catch (error) {
+    if (filed) await ws.vault.remove(filed); // don't leave an orphaned document behind
+    throw error;
+  }
+  let { ticket, assignment } = created;
+  if (chosen) {
+    ticket = await ws.escalation.assign(ticket.id, chosen, { role: "system", id: "intake" });
+    assignment = { assigned: true, reason: `Assigned to ${(await ws.attorneys.get(chosen))?.name ?? chosen}, chosen by the client from the recommendations.` };
+  }
+  return { ticket, assignment, vault_document_id: filed, attorney_names: await attorneyNames(ws, [ticket]) };
+});
+route("GET", "/api/escalation/tickets/:id", async (ws, _req, { id }) => {
+  const ticket = await ws.escalation.getOrThrow(id!);
+  return { ticket, sla: await ws.escalation.sla(id!), attorney_names: await attorneyNames(ws, [ticket]) };
+});
 route("POST", "/api/escalation/tickets/:id/:action", async (ws, req, { id, action }) => {
   const body = await obj(req);
   const actor = actorOf(body);
@@ -177,7 +248,7 @@ route("POST", "/api/escalation/tickets/:id/:action", async (ws, req, { id, actio
     case "cancel": ticket = await s.cancel(id!, actor, str(body.reason) || "Cancelled"); break;
     default: throw new HttpError(404, `Unknown ticket action "${action}".`);
   }
-  return { ticket, sla: await s.sla(id!), matches: ticket.status === "open" ? await s.matchForTicket(id!) : [] };
+  return { ticket, sla: await s.sla(id!), matches: ticket.status === "open" ? await s.matchForTicket(id!) : [], attorney_names: await attorneyNames(ws, [ticket]) };
 });
 route("GET", "/api/escalation/tickets/:id/matches", async (ws, _req, { id }) => ({ matches: await ws.escalation.matchForTicket(id!) }));
 
