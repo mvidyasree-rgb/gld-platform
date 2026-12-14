@@ -61,12 +61,12 @@ export function createGldServer(options: GldServerOptions): Server {
         res.end(process.env.GLD_DEV ? page() : html);
         return;
       }
-      if (req.method === "GET" && /^\/assets\/[a-z0-9_-]+\.(js|css|svg)$/.test(url.pathname)) {
+      if (req.method === "GET" && /^\/assets\/[a-z0-9_-]+\.(js|css|svg|png)$/.test(url.pathname)) {
         const name = url.pathname.slice(8);
         const fileUrl = new URL(`./public/${name}`, import.meta.url);
         if (!existsSync(fileUrl)) return send(res, 404, { error: "Not found." });
-        const type = name.endsWith(".js") ? "text/javascript" : name.endsWith(".css") ? "text/css" : "image/svg+xml";
-        res.writeHead(200, { "content-type": `${type}; charset=utf-8`, "cache-control": "no-cache", ...SECURITY_HEADERS });
+        const type = name.endsWith(".js") ? "text/javascript; charset=utf-8" : name.endsWith(".css") ? "text/css; charset=utf-8" : name.endsWith(".png") ? "image/png" : "image/svg+xml; charset=utf-8";
+        res.writeHead(200, { "content-type": type, "cache-control": name.endsWith(".png") ? "public, max-age=86400" : "no-cache", ...SECURITY_HEADERS });
         res.end(readFileSync(fileUrl));
         return;
       }

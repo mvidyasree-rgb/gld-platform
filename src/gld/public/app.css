@@ -56,6 +56,14 @@ p { margin: 0; }
 .brand-mark { width: 30px; height: 30px; border-radius: 9px; background: var(--tx); color: var(--surface); display: grid; place-items: center; font-weight: 750; font-size: 13px; letter-spacing: .02em; position: relative; }
 .brand-mark::after { content: ""; position: absolute; right: -3px; top: -3px; width: 9px; height: 9px; border-radius: 50%; background: var(--pk); border: 2px solid var(--surface); }
 .brand-name { font-weight: 680; font-size: 14.5px; line-height: 1.1; }
+/* Pynk wordmark (1029x425): a rule separates it from the product name. */
+.pynk-logo-wrap { display: inline-flex; flex: none; }
+.pynk-logo { height: 24px; width: auto; display: block; }
+.pynk-logo-wrap .on-dark { display: none; }
+[data-theme="dark"] .pynk-logo-wrap .on-light { display: none; }
+[data-theme="dark"] .pynk-logo-wrap .on-dark { display: block; }
+.brand .pynk-logo + .brand-name, .brand .pynk-logo-wrap + .brand-name { padding-left: 10px; border-left: 1px solid var(--line); }
+.login-art .brand .brand-name { border-left-color: rgba(255,255,255,.25); }
 .brand-sub { font-size: 11px; color: var(--mute); }
 .nav-label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); padding: 12px 10px 4px; font-weight: 600; }
 .nav a { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; text-decoration: none; color: var(--tx-2); font-weight: 520; }

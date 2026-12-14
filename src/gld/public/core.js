@@ -210,6 +210,13 @@ async function readTextFile(file) {
   });
 }
 
+/** The Pynk wordmark: dark ink on light themes, white on dark (switched in CSS). */
+function pynkLogo() {
+  return h("span", { class: "pynk-logo-wrap" },
+    h("img", { class: "pynk-logo on-light", src: "/assets/pynk-logo-dark.png", alt: "Pynk" }),
+    h("img", { class: "pynk-logo on-dark", src: "/assets/pynk-logo-light.png", alt: "", "aria-hidden": "true" }));
+}
+
 // ---------------------------------------------------------------- router
 function route(pattern, render, opts = {}) { GLD.routes.push({ parts: pattern.split("/").filter(Boolean), render, ...opts }); }
 function go(hash) { if (location.hash === hash) renderRoute(); else location.hash = hash; }
@@ -281,7 +288,7 @@ function renderShell() {
   clear(root).append(
     h("div", { class: "app" },
       h("aside", { class: "side", "aria-label": "Main navigation" },
-        h("a", { class: "brand", href: "#/" }, h("div", { class: "brand-mark" }, "GLD"), h("div", null, h("div", { class: "brand-name" }, "Global Legal Desk"), h("div", { class: "brand-sub" }, "by Pynk"))),
+        h("a", { class: "brand", href: "#/", "aria-label": "Global Legal Desk by Pynk, home" }, pynkLogo(), h("div", { class: "brand-name" }, "Global Legal Desk")),
         h("nav", { class: "nav" }, nav.map((n) => (n.section ? h("div", { class: "nav-label" }, n.section) : h("a", { href: n.href, class: n.layer ? `${n.layer}-link` : "" }, icon(n.icon), n.label)))),
         h("div", { class: "side-foot" },
           h("div", { class: "who" }, h("div", { class: `avatar ${role === "attorney" ? "at" : role === "customer" ? "ai" : ""}` }, initials(me.user.name)), h("div", { style: { minWidth: 0 } }, h("div", { class: "who-name" }, me.user.name), h("div", { class: "who-role" }, roleLabel))),
@@ -465,7 +472,7 @@ async function renderLogin() {
     : signInView(GLD.state.demo, cfg);
   clear(root).append(h("div", { class: "login" },
     h("div", { class: "login-art" },
-      h("div", { class: "brand" }, h("div", { class: "brand-mark" }, "GLD"), h("div", null, h("div", { class: "brand-name", style: { color: "#fff" } }, "Global Legal Desk"), h("div", { class: "brand-sub", style: { color: "#a59fb3" } }, "by Pynk"))),
+      h("div", { class: "brand" }, h("img", { class: "pynk-logo", src: "/assets/pynk-logo-light.png", alt: "Pynk" }), h("div", { class: "brand-name", style: { color: "#fff" } }, "Global Legal Desk")),
       h("h1", null, "Legal answers first. Attorneys when it matters."),
       h("p", { style: { color: "#bdb6ca", maxWidth: "46ch" } }, "Describe a legal issue, upload a document or just speak. GLD's AI legal engine triages it, researches the law in your jurisdiction and writes a structured answer. If you need a lawyer, you get three verified attorneys and a fixed fee before you pay anything."),
       h("div", { class: "layers" },
