@@ -10,6 +10,7 @@ import type { Platform } from "./platform.js";
 import { DEMO_LOGINS, DEMO_PASSWORD, SAMPLE_TERMINATION_LETTER, SAMPLE_VOICE_NOTE } from "./seed.js";
 import { ProfileInputSchema } from "./services/attorneys.js";
 import { DOC_KIND_LABELS } from "./services/vault.js";
+import { extractText } from "./services/extract.js";
 
 const MAX_BODY = 2 * 1024 * 1024;
 const COOKIE = "gld_session";
@@ -21,12 +22,12 @@ export interface ApiResult {
   raw?: { contentType: string; data: string; filename?: string };
 }
 
-async function readBody(req: IncomingMessage): Promise<unknown> {
+async function readBody(req: IncomingMessage, limit = MAX_BODY): Promise<unknown> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {
     size += (chunk as Buffer).length;
-    if (size > MAX_BODY) throw new GldError("validation", "Request body too large (2 MB limit).");
+    if (size > limit) throw new GldError("validation", `Request body too large (${Math.round(limit / 1024 / 1024)} MB limit).`);
     chunks.push(chunk as Buffer);
   }
   try {
@@ -53,15 +54,41 @@ function throttle(email: string, now: number): void {
   if (recent.length >= 8) throw new GldError("forbidden", "Too many attempts. Try again in a few minutes.");
 }
 
+/** Per-IP limits for public account endpoints (sign-up, forgot and reset password). */
+const ipHits = new Map<string, number[]>();
+function limitIp(key: string, max: number, windowMs: number): void {
+  const now = Date.now();
+  const recent = (ipHits.get(key) ?? []).filter((t) => now - t < windowMs);
+  if (recent.length >= max) throw new GldError("forbidden", "Too many requests from your network. Try again later.");
+  recent.push(now);
+  ipHits.set(key, recent);
+}
+/** The client's address. Behind Caddy (GLD_TRUST_PROXY=1) it is the last X-Forwarded-For hop. */
+function clientIp(req: IncomingMessage, trustProxy: boolean): string {
+  const forwarded = trustProxy ? String(req.headers["x-forwarded-for"] ?? "").split(",").map((s) => s.trim()).filter(Boolean).at(-1) : undefined;
+  return forwarded || req.socket.remoteAddress || "unknown";
+}
+
+export interface ApiOptions {
+  demo: boolean;
+  secureCookies: boolean;
+  /** Allow self-service sign-up (GLD_SIGNUP=closed turns it off). */
+  signup?: boolean;
+  trustProxy?: boolean;
+}
+
+const ExtractSchema = z.object({ filename: z.string().trim().min(1).max(255), data_base64: z.string().min(1).max(14 * 1024 * 1024) }).strict();
 const TextDocSchema = z.object({ title: z.string().trim().min(1).max(300), filename: z.string().trim().min(1).max(255), text: z.string().min(1).max(400_000), mime_type: z.string().max(150).optional() }).strict();
 
-export async function handleGldApi(p: Platform, req: IncomingMessage, url: URL, options: { demo: boolean; secureCookies: boolean }): Promise<ApiResult> {
+export async function handleGldApi(p: Platform, req: IncomingMessage, url: URL, options: ApiOptions): Promise<ApiResult> {
   const method = req.method ?? "GET";
   const path = url.pathname.replace(/^\/api\/v1/, "") || "/";
   const token = cookieToken(req);
   const ctx: Ctx = p.auth.resolve(token);
   if (method !== "GET" && req.headers["x-gld-request"] !== "1") throw new GldError("forbidden", "Missing request header.");
-  const body = method === "GET" ? {} : await readBody(req);
+  // File conversion carries a base64 file (up to 10 MB, about 13.4 MB encoded); everything else is small JSON.
+  if (path === "/extract" && !ctx.user) throw new GldError("unauthenticated", "Sign in to continue.");
+  const body = method === "GET" ? {} : await readBody(req, path === "/extract" ? 14 * 1024 * 1024 : MAX_BODY);
   const seg = path.split("/").filter(Boolean);
   const is = (m: string, pattern: string): boolean => {
     if (m !== method) return false;
@@ -70,6 +97,28 @@ export async function handleGldApi(p: Platform, req: IncomingMessage, url: URL, 
   };
   const ok = (b: unknown, status = 200): ApiResult => ({ status, body: b });
   const b = body as Record<string, unknown>;
+  const sessionCookie = (t: string) => `${COOKIE}=${encodeURIComponent(t)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${12 * 3600}${options.secureCookies ? "; Secure" : ""}`;
+  const ip = () => clientIp(req, options.trustProxy ?? false);
+  const signupOpen = options.signup ?? true;
+
+  // ---------------------------------------------------------------- self-service accounts
+  if (is("GET", "/auth/config")) return ok({ signup: signupOpen, email_connected: false, password_min: 12 });
+  if (is("POST", "/auth/signup/business") || is("POST", "/auth/signup/attorney")) {
+    if (!signupOpen) throw new GldError("forbidden", "Sign-up is closed. Ask GLD for an account.");
+    limitIp(`signup:${ip()}`, 5, 60 * 60_000);
+    const password = String(b.password ?? "");
+    const created = seg[2] === "business" ? await p.accounts.signUpBusiness(body) : await p.accounts.applyAttorney(body);
+    const s = p.auth.signIn({ email: created.email, password });
+    return { status: 201, body: { user: s.user }, headers: { "set-cookie": sessionCookie(s.token) } };
+  }
+  if (is("POST", "/auth/forgot")) {
+    limitIp(`forgot:${ip()}`, 5, 15 * 60_000);
+    return ok(await p.accounts.requestReset(body));
+  }
+  if (is("POST", "/auth/reset")) {
+    limitIp(`reset:${ip()}`, 10, 15 * 60_000);
+    return ok(p.accounts.resetPassword(body));
+  }
 
   // ---------------------------------------------------------------- auth
   if (is("POST", "/auth/login")) {
@@ -78,8 +127,7 @@ export async function handleGldApi(p: Platform, req: IncomingMessage, url: URL, 
     try {
       const s = p.auth.signIn(body);
       p.audit.record({ user: s.user }, "auth.signed_in", { type: "user", id: s.user.id, label: s.user.email }, "Signed in.", s.user.org_id);
-      const cookie = `${COOKIE}=${encodeURIComponent(s.token)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${12 * 3600}${options.secureCookies ? "; Secure" : ""}`;
-      return { status: 200, body: { user: s.user }, headers: { "set-cookie": cookie } };
+      return { status: 200, body: { user: s.user }, headers: { "set-cookie": sessionCookie(s.token) } };
     } catch (error) {
       failures.get(email)?.push(Date.now()) ?? failures.set(email, [Date.now()]);
       throw error;
@@ -99,6 +147,11 @@ export async function handleGldApi(p: Platform, req: IncomingMessage, url: URL, 
 
   const user = requireUser(ctx);
 
+  if (is("POST", "/extract")) {
+    const d = parse(ExtractSchema, body, "file");
+    return ok(await extractText(d.filename, d.data_base64));
+  }
+  if (is("POST", "/me/password")) return ok(p.accounts.changePassword(ctx, body, token));
   if (is("GET", "/me")) {
     const org = user.org_id ? p.orgs.get(user.org_id) : null;
     const sub = user.org_id ? p.subscriptions.list({ org_id: user.org_id })[0] ?? null : null;
@@ -195,6 +248,16 @@ export async function handleGldApi(p: Platform, req: IncomingMessage, url: URL, 
   // ---------------------------------------------------------------- admin
   if (seg[0] === "admin") {
     requireRole(ctx, "admin");
+    if (is("GET", "/admin/users")) {
+      const orgName = new Map(p.orgs.list().map((o) => [o.id, o.name]));
+      const users = p.auth
+        .listUsers()
+        .sort((x, y) => y.created_at.localeCompare(x.created_at))
+        .map((u) => ({ ...u, organisation: u.org_id ? (orgName.get(u.org_id) ?? null) : null, verification: u.attorney_id ? (p.matching.profiles.get(u.attorney_id)?.verification.status ?? null) : null }));
+      return ok({ users, requests: p.accounts.listRequests(ctx), signup: signupOpen });
+    }
+    if (is("POST", "/admin/users/:id/reset-link")) return ok(p.accounts.issueResetLink(ctx, seg[2]!), 201);
+    if (is("POST", "/admin/reset-requests/:id/dismiss")) return ok(p.accounts.dismissRequest(ctx, seg[2]!));
     if (is("GET", "/admin/customers")) {
       return ok(
         p.orgs.list().map((o) => ({

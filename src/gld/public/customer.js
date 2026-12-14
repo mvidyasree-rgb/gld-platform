@@ -51,7 +51,7 @@ route("ai", async () => {
   const text = h("textarea", { class: "textarea", id: "matter-text", placeholder: "For example: “We need to terminate an engineer in Bengaluru after a restructuring. What notice and severance do we owe?”", "aria-label": "Describe your legal issue" });
   const fileChip = h("div");
   const err = h("div");
-  const fileInput = h("input", { type: "file", id: "doc-file", class: "sr-only", accept: ".txt,.md,.eml,.csv,text/plain", onchange: () => fileInput.files[0] && takeFile(fileInput.files[0]) });
+  const fileInput = h("input", { type: "file", id: "doc-file", class: "sr-only", accept: GLD.UPLOAD_ACCEPT, onchange: () => fileInput.files[0] && takeFile(fileInput.files[0]) });
   const setDoc = (d) => {
     doc = d;
     clear(fileChip);
@@ -63,7 +63,7 @@ route("ai", async () => {
     catch (e) { err.append(errorBox(e)); }
   }
   const drop = h("div", { class: "drop", ondragover: (e) => { e.preventDefault(); drop.classList.add("over"); }, ondragleave: () => drop.classList.remove("over"), ondrop: (e) => { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer.files[0]) takeFile(e.dataTransfer.files[0]); } },
-    icon("upload"), h("div", null, h("div", { class: "small", style: { fontWeight: 600, color: "var(--tx)" } }, "Drop a letter, notice or contract"), h("div", { class: "tiny" }, "Text files (.txt, .md, .eml). Text is encrypted and stored in your vault.")),
+    icon("upload"), h("div", null, h("div", { class: "small", style: { fontWeight: 600, color: "var(--tx)" } }, "Drop a letter, notice or contract"), h("div", { class: "tiny" }, "PDF, Word (.docx) or text files, up to 10 MB. The text is encrypted and stored in your vault.")),
     h("button", { class: "btn sm", style: { marginLeft: "auto" }, onclick: () => fileInput.click() }, "Choose file"));
 
   // Voice: the browser's speech recognition, where available. Audio is not uploaded.
@@ -159,7 +159,7 @@ function intakeView(data) {
   }
   const free = h("input", { class: "input", placeholder: next ? "Add anything else relevant…" : "Add more detail, or confirm to continue", "aria-label": "Add detail" });
   const freeBtn = h("button", { class: "btn ai-soft", "aria-label": "Send", onclick: () => free.value.trim() && busy(freeBtn, async () => { await api(`/matters/${m.id}/answers`, { body: { answers: { additional_detail: free.value.trim() } } }); await reload(); }) }, icon("send"));
-  const addDoc = h("input", { type: "file", class: "sr-only", accept: ".txt,.md,.eml,.csv,text/plain", onchange: async () => {
+  const addDoc = h("input", { type: "file", class: "sr-only", accept: GLD.UPLOAD_ACCEPT, onchange: async () => {
     try { const f = addDoc.files[0]; const text = await readTextFile(f); await api(`/matters/${m.id}/documents`, { body: { title: f.name.replace(/\.[^.]+$/, ""), filename: f.name, text } }); await reload(); }
     catch (e) { toast(e.message, "error"); }
   } });
@@ -376,7 +376,7 @@ route("vault", async () => {
   const [docs, alerts, records] = await Promise.all([api("/documents"), api("/documents/alerts"), api("/records")]);
   const q = h("input", { class: "input", placeholder: "Search documents (full text)", style: { maxWidth: "320px" }, "aria-label": "Search documents" });
   const listHost = h("div");
-  const file = h("input", { type: "file", class: "sr-only", id: "vault-file", accept: ".txt,.md,.eml,.csv,text/plain", onchange: async () => {
+  const file = h("input", { type: "file", class: "sr-only", id: "vault-file", accept: GLD.UPLOAD_ACCEPT, onchange: async () => {
     try { const f = file.files[0]; const text = await readTextFile(f); await api("/documents", { body: { title: f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "), filename: f.name, text, mime_type: f.type || "text/plain" } }); toast("Uploaded and encrypted."); GLD.renderRoute(); }
     catch (e) { toast(e.message, "error"); }
   } });
@@ -442,7 +442,7 @@ function ticketPage(v) {
   const canPost = active && role !== "admin";
   const box = h("textarea", { class: "textarea", id: "ticket-message", placeholder: role === "attorney" ? "Message the client…" : "Message your attorney…", style: { minHeight: "70px" }, "aria-label": "Message" });
   const send = h("button", { class: "btn dark", id: "send-message", onclick: () => box.value.trim() && act(send, "messages", { body: box.value.trim() }) }, icon("send"), "Send");
-  const file = h("input", { type: "file", class: "sr-only", accept: ".txt,.md,.eml,.csv,text/plain", onchange: async () => {
+  const file = h("input", { type: "file", class: "sr-only", accept: GLD.UPLOAD_ACCEPT, onchange: async () => {
     try { const f = file.files[0]; const text = await readTextFile(f); refresh(await api(`/tickets/${t.id}/attachments`, { body: { title: f.name.replace(/\.[^.]+$/, ""), filename: f.name, text } })); toast("Document shared in the ticket."); }
     catch (e) { toast(e.message, "error"); }
   } });
@@ -549,7 +549,8 @@ route("settings", async () => {
       card("Profile", h("dl", { class: "kv" }, h("dt", null, "Name"), h("dd", null, me.user.name), h("dt", null, "Email"), h("dd", null, me.user.email), h("dt", null, "Role"), h("dd", null, `${human(me.user.role)}${me.user.org_role ? ` (${me.user.org_role})` : ""}`), me.user.title ? [h("dt", null, "Title"), h("dd", null, me.user.title)] : null)),
       card("Organisation", me.organisation ? h("dl", { class: "kv" }, h("dt", null, "Name"), h("dd", null, me.organisation.name), h("dt", null, "Type"), h("dd", null, human(me.organisation.type)), h("dt", null, "Country"), h("dd", null, me.organisation.country), h("dt", null, "Entities"), h("dd", null, me.organisation.entities.join(", "))) : h("p", { class: "muted" }, "Not part of an organisation.")),
       card("Appearance", h("div", { class: "row" }, theme)),
-      card("Security & privacy", h("ul", { class: "small", style: { margin: 0, paddingLeft: "18px", display: "grid", gap: "6px" } }, h("li", null, "Documents are encrypted at rest (AES-256-GCM)."), h("li", null, "Your data is isolated to your organisation; attorneys see only matters you engage them on."), h("li", null, "Downloads use short-lived signed links."), h("li", null, "Every access and change is recorded in an audit log.")))));
+      card("Security & privacy", h("ul", { class: "small", style: { margin: 0, paddingLeft: "18px", display: "grid", gap: "6px" } }, h("li", null, "Documents are encrypted at rest (AES-256-GCM)."), h("li", null, "Your data is isolated to your organisation; attorneys see only matters you engage them on."), h("li", null, "Downloads use short-lived signed links."), h("li", null, "Every access and change is recorded in an audit log."))),
+      GLD.passwordCard()));
 }, { role: "customer", title: "Settings" });
 
 GLD.ticketPage = ticketPage;

@@ -29,6 +29,8 @@ export const TABLES = [
   "notifications",
   "audit_logs",
   "playbooks",
+  "password_resets",
+  "reset_requests",
   // stores of the reused modules
   "esc_tickets",
   "esc_quotes",

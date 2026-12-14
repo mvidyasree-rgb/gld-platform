@@ -20,7 +20,10 @@ export function verifyPassword(password: string, stored: string): boolean {
   const expected = Buffer.from(key, "hex");
   return expected.length === candidate.length && timingSafeEqual(expected, candidate);
 }
-const tokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
+export const tokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
+
+/** Password rule for every account: 12+ characters, not the email address. */
+export const PasswordSchema = z.string().min(12, "Use at least 12 characters.").max(200, "Use at most 200 characters.");
 export const publicUser = ({ password_hash: _p, ...u }: User): PublicUser => u;
 
 const SignInSchema = z.object({ email: z.email().max(200), password: z.string().min(1).max(200) }).strict();
@@ -67,6 +70,25 @@ export class AuthService {
 
   signOut(token: string | undefined): void {
     if (token) this.sessions.delete(tokenHash(token));
+  }
+
+  /** Sets a new password and ends every session except `keepToken` (the caller's own). */
+  setPassword(userId: string, password: string, keepToken?: string): void {
+    const user = this.users.get(userId);
+    if (!user) throw new GldError("not_found", "User not found.");
+    this.users.put({ ...user, password_hash: hashPassword(password) });
+    const keep = keepToken ? tokenHash(keepToken) : null;
+    for (const s of this.sessions.list({ owner_id: userId })) if (s.id !== keep) this.sessions.delete(s.id);
+  }
+
+  checkPassword(userId: string, password: string): boolean {
+    const user = this.users.get(userId);
+    return !!user && verifyPassword(password, user.password_hash);
+  }
+
+  findByEmail(email: string): PublicUser | undefined {
+    const u = this.users.list({ ref: email.trim().toLowerCase() })[0];
+    return u && publicUser(u);
   }
 
   getUser(id: string): PublicUser | undefined {

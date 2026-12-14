@@ -232,7 +232,7 @@ describe("GLD journeys over HTTP", () => {
     expect(trace.runs.map((r: any) => r.service)).toEqual(expect.arrayContaining(["TriageService", "ResearchService", "AIAnswerService"]));
     const actions = trace.audit.map((a: any) => a.action);
     expect(actions).toEqual(expect.arrayContaining(["matter.created", "matter.analysed", "quote.issued", "payment.failed", "payment.succeeded", "ticket.activated", "ticket.info_requested", "ticket.resolved", "ticket.closed"]));
-    expect((await admin.get("/admin/ai-services")).body.contracts).toHaveLength(10);
+    expect((await admin.get("/admin/ai-services")).body.contracts).toHaveLength(11);
     const integ = (await admin.get("/admin/settings")).body.integrations;
     expect(integ.find((i: any) => i.id === "email").status).toBe("not_connected");
     expect(integ.find((i: any) => i.id === "claude").status).toBe("not_connected");

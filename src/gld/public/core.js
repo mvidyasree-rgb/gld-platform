@@ -183,11 +183,26 @@ function card(title, body, opts = {}) {
     title ? h("div", { class: "card-head" }, opts.tag || null, h("h2", null, title), opts.sub ? h("span", { class: "sub" }, opts.sub) : null, opts.right ? h("div", { class: "right" }, opts.right) : null) : null,
     h("div", { class: opts.flush ? "" : "card-body" }, body));
 }
-function readTextFile(file) {
+const UPLOAD_ACCEPT = ".pdf,.docx,.txt,.md,.eml,.csv,.json,.html,.htm,.rtf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+/** Reads an upload as text. PDF and Word (.docx) are converted on the server; only the text is kept. */
+async function readTextFile(file) {
+  if (/\.(pdf|docx)$/i.test(file.name)) {
+    if (file.size > 10 * 1024 * 1024) throw new Error(`${file.name} is larger than 10 MB.`);
+    const data = await new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result).replace(/^data:[^,]*,/, ""));
+      r.onerror = () => reject(new Error(`Could not read ${file.name}.`));
+      r.readAsDataURL(file);
+    });
+    const out = await api("/extract", { body: { filename: file.name, data_base64: data } });
+    if (out.truncated) toast(`${file.name} is long: only the first 400,000 characters were kept.`);
+    return out.text;
+  }
+  if (/\.doc$/i.test(file.name)) throw new Error(`${file.name}: old Word files (.doc) can't be read. Save it as .docx or PDF.`);
+  const ok = /\.(txt|md|eml|csv|json|html?|rtf)$/i.test(file.name) || file.type.startsWith("text/");
+  if (!ok) throw new Error(`${file.name}: upload a PDF, Word (.docx) or text file.`);
+  if (file.size > 400_000) throw new Error(`${file.name} is larger than 400 KB.`);
   return new Promise((resolve, reject) => {
-    const ok = /\.(txt|md|eml|csv|json|html?|rtf)$/i.test(file.name) || file.type.startsWith("text/");
-    if (!ok) return reject(new Error(`${file.name}: only text-based files (.txt, .md, .eml, .csv) can be read in this version. Paste the text of PDFs or Word files instead.`));
-    if (file.size > 400_000) return reject(new Error(`${file.name} is larger than 400 KB.`));
     const r = new FileReader();
     r.onload = () => resolve(String(r.result));
     r.onerror = () => reject(new Error(`Could not read ${file.name}.`));
@@ -211,7 +226,7 @@ function match(hash) {
 }
 let renderSeq = 0;
 async function renderRoute() {
-  if (!GLD.state.me) return;
+  if (!GLD.state.me) return renderLogin();
   const hash = location.hash || "#/";
   const m = match(hash) || match("#/");
   const seq = ++renderSeq;
@@ -298,26 +313,32 @@ async function signOut() {
 }
 
 // ---------------------------------------------------------------- sign-in
-async function renderLogin() {
-  const root = $("#root");
-  if (!GLD.state.demo) GLD.state.demo = await api("/demo", { allow401: true }).catch(() => ({ enabled: false }));
-  const demo = GLD.state.demo;
-  const email = h("input", { class: "input", type: "email", name: "email", autocomplete: "username", required: true, id: "login-email" });
-  const pw = h("input", { class: "input", type: "password", name: "password", autocomplete: "current-password", required: true, id: "login-password" });
+// ---------------------------------------------------------------- public screens (signed out)
+const COUNTRIES = ["India", "United Kingdom", "Germany", "France", "Ireland", "Singapore", "United States", "Australia", "Canada", "Netherlands", "Spain", "United Arab Emirates"];
+const field = (label, input, help) => h("label", { class: "field" }, h("span", null, label), input, help ? h("span", { class: "help" }, help) : null);
+const input = (attrs) => h("input", { class: "input", ...attrs });
+const backToSignIn = () => h("a", { class: "small", href: "#/" }, "Back to sign in");
+
+function signInView(demo, cfg) {
+  const email = input({ type: "email", name: "email", autocomplete: "username", required: true, id: "login-email" });
+  const pw = input({ type: "password", name: "password", autocomplete: "current-password", required: true, id: "login-password" });
   const err = h("div");
   const submit = h("button", { class: "btn dark lg", type: "submit" }, "Sign in");
   const form = h("form", { class: "login-box", onsubmit: async (e) => {
     e.preventDefault();
     clear(err);
     await busy(submit, async () => {
-      try { await api("/auth/login", { body: { email: email.value, password: pw.value }, allow401: true }); await boot(); }
+      try { await api("/auth/login", { body: { email: email.value, password: pw.value }, allow401: true }); location.hash = "#/"; await boot(); }
       catch (x) { err.append(errorBox(x)); }
     });
   } },
     h("div", null, h("h1", null, "Sign in"), h("p", { class: "muted", style: { marginTop: "4px" } }, "Your legal desk for every jurisdiction you operate in.")),
-    h("label", { class: "field" }, h("span", null, "Work email"), email),
-    h("label", { class: "field" }, h("span", null, "Password"), pw),
+    field("Work email", email),
+    h("label", { class: "field" }, h("span", { class: "row between" }, h("span", null, "Password"), h("a", { class: "small", href: "#/forgot", id: "forgot-link" }, "Forgot password?")), pw),
     err, submit,
+    cfg.signup ? h("div", { class: "stack", style: { gap: "6px" } },
+      h("div", { class: "small" }, "New to GLD? ", h("a", { href: "#/signup", id: "signup-link" }, "Create a business account")),
+      h("div", { class: "small" }, "Lawyer? ", h("a", { href: "#/apply", id: "apply-link" }, "Apply to join as an attorney"))) : null,
     demo.enabled ? h("div", { class: "stack" },
       h("div", { class: "row between" }, h("span", { class: "label" }, "Demo accounts"), h("span", { class: "tiny muted" }, `Password: `, h("code", { class: "mono" }, demo.password))),
       h("div", { class: "demo-list" }, demo.logins.map((l) => h("button", { type: "button", class: "demo-item", onclick: () => { email.value = l.email; pw.value = demo.password; submit.focus(); } },
@@ -325,6 +346,123 @@ async function renderLogin() {
         h("div", { style: { minWidth: 0 } }, h("div", { class: "small", style: { fontWeight: 600 } }, l.name, " ", h("span", { class: "pill plain", style: { marginLeft: "4px" } }, { customer: "Customer", attorney: "Counsel", admin: "Pynk Admin" }[l.role])), h("div", { class: "tiny muted" }, l.note))))),
       h("p", { class: "tiny muted" }, "Sample organisations, people and attorneys. No real client data.")) : null,
     h("div", { class: "row" }, themeButton(), demo.enabled ? h("a", { class: "small muted", href: "/bench" }, "Module test bench") : null));
+  return { node: form, focus: email };
+}
+
+/** Password + confirmation fields with a shared check. */
+function passwordPair(cfg, label = "Password") {
+  const pw = input({ type: "password", autocomplete: "new-password", required: true, minlength: String(cfg.password_min), id: "new-password" });
+  const confirm = input({ type: "password", autocomplete: "new-password", required: true, id: "confirm-password" });
+  return {
+    nodes: [field(label, pw, `At least ${cfg.password_min} characters. A short sentence works well.`), field("Confirm password", confirm)],
+    value: () => pw.value,
+    check: () => (pw.value !== confirm.value ? "The passwords don't match." : pw.value.length < cfg.password_min ? `Use at least ${cfg.password_min} characters.` : null),
+  };
+}
+
+function accountForm(title, lead, fields, submitLabel, onSubmit) {
+  const err = h("div");
+  const submit = h("button", { class: "btn dark lg", type: "submit", id: "account-submit" }, submitLabel);
+  const form = h("form", { class: "login-box", onsubmit: async (e) => {
+    e.preventDefault();
+    clear(err);
+    await busy(submit, async () => {
+      try { await onSubmit(err); } catch (x) { err.append(errorBox(x)); }
+    });
+  } }, h("div", null, h("h1", null, title), h("p", { class: "muted", style: { marginTop: "4px" } }, lead)), ...fields, err, submit, backToSignIn());
+  return form;
+}
+
+function signUpView(cfg) {
+  if (!cfg.signup) return { node: h("div", { class: "login-box" }, h("h1", null, "Sign-up is closed"), h("p", { class: "muted" }, "Ask GLD for an account."), backToSignIn()) };
+  const org = input({ required: true, autocomplete: "organization", id: "su-org" });
+  const country = h("select", { class: "select", id: "su-country", required: true }, h("option", { value: "" }, "Choose…"), COUNTRIES.map((c) => h("option", null, c)));
+  const name = input({ required: true, autocomplete: "name", id: "su-name" });
+  const title = input({ autocomplete: "organization-title", id: "su-title", placeholder: "Optional, e.g. Head of HR" });
+  const email = input({ type: "email", required: true, autocomplete: "email", id: "su-email" });
+  const pw = passwordPair(cfg);
+  const node = accountForm("Create a business account", "Your organisation gets its own private workspace. The AI legal engine is included in a 14-day trial.",
+    [field("Organisation name", org), field("Country", country, "Where your organisation is based. You can ask about other jurisdictions."), field("Your name", name), field("Job title", title), field("Work email", email), ...pw.nodes],
+    "Create account",
+    async (err) => {
+      const problem = pw.check();
+      if (problem) return err.append(errorBox(problem));
+      await api("/auth/signup/business", { body: { organisation: org.value, country: country.value, name: name.value, ...(title.value.trim() ? { title: title.value } : {}), email: email.value, password: pw.value() } });
+      location.hash = "#/";
+      await boot();
+      toast("Welcome to GLD. Start by describing a legal issue.");
+    });
+  return { node, focus: org };
+}
+
+function applyView(cfg) {
+  if (!cfg.signup) return { node: h("div", { class: "login-box" }, h("h1", null, "Applications are closed"), h("p", { class: "muted" }, "Contact GLD to join the attorney network."), backToSignIn()) };
+  const name = input({ required: true, autocomplete: "name", id: "ap-name", placeholder: "e.g. Adv. Priya Sharma" });
+  const email = input({ type: "email", required: true, autocomplete: "email", id: "ap-email" });
+  const countries = h("select", { class: "select", id: "ap-country", required: true }, h("option", { value: "" }, "Choose…"), COUNTRIES.map((c) => h("option", null, c)));
+  const areas = h("div", { class: "row", style: { flexWrap: "wrap", gap: "8px" } }, (GLD.state.meta?.legal_areas ?? []).map((a) => h("label", { class: "row small" }, h("input", { type: "checkbox", value: a.id }), a.label)));
+  const bar = input({ required: true, id: "ap-bar", placeholder: "e.g. Enrolled, Bar Council of Delhi" });
+  const year = input({ type: "number", required: true, min: "1950", max: String(new Date().getFullYear()), id: "ap-year" });
+  const headline = input({ id: "ap-headline", placeholder: "Optional, e.g. Employment disputes, Mumbai" });
+  const pw = passwordPair(cfg);
+  const node = accountForm("Apply as an attorney", "GLD checks your bar admission before matching you with clients. Until then you can sign in and complete your profile.",
+    [field("Full name", name), field("Email", email), field("Jurisdiction you're admitted in", countries), h("div", { class: "field" }, h("span", null, "Practice areas"), areas), field("Bar admission", bar), field("Year admitted", year), field("Headline", headline), ...pw.nodes],
+    "Submit application",
+    async (err) => {
+      const problem = pw.check();
+      if (problem) return err.append(errorBox(problem));
+      const practice = $$("input:checked", areas).map((c) => c.value);
+      if (!practice.length) return err.append(errorBox("Choose at least one practice area."));
+      await api("/auth/signup/attorney", { body: { name: name.value, email: email.value, password: pw.value(), countries: [countries.value], practice_areas: practice, bar_admission: bar.value, year_admitted: Number(year.value), headline: headline.value } });
+      location.hash = "#/profile";
+      await boot();
+      toast("Application received. GLD will verify your bar admission.");
+    });
+  return { node, focus: name };
+}
+
+function forgotView() {
+  const email = input({ type: "email", required: true, autocomplete: "email", id: "fp-email" });
+  const err = h("div");
+  const submit = h("button", { class: "btn dark lg", type: "submit", id: "fp-submit" }, "Request a reset");
+  const box = h("form", { class: "login-box", onsubmit: async (e) => {
+    e.preventDefault();
+    clear(err);
+    await busy(submit, async () => {
+      try {
+        await api("/auth/forgot", { body: { email: email.value } });
+        clear(box).append(h("div", null, h("h1", null, "Request received"), h("p", { class: "muted", id: "fp-done", style: { marginTop: "4px" } }, "If an account exists for that email, GLD's team has been asked to send you a one-time reset link. It works for one hour.")), backToSignIn());
+      } catch (x) { err.append(errorBox(x)); }
+    });
+  } }, h("div", null, h("h1", null, "Forgot your password?"), h("p", { class: "muted", style: { marginTop: "4px" } }, "Enter your account email and we'll arrange a one-time reset link.")), field("Email", email), err, submit, backToSignIn());
+  return { node: box, focus: email };
+}
+
+function resetView(cfg, token) {
+  const pw = passwordPair(cfg, "New password");
+  const node = accountForm("Choose a new password", "This link works once. You'll be signed out everywhere else.", pw.nodes, "Set new password", async (err) => {
+    const problem = pw.check();
+    if (problem) return err.append(errorBox(problem));
+    await api("/auth/reset", { body: { token, password: pw.value() } });
+    history.replaceState(null, "", location.pathname + "#/");
+    await renderLogin();
+    toast("Password updated. Sign in with your new password.");
+  });
+  return { node, focus: $("input", node) };
+}
+
+async function renderLogin() {
+  const root = $("#root");
+  if (!GLD.state.demo) GLD.state.demo = await api("/demo", { allow401: true }).catch(() => ({ enabled: false }));
+  if (!GLD.state.authConfig) GLD.state.authConfig = await api("/auth/config", { allow401: true }).catch(() => ({ signup: false, password_min: 12 }));
+  if (!GLD.state.meta) GLD.state.meta = await api("/meta", { allow401: true }).catch(() => null);
+  const cfg = GLD.state.authConfig;
+  const hash = location.hash || "#/";
+  const view = hash.startsWith("#/reset/") ? resetView(cfg, decodeURIComponent(hash.slice(8)))
+    : hash === "#/signup" ? signUpView(cfg)
+    : hash === "#/apply" ? applyView(cfg)
+    : hash === "#/forgot" ? forgotView()
+    : signInView(GLD.state.demo, cfg);
   clear(root).append(h("div", { class: "login" },
     h("div", { class: "login-art" },
       h("div", { class: "brand" }, h("div", { class: "brand-mark" }, "GLD"), h("div", null, h("div", { class: "brand-name", style: { color: "#fff" } }, "Global Legal Desk"), h("div", { class: "brand-sub", style: { color: "#a59fb3" } }, "by Pynk"))),
@@ -333,9 +471,29 @@ async function renderLogin() {
       h("div", { class: "layers" },
         h("div", { class: "layer", style: { "--c": "#9b84ff" } }, h("div", { class: "t" }, "AI Legal Engine · included in your subscription"), h("p", null, "Triage, research, draft & review, document vault and AI answers.")),
         h("div", { class: "layer", style: { "--c": "#2fc29c" } }, h("div", { class: "t" }, "Attorney Services · pay per matter"), h("p", null, "Matching, fixed-fee quotes, secure payment, GLD tickets and a final written opinion.")))),
-    h("div", { class: "login-form" }, form)));
-  email.focus();
+    h("div", { class: "login-form" }, view.node)));
+  view.focus?.focus();
 }
+
+/** Change-password card, shared by every role's settings page. */
+GLD.passwordCard = function passwordCard() {
+  const cfg = { password_min: GLD.state.authConfig?.password_min ?? 12 };
+  const current = input({ type: "password", autocomplete: "current-password", required: true, id: "cp-current" });
+  const pw = passwordPair(cfg, "New password");
+  const err = h("div");
+  const submit = h("button", { class: "btn dark", type: "submit", id: "cp-submit" }, "Change password");
+  const form = h("form", { class: "stack", onsubmit: async (e) => {
+    e.preventDefault();
+    clear(err);
+    const problem = pw.check();
+    if (problem) return err.append(errorBox(problem));
+    await busy(submit, async () => {
+      try { await api("/me/password", { body: { current_password: current.value, new_password: pw.value() } }); form.reset(); toast("Password changed. Other sessions were signed out."); }
+      catch (x) { err.append(errorBox(x)); }
+    });
+  } }, field("Current password", current), ...pw.nodes, err, h("div", null, submit));
+  return card("Password", form);
+};
 
 async function boot() {
   try { GLD.state.me = (await api("/session", { allow401: true })).signed_in ? await api("/me", { allow401: true }) : null; }
@@ -350,4 +508,4 @@ async function refreshMe() {
   if (dot) { dot.hidden = !GLD.state.me.unread; dot.textContent = String(GLD.state.me.unread || ""); }
 }
 GLD.start = boot;
-Object.assign(GLD, { h, append, $, $$, clear, icon, money, when, day, ago, human, initials, statusPill, riskPill, confPill, samplePill, layerTag, api, errorBox, toast, busy, loading, empty, modal, table, stat, pageHead, card, readTextFile, route, go, refreshMe, renderRoute });
+Object.assign(GLD, { h, append, $, $$, clear, icon, money, when, day, ago, human, initials, statusPill, riskPill, confPill, samplePill, layerTag, api, errorBox, toast, busy, loading, empty, modal, table, stat, pageHead, card, readTextFile, UPLOAD_ACCEPT, route, go, refreshMe, renderRoute });

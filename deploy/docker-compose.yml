@@ -5,6 +5,9 @@ services:
     build: ..
     restart: unless-stopped
     env_file: .env
+    environment:
+      # Caddy is the only client; rate limits use the address it forwards.
+      GLD_TRUST_PROXY: "1"
     volumes:
       - gld-data:/data
     expose:

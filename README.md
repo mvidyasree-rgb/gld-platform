@@ -117,13 +117,24 @@ The deployment runs in **production mode** (`GLD_MODE=production`):
 - `GLD_DATA_KEY` and `GLD_URL_SECRET` are required. The script generates them on the server, and re-running it keeps them.
 - On the first start, the first admin account is created from `GLD_ADMIN_EMAIL` and `GLD_ADMIN_PASSWORD`.
 
-Create the other accounts on the server:
+Accounts are self-service:
+
+- **Sign-up.** Businesses use "Create a business account" on the sign-in page. This creates their organisation, makes them its owner and starts a 14-day trial. Lawyers use "Apply to join as an attorney". Their profile stays pending, and they aren't matched to customers until an admin verifies them in **Attorneys**. Admin accounts can't be created by signing up.
+- **Change password.** In **Settings**, for every role. It needs the current password and signs out the user's other sessions.
+- **Forgot password.** The sign-in page gives the same reply whether or not the email has an account. The request appears under **Users & access**, where an admin creates a one-time reset link (valid for 1 hour) and sends it to the user. Admins can also create a link for any user from that page. Email isn't connected yet, so links aren't emailed automatically.
+- **Limits.** Sign-up is limited to 5 attempts per hour per IP address. Forgot and reset password are limited per IP address too. Set `GLD_SIGNUP=closed` in `deploy/.env` to turn sign-up off. `GLD_TRUST_PROXY=1` is set in the compose file so the limits see the real client address behind Caddy.
+
+Admins can also create accounts and reset passwords from the server's command line:
 
 ```sh
 sudo docker compose exec gld npm run accounts -- customer --org "Org" --country India --email you@org.com --name "Name"
 sudo docker compose exec gld npm run accounts -- attorney --email a@firm.com --name "Adv. Name" --countries India --areas employment,contracts --credential "Enrolled, Bar Council of ..." --year 2010
 sudo docker compose exec gld npm run accounts -- password --email you@org.com
 ```
+
+**UAT test data.** For UAT, `sudo docker compose exec gld npm run uat-data -- add` loads the sample attorney network and illustrative rate cards. Customers see these attorneys labelled "Sample profile". The command also creates attorney logins and prints their shared password. `status` shows what is loaded. Before real clients use GLD, run `remove`: the sample attorneys stop being matched, and their logins and the sample rate cards are deleted.
+
+**Uploads.** Uploads accept PDF, Word (.docx) and text files up to 10 MB. The server extracts the text, and only the text is encrypted and kept; the original file isn't stored. Scanned PDFs without a text layer and old .doc files are refused with a message explaining why.
 
 New attorneys must be verified in **Attorneys** before they are matched. Rate cards start empty: add them in **Rate Cards** before customers can get quotes. Payments stay in sandbox mode, because no payment provider is connected.
 

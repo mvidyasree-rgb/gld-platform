@@ -57,23 +57,10 @@ Notice period. Confirmed employees must give, and are entitled to receive, a not
 Leave encashment. Unused earned leave up to 45 days is encashed on separation.
 Grievances. Employees may raise grievances with HR within 30 days.`;
 
-export async function seedDemo(p: Platform): Promise<void> {
-  if (p.db.meta("seeded")) return;
-  const now = p.now();
-  const day = 86_400_000;
-  const iso = (offsetDays: number) => new Date(now.getTime() + offsetDays * day).toISOString();
-
-  // Dates relative to today so renewals and deadlines stay current whenever the demo is seeded.
-  const renewal = new Date(now.getTime() + 75 * day);
-  const noticeBy = new Date(renewal.getTime() - 60 * day);
-  const longDate = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-
-  // ------------------------------------------------------------ organisations
-  p.orgs.put({ id: "org-acme", name: "Acme Technologies India Pvt Ltd", type: "business", country: "India", entities: ["Acme Technologies India Private Limited"], sample: true, created_at: iso(-200) });
-  p.orgs.put({ id: "org-northwind", name: "Northwind Retail GmbH", type: "business", country: "Germany", entities: ["Northwind Retail GmbH"], sample: true, created_at: iso(-150) });
-  p.subscriptions.put({ id: "sub-acme", org_id: "org-acme", plan: "business_pro", status: "active", seats: 10, price_minor: 4_900_00, currency: "INR", interval: "month", started_at: iso(-200), renews_at: iso(17) });
-  p.subscriptions.put({ id: "sub-northwind", org_id: "org-northwind", plan: "business_essentials", status: "active", seats: 5, price_minor: 149_00, currency: "EUR", interval: "month", started_at: iso(-150), renews_at: iso(9) });
-
+/** The sample attorney network and rate cards (fees are illustrative). Used by the demo and by UAT. */
+export function seedNetwork(p: Platform): { attorneys: string[]; rateCards: string[] } {
+  const before = new Set(p.rates.cards.list().map((c) => c.id));
+  const beforeAtt = new Set(p.matching.profiles.list().map((a) => a.id));
   // ------------------------------------------------------------ attorneys (sample profiles)
   const att = (id: string, name: string, email: string, headline: string, countries: string[], areas: string[], languages: string[], credentials: { kind: "bar_admission" | "certification" | "degree"; jurisdiction: string; detail: string; year: number }[], stats: { rating: number; rating_count: number; done: number; onTime: number; first: number }, verified = true) =>
     p.matching.addProfile(systemCtx, { id, name, email, headline, countries, practice_areas: areas as never, languages, credentials, sample: true }, { rating: stats.rating, rating_count: stats.rating_count, sla_history: { tickets_completed: stats.done, on_time_rate: stats.onTime, avg_first_response_hours: stats.first }, verified });
@@ -84,21 +71,6 @@ export async function seedDemo(p: Platform): Promise<void> {
   att("att-becker", "Dr. Jonas Becker", "jonas@counsel.example", "Arbeitsrecht and data protection, Munich", ["Germany"], ["employment", "data_privacy"], ["German", "English"], [{ kind: "bar_admission", jurisdiction: "Germany", detail: "Rechtsanwalt, Rechtsanwaltskammer München", year: 2011 }, { kind: "certification", jurisdiction: "Germany", detail: "Fachanwalt für Arbeitsrecht", year: 2016 }], { rating: 4.8, rating_count: 22, done: 30, onTime: 0.93, first: 5 });
   att("att-ortiz", "Samantha Ortiz", "samantha@counsel.example", "Commercial contracts, IP and immigration, New York", ["United States"], ["contracts", "intellectual_property", "immigration"], ["English", "Spanish"], [{ kind: "bar_admission", jurisdiction: "New York", detail: "Admitted, New York State Bar", year: 2013 }], { rating: 4.7, rating_count: 19, done: 26, onTime: 0.91, first: 6 });
   att("att-tan", "Wei Ling Tan", "weiling@counsel.example", "Corporate and venture financing, Singapore", ["Singapore"], ["corporate", "contracts"], ["English", "Mandarin"], [{ kind: "bar_admission", jurisdiction: "Singapore", detail: "Advocate & Solicitor, Supreme Court of Singapore", year: 2015 }], { rating: 4.5, rating_count: 6, done: 7, onTime: 0.86, first: 8 }, false);
-
-  // ------------------------------------------------------------ users
-  const mk = (u: { id: string; email: string; name: string; role: "customer" | "attorney" | "admin"; org_id?: string; attorney_id?: string; title?: string }): PublicUser =>
-    p.auth.createUser({ id: u.id, email: u.email, name: u.name, role: u.role, org_id: u.org_id ?? null, org_role: u.org_id ? "owner" : null, attorney_id: u.attorney_id ?? null, title: u.title ?? null, password: DEMO_PASSWORD });
-  const ananya = mk({ id: "usr-ananya", email: "ananya@acme.example", name: "Ananya Iyer", role: "customer", org_id: "org-acme", title: "Head of HR" });
-  const katrin = mk({ id: "usr-katrin", email: "katrin@northwind.example", name: "Katrin Vogel", role: "customer", org_id: "org-northwind", title: "HR Director" });
-  const meera = mk({ id: "usr-meera", email: "meera@counsel.example", name: "Adv. Meera Krishnan", role: "attorney", attorney_id: "att-krishnan" });
-  const rahul = mk({ id: "usr-rahul", email: "rahul@counsel.example", name: "Adv. Rahul Desai", role: "attorney", attorney_id: "att-desai" });
-  const jonas = mk({ id: "usr-jonas", email: "jonas@counsel.example", name: "Dr. Jonas Becker", role: "attorney", attorney_id: "att-becker" });
-  mk({ id: "usr-arjun", email: "arjun@counsel.example", name: "Adv. Arjun Menon", role: "attorney", attorney_id: "att-menon" });
-  mk({ id: "usr-eleanor", email: "eleanor@counsel.example", name: "Eleanor Price", role: "attorney", attorney_id: "att-price" });
-  mk({ id: "usr-samantha", email: "samantha@counsel.example", name: "Samantha Ortiz", role: "attorney", attorney_id: "att-ortiz" });
-  mk({ id: "usr-ops", email: "ops@gld.example", name: "Riya Kapoor", role: "admin", title: "GLD Operations" });
-  void meera;
-  const asUser = (u: PublicUser): Ctx => ({ user: u });
 
   // ------------------------------------------------------------ rate cards (sample fees)
   const rc = (country: string, legal_area: string, matter_type: string, complexity: "standard" | "complex", fee: number, currency: string, sla: number, tax: number, scope: string) =>
@@ -120,6 +92,43 @@ export async function seedDemo(p: Platform): Promise<void> {
   rc("United States", "contracts", "contract_review", "standard", 900, "USD", 96, 0, "Contract review with redlines and an issues memo.");
   rc("United States", "intellectual_property", "question_review", "standard", 700, "USD", 72, 0, "Written answer on one IP question.");
   rc("*", "*", "consultation", "standard", 400, "USD", 72, 0, "60-minute consultation with a written summary of advice.");
+
+  return { attorneys: p.matching.profiles.list().map((a) => a.id).filter((id) => !beforeAtt.has(id)), rateCards: p.rates.cards.list().map((c) => c.id).filter((id) => !before.has(id)) };
+}
+
+export async function seedDemo(p: Platform): Promise<void> {
+  if (p.db.meta("seeded")) return;
+  const now = p.now();
+  const day = 86_400_000;
+  const iso = (offsetDays: number) => new Date(now.getTime() + offsetDays * day).toISOString();
+
+  // Dates relative to today so renewals and deadlines stay current whenever the demo is seeded.
+  const renewal = new Date(now.getTime() + 75 * day);
+  const noticeBy = new Date(renewal.getTime() - 60 * day);
+  const longDate = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
+  // ------------------------------------------------------------ organisations
+  p.orgs.put({ id: "org-acme", name: "Acme Technologies India Pvt Ltd", type: "business", country: "India", entities: ["Acme Technologies India Private Limited"], sample: true, created_at: iso(-200) });
+  p.orgs.put({ id: "org-northwind", name: "Northwind Retail GmbH", type: "business", country: "Germany", entities: ["Northwind Retail GmbH"], sample: true, created_at: iso(-150) });
+  p.subscriptions.put({ id: "sub-acme", org_id: "org-acme", plan: "business_pro", status: "active", seats: 10, price_minor: 4_900_00, currency: "INR", interval: "month", started_at: iso(-200), renews_at: iso(17) });
+  p.subscriptions.put({ id: "sub-northwind", org_id: "org-northwind", plan: "business_essentials", status: "active", seats: 5, price_minor: 149_00, currency: "EUR", interval: "month", started_at: iso(-150), renews_at: iso(9) });
+
+  seedNetwork(p);
+
+  // ------------------------------------------------------------ users
+  const mk = (u: { id: string; email: string; name: string; role: "customer" | "attorney" | "admin"; org_id?: string; attorney_id?: string; title?: string }): PublicUser =>
+    p.auth.createUser({ id: u.id, email: u.email, name: u.name, role: u.role, org_id: u.org_id ?? null, org_role: u.org_id ? "owner" : null, attorney_id: u.attorney_id ?? null, title: u.title ?? null, password: DEMO_PASSWORD });
+  const ananya = mk({ id: "usr-ananya", email: "ananya@acme.example", name: "Ananya Iyer", role: "customer", org_id: "org-acme", title: "Head of HR" });
+  const katrin = mk({ id: "usr-katrin", email: "katrin@northwind.example", name: "Katrin Vogel", role: "customer", org_id: "org-northwind", title: "HR Director" });
+  const meera = mk({ id: "usr-meera", email: "meera@counsel.example", name: "Adv. Meera Krishnan", role: "attorney", attorney_id: "att-krishnan" });
+  const rahul = mk({ id: "usr-rahul", email: "rahul@counsel.example", name: "Adv. Rahul Desai", role: "attorney", attorney_id: "att-desai" });
+  const jonas = mk({ id: "usr-jonas", email: "jonas@counsel.example", name: "Dr. Jonas Becker", role: "attorney", attorney_id: "att-becker" });
+  mk({ id: "usr-arjun", email: "arjun@counsel.example", name: "Adv. Arjun Menon", role: "attorney", attorney_id: "att-menon" });
+  mk({ id: "usr-eleanor", email: "eleanor@counsel.example", name: "Eleanor Price", role: "attorney", attorney_id: "att-price" });
+  mk({ id: "usr-samantha", email: "samantha@counsel.example", name: "Samantha Ortiz", role: "attorney", attorney_id: "att-ortiz" });
+  mk({ id: "usr-ops", email: "ops@gld.example", name: "Riya Kapoor", role: "admin", title: "GLD Operations" });
+  void meera;
+  const asUser = (u: PublicUser): Ctx => ({ user: u });
 
   // ------------------------------------------------------------ documents
   const acme = asUser(ananya);

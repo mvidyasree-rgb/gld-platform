@@ -6,6 +6,7 @@ GLD.navs.admin = [
   { href: "#/", label: "Overview", icon: "home" },
   { section: "Operations" },
   { href: "#/customers", label: "Customers", icon: "users" },
+  { href: "#/users", label: "Users & access", icon: "user" },
   { href: "#/admin-matters", label: "Matters", icon: "folder", layer: "ai" },
   { href: "#/admin-attorneys", label: "Attorneys", icon: "scale", layer: "at" },
   { href: "#/matching", label: "Matching", icon: "link", layer: "at" },
@@ -279,5 +280,55 @@ route("admin-settings", async () => {
       h("dt", null, "Encryption keys"), h("dd", null, { environment: "From environment (GLD_DATA_KEY / GLD_URL_SECRET)", "data-dir": "Generated in the local data directory (gitignored)", ephemeral: "Per process (in-memory demo)" }[s.secrets]),
       h("dt", null, "Sessions"), h("dd", null, "HttpOnly, SameSite=Strict cookies; 12-hour expiry; hashed tokens"),
       h("dt", null, "Access control"), h("dd", null, "Role checks on every route; organisation isolation in every service"),
-      h("dt", null, "Documents"), h("dd", null, "AES-256-GCM at rest; signed, expiring download links"))));
+      h("dt", null, "Documents"), h("dd", null, "AES-256-GCM at rest; signed, expiring download links"))),
+    h("div", { style: { marginTop: "18px" } }, GLD.passwordCard()));
 }, { role: "admin", title: "Settings" });
+
+// ---------------------------------------------------------------- users & access
+function resetLinkDialog(u) {
+  const b = h("button", { class: "btn dark", id: "issue-reset" }, "Create one-time link");
+  const body = h("div", { class: "stack" },
+    h("p", { class: "small" }, `Creates a password reset link for ${u.name} (${u.email}). It works once, for one hour, and any earlier link stops working.`),
+    h("p", { class: "small muted" }, "Email isn't connected yet, so send the link to the user yourself through a channel you trust. Don't post it anywhere shared."));
+  const cancel = h("button", { class: "btn ghost", onclick: () => dlg.close() }, "Cancel");
+  const dlg = modal("Reset password", body, [cancel, b]);
+  b.onclick = () => busy(b, async () => {
+    const r = await api(`/admin/users/${u.id}/reset-link`, { body: {} });
+    const url = `${location.origin}/#/reset/${encodeURIComponent(r.token)}`;
+    const box = h("input", { class: "input mono", readonly: true, value: url, id: "reset-url", "aria-label": "Reset link" });
+    const copy = h("button", { class: "btn", onclick: async () => { try { await navigator.clipboard.writeText(url); toast("Link copied."); } catch { box.select(); } } }, "Copy link");
+    clear(body).append(h("p", { class: "small" }, `One-time link for ${u.email}, valid until ${when(r.expires_at)}:`), box, h("div", { class: "row" }, copy), h("p", { class: "tiny muted" }, "This is the only time the link is shown."));
+    b.remove();
+    cancel.textContent = "Close";
+    GLD.renderRoute();
+  });
+}
+
+route("users", async () => {
+  const r = await api("/admin/users");
+  const open = r.requests.filter((q) => q.status === "open");
+  const q = h("input", { class: "input", placeholder: "Search name, email or organisation", style: { maxWidth: "320px" }, "aria-label": "Search users" });
+  const host = h("div");
+  const draw = () => {
+    const f = q.value.trim().toLowerCase();
+    const rows = r.users.filter((u) => !f || `${u.name} ${u.email} ${u.organisation ?? ""}`.toLowerCase().includes(f));
+    clear(host).append(rows.length ? table([
+      { label: "User", render: (u) => h("div", null, h("div", { class: "t-title" }, u.name), h("div", { class: "tiny muted" }, u.email)) },
+      { label: "Role", render: (u) => h("div", null, h("span", { class: `pill ${u.role === "attorney" ? "at" : u.role === "customer" ? "ai" : "plain"}` }, human(u.role)), u.verification && u.verification !== "verified" ? h("div", { class: "tiny muted" }, `Verification ${u.verification}`) : null) },
+      { label: "Organisation", render: (u) => u.organisation ?? h("span", { class: "muted" }, "—") },
+      { label: "Joined", render: (u) => h("span", { class: "small muted nowrap" }, day(u.created_at)) },
+      { label: "", render: (u) => h("button", { class: "btn sm ghost", "data-reset": u.email, onclick: (e) => { e.stopPropagation(); resetLinkDialog(u); } }, "Reset password") },
+    ], rows) : empty("No users", "Nothing matches the search."));
+  };
+  q.oninput = draw;
+  draw();
+  return h("div", null,
+    pageHead("Users & access", `Everyone with a GLD account. Self-service sign-up is ${r.signup ? "open" : "closed"}${r.signup ? "; attorney applicants stay unmatched until verified in Attorneys" : " (GLD_SIGNUP=closed)"}.`),
+    card(`Password reset requests${open.length ? ` (${open.length} open)` : ""}`, r.requests.length ? table([
+      { label: "Requested", render: (x) => h("span", { class: "small nowrap" }, when(x.created_at)) },
+      { label: "User", render: (x) => x.user ? h("div", null, h("div", { class: "small", style: { fontWeight: 600 } }, x.user.name), h("div", { class: "tiny muted" }, x.email)) : x.email },
+      { label: "Status", render: (x) => h("span", { class: `pill ${x.status === "open" ? "warn" : x.status === "completed" ? "ok" : ""}` }, human(x.status)) },
+      { label: "", render: (x) => x.status === "open" && x.user ? h("div", { class: "row" }, h("button", { class: "btn sm dark", onclick: () => resetLinkDialog(x.user) }, "Create link"), h("button", { class: "btn sm ghost", onclick: async () => { await api(`/admin/reset-requests/${x.id}/dismiss`, { body: {} }); GLD.renderRoute(); } }, "Dismiss")) : null },
+    ], r.requests) : h("p", { class: "small muted" }, "No requests. Users ask from \"Forgot password?\" on the sign-in page."), { flush: true }),
+    h("section", { class: "card", style: { marginTop: "18px" } }, h("div", { class: "card-head" }, q, h("span", { class: "sub" }, `${r.users.length} account${r.users.length === 1 ? "" : "s"}`)), host));
+}, { role: "admin", title: "Users & access" });

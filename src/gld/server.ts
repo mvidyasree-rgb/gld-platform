@@ -23,6 +23,10 @@ export interface GldServerOptions {
   secureCookies?: boolean;
   /** The bench's request handler; defaults to a fresh bench server. `false` turns the bench off (production). */
   bench?: Server | false;
+  /** Self-service sign-up (default true). */
+  signup?: boolean;
+  /** Trust X-Forwarded-For from a reverse proxy (Caddy) for rate limits. */
+  trustProxy?: boolean;
 }
 
 const SECURITY_HEADERS = {
@@ -68,7 +72,7 @@ export function createGldServer(options: GldServerOptions): Server {
       }
       if (url.pathname === "/api/v1/health") return send(res, 200, { ok: true });
       if (url.pathname.startsWith("/api/v1/")) {
-        const out = await handleGldApi(p, req, url, { demo: options.demo ?? true, secureCookies: options.secureCookies ?? false });
+        const out = await handleGldApi(p, req, url, { demo: options.demo ?? true, secureCookies: options.secureCookies ?? false, signup: options.signup ?? true, trustProxy: options.trustProxy ?? false });
         return send(res, out.status, out.body, out.headers);
       }
       if (req.method === "GET" && url.pathname.startsWith("/files/")) {
@@ -133,7 +137,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const created = bootstrapAdmin(platform);
     if (created) console.log(`Created the first admin account: ${created}`);
   }
-  const server = createGldServer({ platform, demo: !production, secureCookies: production && process.env.GLD_SECURE_COOKIES !== "0", ...(production ? { bench: false as const } : {}) });
+  const server = createGldServer({ platform, demo: !production, secureCookies: production && process.env.GLD_SECURE_COOKIES !== "0", signup: process.env.GLD_SIGNUP !== "closed", trustProxy: process.env.GLD_TRUST_PROXY === "1", ...(production ? { bench: false as const } : {}) });
   server.listen(port, host, () => {
     const ai = platform.ai.status()[0]!;
     console.log(`Global Legal Desk on http://${host}:${port}${production ? "  (production mode)" : "  (bench: /bench)"}`);

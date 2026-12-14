@@ -20,6 +20,7 @@ import { PaymentService, SandboxPaymentAdapter } from "./services/payments.js";
 import { RateCardService } from "./services/rate_cards.js";
 import { ResearchService, SampleLibraryProvider, type LegalResearchProvider } from "./services/research.js";
 import { WebResearchProvider } from "./services/live_research.js";
+import { AccountService } from "./services/accounts.js";
 import { TicketService } from "./services/tickets.js";
 import { TriageService } from "./services/triage.js";
 import { DocumentVaultService } from "./services/vault.js";
@@ -91,7 +92,9 @@ export function createPlatform(options: PlatformOptions = {}) {
     now,
   });
 
-  const contracts: ServiceContract[] = [triage.contract, research.contract, review.contract, vault.contract, answer.contract, matching.contract, rates.contract, payments.contract, tickets.contract, notifications.contract];
+  const accounts = new AccountService(db, { auth, orgs, subscriptions, matching, audit, notifications, now });
+
+  const contracts: ServiceContract[] = [triage.contract, research.contract, review.contract, vault.contract, answer.contract, matching.contract, rates.contract, payments.contract, tickets.contract, notifications.contract, accounts.contract];
 
   return {
     db,
@@ -116,6 +119,7 @@ export function createPlatform(options: PlatformOptions = {}) {
     answer,
     matters,
     tickets,
+    accounts,
     contracts,
     integrations: () => integrationCatalogue({ claudeConfigured: ai.claudeConfigured, geminiConfigured: ai.geminiConfigured, activeAi: ai.active, dbFile: dbFile === ":memory:" ? "memory (not persisted)" : dbFile, keySource: secrets.source, researchLive: research.providers.some((p) => p.kind === "live" && p.connected()) }),
     close: () => db.close(),
