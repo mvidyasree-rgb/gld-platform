@@ -53,8 +53,15 @@ jobs:
         run: |
           test -n "$DEPLOY_SSH_KEY" || { echo "::error::Add the DEPLOY_SSH_KEY repository secret (see the comment at the top of this file)."; exit 1; }
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          # Keys pasted from Windows can carry CR line endings, which OpenSSH refuses to load.
+          printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' | sed '/^[[:space:]]*$/d' > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "$DEPLOY_KNOWN_HOST" > ~/.ssh/known_hosts
+          if ! ssh-keygen -y -f ~/.ssh/deploy_key > ~/.ssh/deploy_key.pub 2>/dev/null; then
+            echo "::error::DEPLOY_SSH_KEY is not a readable private key. Paste the whole private key file, from -----BEGIN OPENSSH PRIVATE KEY----- to -----END OPENSSH PRIVATE KEY-----, not the .pub file."
+            exit 1
+          fi
+          # The public fingerprint is safe to show; it must match the key authorised on the server.
+          echo "Deploy key fingerprint: $(ssh-keygen -lf ~/.ssh/deploy_key.pub | awk '{print $2}') (expected SHA256:Py8tAofFHipiWJDzeXFFuApkp8pE5L9HN6fBFqCwgV8)"
 
       - name: Upload the application
         run: |
@@ -80,4 +87,4 @@ jobs:
 
       - name: Remove the key
         if: always()
-        run: rm -f ~/.ssh/deploy_key
+        run: rm -f ~/.ssh/deploy_key ~/.ssh/deploy_key.pub
