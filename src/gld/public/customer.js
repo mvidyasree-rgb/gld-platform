@@ -385,10 +385,11 @@ function engagementTable(o) {
     h("p", { class: "tiny muted" }, o.note));
 }
 
-function sampleContractView(sc) {
+function sampleContractView(sc, i = 0) {
+  const sfx = i ? `-${i + 1}` : "";
   const fileBase = sc.title.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  const copyBtn = h("button", { class: "btn sm ghost", id: "copy-contract", onclick: async () => {
-    try { await navigator.clipboard.writeText(sc.text); toast("Sample contract copied."); } catch { toast("Couldn't copy. Select the text and copy it instead.", "error"); }
+  const copyBtn = h("button", { class: "btn sm ghost", id: `copy-contract${sfx}`, onclick: async () => {
+    try { await navigator.clipboard.writeText(sc.text); toast(`${sc.title} copied.`); } catch { toast("Couldn't copy. Select the text and copy it instead.", "error"); }
   } }, "Copy");
   const download = (kind) => {
     const esc = (x) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -400,14 +401,14 @@ function sampleContractView(sc) {
     document.body.append(link); link.click(); link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1_000);
   };
-  return h("div", { class: "stack", id: "sample-contract" },
+  return h("div", { class: "stack draft-doc", id: `sample-contract${sfx}` },
     h("div", { class: "notice warn small", role: "note" }, icon("scale"), h("div", null, h("b", null, "Get this checked before use. "), sc.review_note)),
     h("div", { class: "row between" },
       h("div", null, h("b", null, sc.title), h("div", { class: "tiny muted" }, `${sc.placeholders.length} [bracketed] placeholder${sc.placeholders.length === 1 ? "" : "s"} to fill in`)),
       h("div", { class: "row" }, copyBtn,
-        h("button", { class: "btn sm ghost", id: "download-contract-doc", onclick: () => download("doc") }, icon("download"), "Word"),
-        h("button", { class: "btn sm ghost", id: "download-contract-txt", onclick: () => download("txt") }, icon("download"), "Text"))),
-    sc.covers?.length ? h("div", null, h("div", { class: "small", style: { fontWeight: 600, marginBottom: "6px" } }, "This contract covers"), h("div", { class: "chips covers" }, sc.covers.map((c) => h("span", { class: "chip static" }, c)))) : null,
+        h("button", { class: "btn sm ghost", id: `download-contract-doc${sfx}`, onclick: () => download("doc") }, icon("download"), "Word"),
+        h("button", { class: "btn sm ghost", id: `download-contract-txt${sfx}`, onclick: () => download("txt") }, icon("download"), "Text"))),
+    sc.covers?.length ? h("div", null, h("div", { class: "small", style: { fontWeight: 600, marginBottom: "6px" } }, /\bcontract\b|agreement/i.test(sc.title) ? "This contract covers" : "This draft covers"), h("div", { class: "chips covers" }, sc.covers.map((c) => h("span", { class: "chip static" }, c)))) : null,
     h("pre", { class: "contract-text", tabindex: "0", "aria-label": sc.title }, sc.text));
 }
 
@@ -447,8 +448,9 @@ function answerView(data) {
     hiring && a.short_answer ? sec("Short answer", h("p", { class: "short-answer", id: "short-answer" }, a.short_answer)) : null,
     sec("Relevant facts extracted", facts.length ? h("div", { class: "facts" }, facts.map((f) => h("div", { class: "fact" }, h("div", { class: "k" }, f.label), h("div", null, h("div", { class: "v" }, f.value), h("div", { class: "src" }, srcLabel[f.source] ?? "")), h("span")))) : emptyInline("No specific facts were extracted. Upload the relevant documents for a more specific analysis.")),
     hiring && a.engagement_options ? sec("Ways to engage", engagementTable(a.engagement_options)) : null,
-    hiring ? sec("Compliance checklist", a.compliance_checklist?.length ? complianceList(a.compliance_checklist) : emptyInline("No compliance points were identified.")) : null,
-    hiring && a.sample_contract ? sec("Sample contract", sampleContractView(a.sample_contract)) : null,
+    hiring ? sec(a.engagement_options ? "Compliance checklist" : "Points to check", a.compliance_checklist?.length ? complianceList(a.compliance_checklist) : emptyInline("No points were identified.")) : null,
+    hiring && a.sample_contract ? sec(a.sample_contract.section ?? "Sample contract", sampleContractView(a.sample_contract)) : null,
+    ...(hiring ? (a.additional_drafts ?? []).map((d, i) => sec(d.section ?? "Draft", sampleContractView(d, i + 1))) : []),
     hiring ? null : sec("Important contract clauses", clauses
       ? h("div", { class: "clauses" }, clauses.map((c) => h("div", { class: "clause" }, h("div", { class: "row between" }, h("b", null, c.title, c.clause ? h("span", { class: "muted small" }, ` · ${c.clause}`) : null), h("span", { class: `pill ${c.severity === "high" || c.severity === "critical" ? "risk" : c.severity === "medium" ? "warn" : "plain"}` }, cap(c.severity))), h("div", { class: "small muted" }, c.issue))))
       : a.contract_review ? h("ul", null, a.contract_review.top_issues.map((i) => h("li", null, i)))

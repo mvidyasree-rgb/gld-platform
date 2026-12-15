@@ -112,8 +112,64 @@ const HIRING: Issue = {
     { id: "existing_template", label: "any offer letter, job description or contract template you already use", why: "Optional: I can align the sample contract with terms you already use.", required: false, match: /offer|job description|template|agreement|contract|appointment/i },
   ],
 };
-const HIRE_SIGNAL = /\b(?:hire|hiring|recruit\w*|onboard\w*|take on|bring on|new (?:employee|hire|starter|joiner|team member)s?|first (?:employee|hire)|(?:engage|engaging|employ|employing|appoint|appointing|retain|retaining|contract with)\s+(?:a|an|some|our|my|two|three|several|local|new|someone|people|staff|freelancers?|contractors?|consultants?|employees?)\b(?!.*\b(?:agreement|contract) with (?:our|a) (?:supplier|vendor|customer|client)))/i;
+const HIRE_SIGNAL = /\b(?:hire|hiring|offer letter|offer (?:a|an|the|our|my)?\s*(?:\w+\s){0,2}(?:freelancer|contractor|consultant|employee|developer|engineer|designer|candidate|job|role|position|engagement)|recruit\w*|onboard\w*|take on|bring on|new (?:employee|hire|starter|joiner|team member)s?|first (?:employee|hire)|(?:engage|engaging|employ|employing|appoint|appointing|retain|retaining|contract with)\s+(?:a|an|some|our|my|two|three|several|local|new|someone|people|staff|freelancers?|contractors?|consultants?|employees?)\b(?!.*\b(?:agreement|contract) with (?:our|a) (?:supplier|vendor|customer|client)))/i;
 const NOT_HIRING = /\b(terminat|dismiss|fired|fire (?:him|her|them)|let go|redundan|retrench|dispute|claim|sue|sued|lawsuit|unpaid|owe|breach|resign|harass|complain|grievance|tribunal|court)/i;
+/**
+ * Guided scenarios: requests GLD handles end to end by asking questions, then giving a short
+ * answer, a checklist and a draft document. Documents are optional for these.
+ */
+const SCENARIO_ISSUES: Record<string, Issue & { intro: string }> = {
+  hiring: { ...HIRING, intro: "You don't need any documents to start: I'll ask a few questions about the role and how you'll engage the person, check the compliance points for the country, and prepare a sample contract for you." },
+  contractor_exit: {
+    id: "contractor_exit", label: "ending a freelancer or contractor engagement", areas: ["employment", "contracts"], signal: /$^/,
+    intro: "I'll ask a few questions about the engagement and why it's ending, check the risks for the country, and prepare a termination notice for you. If you have the contract, upload it too.",
+    needs: [{ id: "contractor_agreement", label: "the freelancer or contractor agreement, if there is one", why: "Optional: its termination clause decides the notice you must give.", required: false, match: /agreement|contract|engagement|terms|statement of work|sow/i }],
+  },
+  unpaid_invoice: {
+    id: "unpaid_invoice", label: "a customer not paying an invoice", areas: ["contracts", "disputes"], signal: /$^/,
+    intro: "I'll ask a few questions about the debt, then set out how to recover it in your country and prepare a payment demand letter. If you have the invoice or contract, upload them too.",
+    needs: [
+      { id: "invoice", label: "the unpaid invoice(s)", why: "Optional: the amounts and due dates go into the demand.", required: false, match: /invoice|bill|statement of account/i },
+      { id: "customer_contract", label: "the contract, order or accepted quote", why: "Optional: it shows what the customer agreed to pay, and any interest or dispute terms.", required: false, match: /agreement|contract|purchase order|\bpo\b|quote|quotation|terms/i },
+    ],
+  },
+  send_notice: {
+    id: "send_notice", label: "sending a legal notice for non-payment", areas: ["disputes", "contracts"], signal: /$^/,
+    intro: "I'll ask a few questions about the debt and what you want to happen, then prepare a legal notice (payment demand) for the country. If you have the invoice or contract, upload them too.",
+    needs: [
+      { id: "invoice", label: "the unpaid invoice(s)", why: "Optional: the amounts and due dates go into the notice.", required: false, match: /invoice|bill|statement of account/i },
+      { id: "customer_contract", label: "the contract, order or accepted quote", why: "Optional: the notice should cite what the customer agreed to.", required: false, match: /agreement|contract|purchase order|\bpo\b|quote|quotation|terms/i },
+    ],
+  },
+  notice_received: {
+    id: "notice_received", label: "a legal notice received from a customer", areas: ["disputes", "contracts"], signal: /$^/,
+    intro: "This needs prompt attention. Please upload the notice if you can: I'll read its deadline and claims. I'll also ask a few questions, then set out your options and prepare a draft reply.",
+    needs: [
+      { id: "notice_doc", label: "the legal notice you received", why: "It sets the deadline and the claims you have to answer.", required: false, match: /notice|demand|letter|claim/i },
+      { id: "customer_contract", label: "the contract the notice refers to", why: "Your obligations, and how disputes are resolved, come from it.", required: false, match: /agreement|contract|purchase order|terms/i },
+    ],
+  },
+};
+export const SCENARIO_IDS = Object.keys(SCENARIO_ISSUES);
+
+const WORKER = /\b(?:freelancers?|contractors?|consultants?|subcontractors?|independent contractors?)\b/i;
+const END = /\b(?:terminat\w*|end(?:ing)?|stop(?:ping)? working with|let (?:him|her|them) go|fire|dismiss\w*|part ways|discontinue|cancel\w*)\b/i;
+const CUSTOMER = /\b(?:customers?|clients?|buyers?|debtors?)\b/i;
+const NON_PAYMENT = /\b(?:non[- ]?payment|not pa(?:y|id)|unpaid|refus\w* to pay|won'?t pay|hasn'?t paid|haven'?t paid|didn'?t pay|overdue|outstanding|owes?|owed|invoice\w* (?:is |are )?(?:due|overdue|pending)|due invoice|pending payment|recover\w*)\b/i;
+const NOTICE = /\b(?:legal notice|notice|demand letter|letter (?:of demand|before (?:action|claim))|cease and desist)\b/i;
+const SENDING = /\b(?:send|sending|issue|issuing|serve|serving|draft|drafting|write|prepare)\b(?:\s+\w+){0,3}\s+(?:a\s+)?(?:legal notice|notice|demand letter|letter (?:of demand|before (?:action|claim)))/i;
+const RECEIVED = /\b(?:sent (?:me|us)|served (?:me|us|on (?:me|us))|received|got|have been (?:sent|served)|has (?:sent|served|issued)|issued (?:me|us)|threaten\w*)\b/i;
+
+/** The guided scenario a request fits, if any. Order matters: the most specific first. */
+export function detectScenario(text: string): string | null {
+  if (SENDING.test(text) && (NON_PAYMENT.test(text) || CUSTOMER.test(text))) return "send_notice";
+  if (NOTICE.test(text) && RECEIVED.test(text) && !SENDING.test(text)) return "notice_received";
+  if (WORKER.test(text) && END.test(text)) return "contractor_exit";
+  if (CUSTOMER.test(text) && NON_PAYMENT.test(text)) return "unpaid_invoice";
+  if (isHiringRequest(text)) return "hiring";
+  return null;
+}
+
 /** True when the customer is asking how to take someone on, not about a problem with an existing worker. */
 export function isHiringRequest(text: string): boolean {
   return HIRE_SIGNAL.test(text) && !NOT_HIRING.test(text);
@@ -131,7 +187,8 @@ const joinList = (items: string[]) => (items.length <= 1 ? items.join("") : `${i
 
 /** The issue in the customer's words: specific signals first, then the legal area. */
 export function detectIssue(description: string, legalArea: string): Issue {
-  if (isHiringRequest(description)) return HIRING;
+  const scenario = detectScenario(description);
+  if (scenario) return SCENARIO_ISSUES[scenario]!;
   const scored = ISSUES.map((i) => ({ i, n: (description.match(new RegExp(i.signal.source, "gi")) ?? []).length })).filter((x) => x.n > 0);
   scored.sort((a, b) => b.n - a.n);
   return scored[0]?.i ?? ISSUES.find((i) => i.id !== "notice" && i.areas[0] === legalArea) ?? GENERIC;
@@ -150,8 +207,9 @@ export function documentRequests(input: { description: string; legal_area: strin
   if (corr && unused.length) Object.assign(corr, { received: true, received_from: unused[0]!.title });
 
   const open = documents.filter((d) => !d.received);
-  const message = issue.id === "hiring"
-    ? "You don't need any documents to start: I'll ask a few questions about the role and how you'll engage the person, check the compliance points for the country, and prepare a sample contract for you."
+  const scenario = SCENARIO_ISSUES[issue.id];
+  const message = scenario
+    ? (input.documents.length ? "Thanks, I'll use your documents along with your answers." : scenario.intro)
     : !input.documents.length
     ? `Please upload ${joinList(issue.needs.slice(0, 2).map((n) => n.label))}.`
     : open.length

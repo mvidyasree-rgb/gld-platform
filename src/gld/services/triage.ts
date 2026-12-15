@@ -8,10 +8,11 @@
 // Deterministic rules: provenance says so.
 
 import { triage } from "../../triage/index.js";
-import { extractIntake, documentRequests, isHiringRequest } from "../../triage/index.js";
-import { HIRING_LABELS, hiringQuestions, inCountry } from "./hiring.js";
+import { extractIntake, documentRequests, detectScenario } from "../../triage/index.js";
+import { HIRING_LABELS, inCountry } from "./hiring.js";
+import { scenarioFor } from "./scenarios.js";
 import { parse } from "../core.js";
-import { LEGAL_AREA_LABELS, type ExtractedFact, type FollowUpQuestion, type GldLegalArea, type GldRiskLevel, type TriageOutput, type Urgency } from "../model.js";
+import { GLD_COUNTRIES, LEGAL_AREA_LABELS, type ExtractedFact, type FollowUpQuestion, type GldLegalArea, type GldRiskLevel, type TriageOutput, type Urgency } from "../model.js";
 
 import { TRIAGE_CONTRACT, TRIAGE_VERSION, TriageInputSchema, type TriageInput } from "../contracts.js";
 export { TRIAGE_CONTRACT, TRIAGE_VERSION, TriageInputSchema };
@@ -132,14 +133,15 @@ export class TriageService {
     if (hinted) scores[hinted] += 2;
     if (tri.category === "litigation_regulatory" && scores.employment > 1) scores.employment += 2; // e.g. a tribunal claim about a dismissal
     const ranked = (Object.entries(scores) as [GldLegalArea, number][]).sort((a, b) => b[1] - a[1]);
-    // Taking someone on (employee or contractor) is an employment matter, whatever words dominate.
-    const hiring = isHiringRequest(data.description);
-    const legal_area = (ov.legal_area as GldLegalArea) ?? (hiring ? "employment" : ranked[0]![1] > 0 ? ranked[0]![0] : "contracts");
+    // A guided scenario (hiring, ending a contractor, unpaid invoice, legal notices) sets the legal area.
+    const scenario = scenarioFor(detectScenario(data.description));
+    const legal_area = (ov.legal_area as GldLegalArea) ?? (scenario ? scenario.area : ranked[0]![1] > 0 ? ranked[0]![0] : "contracts");
     const secondary_areas = ranked.filter(([a, s]) => a !== legal_area && s >= 2).map(([a]) => a).slice(0, 2);
 
     const notice = ["court_notice", "regulator_notice"].includes(documentType);
     const isDraft = /\b(draft|prepare|write)\b.{0,40}\b(agreement|contract|nda|policy|notice|letter)\b/i.test(data.description);
-    const matter_type: TriageOutput["matter_type"] = (isDraft || hiring) && !data.documents.length ? "drafting"
+    const matter_type: TriageOutput["matter_type"] = scenario ? scenario.matter_type
+      : isDraft && !data.documents.length ? "drafting"
       : documentType === "contract" ? "contract_review"
       : ["court_notice", "regulator_notice", "demand_letter"].includes(documentType) ? "notice_response"
       : data.documents.length ? "document_review" : "question_review";
@@ -177,7 +179,7 @@ export class TriageService {
     const docLabel = /termination of employment|terminat\w+ (?:of )?your employment|your employment[^.]{0,80}will end/i.test(docText) ? "Termination letter" : documentType !== "none" ? DOC_TYPE_LABEL[documentType]!.replace(/^\w/, (c) => c.toUpperCase()) : data.documents.length ? "Document" : null;
     add("document_type", "Document", docLabel, src);
     for (const p of parties) add(`party_${p.role.toLowerCase().replace(/\W+/g, "_")}`, p.role, p.name, src);
-    if (legal_area === "employment" && !hiring) {
+    if (legal_area === "employment" && !scenario) {
       add("tenure", "Employee tenure", facts0.tenure, src);
       add("notice_given", "Notice period", facts0.notice ?? data.answers.notice_given, facts0.notice ? src : "answer");
       add("severance", "Severance", facts0.severance ?? data.answers.severance, facts0.severance ? src : "answer");
@@ -186,7 +188,7 @@ export class TriageService {
     for (const a of facts0.amounts) add(`amount_${a.label.toLowerCase().replace(/\W+/g, "_")}`, a.label, a.value, src);
     add("deadline", "Deadline", deadline, ex.deadline ? src : "answer");
     for (const [k, v] of Object.entries(data.answers)) {
-      if (!facts.some((f) => f.key === k) && !["country", "deadline"].includes(k)) facts.push({ key: k, label: HIRING_LABELS[k] ?? data.questions?.find((q) => q.id === k)?.label ?? k.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase()), value: v, source: "answer", editable: true });
+      if (!facts.some((f) => f.key === k) && !["country", "deadline"].includes(k)) facts.push({ key: k, label: scenario?.labels[k] ?? HIRING_LABELS[k] ?? data.questions?.find((q) => q.id === k)?.label ?? k.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase()), value: v, source: "answer", editable: true });
     }
 
     // Follow-up questions, most important first; never ask what we already know.
@@ -194,25 +196,25 @@ export class TriageService {
     const missing: FollowUpQuestion[] = [];
     const ask = (q: FollowUpQuestion) => { if (!known.has(q.id) && !missing.some((m) => m.id === q.id)) missing.push(q); };
     if (!country || tri.missing_info_questions.some((m) => /country|jurisdiction/i.test(m))) {
-      ask({ id: "country", field: "country", required: true, question: "Which country is this about?", why: "The law differs by country, and I match attorneys by jurisdiction.", options: ["India", "United Kingdom", "Germany", "France", "Ireland", "United States"] });
+      ask({ id: "country", field: "country", required: true, question: "Which country is this about?", why: "The law differs by country, and I match attorneys by jurisdiction.", options: data.home_country && (GLD_COUNTRIES as readonly string[]).includes(data.home_country) ? [data.home_country, ...GLD_COUNTRIES.filter((c) => c !== data.home_country)] : [...GLD_COUNTRIES] });
     }
-    if (["court_notice", "regulator_notice", "demand_letter"].includes(documentType) && !deadline) {
+    if (!scenario && ["court_notice", "regulator_notice", "demand_letter"].includes(documentType) && !deadline) {
       ask({ id: "deadline", field: "deadline", required: true, question: "By when do you have to respond?", why: "Missing a response deadline can decide the outcome by default.", options: ["7 days", "14 days", "28 days", "Not stated"] });
     }
     // Hiring: nothing to upload yet, so the facts come from questions, asked one at a time.
     // The AI's plan when the matter service supplied one; the rules otherwise.
-    if (hiring) for (const q of data.questions ?? hiringQuestions(country, data.answers)) if (data.answers[q.id] === undefined && !(q.id === "bir_registered" && data.answers.tax_registration !== undefined) && !(q.id === "tax_registration" && data.answers.bir_registered !== undefined)) ask(q);
+    if (scenario) for (const q of data.questions ?? scenario.questions(country, data.answers)) if (data.answers[q.id] === undefined && !(q.id === "bir_registered" && data.answers.tax_registration !== undefined) && !(q.id === "tax_registration" && data.answers.bir_registered !== undefined)) ask(q);
     // Fact questions only once documents are in: the documents usually answer them.
     const hasDocs = data.documents.length > 0;
-    if (hasDocs && legal_area === "employment" && /terminat|dismiss|let go|redundan|retrench|last working day/i.test(allText)) {
+    if (!scenario && hasDocs && legal_area === "employment" && /terminat|dismiss|let go|redundan|retrench|last working day/i.test(allText)) {
       if (!facts0.tenure) ask({ id: "tenure", field: "fact", required: false, question: "How long has the employee worked for the company?", why: "Notice and severance entitlements usually depend on length of service.", options: ["Under 1 year", "1–2 years", "2–5 years", "Over 5 years"] });
       if (!facts0.notice) ask({ id: "notice_given", field: "fact", required: true, question: "Was the employee given a notice period?", why: "Whether notice was served or paid in lieu decides what is still owed.", options: ["Yes, notice served", "Paid in lieu of notice", "No notice given", "Not sure"] });
       if (!facts0.severance) ask({ id: "severance", field: "fact", required: true, question: "Was any severance payment offered?", why: "Statutory compensation may be due on termination, depending on the country and the reason.", options: ["Yes", "No", "Not yet decided"] });
     }
-    if (hasDocs && legal_area === "contracts" && documentType === "contract") {
+    if (!scenario && hasDocs && legal_area === "contracts" && documentType === "contract") {
       ask({ id: "paper", field: "fact", required: false, question: "Is this the other party's template or yours?", why: "Counterparty paper usually needs more negotiation.", options: ["Theirs", "Ours", "Jointly drafted"] });
     }
-    if (documentType === "demand_letter") {
+    if (!scenario && documentType === "demand_letter") {
       ask({ id: "dispute_amount", field: "fact", required: true, question: "Do you accept that the amount is owed?", why: "It decides between paying, negotiating and defending.", options: ["Yes", "Partly", "No, we dispute it"] });
     }
     if (documentType === "regulator_notice") {
@@ -224,7 +226,7 @@ export class TriageService {
       : documentType !== "none" ? `a ${DOC_TYPE_LABEL[documentType]} (${areaLabel.toLowerCase()})` : `a ${areaLabel.toLowerCase()} question`;
     const document_request = documentRequests({ description: data.description, legal_area, documents: data.documents });
     // The customer's issue ("a vendor dispute") reads better than the document type, except for formal notices.
-    const issueWhat = document_request.issue !== "general" && !["court_notice", "regulator_notice", "demand_letter"].includes(documentType) && !/termination/.test(what) ? document_request.issue_label : what;
+    const issueWhat = scenario ? document_request.issue_label : document_request.issue !== "general" && !["court_notice", "regulator_notice", "demand_letter"].includes(documentType) && !/termination/.test(what) ? document_request.issue_label : what;
     const summary = `It appears to concern ${issueWhat}${country ? ` in ${inCountry(country)}` : ""}.`;
 
     return {
@@ -256,7 +258,7 @@ export class TriageService {
   /** The assistant's chat message for a triage result, in the customer's terms. */
   static message(t: TriageOutput, fromDocument: boolean): string {
     const req = t.document_request ?? { issue: "general", issue_label: "your legal issue", message: "Please upload the main document this issue is about.", documents: [] };
-    if (!fromDocument && req.issue === "hiring") {
+    if (scenarioFor(req.issue)) {
       const first = t.missing_info[0];
       return [`${t.summary} ${req.message}`, ...(first ? [`\n${first.question}`] : ["\nI have what I need. Check the details, then confirm."])].join("\n");
     }

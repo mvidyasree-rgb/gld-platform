@@ -6,7 +6,7 @@ export type { DocumentRequest };
 
 /** Countries GLD serves: offered in sign-up, follow-up questions and fact corrections. */
 export const GLD_COUNTRIES = ["India", "United Kingdom", "Germany", "France", "Ireland", "Singapore", "United States", "Australia", "Canada", "Netherlands", "Spain", "United Arab Emirates", "Philippines"] as const;
-const COUNTRY_ALIASES: Record<string, string> = { uk: "United Kingdom", gb: "United Kingdom", "great britain": "United Kingdom", england: "United Kingdom", us: "United States", usa: "United States", "united states of america": "United States", uae: "United Arab Emirates", de: "Germany", deutschland: "Germany", in: "India", bharat: "India", fr: "France", ie: "Ireland", nl: "Netherlands", es: "Spain", sg: "Singapore", au: "Australia", ca: "Canada", ph: "Philippines", "the philippines": "Philippines", "republic of the philippines": "Philippines" };
+const COUNTRY_ALIASES: Record<string, string> = { uk: "United Kingdom", gb: "United Kingdom", "great britain": "United Kingdom", england: "United Kingdom", us: "United States", usa: "United States", "united states of america": "United States", uae: "United Arab Emirates", de: "Germany", deutschland: "Germany", in: "India", bharat: "India", fr: "France", ie: "Ireland", nl: "Netherlands", es: "Spain", sg: "Singapore", au: "Australia", ca: "Canada", ph: "Philippines", "the philippines": "Philippines", phillipines: "Philippines", philipines: "Philippines", phillippines: "Philippines", "republic of the philippines": "Philippines" };
 /** The supported country a customer typed (any case, common codes and aliases), or null. */
 export function supportedCountry(input: string): string | null {
   const key = input.trim().toLowerCase().replace(/\s+/g, " ");
@@ -113,7 +113,10 @@ export interface ComplianceItem {
 }
 /** A sample contract generated from the hiring answers. Not legal advice. */
 export interface SampleContract {
-  kind: "employment" | "contractor";
+  /** employment, contractor, offer_letter, termination_notice, payment_demand, legal_notice, notice_reply. */
+  kind: string;
+  /** Section heading in the analysis, e.g. "Sample contract" or "Draft letter". */
+  section?: string;
   title: string;
   country: string;
   text: string;
@@ -236,6 +239,8 @@ export interface AnswerOutput {
   compliance_checklist?: ComplianceItem[];
   /** Hiring matters: a sample contract to start from, to be checked by counsel before use. */
   sample_contract?: SampleContract | null;
+  /** Further drafts, such as an offer letter alongside the contractor agreement. */
+  additional_drafts?: SampleContract[];
   /** Hiring matters: the direct answer, before the detail. */
   short_answer?: string | null;
   /** Hiring matters: the ways to engage someone in the country, side by side. */

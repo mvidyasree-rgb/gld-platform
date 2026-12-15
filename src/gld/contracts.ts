@@ -44,6 +44,8 @@ export const TriageInputSchema = z
     /** Facts the customer corrected, by fact key (country, deadline, ...). */
     overrides: z.record(z.string(), z.string().max(2_000)).default({}),
     entities: z.array(z.string()).default([]),
+    /** The customer organisation's country: offered first when the country has to be asked. */
+    home_country: z.string().max(100).nullable().optional(),
     /** Hiring matters: questions planned by the AI (or the rules) for the current answers. */
     questions: z.array(z.object({ id: z.string(), question: z.string(), why: z.string(), field: z.string(), options: z.array(z.string()).optional(), required: z.boolean(), label: z.string().optional(), source: z.enum(["ai", "rules"]).optional() }).strict()).optional(),
   })
@@ -246,6 +248,7 @@ export const ComposeInputSchema = z
   .strict();
 export type ComposeInput = z.infer<typeof ComposeInputSchema>;
 
+const SampleContractSchema = z.object({ kind: s, section: s.optional(), title: s, country: s, text: s, placeholders: z.array(s), covers: z.array(s), review_note: s }).strict();
 export const AnswerOutputSchema = z
   .object({
     version: s,
@@ -271,7 +274,8 @@ export const AnswerOutputSchema = z
     contract_clauses: z.array(z.object({ title: s, clause: nullableString, severity: s, issue: s }).strict()).optional(),
     additional_documents: z.array(s).optional(),
     compliance_checklist: z.array(z.object({ topic: s, detail: s, status: z.enum(["required", "check", "risk", "ok"]), basis: nullableString }).strict()).optional(),
-    sample_contract: z.object({ kind: z.enum(["employment", "contractor"]), title: s, country: s, text: s, placeholders: z.array(s), covers: z.array(s), review_note: s }).strict().nullable().optional(),
+    sample_contract: SampleContractSchema.nullable().optional(),
+    additional_drafts: z.array(SampleContractSchema).optional(),
     short_answer: nullableString.optional(),
     engagement_options: z.object({ routes: z.array(s), rows: z.array(z.object({ label: s, values: z.array(s) }).strict()), suggested: nullableString, note: s }).strict().nullable().optional(),
     consult_fee: FeeSchema.nullable(),

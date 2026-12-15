@@ -6,7 +6,8 @@
 
 import type { AiProvider } from "../ai.js";
 import type { AnswerOutput, GldRiskLevel } from "../model.js";
-import { engagementOptions, hiringChecklist, hiringShortAnswer, inCountry, sampleContract } from "./hiring.js";
+import { inCountry } from "./hiring.js";
+import { scenarioFor } from "./scenarios.js";
 
 import { ANSWER_CONTRACT, ANSWER_VERSION, type ComposeInput } from "../contracts.js";
 export { ANSWER_CONTRACT, ANSWER_VERSION };
@@ -72,14 +73,17 @@ export class AIAnswerService {
   async compose(input: ComposeInput): Promise<AnswerOutput & { ai_error: string | null }> {
     const { triage: t, research: r, review } = input;
     const country = t.country;
-    // Hiring: the answers drive a compliance checklist and a sample contract.
-    const hiring = t.document_request?.issue === "hiring";
-    const hireAnswers = Object.fromEntries(t.facts.map((f) => [f.key, f.value]));
-    const checklist = hiring ? hiringChecklist(country, hireAnswers) : [];
-    const draft = hiring ? sampleContract(country, hireAnswers) : null;
+    // Guided scenarios (hiring, ending a contractor, unpaid invoice, legal notices): the answers
+    // drive a short answer, a checklist, next steps and a draft document.
+    const scenario = scenarioFor(t.document_request?.issue);
+    const hiring = !!scenario;
+    const scenarioAnswers = Object.fromEntries(t.facts.map((f) => [f.key, f.value]));
+    const result = scenario ? scenario.result(country, scenarioAnswers, { description: input.question }) : null;
+    const checklist = result?.checklist ?? [];
+    const draft = result?.drafts[0] ?? null;
     const hiringRisks = checklist.filter((c) => c.status === "risk");
-    const shortAnswer = hiring ? hiringShortAnswer(country, hireAnswers) : null;
-    const routes = hiring ? engagementOptions(country, hireAnswers) : null;
+    const shortAnswer = result?.short_answer ?? null;
+    const routes = result?.engagement_options ?? null;
 
     // Risk: triage, raised by the contract review and by research gaps on high-stakes matters.
     let risk = t.risk_level;
@@ -91,8 +95,8 @@ export class AIAnswerService {
     if (t.urgency === "urgent") riskReasons.push("Time-critical: a deadline is close.");
     if (t.attorney_review_required) riskReasons.push("Formal notice or high-risk event: attorney review recommended.");
     if (hiringRisks.length) {
-      risk = maxRisk(risk, hiringRisks.some((c) => /classification|entity/i.test(c.topic)) ? "high" : "medium");
-      riskReasons.push(...hiringRisks.map((c) => `${c.topic}: needs attention before hiring.`));
+      risk = maxRisk(risk, hiringRisks.some((c) => /classification|entity|employee|court|deadline/i.test(c.topic)) ? "high" : "medium");
+      riskReasons.push(...hiringRisks.map((c) => `${c.topic}: needs attention.`));
     }
     if (!riskReasons.length) riskReasons.push(`${t.legal_area_label} matter assessed as ${risk} risk from the facts given.`);
     const riskScore = Math.max(t.risk_score, review ? Math.round(review.score * 0.9) : 0);
@@ -122,12 +126,7 @@ export class AIAnswerService {
 
     const laws = r?.applicable_laws ?? [];
     const findings = r?.findings ?? [];
-    const nextSteps = hiring && draft ? [
-      ...hiringRisks.map((c) => `Resolve first: ${c.topic.toLowerCase()}. ${c.detail.split(". ").slice(-1)[0]}`),
-      ...checklist.filter((c) => c.status === "check").map((c) => `Check: ${c.topic.toLowerCase()}.`),
-      `Fill in the ${draft.placeholders.length} [bracketed] placeholders in the sample ${draft.kind === "employment" ? "employment contract" : "contractor agreement"}.`,
-      `Have a qualified employment counsel in ${inCountry(draft.country)} review the contract before anyone signs it.`,
-    ] : [
+    const nextSteps = result ? result.next_steps : [
       ...(t.deadlines.length ? [`Diarise the deadline (${t.deadlines[0]}) and work back from it.`] : []),
       ...(AREA_STEPS[t.legal_area] ?? []),
       ...laws.slice(0, 3).map((l) => `Check compliance with ${l.citation} [${l.n}].`),
@@ -136,7 +135,7 @@ export class AIAnswerService {
     ];
 
     const attorneyReasons = [
-      ...(draft ? ["A sample contract must be checked by a qualified employment counsel before use."] : []),
+      ...(draft ? [`The ${(draft.section ?? "draft").toLowerCase()} must be checked by a qualified lawyer before use.`] : []),
       ...(t.attorney_review_required ? ["A formal notice or high-risk event is involved."] : []),
       ...(risk === "high" || risk === "critical" ? [`Risk is ${risk}.`] : []),
       ...(confLevel === "low" ? ["Confidence in the AI analysis is low."] : []),
@@ -144,12 +143,12 @@ export class AIAnswerService {
     ];
 
     const lawsLine = laws.length ? ` The main provisions are ${laws.slice(0, 3).map((l) => `${l.citation} [${l.n}]`).join(", ")}.` : "";
-    const fallback = shortAnswer ? `${shortAnswer} Below are the compliance points for your answers and a sample ${draft?.kind === "employment" ? "employment contract" : "contractor agreement"} to have checked by employment counsel.` : `${t.summary}${lawsLine} Risk is ${risk} and confidence in this analysis is ${confLevel}. ${attorneyReasons.length ? "We recommend an attorney review before acting." : "You can act on the next steps below, keeping the limitations in mind."}`;
+    const fallback = shortAnswer && draft ? `${shortAnswer} Below are the points to check for your situation and a ${(draft.section ?? "draft").toLowerCase()} to have checked by a lawyer before use.` : `${t.summary}${lawsLine} Risk is ${risk} and confidence in this analysis is ${confLevel}. ${attorneyReasons.length ? "We recommend an attorney review before acting." : "You can act on the next steps below, keeping the limitations in mind."}`;
     const context = [
       ...(shortAnswer ? [`Short answer: ${shortAnswer}`] : []),
       `Facts: ${t.facts.map((f) => `${f.label}: ${f.value}`).join("; ")}`,
       ...checklist.map((c) => `Compliance (${c.status}): ${c.topic}: ${c.detail}${c.basis ? ` [${c.basis}]` : ""}`),
-      ...(draft ? [`A sample ${draft.kind} contract has been prepared from these answers for the customer to have checked by employment counsel.`] : []),
+      ...(draft ? [`A ${(draft.section ?? "draft").toLowerCase()} (${draft.title}) has been prepared from these answers for the customer to have checked by a lawyer.`] : []),
       ...findings.flatMap((f) => f.points.map((p) => `${f.jurisdiction}: ${p.text} ${p.citations.map((n) => `[${n}]`).join("")}`)),
       ...laws.map((l) => `[${l.n}] ${l.citation}: ${l.title}`),
       ...input.documents.filter((d) => d.excerpt).map((d) => `Document "${d.title}" (extract):\n${d.excerpt}`),
@@ -180,18 +179,18 @@ export class AIAnswerService {
       limitations: [
         ...(r?.limitations ?? ["No legal research was available for this matter."]),
         "Based only on the facts and documents provided. Missing or incorrect facts can change the answer.",
-        ...(draft ? ["The sample contract is a starting template. Statutory rates and wage orders change, so check current figures before use."] : []),
+        ...(draft ? ["The draft is a starting template. Laws, rates and procedures change, so check current figures and requirements before use."] : []),
         ...(summary.provenance.engine === "rules" ? ["The summary was written by rules, not an AI model."] : ["The summary was written by an AI model and has not been reviewed by a lawyer."]),
       ],
       disclaimer: disclaimerFor(country),
       attorney_recommended: attorneyReasons.length > 0,
       attorney_reasons: attorneyReasons,
-      attorney_message: draft
-        ? `Before you use this sample ${draft.kind === "employment" ? "employment contract" : "contractor agreement"}, have it checked by a qualified employment counsel in ${inCountry(draft.country)}. They can confirm the current minimum wage, statutory benefits and classification points for your situation.`
+      attorney_message: result
+        ? result.attorney_message
         : attorneyReasons.length ? attorneyMessage(t, review !== null, input.documents.length > 0) : null,
       contract_clauses: (review?.findings ?? []).slice(0, 6).map((f) => ({ title: f.title, clause: f.clause, severity: f.severity, issue: f.issue })),
       additional_documents: hiring ? [] : (t.document_request?.documents ?? []).filter((d) => !d.received).map((d) => d.label),
-      ...(hiring ? { compliance_checklist: checklist, sample_contract: draft, short_answer: shortAnswer, engagement_options: routes } : {}),
+      ...(result ? { compliance_checklist: checklist, sample_contract: draft, additional_drafts: result.drafts.slice(1), short_answer: shortAnswer, engagement_options: routes } : {}),
       consult_fee: input.consult_fee,
       ai_error: summary.error,
     };

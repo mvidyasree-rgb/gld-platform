@@ -57,7 +57,7 @@ describe("document requests", () => {
     expect(labels("I have a dispute with my vendor.").message).toMatch(/your vendor agreement/);
     expect(labels("I have a dispute with my vendor.").message).toBe("Please upload your vendor agreement and any relevant communications with the vendor.");
     expect(labels("Our investor wants to block the next funding round").message).toMatch(/investment agreement/);
-    expect(labels("A customer refuses to pay our invoices and is disputing the work").message).toMatch(/customer agreement/);
+    expect(labels("A customer refuses to pay our invoices and is disputing the work").issue).toBe("unpaid_invoice");
     expect(labels("Problem with a client contract and the statement of work").message).toMatch(/client agreement/);
   });
   it("marks requests covered by the uploads", () => {

@@ -6,7 +6,8 @@
 import { z } from "zod";
 import type { JsonCompleter } from "../ai.js";
 import type { FollowUpQuestion } from "../model.js";
-import { hiringQuestions, HIRING_LABELS, inCountry } from "./hiring.js";
+import { HIRING_LABELS, inCountry } from "./hiring.js";
+import { SCENARIOS, type GuidedScenario } from "./scenarios.js";
 
 /** Most questions a hiring intake asks in total, AI or rules. */
 export const MAX_HIRING_QUESTIONS = 16;
@@ -58,6 +59,28 @@ ${Object.entries(STANDARD_KEYS).map(([k, v]) => `  ${k}: ${v}`).join("\n")}
 
 Reply with JSON only, in this shape:
 {"done": false, "questions": [{"id": "worker_type", "label": "Worker type", "question": "...?", "why": "...", "options": ["..."], "required": true}]}`;
+
+/** Instructions for the other guided scenarios: the same rules, with the scenario's brief and keys. */
+function genericSystem(sc: GuidedScenario): string {
+  return `You plan the intake questions for a legal platform for businesses. ${sc.ai.brief} Every draft is marked as a draft to be checked by a lawyer.
+
+Your job: given the customer's request, the country and the answers so far, return the NEXT questions to ask, most important first, so that the platform's output can be prepared for that country.
+
+Rules:
+- Ask about the facts that matter legally in that country for this situation, including country-specific points where they matter (procedures, time limits, statutory rights). Keep it practical: a business owner must be able to answer.
+- Never ask for something the customer already answered or stated in their request.${sc.ai.first ? `
+- If "${sc.ai.first}" is unanswered, ask it first.` : ""}
+- When a question covers one of these standard topics, use exactly this id (and these options where listed):
+${Object.entries(sc.ai.keys).map(([k, v]) => `  ${k}: ${v}`).join("\n")}
+- Otherwise use a new short snake_case id.
+- Each question: one plain-English sentence ending in "?", under 200 characters; "why" says in one sentence why it matters legally, without inventing statute numbers or figures; options are short answer choices (2–5) when the answer is a choice, omitted for free text.
+- Mark required true for facts the output cannot do without; false otherwise.
+- Return at most 6 questions. When you have enough, return an empty list and done true.
+- Do not give legal advice in the questions. Do not ask for personal identity data (ID numbers, home addresses).
+
+Reply with JSON only, in this shape:
+{"done": false, "questions": [{"id": "amount", "label": "Amount unpaid", "question": "...?", "why": "...", "options": ["..."], "required": true}]}`;
+}
 
 const AiQuestionSchema = z.object({
   id: z.string().regex(/^[a-z][a-z0-9_]{1,39}$/),
@@ -113,12 +136,14 @@ export class HiringQuestionPlanner {
    * `previous` is the last plan for this matter. When the AI fails part-way through, its
    * remaining questions are kept, so the customer isn't switched to a different set mid-way.
    */
-  async plan(input: { description: string; country: string | null; answers: Record<string, string>; previous?: FollowUpQuestion[] }): Promise<QuestionPlan> {
+  async plan(input: { description: string; country: string | null; answers: Record<string, string>; previous?: FollowUpQuestion[]; scenario?: GuidedScenario }): Promise<QuestionPlan> {
+    const sc = input.scenario ?? SCENARIOS.hiring!;
+    const hiring = sc.id === "hiring";
     const key = planKey(input.description, input.country, input.answers);
     const rules = (error: string | null): QuestionPlan => {
       const left = (input.previous ?? []).filter((q) => q.source === "ai" && !isAnswered(input.answers, q.id));
       if (this.ai && left.length) return { questions: left, engine: this.ai.engine, error, key };
-      return { questions: hiringQuestions(input.country, input.answers).map((q) => ({ ...q, source: "rules" as const })), engine: "rules", error, key };
+      return { questions: sc.questions(input.country, input.answers).map((q) => ({ ...q, source: "rules" as const })), engine: "rules", error, key };
     };
     if (!this.ai) return rules(null);
     const answered = Object.keys(input.answers).filter((k) => !RESERVED.has(k));
@@ -128,11 +153,11 @@ export class HiringQuestionPlanner {
         `Customer's request: """${input.description.slice(0, 2_000)}"""`,
         `Country: ${input.country ? inCountry(input.country) : "not yet known"}`,
         answered.length
-          ? `Answers so far:\n${answered.map((k) => `- ${k} (${HIRING_LABELS[k] ?? k}): ${input.answers[k]}`).join("\n")}`
+          ? `Answers so far:\n${answered.map((k) => `- ${k} (${sc.labels[k] ?? HIRING_LABELS[k] ?? k}): ${input.answers[k]}`).join("\n")}`
           : "Answers so far: none",
         `Questions asked so far: ${answered.length} of at most ${MAX_HIRING_QUESTIONS}.`,
       ].join("\n\n");
-      const raw = await this.ai.complete({ system: SYSTEM, user, maxTokens: 2_048 });
+      const raw = await this.ai.complete({ system: hiring ? SYSTEM : genericSystem(sc), user, maxTokens: 2_048 });
       const plan = AiPlanSchema.parse(parseJson(raw));
       const seen = new Set<string>();
       const questions: FollowUpQuestion[] = [];
@@ -155,10 +180,11 @@ export class HiringQuestionPlanner {
       }
       const room = MAX_HIRING_QUESTIONS - answered.length;
       if (!questions.length && !plan.done) return rules("The AI returned no usable questions.");
-      // The first question must settle employee vs contractor: the checklist and contract depend on it.
-      if (input.answers.worker_type === undefined && questions[0]?.id !== "worker_type") {
-        const wt = hiringQuestions(input.country, {})[0]!;
-        return { questions: [{ ...wt, source: "rules" as const }, ...questions.filter((q) => q.id !== "worker_type")].slice(0, room), engine: this.ai.engine, error: null, key };
+      // The scenario's first question settles what the rest depends on (for hiring: employee or contractor).
+      const first = sc.ai.first;
+      if (first && input.answers[first] === undefined && questions[0]?.id !== first) {
+        const fq = sc.questions(input.country, {}).find((q) => q.id === first);
+        if (fq) return { questions: [{ ...fq, source: "rules" as const }, ...questions.filter((q) => q.id !== first)].slice(0, room), engine: this.ai.engine, error: null, key };
       }
       return { questions: questions.slice(0, room), engine: this.ai.engine, error: null, key };
     } catch (error) {

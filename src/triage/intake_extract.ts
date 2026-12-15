@@ -37,7 +37,7 @@ const COUNTRIES: Array<[RegExp, string]> = [
   [/\b(?:united states|usa|u\.s\.a?\.?|america|american|delaware|new york|california|texas|florida)(?=\W|$)/i, "United States"],
   // A bare "US" only in capitals, so the word "us" ("help us") is not read as a country.
   [/\bUS\b/, "United States"],
-  [/\b(?:philippines|philippine|filipino|filipina|manila|metro manila|makati|taguig|quezon city|pasig|cebu|davao|iloilo|sss|philhealth|pag-?ibig|hdmf|bir)\b|₱|\bphp ?\d/i, "Philippines"],
+  [/\b(?:phil+ip+ines?|phil+ip+ine|filipino|filipina|manila|metro manila|makati|taguig|quezon city|pasig|cebu|davao|iloilo|sss|philhealth|pag-?ibig|hdmf|bir)\b|₱|\bphp ?\d/i, "Philippines"],
   [/\b(?:australia|australian|sydney|melbourne|brisbane|perth|pty\.? ltd|fair work)\b/i, "Australia"],
   [/\b(?:united arab emirates|uae|u\.a\.e\.?|emirati|dubai|abu dhabi|sharjah|difc|adgm)(?=\W|$)/i, "United Arab Emirates"],
 ];
