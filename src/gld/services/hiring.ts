@@ -249,7 +249,8 @@ export function hiringChecklist(country: string | null, a: Record<string, string
     out.push(item("Contractor's tax registration", "Ask for the contractor's TIN and BIR registration. They should issue official receipts or invoices for every payment.", yes(bir) ? "ok" : bir && /^no\b/i.test(bir) ? "risk" : "check", "National Internal Revenue Code"));
     out.push(item("Withholding on fees", abroad(entity) ? "A company with no Philippine presence is usually not a Philippine withholding agent, but confirm this with a tax adviser before the first payment." : "If your company is a Philippine withholding agent, withhold creditable (expanded) withholding tax on the professional fees and file the returns.", "check", "National Internal Revenue Code"));
     out.push(item("Social contributions", "A genuine contractor pays their own SSS, PhilHealth and Pag-IBIG contributions as a self-employed member; you don't remit them.", "ok"));
-    out.push(item("Minimum wage and Labor Code benefits", "These don't apply to a genuine independent contractor. They would apply in full if the relationship were found to be employment.", cls?.reasons.length ? "risk" : "ok"));
+    // Already covered when the pay was checked against the wage order.
+    if (!out.some((c) => c.topic === "Pay compared with the minimum wage")) out.push(item("Minimum wage and Labor Code benefits", "These don't apply to a genuine independent contractor. They would apply in full if the relationship were found to be employment.", cls?.reasons.length ? "risk" : "ok"));
   }
 
   if (!ph && law) {
@@ -294,6 +295,8 @@ export function sampleContract(country: string | null, a: Record<string, string>
   const role = or(val(a, "role"), "[job title and main duties]");
   const loc = or(val(a, "work_location"), "[place of work]");
   const wage = wageCheck(country, a);
+  // Ask for the pay period only when the amount given doesn't state one.
+  const payPeriod = parsePay(val(a, "pay"))?.per ? "" : " [per milestone / per month]";
   // Never put an unlawful salary into an employment contract silently.
   const pay = kind === "employee" && wage?.verdict === "below"
     ? `[salary of at least ${wage.floor}, the minimum wage${wage.where ? ` for ${wage.where}` : ""}; the proposed ${wage.payText} is below it]`
@@ -344,8 +347,8 @@ export function sampleContract(country: string | null, a: Record<string, string>
     add("Term", ongoing ? `This Agreement starts on ${startText} and continues until ended under the Termination clause.` : `This Agreement starts on ${startText} and ends on completion and acceptance of the deliverables in Annex A, expected by [end date], unless ended earlier under the Termination clause.`);
     add("Independent contractor", `The Contractor is an independent contractor, not an employee, partner or agent of the Client. The Contractor decides the means, methods, hours and place of work; the Client may specify only the results required. The Contractor ${/only for us|^no\b/i.test(val(a, "exclusivity") ?? "") ? "may" : "is free to"} provide services to others, provided there is no conflict of interest or breach of confidentiality, and uses ${/^we do/i.test(val(a, "equipment") ?? "") ? "equipment provided by the Client only to perform the services, returning it at the end of the Agreement" : "the Contractor's own equipment, tools and software"}. Nothing in this Agreement creates an employer-employee relationship.`);
     add("Fees and invoicing", ph
-      ? `The Client pays the Contractor ${pay} [per milestone / per month], within [15] days of receiving a valid invoice or official receipt registered with the Bureau of Internal Revenue. The Contractor is responsible for the Contractor's own taxes and for SSS, PhilHealth and Pag-IBIG contributions as a self-employed member. Where the Client is required by law to withhold tax on the fees, it will do so and give the Contractor the certificate of tax withheld.`
-      : `The Client pays the Contractor ${pay} [per milestone / per month], within [${country === "Japan" ? "60" : "15"}] days of receiving a valid invoice${country === "Japan" ? " and in any case within 60 days of receiving the deliverables, as the Freelance Act requires" : ""}. ${lc ? lc.contractorTax : "The Contractor is responsible for the Contractor's own taxes and social contributions, except where the law requires the Client to withhold."}`);
+      ? `The Client pays the Contractor ${pay}${payPeriod}, within [15] days of receiving a valid invoice or official receipt registered with the Bureau of Internal Revenue. The Contractor is responsible for the Contractor's own taxes and for SSS, PhilHealth and Pag-IBIG contributions as a self-employed member. Where the Client is required by law to withhold tax on the fees, it will do so and give the Contractor the certificate of tax withheld.`
+      : `The Client pays the Contractor ${pay}${payPeriod}, within [${country === "Japan" ? "60" : "15"}] days of receiving a valid invoice${country === "Japan" ? " and in any case within 60 days of receiving the deliverables, as the Freelance Act requires" : ""}. ${lc ? lc.contractorTax : "The Contractor is responsible for the Contractor's own taxes and social contributions, except where the law requires the Client to withhold."}`);
     add("Expenses", "The Contractor bears the Contractor's own costs, unless the Client agrees in writing in advance to reimburse a specific expense.");
   }
 
