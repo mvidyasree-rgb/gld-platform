@@ -10,7 +10,9 @@
 # Settings (environment variables, all optional):
 #   AWS_REGION        default: the CLI's configured region, else ap-south-1 (Mumbai)
 #   GLD_NAME          instance name, default gld
-#   GLD_DOMAIN        your domain (point an A record at the static IP first); default <ip>.sslip.io
+#   GLD_DOMAIN        your domain (point an A record at the static IP first). Several names may be
+#                     given, comma-separated; the first is the main address. Once set, re-runs keep the
+#                     server's value unless GLD_DOMAIN is given again. First deploy default: <ip>.sslip.io
 #   GLD_ADMIN_EMAIL   first admin account (first deploy only); default admin@<domain>
 #   GLD_ADMIN_PASSWORD  first admin password (first deploy only); generated and printed if unset
 #   ANTHROPIC_API_KEY if set, it is written to the server's .env so answers use Claude
@@ -86,6 +88,7 @@ fi
 SSH=(ssh -i "$KEY_FILE" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "ubuntu@$IP")
 
 DOMAIN="${GLD_DOMAIN:-${IP//./-}.sslip.io}"
+DOMAIN_GIVEN="${GLD_DOMAIN:+1}"
 say "Waiting for SSH on $IP"
 until "${SSH[@]}" true 2>/dev/null; do sleep 10; done
 # Docker is installed over SSH (not instance user-data, which the Windows AWS CLI can mangle).
@@ -119,9 +122,14 @@ if [ ! -f .env ]; then
   } > .env
   echo created
 fi
-sed -i '/^GLD_DOMAIN=/d' .env && echo "GLD_DOMAIN=$DOMAIN" >> .env
+if [ -n "$DOMAIN_GIVEN" ] || ! grep -q '^GLD_DOMAIN=' .env; then
+  sed -i '/^GLD_DOMAIN=/d' .env && echo "GLD_DOMAIN=$DOMAIN" >> .env
+fi
 REMOTE
 )
+# The address actually configured on the server (a custom domain set earlier is kept).
+DOMAIN=$("${SSH[@]}" "grep '^GLD_DOMAIN=' ~/gld/deploy/.env | cut -d= -f2-")
+SITE="${DOMAIN%%,*}"; SITE="${SITE// /}"
 if [[ -n "${ANTHROPIC_API_KEY:-}" ]]; then
   printf '%s\n' "$ANTHROPIC_API_KEY" | "${SSH[@]}" 'k=$(cat); cd ~/gld/deploy && sed -i "/^ANTHROPIC_API_KEY=/d" .env && echo "ANTHROPIC_API_KEY=$k" >> .env'
 fi
@@ -129,12 +137,12 @@ fi
 say "Building and starting (first build takes a few minutes)"
 "${SSH[@]}" 'cd ~/gld/deploy && sudo docker compose up -d --build && sudo docker image prune -f >/dev/null'
 
-say "Waiting for https://$DOMAIN"
+say "Waiting for https://$SITE"
 for _ in $(seq 1 60); do
-  curl -fsS "https://$DOMAIN/api/v1/health" >/dev/null 2>&1 && break
+  curl -fsS "https://$SITE/api/v1/health" >/dev/null 2>&1 && break
   sleep 5
 done
-curl -fsS "https://$DOMAIN/api/v1/health" >/dev/null && echo "Live: https://$DOMAIN" || echo "Not answering on HTTPS yet. Check: ssh -i $KEY_FILE ubuntu@$IP 'cd ~/gld/deploy && sudo docker compose logs --tail 50'"
+curl -fsS "https://$SITE/api/v1/health" >/dev/null && echo "Live: https://$SITE" || echo "Not answering on HTTPS yet. Check: ssh -i $KEY_FILE ubuntu@$IP 'cd ~/gld/deploy && sudo docker compose logs --tail 50'"
 
 if [[ "$NEW_ENV" == created* ]]; then
   echo
