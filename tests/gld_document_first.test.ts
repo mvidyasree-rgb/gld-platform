@@ -7,7 +7,8 @@ import { seedNetwork } from "../src/gld/seed.js";
 import { createGldServer } from "../src/gld/server.js";
 import { AI_DISCLAIMER } from "../src/gld/services/answer.js";
 import { extractText, legacyDocText } from "../src/gld/services/extract.js";
-import { documentRequests } from "../src/triage/index.js";
+import { documentRequests, extractIntake } from "../src/triage/index.js";
+import { TriageService } from "../src/gld/services/triage.js";
 
 const PW = "a long test password";
 
@@ -188,5 +189,31 @@ describe("document-first workspace over HTTP", () => {
     expect((await c.post(`/tickets/${t.id}/pay`, { scenario: "succeed" })).body.ticket.status).toBe("open");
     // An attorney is engaged: matter documents now go through the ticket.
     expect((await c.post(`/matters/${m.id}/documents`, doc("Late document", "Some later correspondence about the employment matter."))).status).toBe(409);
+  });
+});
+
+describe("country recognition in the customer's own words", () => {
+  it.each([
+    ["i want to terminate an employee in UK", "United Kingdom"],
+    ["terminate an employee in the U.K.", "United Kingdom"],
+    ["terminate an employee in Britain", "United Kingdom"],
+    ["dismiss staff in our London office", "United Kingdom"],
+    ["our Belfast office, Northern Ireland", "United Kingdom"],
+    ["contract with a Dublin supplier", "Ireland"],
+    ["terminate an employee in the US", "United States"],
+    ["hiring in America", "United States"],
+    ["employee in Vancouver, British Columbia", "Canada"],
+    ["dismissal in Sydney", "Australia"],
+    ["a contract in Dubai", "United Arab Emirates"],
+    ["can you help us with a contract", null],
+    ["please tell us what to do about our supplier", null],
+  ])("%s -> %s", (text, country) => {
+    expect(extractIntake({ text }).country).toBe(country);
+  });
+
+  it("does not ask for the country when the description names it", () => {
+    const t = new TriageService().analyse({ description: "i want to terminate an employee in UK", documents: [], answers: {}, overrides: {}, entities: [] } as never);
+    expect(t.country).toBe("United Kingdom");
+    expect(t.missing_info.some((m) => m.field === "country")).toBe(false);
   });
 });

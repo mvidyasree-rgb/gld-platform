@@ -6,10 +6,10 @@
 // GLD_AI=rules|claude|gemini forces a choice. A failed AI call falls back to the rules writer
 // and the failure is reported, never hidden.
 
-import { claudeAnswerGenerator, DEFAULT_CLAUDE_MODEL } from "../ai_answer/index.js";
+import { claudeAnswerGenerator, claudeJsonCompleter, DEFAULT_CLAUDE_MODEL } from "../ai_answer/index.js";
 import type { AnswerGenerator } from "../ai_answer/index.js";
 import { triage as legacyTriage } from "../triage/index.js";
-import { DEFAULT_GEMINI_MODEL, geminiAnswerGenerator } from "./gemini.js";
+import { DEFAULT_GEMINI_MODEL, geminiAnswerGenerator, geminiJsonCompleter } from "./gemini.js";
 import type { Provenance } from "./model.js";
 
 export interface AiProviderStatus {
@@ -32,7 +32,10 @@ export interface SummaryResult {
   error: string | null;
 }
 
-type Writer = { id: "claude" | "gemini"; name: string; generator: AnswerGenerator };
+/** A model call that must return JSON. The caller supplies the instructions and validates the output. */
+export type JsonCompleter = (req: { system: string; user: string; maxTokens?: number }) => Promise<string>;
+
+type Writer = { id: "claude" | "gemini"; name: string; generator: AnswerGenerator; json: JsonCompleter | null };
 
 export const GEMINI_FREE_TIER_WARNING =
   "Free tier: Google may use inputs to improve its products and human reviewers may read them. Use made-up test data only; switch to a paid provider before real clients use GLD.";
@@ -43,7 +46,7 @@ export class AiProvider {
   readonly #geminiConfigured: boolean;
   readonly #geminiModel: string;
 
-  constructor(options: { claude?: AnswerGenerator | null; gemini?: AnswerGenerator | null; env?: NodeJS.ProcessEnv } = {}) {
+  constructor(options: { claude?: AnswerGenerator | null; gemini?: AnswerGenerator | null; json?: JsonCompleter | null; env?: NodeJS.ProcessEnv } = {}) {
     const env = options.env ?? process.env;
     const forced = env.GLD_AI;
     this.#geminiModel = env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
@@ -52,12 +55,20 @@ export class AiProvider {
     this.#claudeConfigured = options.claude !== undefined ? options.claude !== null : !injected && forced !== "rules" && Boolean(env.ANTHROPIC_API_KEY || env.ANTHROPIC_AUTH_TOKEN || forced === "claude");
     this.#geminiConfigured = options.gemini !== undefined ? options.gemini !== null : !injected && forced !== "rules" && Boolean(env.GEMINI_API_KEY);
 
-    const claude = (): Writer => ({ id: "claude", name: `Claude (${DEFAULT_CLAUDE_MODEL})`, generator: options.claude ?? claudeAnswerGenerator() });
-    const gemini = (): Writer => ({ id: "gemini", name: `Gemini (${this.#geminiModel}, free tier)`, generator: options.gemini ?? geminiAnswerGenerator({ apiKey: env.GEMINI_API_KEY!, model: this.#geminiModel }) });
+    // Injected writers (tests) get a JSON completer only when one is injected too.
+    const json = (real: () => JsonCompleter, injectedWriter: boolean): JsonCompleter | null => (options.json !== undefined ? options.json : injectedWriter ? null : real());
+    const claude = (): Writer => ({ id: "claude", name: `Claude (${DEFAULT_CLAUDE_MODEL})`, generator: options.claude ?? claudeAnswerGenerator(), json: json(() => claudeJsonCompleter(), !!options.claude) });
+    const gemini = (): Writer => ({ id: "gemini", name: `Gemini (${this.#geminiModel}, free tier)`, generator: options.gemini ?? geminiAnswerGenerator({ apiKey: env.GEMINI_API_KEY!, model: this.#geminiModel }), json: json(() => geminiJsonCompleter({ apiKey: env.GEMINI_API_KEY!, model: this.#geminiModel }), !!options.gemini) });
     if (forced === "gemini" && this.#geminiConfigured) this.#writer = gemini();
     else if (this.#claudeConfigured) this.#writer = claude();
     else if (this.#geminiConfigured) this.#writer = gemini();
     else this.#writer = null;
+  }
+
+  /** The JSON completer of the active writer, or null when only the rules engine is available. */
+  get json(): { engine: "claude" | "gemini"; complete: JsonCompleter } | null {
+    const w = this.#writer;
+    return w?.json ? { engine: w.id, complete: w.json } : null;
   }
 
   /** Whether Anthropic credentials are configured (live research needs them). */

@@ -25,6 +25,8 @@ import { AccountService } from "./services/accounts.js";
 import { TicketService } from "./services/tickets.js";
 import { TriageService } from "./services/triage.js";
 import { DocumentVaultService } from "./services/vault.js";
+import { HiringQuestionPlanner } from "./services/hiring_ai.js";
+import type { JsonCompleter } from "./ai.js";
 
 export interface PlatformOptions {
   /** SQLite file, or ":memory:" (default). */
@@ -35,6 +37,8 @@ export interface PlatformOptions {
   claude?: AnswerGenerator | null;
   /** Override the live research provider (tests). null uses the sample library only. */
   research?: LegalResearchProvider | null;
+  /** Override the AI JSON completer used to plan hiring questions (tests). null forces the rules questions. */
+  json?: JsonCompleter | null;
 }
 
 export type Platform = ReturnType<typeof createPlatform>;
@@ -66,7 +70,7 @@ export function createPlatform(options: PlatformOptions = {}) {
   const rates = new RateCardService(db, ticketStore, matching.directory, audit, now);
   const payments = new PaymentService(db, new SandboxPaymentAdapter(), audit, now);
   const notifications = new NotificationService(db, [], now);
-  const ai = new AiProvider({ ...(options.claude !== undefined ? { claude: options.claude } : {}), ...(options.env ? { env: options.env } : {}) });
+  const ai = new AiProvider({ ...(options.claude !== undefined ? { claude: options.claude } : {}), ...(options.json !== undefined ? { json: options.json } : {}), ...(options.env ? { env: options.env } : {}) });
   // Live research runs on the same Anthropic credentials as the AI writer, unless
   // GLD_RESEARCH=sample forces the sample library. Tests inject their own client.
   const env = options.env ?? process.env;
@@ -77,7 +81,8 @@ export function createPlatform(options: PlatformOptions = {}) {
   const triage = new TriageService(now);
   const review = new DraftReviewService();
   const answer = new AIAnswerService(ai);
-  const matters = new MatterService(db, { triage, research, review, answer, vault, rates, runs, audit, orgs, now, counter: () => db.next("matter") });
+  const planner = new HiringQuestionPlanner(ai.json);
+  const matters = new MatterService(db, { triage, planner, research, review, answer, vault, rates, runs, audit, orgs, now, counter: () => db.next("matter") });
   const tickets = new TicketService(db, {
     escalation,
     payments,

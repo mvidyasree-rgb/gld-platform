@@ -64,6 +64,7 @@ const REGIONS: Record<string, string[]> = {
   "att-price": ["London"], "att-okafor": ["London"], "att-hughes": ["Manchester"], "att-campbell": ["Edinburgh"], "att-shah": ["Birmingham"],
   "att-becker": ["Munich"], "att-schmidt": ["Berlin"], "att-weber": ["Hamburg"], "att-wagner": ["Frankfurt"], "att-fischer": ["Cologne"],
   "att-ortiz": ["New York"], "att-chen": ["San Francisco"], "att-goldberg": ["Chicago"], "att-tan": ["Singapore"],
+  "att-reyes": ["Metro Manila"], "att-santos": ["Cebu"], "att-villanueva": ["Davao"],
 };
 
 export function seedNetwork(p: Platform): { attorneys: string[]; rateCards: string[] } {
@@ -103,6 +104,9 @@ export function seedNetwork(p: Platform): { attorneys: string[]; rateCards: stri
   att("att-fischer", "Markus Fischer", "markus@counsel.example", "Employment and data protection, Cologne", ["Germany"], ["employment", "data_privacy"], ["German", "English"], [{ kind: "bar_admission", jurisdiction: "Germany", detail: "Rechtsanwalt, Rechtsanwaltskammer Köln", year: 2015 }], { rating: 4.5, rating_count: 10, done: 13, onTime: 0.89, first: 6 });
   att("att-chen", "Michael Chen", "michael@counsel.example", "Technology contracts and IP, San Francisco", ["United States"], ["contracts", "intellectual_property"], ["English", "Mandarin"], [{ kind: "bar_admission", jurisdiction: "California", detail: "Admitted, State Bar of California", year: 2012 }], { rating: 4.7, rating_count: 21, done: 28, onTime: 0.93, first: 5 });
   att("att-goldberg", "Rachel Goldberg", "rachel@counsel.example", "Employment and commercial contracts, Chicago", ["United States"], ["employment", "contracts"], ["English"], [{ kind: "bar_admission", jurisdiction: "Illinois", detail: "Admitted, Illinois State Bar", year: 2010 }], { rating: 4.6, rating_count: 16, done: 22, onTime: 0.91, first: 5 });
+  att("att-reyes", "Atty. Carmela Reyes", "carmela@counsel.example", "Labor and employment, contractor engagements, Makati", ["Philippines"], ["employment", "contracts"], ["English", "Filipino"], [{ kind: "bar_admission", jurisdiction: "Philippines", detail: "Member, Integrated Bar of the Philippines", year: 2011 }], { rating: 4.8, rating_count: 24, done: 33, onTime: 0.94, first: 4 });
+  att("att-santos", "Atty. Miguel Santos", "miguel@counsel.example", "Employment, data privacy and commercial contracts, Cebu", ["Philippines"], ["employment", "data_privacy", "contracts"], ["English", "Filipino", "Cebuano"], [{ kind: "bar_admission", jurisdiction: "Philippines", detail: "Member, Integrated Bar of the Philippines", year: 2014 }], { rating: 4.6, rating_count: 12, done: 17, onTime: 0.9, first: 5 });
+  att("att-villanueva", "Atty. Andrea Villanueva", "andrea@counsel.example", "Labor relations and corporate compliance, Davao", ["Philippines"], ["employment", "corporate"], ["English", "Filipino", "Cebuano"], [{ kind: "bar_admission", jurisdiction: "Philippines", detail: "Member, Integrated Bar of the Philippines", year: 2013 }], { rating: 4.7, rating_count: 15, done: 20, onTime: 0.92, first: 5 });
   // ------------------------------------------------------------ rate cards (sample fees)
   const rc = (country: string, legal_area: string, matter_type: string, complexity: "standard" | "complex", fee: number, currency: string, sla: number, tax: number, scope: string) =>
     // Never overwrite a fee an admin has already set.
@@ -123,6 +127,8 @@ export function seedNetwork(p: Platform): { attorneys: string[]; rateCards: stri
   rc("Germany", "data_privacy", "notice_response", "complex", 950, "EUR", 48, 19, "Response strategy and draft reply to a data-protection authority.");
   rc("United States", "contracts", "contract_review", "standard", 900, "USD", 96, 0, "Contract review with redlines and an issues memo.");
   rc("United States", "intellectual_property", "question_review", "standard", 700, "USD", 72, 0, "Written answer on one IP question.");
+  rc("Philippines", "employment", "drafting", "standard", 25_000, "PHP", 96, 12, "Review and finalisation of an employment or contractor agreement, with a compliance note on wages, benefits and classification.");
+  rc("Philippines", "employment", "question_review", "standard", 15_000, "PHP", 72, 12, "Written answer to one labor or employment question under Philippine law.");
   rc("*", "*", "consultation", "standard", 400, "USD", 72, 0, "60-minute consultation with a written summary of advice.");
 
   return { attorneys: p.matching.profiles.list().map((a) => a.id).filter((id) => !beforeAtt.has(id)), rateCards: p.rates.cards.list().map((c) => c.id).filter((id) => !before.has(id)) };

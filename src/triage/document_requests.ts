@@ -102,6 +102,23 @@ const ISSUES: Issue[] = [
   },
 ];
 
+/**
+ * Taking someone on: an employee, contractor or freelancer. Nothing exists yet to upload, so
+ * intake gathers the facts by questions and the analysis drafts a sample contract instead.
+ */
+const HIRING: Issue = {
+  id: "hiring", label: "engaging a new employee or contractor", areas: ["employment"], signal: /$^/,
+  needs: [
+    { id: "existing_template", label: "any offer letter, job description or contract template you already use", why: "Optional: I can align the sample contract with terms you already use.", required: false, match: /offer|job description|template|agreement|contract|appointment/i },
+  ],
+};
+const HIRE_SIGNAL = /\b(?:hire|hiring|recruit\w*|onboard\w*|take on|bring on|new (?:employee|hire|starter|joiner|team member)s?|first (?:employee|hire)|(?:engage|engaging|employ|employing|appoint|appointing|retain|retaining|contract with)\s+(?:a|an|some|our|my|two|three|several|local|new|someone|people|staff|freelancers?|contractors?|consultants?|employees?)\b(?!.*\b(?:agreement|contract) with (?:our|a) (?:supplier|vendor|customer|client)))/i;
+const NOT_HIRING = /\b(terminat|dismiss|fired|fire (?:him|her|them)|let go|redundan|retrench|dispute|claim|sue|sued|lawsuit|unpaid|owe|breach|resign|harass|complain|grievance|tribunal|court)/i;
+/** True when the customer is asking how to take someone on, not about a problem with an existing worker. */
+export function isHiringRequest(text: string): boolean {
+  return HIRE_SIGNAL.test(text) && !NOT_HIRING.test(text);
+}
+
 const GENERIC: Issue = {
   id: "general", label: "your legal issue", areas: [], signal: /$^/,
   needs: [
@@ -114,6 +131,7 @@ const joinList = (items: string[]) => (items.length <= 1 ? items.join("") : `${i
 
 /** The issue in the customer's words: specific signals first, then the legal area. */
 export function detectIssue(description: string, legalArea: string): Issue {
+  if (isHiringRequest(description)) return HIRING;
   const scored = ISSUES.map((i) => ({ i, n: (description.match(new RegExp(i.signal.source, "gi")) ?? []).length })).filter((x) => x.n > 0);
   scored.sort((a, b) => b.n - a.n);
   return scored[0]?.i ?? ISSUES.find((i) => i.id !== "notice" && i.areas[0] === legalArea) ?? GENERIC;
@@ -132,7 +150,9 @@ export function documentRequests(input: { description: string; legal_area: strin
   if (corr && unused.length) Object.assign(corr, { received: true, received_from: unused[0]!.title });
 
   const open = documents.filter((d) => !d.received);
-  const message = !input.documents.length
+  const message = issue.id === "hiring"
+    ? "You don't need any documents to start: I'll ask a few questions about the role and how you'll engage the person, check the compliance points for the country, and prepare a sample contract for you."
+    : !input.documents.length
     ? `Please upload ${joinList(issue.needs.slice(0, 2).map((n) => n.label))}.`
     : open.length
       ? `If you have them, also upload ${joinList(open.map((d) => d.label))}.`

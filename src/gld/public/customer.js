@@ -289,6 +289,7 @@ function intakeView(data) {
     chatBox.append(h("div", { class: "followup", id: "followup" },
       h("div", { class: "q" }, next.question),
       h("div", { class: "why" }, "Why I'm asking: ", next.why),
+      next.source === "ai" ? h("div", { class: "tiny muted", style: { marginTop: "4px" } }, "AI-generated question · not reviewed by a lawyer") : null,
       next.options ? h("div", { class: "chips" }, next.options.map((o) => { const b = h("button", { class: "chip", onclick: () => sendAnswer(b, next.id, o) }, o); return b; })) : null,
       h("div", { class: "row" }, h("div", { style: { flex: 1 } }, other), otherBtn,
         next.required ? null : (() => { const s = h("button", { class: "btn ghost sm", onclick: () => sendAnswer(s, next.id, "Not provided") }, "Skip"); return s; })())));
@@ -367,6 +368,49 @@ function withCites(text) {
 /** The mandatory notice on every AI analysis. Never hidden. */
 const disclaimerBanner = () => h("div", { class: "notice warn disclaimer", role: "note", id: "ai-disclaimer" }, icon("shield"), h("div", null, h("b", null, "Important: "), AI_DISCLAIMER));
 
+const CHECK_STATUS = { required: ["Required", "plain"], check: ["Check", "warn"], risk: ["Needs attention", "risk"], ok: ["Covered", "ok"] };
+
+function complianceList(items) {
+  return h("div", { class: "clauses", id: "compliance-checklist" }, items.map((c) => h("div", { class: "clause" },
+    h("div", { class: "row between" }, h("b", null, c.topic), h("span", { class: `pill ${CHECK_STATUS[c.status]?.[1] ?? "plain"}` }, CHECK_STATUS[c.status]?.[0] ?? c.status)),
+    h("div", { class: "small" }, c.detail),
+    c.basis ? h("div", { class: "tiny muted", style: { marginTop: "4px" } }, c.basis) : null)));
+}
+
+function engagementTable(o) {
+  return h("div", { class: "stack", id: "engagement-options" },
+    h("div", { class: "table-wrap routes-wrap" }, h("table", { class: "table routes" },
+      h("thead", null, h("tr", null, h("th", { scope: "col" }, ""), o.routes.map((r) => h("th", { scope: "col", class: r === o.suggested ? "suggested" : null }, r, r === o.suggested ? h("span", { class: "pill ok", style: { marginLeft: "6px" } }, "Fits your answers") : null)))),
+      h("tbody", null, o.rows.map((row) => h("tr", null, h("th", { scope: "row" }, row.label), row.values.map((v, i) => h("td", { class: o.routes[i] === o.suggested ? "suggested" : null }, v))))))),
+    h("p", { class: "tiny muted" }, o.note));
+}
+
+function sampleContractView(sc) {
+  const fileBase = sc.title.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const copyBtn = h("button", { class: "btn sm ghost", id: "copy-contract", onclick: async () => {
+    try { await navigator.clipboard.writeText(sc.text); toast("Sample contract copied."); } catch { toast("Couldn't copy. Select the text and copy it instead.", "error"); }
+  } }, "Copy");
+  const download = (kind) => {
+    const esc = (x) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const blob = kind === "doc"
+      ? new Blob([`<html><head><meta charset="utf-8"><title>${esc(sc.title)}</title></head><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt;line-height:1.45">${sc.text.split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("")}</body></html>`], { type: "application/msword" })
+      : new Blob([sc.text], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = h("a", { href: url, download: `${fileBase}-SAMPLE.${kind}` });
+    document.body.append(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1_000);
+  };
+  return h("div", { class: "stack", id: "sample-contract" },
+    h("div", { class: "notice warn small", role: "note" }, icon("scale"), h("div", null, h("b", null, "Get this checked before use. "), sc.review_note)),
+    h("div", { class: "row between" },
+      h("div", null, h("b", null, sc.title), h("div", { class: "tiny muted" }, `${sc.placeholders.length} [bracketed] placeholder${sc.placeholders.length === 1 ? "" : "s"} to fill in`)),
+      h("div", { class: "row" }, copyBtn,
+        h("button", { class: "btn sm ghost", id: "download-contract-doc", onclick: () => download("doc") }, icon("download"), "Word"),
+        h("button", { class: "btn sm ghost", id: "download-contract-txt", onclick: () => download("txt") }, icon("download"), "Text"))),
+    sc.covers?.length ? h("div", null, h("div", { class: "small", style: { fontWeight: 600, marginBottom: "6px" } }, "This contract covers"), h("div", { class: "chips covers" }, sc.covers.map((c) => h("span", { class: "chip static" }, c)))) : null,
+    h("pre", { class: "contract-text", tabindex: "0", "aria-label": sc.title }, sc.text));
+}
+
 function answerView(data) {
   const m = data.matter;
   const a = m.answer;
@@ -378,6 +422,7 @@ function answerView(data) {
   const facts = (t?.facts ?? []).filter((f) => !["legal_area", "country"].includes(f.key));
   const srcLabel = { document: "From your documents", description: "From your description", answer: "Your answer", customer: "Edited by you" };
   const clauses = a.contract_clauses?.length ? a.contract_clauses : null;
+  const hiring = !!a.sample_contract || !!a.compliance_checklist?.length;
   const extraDocs = a.additional_documents ?? (t?.document_request?.documents ?? []).filter((d) => !d.received).map((d) => d.label);
   const newDocs = data.documents.filter((d) => !a.supporting_documents.some((s) => s.id === d.id));
   const canUpload = !m.ticket_id && m.status !== "processing";
@@ -399,8 +444,12 @@ function answerView(data) {
       h("div", null, h("dt", null, "Matter type"), h("dd", null, cap(human(t?.matter_type ?? "")))),
       h("div", null, h("dt", null, "Urgency"), h("dd", null, cap(t?.urgency ?? "—"))))),
     newDocs.length && canUpload ? h("div", { class: "card-body" }, h("div", { class: "notice ai", id: "rerun-notice" }, icon("spark"), h("div", { style: { flex: 1 } }, h("b", null, `${newDocs.length} new document${newDocs.length === 1 ? "" : "s"} since this analysis. `), "Run it again to include ", newDocs.map((d) => d.filename).join(", "), "."), rerunBtn)) : null,
+    hiring && a.short_answer ? sec("Short answer", h("p", { class: "short-answer", id: "short-answer" }, a.short_answer)) : null,
     sec("Relevant facts extracted", facts.length ? h("div", { class: "facts" }, facts.map((f) => h("div", { class: "fact" }, h("div", { class: "k" }, f.label), h("div", null, h("div", { class: "v" }, f.value), h("div", { class: "src" }, srcLabel[f.source] ?? "")), h("span")))) : emptyInline("No specific facts were extracted. Upload the relevant documents for a more specific analysis.")),
-    sec("Important contract clauses", clauses
+    hiring && a.engagement_options ? sec("Ways to engage", engagementTable(a.engagement_options)) : null,
+    hiring ? sec("Compliance checklist", a.compliance_checklist?.length ? complianceList(a.compliance_checklist) : emptyInline("No compliance points were identified.")) : null,
+    hiring && a.sample_contract ? sec("Sample contract", sampleContractView(a.sample_contract)) : null,
+    hiring ? null : sec("Important contract clauses", clauses
       ? h("div", { class: "clauses" }, clauses.map((c) => h("div", { class: "clause" }, h("div", { class: "row between" }, h("b", null, c.title, c.clause ? h("span", { class: "muted small" }, ` · ${c.clause}`) : null), h("span", { class: `pill ${c.severity === "high" || c.severity === "critical" ? "risk" : c.severity === "medium" ? "warn" : "plain"}` }, cap(c.severity))), h("div", { class: "small muted" }, c.issue))))
       : a.contract_review ? h("ul", null, a.contract_review.top_issues.map((i) => h("li", null, i)))
       : h("div", { class: "row" }, emptyInline("No contract was reviewed for this matter. Upload the agreement to have its clauses checked."), canUpload ? h("button", { class: "btn sm ai-soft", onclick: openUpload }, icon("upload"), "Upload agreement") : null)),
@@ -411,7 +460,7 @@ function answerView(data) {
       research?.provenance.engine === "sample-data" ? h("p", { class: "tiny muted" }, "These come from a sample legal library used for demonstration. They have not been verified against official sources.") : null)
       : emptyInline("No sources were found for this jurisdiction and legal area. The AI does not generate citations it can't source.")),
     sec("AI confidence", h("div", { class: "stack" }, h("div", { class: "row" }, confPill(a.confidence.level), h("span", { class: "small muted" }, "How well the analysis is supported by sources and facts.")), h("ul", null, a.confidence.reasons.map((r) => h("li", null, r))))),
-    sec("Additional documents required", extraDocs.length
+    hiring ? null : sec("Additional documents required", extraDocs.length
       ? h("div", { class: "stack" }, h("ul", null, extraDocs.map((d) => h("li", null, cap(d)))), canUpload ? h("div", null, h("button", { class: "btn sm ai-soft", id: "upload-additional", onclick: openUpload }, icon("upload"), "Upload documents")) : null)
       : h("p", { class: "small muted" }, "None. The AI had the documents it asked for.")),
     sec("Limitations", h("ul", null, a.limitations.map((l) => h("li", null, l)))),

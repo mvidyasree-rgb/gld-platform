@@ -5,8 +5,8 @@ import type { DocumentRequest } from "../triage/document_requests.js";
 export type { DocumentRequest };
 
 /** Countries GLD serves: offered in sign-up, follow-up questions and fact corrections. */
-export const GLD_COUNTRIES = ["India", "United Kingdom", "Germany", "France", "Ireland", "Singapore", "United States", "Australia", "Canada", "Netherlands", "Spain", "United Arab Emirates"] as const;
-const COUNTRY_ALIASES: Record<string, string> = { uk: "United Kingdom", gb: "United Kingdom", "great britain": "United Kingdom", england: "United Kingdom", us: "United States", usa: "United States", "united states of america": "United States", uae: "United Arab Emirates", de: "Germany", deutschland: "Germany", in: "India", bharat: "India", fr: "France", ie: "Ireland", nl: "Netherlands", es: "Spain", sg: "Singapore", au: "Australia", ca: "Canada" };
+export const GLD_COUNTRIES = ["India", "United Kingdom", "Germany", "France", "Ireland", "Singapore", "United States", "Australia", "Canada", "Netherlands", "Spain", "United Arab Emirates", "Philippines"] as const;
+const COUNTRY_ALIASES: Record<string, string> = { uk: "United Kingdom", gb: "United Kingdom", "great britain": "United Kingdom", england: "United Kingdom", us: "United States", usa: "United States", "united states of america": "United States", uae: "United Arab Emirates", de: "Germany", deutschland: "Germany", in: "India", bharat: "India", fr: "France", ie: "Ireland", nl: "Netherlands", es: "Spain", sg: "Singapore", au: "Australia", ca: "Canada", ph: "Philippines", "the philippines": "Philippines", "republic of the philippines": "Philippines" };
 /** The supported country a customer typed (any case, common codes and aliases), or null. */
 export function supportedCountry(input: string): string | null {
   const key = input.trim().toLowerCase().replace(/\s+/g, " ");
@@ -97,6 +97,38 @@ export interface FollowUpQuestion {
   field: string;
   options?: string[];
   required: boolean;
+  /** Short label for the answer when it becomes a fact. */
+  label?: string;
+  /** Who wrote the question: the AI, or the platform's rules. */
+  source?: "ai" | "rules";
+}
+
+/** One compliance point for a hiring matter. */
+export interface ComplianceItem {
+  topic: string;
+  detail: string;
+  /** required: the law requires it; check: confirm before signing; risk: a problem to resolve; ok: covered. */
+  status: "required" | "check" | "risk" | "ok";
+  basis: string | null;
+}
+/** A sample contract generated from the hiring answers. Not legal advice. */
+export interface SampleContract {
+  kind: "employment" | "contractor";
+  title: string;
+  country: string;
+  text: string;
+  placeholders: string[];
+  /** The clause headings, so the customer sees at a glance what the contract deals with. */
+  covers: string[];
+  review_note: string;
+}
+/** A comparison of engagement routes: one column per route, one row per question. */
+export interface EngagementOptions {
+  routes: string[];
+  rows: { label: string; values: string[] }[];
+  /** The route that fits the customer's answers, if one does. */
+  suggested: string | null;
+  note: string;
 }
 
 /** TriageService output: the structured matter. */
@@ -144,6 +176,8 @@ export interface Matter {
   /** Facts the customer edited or confirmed, by key. */
   fact_overrides: Record<string, string>;
   triage: TriageOutput | null;
+  /** Hiring matters: the questions planned for the current answers, and who planned them. */
+  question_plan?: { key: string; engine: "claude" | "gemini" | "rules"; error: string | null; questions: FollowUpQuestion[] } | null;
   confirmed_at: string | null;
   answer: AnswerOutput | null;
   ticket_id: string | null;
@@ -198,6 +232,14 @@ export interface AnswerOutput {
   attorney_message?: string | null;
   contract_clauses?: { title: string; clause: string | null; severity: string; issue: string }[];
   additional_documents?: string[];
+  /** Hiring matters: what the law requires for this engagement, from the customer's answers. */
+  compliance_checklist?: ComplianceItem[];
+  /** Hiring matters: a sample contract to start from, to be checked by counsel before use. */
+  sample_contract?: SampleContract | null;
+  /** Hiring matters: the direct answer, before the detail. */
+  short_answer?: string | null;
+  /** Hiring matters: the ways to engage someone in the country, side by side. */
+  engagement_options?: EngagementOptions | null;
   /** Indicative fee for consulting an attorney, shown before any commitment. */
   consult_fee: { total_minor: number; currency: string; sla_hours: number } | null;
 }

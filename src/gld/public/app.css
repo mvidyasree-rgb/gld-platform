@@ -611,3 +611,15 @@ button.doc-name.link:hover { color: var(--ai-700); text-decoration: underline; }
   .answer-hero .meters > .meter { flex: 1 1 140px; min-width: 0; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* Sample contract (hiring matters) */
+.contract-text { white-space: pre-wrap; word-break: break-word; font-family: var(--font, inherit); font-size: 13px; line-height: 1.55; color: var(--tx); background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; max-height: 520px; overflow: auto; margin: 0; }
+.contract-text:focus-visible { outline: 2px solid var(--ai-500, currentColor); outline-offset: 2px; }
+.short-answer { font-size: 15px; line-height: 1.6; color: var(--tx); margin: 0; }
+.routes-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+.table.routes th[scope=row] { text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--tx); background: var(--surface-2); white-space: nowrap; }
+.table.routes td, .table.routes th[scope=col] { font-size: 13px; min-width: 150px; vertical-align: top; }
+.table.routes th[scope=col] { text-transform: none; letter-spacing: 0; color: var(--tx); }
+.table.routes .suggested { background: color-mix(in srgb, var(--ok) 8%, transparent); }
+.chip.static { cursor: default; }
+.chip.static:hover { background: var(--surface); }

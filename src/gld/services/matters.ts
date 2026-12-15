@@ -14,6 +14,7 @@ import { z } from "zod";
 import { AuditService, GldError, RunLogger, assertOrgAccess, parse, requireRole, requireUser, type Ctx } from "../core.js";
 import type { GldDatabase, Repo } from "../db.js";
 import { GLD_COUNTRIES, supportedCountry, type AiRun, type Matter, type Organisation } from "../model.js";
+import { HiringQuestionPlanner, planKey } from "./hiring_ai.js";
 
 /** A country answer or correction must name a supported country; it is stored in canonical form. */
 function checkedCountry(value: string): string {
@@ -61,6 +62,8 @@ export class MatterService {
     db: GldDatabase,
     private readonly deps: {
       triage: TriageService;
+      /** Hiring matters: plans the intake questions (AI, with the rules as fallback). */
+      planner?: HiringQuestionPlanner;
       research: ResearchService;
       review: DraftReviewService;
       answer: AIAnswerService;
@@ -112,7 +115,18 @@ export class MatterService {
     const documents = docs ?? (await this.#documents(ctx, m));
     const { triage, runs } = this.deps;
     const input: TriageInput = { description: m.description, documents: documents.map((d) => ({ title: d.title, text: d.text })), channel: m.channel, answers: m.answers, overrides: m.fact_overrides, entities: org.entities };
-    const out = await runs.call(triage.contract, "analyse", this.#scope(m, "rules"), input, (i: TriageInput) => triage.analyse(i), (t: TriageOutput) => `${t.legal_area_label}, ${t.country ?? "no country"}, ${t.risk_level} risk, ${t.missing_info.length} open question(s)`);
+    const run = (i: TriageInput) => runs.call(triage.contract, "analyse", this.#scope(m, "rules"), i, (x: TriageInput) => triage.analyse(x), (t: TriageOutput) => `${t.legal_area_label}, ${t.country ?? "no country"}, ${t.risk_level} risk, ${t.missing_info.length} open question(s)`);
+    let out = await run(input);
+    // Hiring: the AI plans the questions for the answers so far; the rules fill in when it can't.
+    const planner = this.deps.planner;
+    if (planner && out.document_request?.issue === "hiring" && !m.confirmed_at) {
+      const key = planKey(m.description, out.country, m.answers);
+      if (m.question_plan?.key !== key) {
+        const plan = await planner.plan({ description: m.description, country: out.country, answers: m.answers, previous: m.question_plan?.questions ?? [] });
+        m.question_plan = { key: plan.key, engine: plan.engine, error: plan.error, questions: plan.questions };
+      }
+      out = await run({ ...input, questions: m.question_plan!.questions });
+    }
     m.triage = out;
     m.status = out.missing_info.some((q) => q.required) ? "awaiting_details" : "intake";
     if (!m.title || m.title === "New matter") m.title = this.#title(m, documents[0]?.title ?? null);
@@ -223,7 +237,9 @@ export class MatterService {
     const t = await this.#triage(ctx, m);
     m.chat.push({
       role: "assistant",
-      text: t.missing_info.length ? `Thanks. ${t.missing_info.filter((q) => q.required).length ? "One more thing:" : "Optional, but it helps:"} ${t.missing_info[0]!.question}` : "Thanks, that's everything I need. Check the details on the right, then confirm to run the analysis.",
+      text: t.missing_info.length ? `Thanks. ${t.missing_info.filter((q) => q.required).length ? "One more thing:" : "Optional, but it helps:"} ${t.missing_info[0]!.question}` : t.document_request?.issue === "hiring"
+        ? "Thanks, that's everything I need. Check the details on the right, then confirm: I'll prepare your compliance checklist and a sample contract."
+        : "Thanks, that's everything I need. Check the details on the right, then confirm to run the analysis.",
       at: this.deps.now().toISOString(),
     });
     return this.#save(m);

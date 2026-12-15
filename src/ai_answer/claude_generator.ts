@@ -88,3 +88,27 @@ export function claudeAnswerGenerator(options: ClaudeGeneratorOptions = {}): Ans
     },
   };
 }
+
+/** A JSON-only completion with a caller-supplied system prompt. The caller validates the result. */
+export function claudeJsonCompleter(options: ClaudeGeneratorOptions = {}): (req: { system: string; user: string; maxTokens?: number }) => Promise<string> {
+  const model = options.model ?? DEFAULT_CLAUDE_MODEL;
+  let client = options.client;
+  return async ({ system, user, maxTokens }) => {
+    client ??= new Anthropic();
+    const response = await client.beta.messages.create({
+      model,
+      max_tokens: maxTokens ?? 4096,
+      // Short, structured output: low effort keeps the questions quick.
+      output_config: { effort: options.effort ?? "low" },
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      system,
+      messages: [{ role: "user", content: user }],
+    });
+    if (response.stop_reason === "refusal") throw new ClaudeAnswerError(`Claude declined (category: ${response.stop_details?.category ?? "unspecified"}).`, response.stop_reason);
+    if (response.stop_reason === "max_tokens") throw new ClaudeAnswerError("Claude's output was truncated.", response.stop_reason);
+    const text = response.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("").trim();
+    if (!text) throw new ClaudeAnswerError("Claude returned no text.", response.stop_reason ?? null);
+    return text;
+  };
+}

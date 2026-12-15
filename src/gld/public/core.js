@@ -58,6 +58,7 @@ const ICONS = {
   menu: "M3 6h18M3 12h18M3 18h18",
   mic: "M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zM5 11a7 7 0 0 0 14 0M12 18v3",
   upload: "M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3",
+  download: "M12 4v12M7 11l5 5 5-5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3",
   send: "M21 3 10 14M21 3l-7 18-4-7-7-4z",
   check: "M4 12l5 5L20 6",
   x: "M6 6l12 12M18 6 6 18",
@@ -375,7 +376,7 @@ async function signOut() {
 
 // ---------------------------------------------------------------- sign-in
 // ---------------------------------------------------------------- public screens (signed out)
-const COUNTRIES = ["India", "United Kingdom", "Germany", "France", "Ireland", "Singapore", "United States", "Australia", "Canada", "Netherlands", "Spain", "United Arab Emirates"];
+const COUNTRIES = ["India", "United Kingdom", "Germany", "France", "Ireland", "Singapore", "United States", "Australia", "Canada", "Netherlands", "Spain", "United Arab Emirates", "Philippines"];
 const field = (label, input, help) => h("label", { class: "field" }, h("span", null, label), input, help ? h("span", { class: "help" }, help) : null);
 const input = (attrs) => h("input", { class: "input", ...attrs });
 const backToSignIn = () => h("a", { class: "small", href: "#/" }, "Back to sign in");

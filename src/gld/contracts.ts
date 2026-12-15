@@ -44,13 +44,15 @@ export const TriageInputSchema = z
     /** Facts the customer corrected, by fact key (country, deadline, ...). */
     overrides: z.record(z.string(), z.string().max(2_000)).default({}),
     entities: z.array(z.string()).default([]),
+    /** Hiring matters: questions planned by the AI (or the rules) for the current answers. */
+    questions: z.array(z.object({ id: z.string(), question: z.string(), why: z.string(), field: z.string(), options: z.array(z.string()).optional(), required: z.boolean(), label: z.string().optional(), source: z.enum(["ai", "rules"]).optional() }).strict()).optional(),
   })
   .strict()
   .refine((i) => i.description.length >= 10 || i.documents.some((d) => d.text.trim().length >= 20), { message: "Describe the issue (10+ characters) or add a document." });
 export type TriageInput = z.input<typeof TriageInputSchema>;
 
 const FactSchema = z.object({ key: s, label: s, value: s, source: z.enum(["document", "description", "answer", "customer"]), editable: z.boolean() }).strict();
-const FollowUpSchema = z.object({ id: s, question: s, why: s, field: s, options: z.array(s).optional(), required: z.boolean() }).strict();
+const FollowUpSchema = z.object({ id: s, question: s, why: s, field: s, options: z.array(s).optional(), required: z.boolean(), label: s.optional(), source: z.enum(["ai", "rules"]).optional() }).strict();
 const labelled = z.object({ label: s, value: s }).strict();
 
 export const TriageOutputSchema = z
@@ -268,6 +270,10 @@ export const AnswerOutputSchema = z
     attorney_message: nullableString.optional(),
     contract_clauses: z.array(z.object({ title: s, clause: nullableString, severity: s, issue: s }).strict()).optional(),
     additional_documents: z.array(s).optional(),
+    compliance_checklist: z.array(z.object({ topic: s, detail: s, status: z.enum(["required", "check", "risk", "ok"]), basis: nullableString }).strict()).optional(),
+    sample_contract: z.object({ kind: z.enum(["employment", "contractor"]), title: s, country: s, text: s, placeholders: z.array(s), covers: z.array(s), review_note: s }).strict().nullable().optional(),
+    short_answer: nullableString.optional(),
+    engagement_options: z.object({ routes: z.array(s), rows: z.array(z.object({ label: s, values: z.array(s) }).strict()), suggested: nullableString, note: s }).strict().nullable().optional(),
     consult_fee: FeeSchema.nullable(),
   })
   .strict();

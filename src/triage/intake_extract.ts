@@ -21,8 +21,11 @@ export interface IntakeSuggestion {
   found: Array<{ field: "country" | "document_type" | "deadline" | "entity" | "counterparty" | "title" | "question"; value: string; reason: string }>;
 }
 
+// First match wins, so more specific names come before the ones they contain
+// (British Columbia before British, Northern Ireland before Ireland).
 const COUNTRIES: Array<[RegExp, string]> = [
-  [/\b(?:united kingdom|england(?: and wales)?|scotland|wales|great britain|employment tribunal|acas|uk gdpr|information commissioner|ico|gbp)\b|£/i, "United Kingdom"],
+  [/\b(?:canada|canadian|ontario|quebec|british columbia|alberta|toronto|vancouver|montreal)\b/i, "Canada"],
+  [/\b(?:united kingdom|uk|u\.k\.|england(?: and wales)?|scotland|wales|northern ireland|great britain|britain|british|london|manchester|birmingham|edinburgh|glasgow|cardiff|belfast|employment tribunal|acas|information commissioner|ico|gbp)\b|\bu\.k\.|£/i, "United Kingdom"],
   [/\b(germany|german|deutschland|gmbh|bgb|kschg|arbeitsgericht|betriebsrat|works council)\b/i, "Germany"],
   [/\b(france|french|sas\b|sarl\b|cnil|code du travail|conseil de prud'?hommes)/i, "France"],
   [/\b(ireland|irish|dublin|workplace relations commission|\bwrc\b|\bdac\b)/i, "Ireland"],
@@ -31,7 +34,12 @@ const COUNTRIES: Array<[RegExp, string]> = [
   [/\b(italy|italian|\bs\.r\.l\.|milan|rome)\b/i, "Italy"],
   [/\b(?:india|indian|bengaluru|bangalore|mumbai|new delhi|delhi|hyderabad|chennai|pune|karnataka|maharashtra|private limited|pvt\.? ltd|industrial disputes act|gratuity)\b|₹|\brs\.? ?\d/i, "India"],
   [/\b(singapore|pte\.? ltd)\b/i, "Singapore"],
-  [/\b(united states|usa|u\.s\.|delaware|new york|california)\b/i, "United States"],
+  [/\b(?:united states|usa|u\.s\.a?\.?|america|american|delaware|new york|california|texas|florida)(?=\W|$)/i, "United States"],
+  // A bare "US" only in capitals, so the word "us" ("help us") is not read as a country.
+  [/\bUS\b/, "United States"],
+  [/\b(?:philippines|philippine|filipino|filipina|manila|metro manila|makati|taguig|quezon city|pasig|cebu|davao|iloilo|sss|philhealth|pag-?ibig|hdmf|bir)\b|₱|\bphp ?\d/i, "Philippines"],
+  [/\b(?:australia|australian|sydney|melbourne|brisbane|perth|pty\.? ltd|fair work)\b/i, "Australia"],
+  [/\b(?:united arab emirates|uae|u\.a\.e\.?|emirati|dubai|abu dhabi|sharjah|difc|adgm)(?=\W|$)/i, "United Arab Emirates"],
 ];
 
 const DOC_TYPES: Array<[RegExp, IntakeDocumentType, string]> = [
