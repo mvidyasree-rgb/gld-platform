@@ -1,9 +1,11 @@
 // Hiring and engagement intake: the questions to ask before taking someone on, the compliance
 // checklist that follows from the answers, and the inputs for a sample contract. Deterministic
 // rules; nothing here is legal advice, and every output tells the customer to have counsel check it.
-// Country-specific points exist for the Philippines; other countries get the general points.
+// Country-specific points come from the country law profiles (country_law.ts) for the Philippines,
+// India, Singapore, Malaysia, Thailand, Vietnam and Japan; other countries get the general points.
 
 import type { ComplianceItem, EngagementOptions, FollowUpQuestion, SampleContract } from "../model.js";
+import { checkMinimumWage, countryLaw, parsePay, type WageCheck } from "./country_law.js";
 
 export type WorkerKind = "employee" | "contractor" | "unsure";
 
@@ -34,6 +36,7 @@ export const HIRING_LABELS: Record<string, string> = {
   benefits: "Benefits",
   personal_data: "Handles personal data",
   ip: "Creates work product",
+  work_permit: "Right to work",
 };
 
 /** Keys that ask the same thing: an answer to one answers the others. */
@@ -71,6 +74,7 @@ export function classify(a: Record<string, string>): { kind: "employee" | "contr
 /** The questions still open, in the order they should be asked. */
 export function hiringQuestions(country: string | null, a: Record<string, string>): FollowUpQuestion[] {
   const ph = country === "Philippines";
+  const law = countryLaw(country);
   const where = country ? inCountry(country) : "the country";
   const qs: FollowUpQuestion[] = [];
   const q = (id: string, required: boolean, question: string, why: string, options?: string[]) => {
@@ -89,10 +93,10 @@ export function hiringQuestions(country: string | null, a: Record<string, string
   q("role", true, "What is the job title, and what will they mainly do?",
     "The duties shape the contract and, for contractors, show whether the work is genuinely independent.");
   q("work_location", true, "Where will they work?",
-    ph ? "Minimum wages in the Philippines are set region by region by the Regional Wage Boards, so the work location decides the wage floor." : "Minimum pay and some employment rules depend on where the work is done.",
-    ph ? ["Metro Manila (NCR)", "Cebu (Central Visayas)", "Davao (Davao Region)", "Remote, from home"] : ["At our office", "Remote, from home", "Hybrid"]);
-  q("pay", true, "How much will you pay, in which currency, and how often? For example: USD 2,500 per month, or PHP 40,000 per month.",
-    ph ? "Pay must meet the regional minimum wage for employees, and the amount and frequency go into the contract." : "The amount, currency and frequency go into the contract and are checked against minimum pay rules.");
+    ph ? "Minimum wages in the Philippines are set region by region by the Regional Wage Boards, so the work location decides the wage floor." : law ? `${law.wageNote} Some employment rules also depend on where the work is done.` : "Minimum pay and some employment rules depend on where the work is done.",
+    law ? law.places : ["At our office", "Remote, from home", "Hybrid"]);
+  q("pay", true, `How much will you pay, in which currency, and how often? For example: ${law ? law.payExample : "USD 2,500 per month"}.`,
+    law ? `For an employee, pay must meet the minimum wage${law.minWage ? ` (for example ${law.minWage.currency} ${law.minWage.headline.amount.toLocaleString("en-US")} ${law.minWage.per === "hour" ? "an hour" : `a ${law.minWage.per}`} in ${law.minWage.headline.label})` : ""}, and the amount and frequency go into the contract.` : "The amount, currency and frequency go into the contract and are checked against minimum pay rules.");
 
   const kind = workerKind(a);
   if (!answered(a, "worker_type")) return qs;
@@ -112,6 +116,8 @@ export function hiringQuestions(country: string | null, a: Record<string, string
   if (kind !== "employee" && !c) return qs;
 
   if (asEmployee) {
+    if (law) q("work_permit", true, `Can the person already work legally in ${where}, or will they need a work visa or permit?`, `${law.workPermit} They can't start until it is granted, and the employer usually has to sponsor it.`,
+      ["Citizen or permanent resident", "Needs a work visa or permit", "Already holds a valid work permit"]);
     q("contract_term", true, "Is the role regular (permanent), fixed-term or project-based?",
       ph ? "Under the Labor Code most roles become regular. Fixed-term and project employment are valid only in limited cases, and the project or term must be stated at hiring." : "The type of employment decides notice and termination terms.",
       ["Regular (permanent)", "Fixed-term", "Project-based"]);
@@ -122,7 +128,9 @@ export function hiringQuestions(country: string | null, a: Record<string, string
       ph ? "Normal hours are 8 a day, with overtime pay above that, a weekly rest day and a night-shift differential for work between 10pm and 6am." : "Working time and rest rules apply to employees and belong in the contract.",
       ["8 hours a day, Monday to Friday", "8 hours a day, six days a week", "Shift work, including nights", "Flexible hours"]);
     if (ph) {
-      q("min_wage", true, "Is the pay at or above the current minimum wage for that region?",
+      // Ask only when the pay can't be checked against the wage order automatically.
+      const checked = checkMinimumWage(country, val(a, "pay"), val(a, "work_location"))?.verdict;
+      if (checked !== "below" && checked !== "ok") q("min_wage", true, "Is the pay at or above the current minimum wage for that region?",
         "Wage orders are updated regularly. Paying below the regional minimum is a labor standards violation, with back pay and penalties.",
         ["Yes", "Not sure"]);
       q("statutory_registration", true, "Will you register the employee with SSS, PhilHealth and Pag-IBIG and remit the monthly contributions?",
@@ -163,8 +171,25 @@ export function engagementKind(a: Record<string, string>): "employee" | "contrac
   return classify(a)?.kind ?? "employee";
 }
 
+/** The pay the customer entered, against the minimum wage for the place of work. */
+export function wageCheck(country: string | null, a: Record<string, string>): WageCheck | null {
+  return checkMinimumWage(country, val(a, "pay"), val(a, "work_location"));
+}
+
+/** Weaker signs of employment that don't decide status alone but add to the risk. */
+function softSigns(a: Record<string, string>): string[] {
+  const out: string[] = [];
+  if (/^we do/i.test(val(a, "equipment") ?? "")) out.push("you provide the equipment");
+  const per = parsePay(val(a, "pay"))?.per;
+  if (per === "day" || per === "hour" || per === "week") out.push(`they are paid by the ${per}, for time rather than for deliverables`);
+  return out;
+}
+
 export function hiringChecklist(country: string | null, a: Record<string, string>): ComplianceItem[] {
   const ph = country === "Philippines";
+  const law = countryLaw(country);
+  const wage = wageCheck(country, a);
+  const soft = softSigns(a);
   const kind = engagementKind(a);
   const declared = workerKind(a);
   const cls = classify(a);
@@ -174,18 +199,29 @@ export function hiringChecklist(country: string | null, a: Record<string, string
   const out: Item[] = [];
 
   // Classification first: it decides which rules apply at all.
+  const clsBasis = law?.classificationBasis ?? null;
+  const softText = soft.length ? ` Also, ${soft.join(" and ")}, which point the same way.` : "";
   if (kind === "contractor" && cls && cls.reasons.length) {
-    out.push(item("Worker classification", `Treated as a contractor, but ${cls.reasons.join(" ").replace(/\.$/, "")}. A court could find an employment relationship, with back pay of statutory benefits and contributions. Reduce your control over how the work is done, or engage them as an employee.`, "risk", ph ? "Four-fold test (selection, wages, dismissal, control)" : null));
+    out.push(item("Worker classification", `Treated as a contractor, but ${cls.reasons.join(" ").replace(/\.$/, "").replace(/^./, (ch) => ch.toLowerCase())}.${softText} A court could find an employment relationship, with back pay of statutory benefits and contributions. Reduce your control over how the work is done, or engage them as an employee.`, "risk", clsBasis));
   } else if (kind === "contractor") {
-    out.push(item("Worker classification", "Keep the relationship independent in practice: agree deliverables, not hours; let them choose how and where they work, use their own tools and work for others. The contract's label alone doesn't decide status.", "check", ph ? "Four-fold test (selection, wages, dismissal, control)" : null));
+    out.push(item("Worker classification", `Keep the relationship independent in practice: agree deliverables, not hours; let them choose how and where they work, use their own tools and work for others. The contract's label alone doesn't decide status.${soft.length ? ` From your answers, ${soft.join(" and ")}: these are signs of employment, so consider changing them.` : ""}`, soft.length >= 2 ? "risk" : "check", clsBasis));
   } else if (declared === "unsure") {
-    out.push(item("Worker classification", `From your answers this looks like employment${cls?.reasons.length ? `: ${cls.reasons.join(" ")}` : "."} The sample contract is an employment contract.`, "check", ph ? "Four-fold test (selection, wages, dismissal, control)" : null));
+    out.push(item("Worker classification", `From your answers this looks like employment${cls?.reasons.length ? `: ${cls.reasons.join(" ")}` : "."} The sample contract is an employment contract.`, "check", clsBasis));
   }
+
+  // Pay against the minimum wage: binding for employees, a warning sign for contractors.
+  if (wage && kind === "employee" && !ph) out.push(item("Minimum wage", wage.detail, wage.verdict === "below" ? "risk" : wage.verdict === "ok" ? "ok" : "check", wage.basis));
+  if (wage && kind === "contractor" && (wage.verdict === "below" || wage.verdict === "maybe")) {
+    out.push(item("Pay compared with the minimum wage", `${wage.detail.split(/(?<=\.) /)[0]} The minimum wage doesn't bind a genuine independent contractor, but pay below it, especially by the day or hour, makes the arrangement look like disguised employment. If it were treated as employment, you would owe the difference in wages and the statutory benefits.`, cls?.reasons.length || soft.length ? "risk" : "check", wage.basis));
+  }
+  if (law && kind === "employee" && /needs a work/i.test(val(a, "work_permit") ?? "")) out.push(item("Work permit", `${law.workPermit} They can't start work until it is granted; allow time and check the salary and qualification criteria first.`, "required"));
 
   if (ph && kind === "employee") {
     if (abroad(entity)) out.push(item("Engaging entity", "A company with no Philippine entity generally can't register as an employer with SSS, PhilHealth and Pag-IBIG or withhold Philippine tax itself, and a local workforce may create a tax presence. Most businesses use a local subsidiary or an Employer of Record. Ask counsel which structure fits.", "risk"));
     else if (viaEor(entity)) out.push(item("Engaging entity", "With an Employer of Record, the EOR is the legal employer: the employment contract is between the EOR and the employee, and your service agreement with the EOR should cover who bears each cost and liability.", "check"));
-    out.push(item("Minimum wage", `The salary must be at least the minimum wage in the current wage order for ${loc} (set by the Regional Tripartite Wages and Productivity Board). Wage orders change; check the latest one before signing.`, /^yes/i.test(val(a, "min_wage") ?? "") ? "check" : "risk", "Republic Act No. 6727 (Wage Rationalization Act)"));
+    out.push(wage && wage.verdict !== "unknown"
+      ? item("Minimum wage", wage.detail, wage.verdict === "below" ? "risk" : wage.verdict === "ok" ? "ok" : "check", `Republic Act No. 6727 (Wage Rationalization Act); ${wage.basis}`)
+      : item("Minimum wage", `The salary must be at least the minimum wage in the current wage order for ${loc} (set by the Regional Tripartite Wages and Productivity Board)${wage?.floor ? `; in Metro Manila it is ${wage.floor}` : ""}. Wage orders change; check the latest one before signing.`, /^yes/i.test(val(a, "min_wage") ?? "") ? "check" : "risk", "Republic Act No. 6727 (Wage Rationalization Act)"));
     out.push(item("13th month pay", "Pay at least one-twelfth of the basic salary earned in the calendar year, no later than 24 December.", "required", "Presidential Decree No. 851"));
     const reg = val(a, "statutory_registration");
     out.push(item("SSS, PhilHealth and Pag-IBIG", "Register the employee, deduct the employee share and remit it with the employer share every month.", reg && /^yes|employer of record|eor/i.test(reg) ? "required" : "check", "RA 11199 (SSS), RA 11223 (PhilHealth), RA 9679 (Pag-IBIG)"));
@@ -216,18 +252,30 @@ export function hiringChecklist(country: string | null, a: Record<string, string
     out.push(item("Minimum wage and Labor Code benefits", "These don't apply to a genuine independent contractor. They would apply in full if the relationship were found to be employment.", cls?.reasons.length ? "risk" : "ok"));
   }
 
-  if (!ph) {
+  if (!ph && law) {
+    if (kind === "employee") {
+      if (abroad(entity)) out.push(item("Engaging entity", law.employeeAbroad, "risk"));
+      else if (viaEor(entity)) out.push(item("Engaging entity", "With an Employer of Record, the EOR is the legal employer: the employment contract is between the EOR and the employee, and your service agreement with the EOR should cover who bears each cost and liability.", "check"));
+      out.push(...law.employee.map((p) => item(p.topic, p.detail, p.status ?? "required", p.basis)));
+    } else {
+      if (abroad(entity)) out.push(item("Engaging entity", `You can usually engage a genuine independent contractor in ${where} directly from your company abroad, without a local entity. Check how the fees are treated for tax in your company's own country, and keep the engagement genuinely independent.`, "ok"));
+      else if (viaPlatform(entity)) out.push(item("Engaging entity", "With a contractor management platform or agency, check who the contractor's contract is with and who carries the misclassification risk.", "check"));
+      out.push(...law.contractor.map((p) => item(p.topic, p.detail, p.status ?? "check", p.basis)));
+    }
+  }
+
+  if (!ph && !law) {
     out.push(item(kind === "employee" ? "Minimum pay and working time" : "Contractor status in practice", kind === "employee" ? `Check the statutory minimum wage, working-time, overtime and leave rules in ${where} for ${loc}.` : "Agree deliverables rather than hours, and let the contractor control how the work is done.", "check"));
     out.push(item(kind === "employee" ? "Payroll tax and social security" : "Tax and invoicing", kind === "employee" ? `Register as an employer in ${where} (or use a local entity or Employer of Record) and withhold tax and social security contributions.` : "The contractor invoices you and handles their own tax and social contributions; confirm any withholding duty on your side.", kind === "employee" && abroad(entity) ? "risk" : "check"));
     if (kind === "employee") out.push(item("Written terms and ending employment", `Give written terms of employment and follow ${where}'s notice and termination rules.`, "required"));
   }
 
   if (/client/i.test(val(a, "purpose") ?? "")) out.push(item("Engaging for a client", "Decide who contracts with the worker: your client directly, your company (then a separate services agreement with the client covers fees, liability and IP pass-through), or an Employer of Record. Make sure the worker's IP and confidentiality terms flow through to the client.", "check"));
-  if (yes(val(a, "personal_data"))) out.push(item("Data privacy", ph ? "Include confidentiality and data-protection terms, give access only to the data needed, and train them on your privacy policies." : "Include confidentiality and data-protection terms, and give access only to the data needed.", "required", ph ? "Republic Act No. 10173 (Data Privacy Act of 2012)" : null));
+  if (yes(val(a, "personal_data"))) out.push(item("Data privacy", ph ? "Include confidentiality and data-protection terms, give access only to the data needed, and train them on your privacy policies." : `Include confidentiality and data-protection terms${law ? ` that meet the ${law.privacy.law.replace(/ \(.*$/, "")}` : ""}, and give access only to the data needed.`, "required", law?.privacy.law ?? null));
   if (yes(val(a, "ip"))) out.push(item("Ownership of work product", kind === "contractor"
-    ? (ph ? "Copyright in commissioned work stays with the creator unless the contract assigns it. The sample contract assigns all rights in the deliverables to you." : "Without a written assignment, rights in a contractor's work may stay with them. The sample contract assigns them to you.")
+    ? (law ? `${law.ip.commissioned} The sample contract assigns all rights in the deliverables to you.` : "Without a written assignment, rights in a contractor's work may stay with them. The sample contract assigns them to you.")
     : (ph ? "Work created as part of regular duties belongs to the employer, but the contract should confirm the assignment, including work outside regular duties that relates to your business." : "The contract should confirm that work created in the job belongs to you."),
-    "required", ph ? "Republic Act No. 8293 (Intellectual Property Code), s. 178" : null));
+    "required", law?.ip.basis ?? null));
   return out;
 }
 
@@ -238,12 +286,18 @@ const or = (v: string | null, fallback: string) => v ?? fallback;
 
 export function sampleContract(country: string | null, a: Record<string, string>): SampleContract {
   const ph = country === "Philippines";
+  const law = countryLaw(country);
+  const lc = !ph ? law?.contract ?? null : null;
   const kind = engagementKind(a);
   const c = country ?? "[country]";
   const entity = val(a, "engaging_entity");
   const role = or(val(a, "role"), "[job title and main duties]");
   const loc = or(val(a, "work_location"), "[place of work]");
-  const pay = or(val(a, "pay"), "[amount, currency and frequency]");
+  const wage = wageCheck(country, a);
+  // Never put an unlawful salary into an employment contract silently.
+  const pay = kind === "employee" && wage?.verdict === "below"
+    ? `[salary of at least ${wage.floor}, the minimum wage${wage.where ? ` for ${wage.where}` : ""}; the proposed ${wage.payText} is below it]`
+    : or(val(a, "pay"), "[amount, currency and frequency]");
   const start = val(a, "start_date");
   const startText = start && !/not decided|asap|as soon/i.test(start) ? start : "[start date]";
   const employer = viaEor(entity) ? "[Employer of Record name], acting as employer of record for [your company name]" : "[Company name]";
@@ -263,19 +317,23 @@ export function sampleContract(country: string | null, a: Record<string, string>
       `Employment starts on ${startText}.`,
       /fixed/i.test(term) ? "The Employee is engaged for a fixed term from the start date until [end date], as knowingly and voluntarily agreed by both parties. Employment ends on that date unless renewed in writing."
         : /project/i.test(term) ? "The Employee is engaged for the project [project name and scope], expected to be completed on or about [date]. Employment ends on completion of the project or of the phase for which the Employee was engaged."
+        : probMonths && lc ? lc.probation
         : probMonths ? `The Employee is on probation for ${probMonths} month${probMonths === 1 ? "" : "s"} from the start date${ph ? ", within the six-month limit of Article 296 of the Labor Code" : ""}. The standards for regular employment are set out in Annex B and were explained to the Employee on engagement. An Employee who meets them, or who continues working after the probationary period, becomes a regular employee.`
         : "The Employee is a regular employee from the start date.",
     ].join(" "));
     add("Working hours", ph
       ? `Normal working hours are [hours, e.g. 9:00 am to 6:00 pm with a one-hour meal break], ${or(val(a, "hours"), "[working days]")}, not exceeding eight (8) hours a day. Overtime requires prior approval and is paid at no less than the premium rates required by law. The Employee has a rest day of at least twenty-four (24) consecutive hours after every six (6) consecutive working days. Work between 10:00 pm and 6:00 am is paid a night-shift differential of at least ten percent (10%) of the regular wage for each hour worked.`
+      : lc ? `${lc.hours}${val(a, "hours") ? ` Agreed pattern: ${val(a, "hours")}.` : ""}`
       : `Normal working hours are [hours and days] (${or(val(a, "hours"), "to be agreed")}), subject to the working-time rules of ${inCountry(c)}. Overtime and rest periods follow the law and [company policy].`);
     add("Compensation", ph
       ? `The Employee is paid a basic salary of ${pay}, paid [semi-monthly] by bank transfer, at intervals of not more than sixteen (16) days. The Employer confirms the salary is not lower than the minimum wage under the wage order applicable to ${loc}. Deductions are made only as required or allowed by law, including withholding tax and the Employee's statutory contributions.`
       : `The Employee is paid ${pay}, by bank transfer, subject to the tax and social security deductions required by law. The salary is not lower than the statutory minimum wage applicable to the Employee.`);
+    if (lc) add("Statutory contributions", lc.contributions);
     if (ph) add("13th month pay", "The Employee receives 13th month pay of not less than one-twelfth (1/12) of the total basic salary earned within the calendar year, paid no later than 24 December, as required by Presidential Decree No. 851.");
     if (ph) add("Statutory contributions", "The Employer registers the Employee with the Social Security System (SSS), PhilHealth and the Home Development Mutual Fund (Pag-IBIG), deducts the Employee's share of the contributions and remits it, with the Employer's share, as required by law.");
     add("Holidays and leave", ph
       ? "The Employee is entitled to holiday pay for regular holidays and to the premium pay for special days required by law. After one (1) year of service the Employee is entitled to [5 / more] days of paid service incentive leave a year [or: [number] days of paid vacation leave and [number] days of paid sick leave a year, which include the service incentive leave]. The Employee is also entitled to the statutory leaves that apply, including maternity, paternity, solo parent and VAWC leave."
+      : lc ? lc.leave
       : `The Employee is entitled to [number] days of paid annual leave a year (not less than the statutory minimum in ${inCountry(c)}), paid public holidays, and the statutory sick, family and parental leave that apply.`);
     const benefits = val(a, "benefits");
     add("Benefits", benefits && !/statutory only/i.test(benefits) ? `In addition to statutory benefits, the Employee receives: ${benefits} [give details, amounts and eligibility].` : "The Employee receives the benefits required by law. [Add any company benefits.]");
@@ -287,32 +345,33 @@ export function sampleContract(country: string | null, a: Record<string, string>
     add("Independent contractor", `The Contractor is an independent contractor, not an employee, partner or agent of the Client. The Contractor decides the means, methods, hours and place of work; the Client may specify only the results required. The Contractor ${/only for us|^no\b/i.test(val(a, "exclusivity") ?? "") ? "may" : "is free to"} provide services to others, provided there is no conflict of interest or breach of confidentiality, and uses ${/^we do/i.test(val(a, "equipment") ?? "") ? "equipment provided by the Client only to perform the services, returning it at the end of the Agreement" : "the Contractor's own equipment, tools and software"}. Nothing in this Agreement creates an employer-employee relationship.`);
     add("Fees and invoicing", ph
       ? `The Client pays the Contractor ${pay} [per milestone / per month], within [15] days of receiving a valid invoice or official receipt registered with the Bureau of Internal Revenue. The Contractor is responsible for the Contractor's own taxes and for SSS, PhilHealth and Pag-IBIG contributions as a self-employed member. Where the Client is required by law to withhold tax on the fees, it will do so and give the Contractor the certificate of tax withheld.`
-      : `The Client pays the Contractor ${pay} [per milestone / per month], within [15] days of receiving a valid invoice. The Contractor is responsible for the Contractor's own taxes and social contributions, except where the law requires the Client to withhold.`);
+      : `The Client pays the Contractor ${pay} [per milestone / per month], within [${country === "Japan" ? "60" : "15"}] days of receiving a valid invoice${country === "Japan" ? " and in any case within 60 days of receiving the deliverables, as the Freelance Act requires" : ""}. ${lc ? lc.contractorTax : "The Contractor is responsible for the Contractor's own taxes and social contributions, except where the law requires the Client to withhold."}`);
     add("Expenses", "The Contractor bears the Contractor's own costs, unless the Client agrees in writing in advance to reimburse a specific expense.");
   }
 
   add("Confidentiality", `${kind === "employee" ? "The Employee" : "The Contractor"} keeps confidential all non-public information about the ${kind === "employee" ? "Employer" : "Client"}'s business, customers and staff, during and after ${kind === "employee" ? "employment" : "this Agreement"}, and uses it only to perform ${kind === "employee" ? "the job" : "the services"}.`);
   if (yes(val(a, "personal_data"))) add("Data privacy", ph
     ? `${kind === "employee" ? "The Employee" : "The Contractor, as a personal information processor,"} processes personal data only on the ${kind === "employee" ? "Employer" : "Client"}'s instructions and in accordance with Republic Act No. 10173 (Data Privacy Act of 2012) and the ${kind === "employee" ? "Employer" : "Client"}'s privacy policies, keeps it secure, and reports any suspected personal data breach to the ${kind === "employee" ? "Employer" : "Client"} immediately and in any case within [24] hours. [${kind === "employee" ? "Attach the data privacy policy." : "Attach a data processing annex."}]`
-    : `${kind === "employee" ? "The Employee" : "The Contractor"} processes personal data only on instructions, keeps it secure and reports any suspected breach immediately, in line with the data-protection law of ${inCountry(c)}. [Attach a data processing annex.]`);
+    : `${kind === "employee" ? "The Employee" : "The Contractor"} processes personal data only on instructions, keeps it secure and reports any suspected breach immediately, in line with ${law ? `the ${law.privacy.law.replace(/ \(.*$/, "")}` : `the data-protection law of ${inCountry(c)}`}. [Attach a data processing annex.]`);
   if (yes(val(a, "ip")) || kind === "employee") add("Intellectual property", kind === "employee"
     ? `All work, inventions, software, designs and content created by the Employee in the course of employment, or using the Employer's time or resources, belong to the Employer. The Employee assigns to the Employer any rights in them that do not vest in the Employer by law${ph ? ", including under Section 178 of the Intellectual Property Code" : ""}.`
-    : `All rights in the deliverables and anything the Contractor creates for the Client under this Agreement, including copyright, pass to the Client on payment of the fee for them. The Contractor assigns those rights to the Client${ph ? " (so that the rule in the Intellectual Property Code that copyright in commissioned work remains with the creator does not apply)" : ""}, waives moral rights to the extent the law allows, and will sign any document needed to confirm the assignment.`);
+    : `All rights in the deliverables and anything the Contractor creates for the Client under this Agreement, including copyright, pass to the Client on payment of the fee for them. The Contractor assigns those rights to the Client${ph ? " (so that the rule in the Intellectual Property Code that copyright in commissioned work remains with the creator does not apply)" : ""}${country === "Japan" ? ", including the rights under Articles 27 and 28 of the Copyright Act, agrees not to exercise moral rights against the Client or its licensees" : ", waives moral rights to the extent the law allows"}, and will sign any document needed to confirm the assignment.`);
 
   if (kind === "employee") {
     add("Termination", ph
       ? "The Employer may end employment only for a just cause or an authorised cause under the Labor Code, following the procedure required by law: for a just cause, a written notice of the charges, an opportunity to be heard and a written notice of decision; for an authorised cause, written notice to the Employee and to the Department of Labor and Employment at least thirty (30) days before the termination date, with separation pay where due. The Employee may resign by giving at least thirty (30) days' written notice, or without notice for a just cause recognised by law."
+      : lc ? lc.termination
       : `Either party may end employment by giving the notice required by law or [notice period], whichever is longer. The Employer may end employment only for a lawful reason and following the procedure required in ${inCountry(c)}.`);
     if (ph) add("Final pay and certificate of employment", "On separation, the Employer releases the Employee's final pay within thirty (30) days and issues a certificate of employment within three (3) days of the Employee's request.");
   } else {
-    add("Termination", "Either party may end this Agreement by giving [15] days' written notice. Either party may end it immediately by written notice if the other materially breaches it and does not remedy the breach within [7] days of being asked to. The Client pays for services properly performed up to the termination date.");
+    add("Termination", `Either party may end this Agreement by giving [${country === "Japan" ? "30" : "15"}] days' written notice${country === "Japan" ? " (for an engagement of 6 months or more, at least 30 days, as the Freelance Act requires)" : ""}. Either party may end it immediately by written notice if the other materially breaches it and does not remedy the breach within [7] days of being asked to. The Client pays for services properly performed up to the termination date.`);
     add("Liability", "[Agree any limit on each party's liability, and any indemnities, appropriate to the services.]");
   }
   add("Governing law", ph && !abroad(entity)
     ? "This Agreement is governed by the laws of the Republic of the Philippines."
     : ph ? "This Agreement is governed by the laws of [the Republic of the Philippines / other country]. [Mandatory Philippine labor and tax rules apply regardless of the law chosen.]"
     : `This Agreement is governed by the laws of ${inCountry(c)}.`);
-  add("Disputes", ph && kind === "employee"
+  add("Disputes", lc && kind === "employee" ? lc.disputes : ph && kind === "employee"
     ? "The parties will first try to settle any dispute through the Single Entry Approach (SEnA) of the Department of Labor and Employment. Labor claims fall under the jurisdiction set by the Labor Code."
     : `The parties will try in good faith to settle any dispute by negotiation within [30] days. If they cannot, it will be resolved by [the courts of [city, country] / arbitration under [rules] seated in [city]].`);
   add("Entire agreement", "This document, with its annexes, is the entire agreement between the parties on its subject and replaces any earlier understanding. Changes must be in writing and signed by both parties.");
@@ -332,6 +391,8 @@ export function sampleContract(country: string | null, a: Record<string, string>
 /** The direct answer to "can we do this, and how", before the detail. */
 export function hiringShortAnswer(country: string | null, a: Record<string, string>): string {
   const ph = country === "Philippines";
+  const law = countryLaw(country);
+  const wage = wageCheck(country, a);
   const where = country ? inCountry(country) : "that country";
   const kind = engagementKind(a);
   const entity = val(a, "engaging_entity");
@@ -343,24 +404,28 @@ export function hiringShortAnswer(country: string | null, a: Record<string, stri
     const risk = cls?.reasons.length
       ? " But from your answers the relationship looks like employment, so there is a real misclassification risk: change how the work is managed, or engage them as an employee through a local entity or an Employer of Record."
       : ` The main risk is misclassification: the label doesn't decide status, how the work is actually managed does${ph ? " (the four-fold test, control above all)" : ""}.`;
-    return `${base}${risk} The contractor handles their own tax${ph ? ", SSS, PhilHealth and Pag-IBIG" : " and social contributions"}; 13th-month pay and statutory leave don't apply to a genuine contractor.`;
+    const low = wage && (wage.verdict === "below" || wage.verdict === "maybe") ? ` Note that ${wage.payText} is below the minimum wage for employees (${wage.floor}${wage.where ? `, ${wage.where}` : ""}): that isn't unlawful for a genuine contractor, but it adds to the misclassification risk.` : "";
+    return `${base}${risk}${low} The contractor handles their own tax${ph ? ", SSS, PhilHealth and Pag-IBIG" : law ? ` and ${law.contributions === "CPF" ? "MediSave" : "social security"}` : " and social contributions"}; ${ph ? "13th-month pay" : law ? law.statutoryExtras : "statutory benefits"} and statutory leave don't apply to a genuine contractor.`;
   }
   const route = abroad(entity)
     ? `Without a local entity, you would normally employ them through an Employer of Record, or set up a local entity first.`
     : viaEor(entity) ? "Through an Employer of Record, the EOR becomes the legal employer and runs payroll and registrations for you."
     : `Your local company employs them directly and must register as an employer.`;
-  return `Yes, you can employ someone in ${where}. ${route} As an employer you must pay at least the regional minimum wage${ph ? ", pay 13th-month pay, remit SSS, PhilHealth and Pag-IBIG contributions, withhold tax and follow the Labor Code on hours, leave and termination" : " and follow local payroll, leave and termination rules"}.`;
+  const wageLine = wage?.verdict === "below" ? ` Your proposed pay of ${wage.payText} is below the minimum wage (${wage.floor}${wage.where ? ` for ${wage.where}` : ""}), so it must be raised.` : "";
+  return `Yes, you can employ someone in ${where}. ${route} As an employer you must ${law?.minWage || ph ? "pay at least the minimum wage" : "meet the minimum pay rules"}${ph ? ", pay 13th-month pay, remit SSS, PhilHealth and Pag-IBIG contributions, withhold tax and follow the Labor Code on hours, leave and termination" : law ? `, contribute to ${law.contributions}, withhold tax and follow the local rules on hours, leave and termination` : " and follow local payroll, leave and termination rules"}.${wageLine}`;
 }
 
 /** The ways to engage someone, side by side. Content is Philippine-specific where marked; elsewhere it stays general. */
 export function engagementOptions(country: string | null, a: Record<string, string>): EngagementOptions {
   const ph = country === "Philippines";
+  const law = countryLaw(country);
   const routes = ["Direct contractor", "Contractor platform / agency", "Employer of Record", "Own local entity"];
   const rows = [
     { label: "Local entity needed", values: ["No", "Generally no", "No (the EOR has one)", "Yes"] },
     { label: "Relationship", values: ["Independent contractor", "Independent contractor (if correctly classified)", "Employee of the EOR", "Your employee"] },
-    { label: ph ? "SSS, PhilHealth, Pag-IBIG" : "Employer social contributions", values: ["Contractor pays own", "Contractor pays own", "Mandatory, run by the EOR", "Mandatory, run by you"] },
-    { label: ph ? "13th-month pay" : "Statutory bonuses", values: ["Not required", "Not required", ph ? "Mandatory" : "As the law requires", ph ? "Mandatory" : "As the law requires"] },
+    { label: ph ? "SSS, PhilHealth, Pag-IBIG" : law ? law.contributions.charAt(0).toUpperCase() + law.contributions.slice(1) : "Employer social contributions", values: ["Contractor pays own", "Contractor pays own", "Mandatory, run by the EOR", "Mandatory, run by you"] },
+    { label: ph ? "13th-month pay" : law ? law.statutoryExtras.charAt(0).toUpperCase() + law.statutoryExtras.slice(1) : "Statutory bonuses", values: ["Not required", "Not required", ph ? "Mandatory" : "As the law requires", ph ? "Mandatory" : "As the law requires"] },
+    { label: "Minimum wage", values: ["Doesn't apply (genuine contractor)", "Doesn't apply (genuine contractor)", "Applies", "Applies"] },
     { label: "Paid leave", values: ["Contractual", "Contractual", "Statutory", "Statutory"] },
     { label: "Tax", values: ["Contractor's own", "Contractor's own, subject to any withholding", "EOR runs payroll tax", "You run payroll tax"] },
     { label: "Misclassification risk", values: ["Higher", "Depends on the set-up", "Low", "Low"] },

@@ -4,6 +4,7 @@
 // the customer to have it checked by a qualified lawyer before use. Not legal advice.
 
 import type { ComplianceItem, EngagementOptions, FollowUpQuestion, GldLegalArea, SampleContract, TriageOutput } from "../model.js";
+import { countryLaw } from "./country_law.js";
 import { classify, engagementOptions, hiringChecklist, hiringQuestions, HIRING_LABELS, hiringShortAnswer, inCountry, sampleContract, workerKind } from "./hiring.js";
 
 export interface ScenarioResult {
@@ -35,6 +36,8 @@ const item = (topic: string, detail: string, status: Item["status"], basis: stri
 const val = (a: Record<string, string>, k: string) => (a[k] && a[k] !== "Not provided" ? a[k] : null);
 const yes = (v: string | null) => !!v && /^yes\b/i.test(v);
 const where = (c: string | null) => (c ? inCountry(c) : "your country");
+/** The lawyer a draft should be checked by, as the country calls them. */
+const lawyerFor = (c: string | null) => countryLaw(c)?.lawyer ?? "lawyer";
 
 function questionList(a: Record<string, string>) {
   const out: FollowUpQuestion[] = [];
@@ -81,7 +84,7 @@ const hiring: GuidedScenario = {
       drafts,
       engagement_options: engagementOptions(country, a),
       next_steps: [
-        ...risks.map((c) => `Resolve first: ${c.topic.toLowerCase()}. ${c.detail.split(". ").slice(-1)[0]}`),
+        ...risks.map((c) => /^(minimum wage|pay compared with the minimum wage)$/i.test(c.topic) ? `Resolve first: ${c.topic.toLowerCase()}. ${c.detail.split(/(?<=\.) /)[0]}` : `Resolve first: ${c.topic.toLowerCase()}. ${c.detail.split(". ").slice(-1)[0]}`),
         ...checklist.filter((c) => c.status === "check").map((c) => `Check: ${c.topic.toLowerCase()}.`),
         `Fill in the [bracketed] placeholders in the sample ${contract.kind === "employment" ? "employment contract" : "contractor agreement"}${drafts.length > 1 ? " and the offer letter" : ""}.`,
         `Have a qualified employment counsel in ${where(country)} review the documents before anyone signs them.`,
@@ -101,7 +104,7 @@ function offerLetter(country: string | null, a: Record<string, string>): SampleC
   if (contractor) {
     return draft("offer_letter", "Offer letter", `Offer of Engagement – Independent Contractor${ph ? " (Philippines)" : ""}`, country, "employment counsel", LETTER_HEAD, [
       ["Offer", `We are pleased to offer you an engagement as an independent contractor to provide the following services: ${role}.`],
-      ["Fees", `${pay}, payable against your invoice${ph ? " or official receipt registered with the BIR" : ""} within [15] days. You are responsible for your own taxes${ph ? " and SSS, PhilHealth and Pag-IBIG contributions" : " and social contributions"}.`],
+      ["Fees", `${pay}, payable against your invoice${ph ? " or official receipt registered with the BIR" : ""} within [${country === "Japan" ? "60" : "15"}] days${country === "Japan" ? " of receiving the work (these terms are given in writing as the Freelance Act requires)" : ""}. You are responsible for your own taxes${ph ? " and SSS, PhilHealth and Pag-IBIG contributions" : " and social contributions"}.`],
       ["Start and term", `Start date: ${start}. ${/ongoing/i.test(val(a, "engagement_term") ?? "") ? "The engagement is ongoing until either party ends it on [15] days' written notice." : "The engagement runs until the deliverables are completed and accepted, expected by [end date]."}`],
       ["Independence", "You decide how, when and where you do the work and may work for other clients, provided there is no conflict of interest. This offer does not create an employment relationship."],
       ["Conditions", "This offer is subject to signing our Independent Contractor Agreement, which includes confidentiality, data protection and ownership of work product, and to providing your tax registration details."],
@@ -110,7 +113,7 @@ function offerLetter(country: string | null, a: Record<string, string>): SampleC
   }
   return draft("offer_letter", "Offer letter", `Job Offer Letter${ph ? " (Philippines)" : ""}`, country, "employment counsel", LETTER_HEAD, [
     ["Offer", `We are pleased to offer you employment as ${role}, reporting to [manager's title], at ${val(a, "work_location") ?? "[place of work]"}.`],
-    ["Salary", `${pay}${ph ? ", paid [semi-monthly], with 13th month pay and the statutory benefits required by law" : ", with the statutory benefits required by law"}.`],
+    ["Salary", `${pay}${ph ? ", paid [semi-monthly], with 13th month pay and the statutory benefits required by law" : countryLaw(country) ? `, with ${countryLaw(country)!.contributions} contributions and the statutory benefits required by law` : ", with the statutory benefits required by law"}.`],
     ["Start date and probation", `Start date: ${start}. ${val(a, "probation") && !/^no\b/i.test(val(a, "probation")!) ? `You will be on probation for ${val(a, "probation")}${ph ? " (not more than six months). The standards for regular employment will be given to you in writing on your first day" : ""}.` : "There is no probationary period."}`],
     ["Working hours", `${val(a, "hours") ?? "[normal working hours and rest days]"}.`],
     ["Conditions", `This offer is subject to [satisfactory references / pre-employment medical / required documents${ph ? ", including your TIN, SSS, PhilHealth and Pag-IBIG numbers" : ""}] and to signing your employment contract.`],
@@ -165,6 +168,8 @@ const contractorExit: GuidedScenario = {
   },
   result(country, a) {
     const ph = country === "Philippines";
+    const law = countryLaw(country);
+    const longEngagement = /6–12|1–3|over 3/i.test(val(a, "engagement_length") ?? "");
     const employeeSigns = [
       /we set|supervis/i.test(val(a, "control") ?? "") ? "you controlled how and when the work was done" : null,
       /mix/i.test(val(a, "control") ?? "") ? "you shared control of the work" : null,
@@ -180,40 +185,46 @@ const contractorExit: GuidedScenario = {
 
     const checklist: Item[] = [];
     checklist.push(employeeSigns.length
-      ? item("Is the freelancer really an employee?", `${strong ? "There is a real risk" : "There is some risk"} that the law would treat them as an employee: ${employeeSigns.join(", ")}. ${ph ? "If so, ending the engagement is a dismissal under the Labor Code: it needs a just or authorised cause and due process (for a just cause, a written notice of the charges, a chance to be heard and a written decision), or it can lead to an illegal dismissal claim with reinstatement and back wages." : "If so, employment protections on notice, dismissal and final pay may apply."} Get advice before sending the notice.`, strong ? "risk" : "check", ph ? "Labor Code, Arts. 294 and 297–299; four-fold test (control above all)" : null)
-      : item("Is the freelancer really an employee?", "From your answers the relationship looks like a genuine contractor engagement, so contract law applies rather than dismissal rules. Keep the notice businesslike and based on the contract.", "ok", ph ? "Four-fold test (selection, wages, dismissal, control)" : null));
+      ? item("Is the freelancer really an employee?", `${strong ? "There is a real risk" : "There is some risk"} that the law would treat them as an employee: ${employeeSigns.join(", ")}. ${ph ? "If so, ending the engagement is a dismissal under the Labor Code: it needs a just or authorised cause and due process (for a just cause, a written notice of the charges, a chance to be heard and a written decision), or it can lead to an illegal dismissal claim with reinstatement and back wages." : law ? law.exit.asEmployee : "If so, employment protections on notice, dismissal and final pay may apply."} Get advice before sending the notice.`, strong ? "risk" : "check", ph ? "Labor Code, Arts. 294 and 297–299; four-fold test (control above all)" : law ? `${law.classificationBasis}; ${law.exit.basis}` : null)
+      : item("Is the freelancer really an employee?", "From your answers the relationship looks like a genuine contractor engagement, so contract law applies rather than dismissal rules. Keep the notice businesslike and based on the contract.", "ok", law?.classificationBasis ?? null));
+    if (country === "Japan") checklist.push(longEngagement
+      ? item("30 days' notice under the Freelance Act", "The engagement has lasted 6 months or more, so you must give at least 30 days' notice before ending it or not renewing it (unless an exception applies, such as the freelancer's serious breach), and give the reason if they ask.", "required", "Freelance Act, art. 16")
+      : item("Freelance Act", "Keep to the written terms you gave the freelancer and pay for work received within 60 days. If the engagement reaches 6 months, 30 days' notice is needed to end it.", "check", "Freelance Act"));
+    if (country === "Malaysia" && employeeSigns.length) checklist.push(item("Presumption of employment", "Under section 101C, the law presumes the person is your employee where you control their hours or manner of work, supply their tools or they work only for you, unless you prove otherwise. Gather evidence of their independence before ending it.", "check", "Employment Act 1955, s. 101C"));
     checklist.push(hasContract
       ? item("Follow the contract's termination clause", /notice/i.test(terms) ? `Give written notice as the contract requires.${immediate ? " Ending immediately without that notice can mean paying for the notice period, unless the contract allows immediate termination for the breach." : ""}` : /breach|cause/i.test(terms) ? `The contract allows termination only for breach or cause.${forBreach ? " Set out the breach specifically, and give any cure period the contract requires." : " Without a breach, ending early may be a breach of contract by you: consider negotiating an agreed exit."}` : /set date|project/i.test(terms) ? "If the project is done or the term has expired, confirm the end in writing. Ending earlier may be a breach unless the contract allows it." : "Check the contract for notice, cure periods and what happens to unfinished work.", forBreach || /cause/i.test(terms) ? "check" : "required")
-      : item("Ending without a written contract", `Your agreed terms are whatever was agreed in emails, messages and practice. Give reasonable written notice${ph ? "; the Civil Code rules on obligations and contracts apply" : ""}, and pay for work done to the end date.`, "check", ph ? "Civil Code of the Philippines, Book IV (Obligations and Contracts)" : null));
+      : item("Ending without a written contract", `Your agreed terms are whatever was agreed in emails, messages and practice. Give reasonable written notice${ph ? "; the Civil Code rules on obligations and contracts apply" : ""}, and pay for work done to the end date.${country === "Japan" ? " Under the Freelance Act you should have given the terms in writing; put the end terms in writing now." : ""}`, "check", ph ? "Civil Code of the Philippines, Book IV (Obligations and Contracts)" : null));
     checklist.push(item("Pay what is owed", /outstanding/i.test(val(a, "payments_due") ?? "") ? "Pay outstanding invoices for work properly done up to the end date. Withholding undisputed amounts invites a claim." : /disputed/i.test(val(a, "payments_due") ?? "") ? "Set out in writing why the disputed invoices are not payable, and pay any undisputed part." : "Agree a final invoice for work up to the end date.", /disputed/i.test(val(a, "payments_due") ?? "") ? "check" : "required"));
-    if (yes(val(a, "company_assets"))) checklist.push(item("Data, access and property", `Revoke system access on the end date, and require the return or deletion of your data, code and equipment, with written confirmation.${ph ? " Personal data must be handled under the Data Privacy Act." : ""}`, "required", ph ? "Republic Act No. 10173 (Data Privacy Act of 2012)" : null));
+    if (yes(val(a, "company_assets"))) checklist.push(item("Data, access and property", `Revoke system access on the end date, and require the return or deletion of your data, code and equipment, with written confirmation.${law ? ` Personal data must be handled under the ${law.privacy.law.replace(/ \(.*$/, "")}.` : ""}`, "required", law?.privacy.law ?? null));
     const ip = val(a, "ip_assigned") ?? "";
-    checklist.push(item("Ownership of their work", /^yes/i.test(ip) ? "The contract assigns their work to you. Ask them to deliver all work in progress and source files." : `${ph ? "Under the Intellectual Property Code, copyright in commissioned work stays with the creator unless assigned in writing." : "Without a written assignment, rights in their work may stay with them."} Ask them to sign an IP assignment as part of the exit, ideally before the final payment.`, /^yes/i.test(ip) ? "ok" : "risk", ph ? "Republic Act No. 8293 (Intellectual Property Code), s. 178" : null));
+    checklist.push(item("Ownership of their work", /^yes/i.test(ip) ? "The contract assigns their work to you. Ask them to deliver all work in progress and source files." : `${law ? law.ip.commissioned : "Without a written assignment, rights in their work may stay with them."} Ask them to sign an IP assignment as part of the exit, ideally before the final payment.`, /^yes/i.test(ip) ? "ok" : law && !law.ip.creatorOwns ? "check" : "risk", law?.ip.basis ?? null));
     checklist.push(item("Confidentiality continues", "Remind them that confidentiality obligations continue after the engagement ends.", "required"));
     if (ph) checklist.push(item("Tax paperwork", "If your company withheld tax on their fees as a Philippine withholding agent, issue the certificate of tax withheld (BIR Form 2307) for the payments made.", "check", "National Internal Revenue Code"));
+    else if (law?.exit.taxDoc) checklist.push(item("Tax paperwork", law.exit.taxDoc, "check"));
     checklist.push(item("Keep a record", "Keep the contract, notice, proof of delivery and all correspondence. Communicate in writing and keep it factual.", "required"));
 
-    const notice = draft("termination_notice", "Draft termination notice", `Notice of Termination of ${hasContract ? "Independent Contractor Agreement" : "Engagement"}`, country, "lawyer", LETTER_HEAD, [
+    const jp30 = country === "Japan" && longEngagement ? ", being not less than 30 days after the date of this notice as required by the Freelance Act" : "";
+    const notice = draft("termination_notice", "Draft termination notice", `Notice of Termination of ${hasContract ? "Independent Contractor Agreement" : "Engagement"}`, country, lawyerFor(country), LETTER_HEAD, [
       ["Termination", hasContract
-        ? `We refer to the ${"[Independent Contractor Agreement / Services Agreement]"} between [Company name] and you dated [date] (the "Agreement"). We hereby give notice that the Agreement ${immediate && forBreach ? "is terminated with immediate effect" : "will terminate"} ${immediate && forBreach ? "" : "on [end date]"}${!immediate && /notice/i.test(terms) ? ", being [notice period] after the date of this notice, in accordance with clause [number] of the Agreement" : ""}.`.replace(/\s+\./, ".")
-        : `We refer to your engagement to provide [services] to [Company name] since [start date]. We hereby give notice that the engagement will end on [end date].`],
+        ? `We refer to the ${"[Independent Contractor Agreement / Services Agreement]"} between [Company name] and you dated [date] (the "Agreement"). We hereby give notice that the Agreement ${immediate && forBreach ? "is terminated with immediate effect" : "will terminate"} ${immediate && forBreach ? "" : "on [end date]"}${!immediate && /notice/i.test(terms) ? `, being [notice period] after the date of this notice${jp30}, in accordance with clause [number] of the Agreement` : jp30}.`.replace(/\s+\./, ".")
+        : `We refer to your engagement to provide [services] to [Company name] since [start date]. We hereby give notice that the engagement will end on [end date]${jp30}.`],
       ["Reason", forBreach
         ? `This notice is given because of [describe the breach or performance issue specifically, with dates], which we raised with you on [date(s)]${/cause|breach/i.test(terms) ? `, in accordance with clause [number] of the Agreement` : ""}. [If the contract has a cure period: You were given [number] days to remedy this and have not done so.]`
         : /finished|done/i.test(reason) ? "The services under the engagement have been completed." : "[Company name] no longer requires the services. [State the reason briefly, or delete this section if the contract allows termination without reason.]"],
       ["Work up to the end date", "Until the end date, please [complete / hand over] the following work: [list]. Please deliver all work in progress, source files and documentation by [date]."],
       ["Final payment", /disputed/i.test(val(a, "payments_due") ?? "") ? "We will pay the undisputed amount of [amount] for work properly performed up to the end date. We do not accept invoice(s) [numbers] for the reasons set out in [our email of date / the attached note]." : `${/outstanding/i.test(val(a, "payments_due") ?? "") ? "We will pay your outstanding invoice(s) [numbers] by [date]. " : ""}Please send your final invoice for services properly performed up to the end date. We will pay it within [number] days of receipt${hasContract ? ", in accordance with the Agreement" : ""}.`],
-      ["Return of property and data", `By the end date, please return or securely delete all of [Company name]'s confidential information, data${ph ? " (including any personal data, in line with the Data Privacy Act of 2012)" : ""}, code and equipment, and confirm this to us in writing. Your access to our systems will end on [date].`],
+      ["Return of property and data", `By the end date, please return or securely delete all of [Company name]'s confidential information, data${law ? ` (including any personal data, in line with the ${law.privacy.law.replace(/ \(.*$/, "")})` : ""}, code and equipment, and confirm this to us in writing. Your access to our systems will end on [date].`],
       ["Intellectual property", /^yes/i.test(ip) ? "As provided in the Agreement, all rights in the work you created for us belong to [Company name]." : "Please sign and return the enclosed assignment confirming that all rights in the work you created for [Company name] belong to us. [Attach an IP assignment.]"],
       ["Confidentiality", "Your obligations of confidentiality continue after the end date."],
       ["Reservation of rights", "This notice is without prejudice to any of [Company name]'s rights and remedies, all of which are reserved."],
     ], ["Yours sincerely,", "", "[Name], [Title]", "[Company name]"]);
 
     return {
-      short_answer: `${employeeSigns.length && strong ? "Be careful." : "Yes."} You can usually end a freelancer engagement by following the termination terms you agreed and paying for work done to the end date. ${employeeSigns.length ? `${strong ? "But from your answers there is a real risk" : "Check first: there is some risk"} that the freelancer would be treated as an employee (${employeeSigns.join(", ")}). ${ph ? "In the Philippines, ending an employee's work needs a lawful cause and due process, or it can be an illegal dismissal." : "Then employment protections could apply."}` : "From your answers it looks like a genuine contractor engagement."} Give notice in writing, get your data, property and IP back, and keep a record.`,
+      short_answer: `${employeeSigns.length && strong ? "Be careful." : "Yes."} You can usually end a freelancer engagement by following the termination terms you agreed and paying for work done to the end date. ${employeeSigns.length ? `${strong ? "But from your answers there is a real risk" : "Check first: there is some risk"} that the freelancer would be treated as an employee (${employeeSigns.join(", ")}). ${ph ? "In the Philippines, ending an employee's work needs a lawful cause and due process, or it can be an illegal dismissal." : law ? law.exit.asEmployee : "Then employment protections could apply."}` : "From your answers it looks like a genuine contractor engagement."}${country === "Japan" && longEngagement ? " Under Japan's Freelance Act, give at least 30 days' notice, because the engagement has lasted 6 months or more." : ""} Give notice in writing, get your data, property and IP back, and keep a record.`,
       checklist,
       drafts: [notice],
       next_steps: [
-        ...(employeeSigns.length && strong ? [`Before sending anything, have ${ph ? "a Philippine labor lawyer" : "an employment lawyer"} check whether the freelancer could be treated as an employee.`] : []),
+        ...(employeeSigns.length && strong ? [`Before sending anything, have ${ph ? "a Philippine labor lawyer" : `an employment ${lawyerFor(country)} in ${where(country)}`} check whether the freelancer could be treated as an employee.`] : []),
         hasContract ? "Read the termination clause and any cure period in the contract, and match the notice to it." : "Gather the emails or messages that set the terms of the engagement.",
         "Fill in the [bracketed] placeholders in the draft notice and send it in writing (email and, if the contract says so, by post or courier).",
         "Revoke system access on the end date and collect your data, code and equipment.",
@@ -228,7 +239,22 @@ const contractorExit: GuidedScenario = {
 // ---------------------------------------------------------------- customer not paying / sending a legal notice
 
 /** What a formal payment demand is called in the country. */
-const noticeName = (c: string | null) => (c === "India" ? "legal notice (usually sent by an advocate)" : c === "United Kingdom" ? "letter before claim" : c === "Philippines" ? "formal demand letter" : "formal legal notice (letter of demand)");
+const noticeName = (c: string | null) => (c === "United Kingdom" ? "letter before claim" : countryLaw(c)?.recovery.noticeName ?? "formal legal notice (letter of demand)");
+/** Where an unpaid debt is usually pursued after the demand. */
+const forum = (c: string | null) => (c === "United Kingdom" ? "a small claims or county court claim (Money Claim Online)" : countryLaw(c)?.recovery.forum ?? "mediation or a court claim");
+/** What sending the formal notice does in the country. */
+const NOTICE_EFFECT: Record<string, string> = {
+  India: "In India it is normally sent by an advocate on your behalf.",
+  "United Kingdom": "In England and Wales it works as the letter before claim that the court expects before you sue.",
+  Philippines: "In the Philippines it is also the formal demand that puts the customer in delay, so interest runs from it.",
+  Singapore: "In Singapore it also shows you tried amicable resolution, which the Rules of Court 2021 expect before a claim.",
+  Malaysia: "In Malaysia it is usually sent by a lawyer and is the normal step before a court claim or a winding-up notice.",
+  Thailand: "In Thailand it is the demand under section 204 of the Civil and Commercial Code that puts the customer in default.",
+  Vietnam: "In Vietnam it opens negotiation, which comes before arbitration (if agreed) or the People's Court.",
+  Japan: "In Japan it is usually sent by content-certified mail, which proves the demand and pauses the limitation period for 6 months.",
+};
+/** Countries where the time limit for a trade debt can be as short as 2 years. */
+const SHORT_LIMIT = new Set(["Thailand", "Vietnam"]);
 const msmeYes = (c: string | null, a: Record<string, string>) => c === "India" && /^yes/i.test(a.msme ?? "");
 
 const PAY_LABELS: Record<string, string> = {
@@ -257,6 +283,9 @@ function recoveryLaw(country: string | null, a: Record<string, string>): Item[] 
     out.push(item("Interest", interest ? "Your contract sets late-payment interest; claim it as agreed (very high rates can be reduced by a court)." : "Without an agreed rate, legal interest on a money debt is currently 6% a year from the demand.", "check", "Civil Code, Arts. 2209 and 2212; BSP Circular No. 799 (2013)"));
     out.push(item("Small claims", "Money claims up to a set limit (currently PHP 1,000,000, excluding interest and costs) can go through the small claims procedure in first-level courts, where lawyers can't appear for the parties and cases are decided quickly. Check the current limit.", "check", "Rules of Procedure for Small Claims Cases"));
     out.push(item("Time limit", "Actions on a written contract must be brought within ten years; on an oral contract, within six years.", "check", "Civil Code, Arts. 1144 and 1145"));
+  } else if (countryLaw(country)?.recovery.points.length) {
+    if (interest) out.push(item("Agreed interest", "Your contract or invoice sets late-payment interest: claim it as agreed (a court can reduce an excessive rate).", "check"));
+    out.push(...countryLaw(country)!.recovery.points.map((p) => item(p.topic, p.detail, p.status ?? "check", p.basis)));
   } else {
     out.push(item("Interest and costs", interest ? "Claim late-payment interest as your contract provides." : `Check whether the law of ${where(country)} gives statutory interest on late commercial payments.`, "check"));
     out.push(item("Court options", `Check the small claims limit and pre-action steps in ${where(country)}, and whether your contract requires arbitration or a particular court.`, "check"));
@@ -328,17 +357,17 @@ const unpaidInvoice: GuidedScenario = {
     const keep = /^yes/i.test(val(a, "relationship") ?? "");
     const letter = paymentDemand(country, a, false);
     return {
-      short_answer: `You can recover it. The usual route is in steps: ${chased ? "you've already sent reminders, so the next step is" : "a firm written reminder, then"} a ${noticeName(country)} with a final deadline, then ${msmeYes(country, a) ? "a reference to the MSE Facilitation Council, which as a registered micro or small enterprise you can use, or " : ""}${country === "Philippines" ? "a small claims case" : country === "United Kingdom" ? "a small claims or county court claim" : "mediation or a court claim"}, or arbitration if your contract requires it. ${/dispute/i.test(val(a, "customer_reason") ?? "") ? "Because the customer disputes the work, deal with their complaint in writing too. " : ""}Don't let it sit: interest may run in your favour, but claims have time limits.`,
+      short_answer: `You can recover it. The usual route is in steps: ${chased ? "you've already sent reminders, so the next step is" : "a firm written reminder, then"} a ${noticeName(country)} with a final deadline, then ${msmeYes(country, a) ? "a reference to the MSE Facilitation Council, which as a registered micro or small enterprise you can use, or " : ""}${forum(country)}, or arbitration if your contract requires it. ${/dispute/i.test(val(a, "customer_reason") ?? "") ? "Because the customer disputes the work, deal with their complaint in writing too. " : ""}${country && SHORT_LIMIT.has(country) ? `Act quickly: in ${where(country)} the time limit for a trade debt can be as short as 2 years${/over a year/i.test(val(a, "overdue") ?? "") ? ", and yours is already over a year overdue" : ""}.` : "Don't let it sit: interest may run in your favour, but claims have time limits."}`,
       checklist,
       drafts: [letter],
       next_steps: [
         "Gather the contract or order, the invoices, proof of delivery and your reminders.",
         keep && !chased ? "Send the draft payment demand as a firm but polite reminder, with a clear date to pay." : "Send the draft payment demand, with a clear final date to pay.",
-        `If there is no payment by the deadline, send a ${noticeName(country)}${country === "India" ? "" : ", ideally through a lawyer"}. GLD can prepare it: ask "I need to send a legal notice to my customer for non-payment".`,
+        `If there is no payment by the deadline, send a ${noticeName(country)}${country === "India" ? "" : `, ideally through a ${lawyerFor(country)}`}. GLD can prepare it: ask "I need to send a legal notice to my customer for non-payment".`,
         ...(country === "India" && /^yes/i.test(val(a, "msme") ?? "") ? ["As a registered micro or small enterprise, you can file a reference with the MSE Facilitation Council through MSME Samadhaan."] : []),
-        `If it is still unpaid, consider ${country === "Philippines" ? "a small claims case" : country === "United Kingdom" ? "a small claims or county court claim (Money Claim Online)" : "mediation or a court claim"}, or arbitration if your contract requires it.`,
+        `If it is still unpaid, consider ${forum(country)}, or arbitration if your contract requires it.`,
       ],
-      attorney_message: `A lawyer in ${where(country)} can send a formal legal notice on your behalf and advise on the best forum to recover the debt. A notice from a lawyer is often what gets a customer to pay.`,
+      attorney_message: `A ${lawyerFor(country)} in ${where(country)} can send a formal ${noticeName(country).replace(/ \(.*$/, "")} on your behalf and advise on the best forum to recover the debt. A notice from a lawyer is often what gets a customer to pay.`,
     };
   },
 };
@@ -356,17 +385,17 @@ const sendNotice: GuidedScenario = {
     const notice = paymentDemand(country, a, true);
     const lawyer = !/our company/i.test(val(a, "sender") ?? "");
     return {
-      short_answer: `Yes. A legal notice for non-payment sets out what is owed and why, demands payment by a final deadline (${val(a, "payment_deadline") ?? "usually 7 to 30 days"}), and says what you will do if it isn't paid. ${country === "India" ? "In India it is normally sent by an advocate on your behalf." : country === "United Kingdom" ? "In England and Wales it works as the letter before claim that the court expects before you sue." : country === "Philippines" ? "In the Philippines it is also the formal demand that puts the customer in delay, so interest runs from it." : ""} Only threaten what you are prepared to do, and keep proof of when it was sent and received.`,
+      short_answer: `Yes. A legal notice for non-payment sets out what is owed and why, demands payment by a final deadline (${val(a, "payment_deadline") ?? "usually 7 to 30 days"}), and says what you will do if it isn't paid. ${country ? NOTICE_EFFECT[country] ?? "" : ""} Only threaten what you are prepared to do, and keep proof of when it was sent and received.`,
       checklist,
       drafts: [notice],
       next_steps: [
         "Fill in the [bracketed] placeholders in the draft notice, and attach copies of the invoices and contract.",
         lawyer ? "Have a lawyer review it and send it on their letterhead." : "Have a lawyer review it before you send it.",
-        `Send it in a way you can prove: ${country === "India" ? "registered post with acknowledgement due, and email" : "courier or recorded delivery, and email"}.`,
+        `Send it in a way you can prove: ${countryLaw(country)?.recovery.delivery ?? "courier or recorded delivery, and email"}.`,
         "Diarise the deadline. If the customer replies with a dispute, don't ignore it: respond in writing.",
         `If it is still unpaid after the deadline, ${val(a, "next_step") && !/not decided/i.test(val(a, "next_step")!) ? val(a, "next_step")!.charAt(0).toLowerCase() + val(a, "next_step")!.slice(1).replace("msme", "MSME") : "decide whether to start a claim, mediation or arbitration"}.`,
       ],
-      attorney_message: `Have a lawyer in ${where(country)} check this notice before it goes out. ${country === "India" ? "In India, legal notices are normally sent by an advocate." : "A notice sent by a lawyer usually carries more weight."}`,
+      attorney_message: `Have a ${lawyerFor(country)} in ${where(country)} check this notice before it goes out. ${country === "India" ? "In India, legal notices are normally sent by an advocate." : `A notice sent by a ${lawyerFor(country)} usually carries more weight.`}`,
     };
   },
 };
@@ -385,6 +414,9 @@ function paymentDemand(country: string | null, a: Record<string, string>, formal
     ? "together with interest at the rate agreed in [the Agreement / our invoice terms] from the due date until payment"
     : country === "United Kingdom" ? "together with statutory interest under the Late Payment of Commercial Debts (Interest) Act 1998 and fixed-sum compensation of [£40/£70/£100] per invoice"
     : ph ? "together with legal interest from the date of this demand"
+    : country === "Thailand" ? "together with default interest at 5% a year from the date of default"
+    : country === "Japan" ? "together with late-payment damages at the statutory rate of 3% a year from the due date"
+    : country === "Vietnam" ? "together with late-payment interest as provided by article 306 of the Commercial Law 2005"
     : country === "India" && /^yes/i.test(val(a, "msme") ?? "") ? "together with compound interest under section 16 of the Micro, Small and Medium Enterprises Development Act, 2006"
     : "together with interest as allowed by law";
   const next = val(a, "next_step") ?? "";
@@ -393,7 +425,7 @@ function paymentDemand(country: string | null, a: Record<string, string>, formal
     : "commence legal proceedings against you for recovery of the amount due, interest and costs";
 
   if (!formal) {
-    return draft("payment_demand", "Draft payment demand", "Final Reminder: Overdue Payment", country, "lawyer", LETTER_HEAD, [
+    return draft("payment_demand", "Draft payment demand", "Final Reminder: Overdue Payment", country, lawyerFor(country), LETTER_HEAD, [
       ["Amount overdue", `Our records show that ${amount} is overdue under ${invoices}, issued for [goods / services] supplied under ${agreed}.`],
       ["Our reminders", /not yet/i.test(val(a, "reminders") ?? "") ? "We have not yet received payment or any reason why it has not been made." : "We have written to you about this on [dates of reminders] but have not received payment."],
       ["Payment required", `Please pay ${amount} within ${deadline} of the date of this letter, to: [bank details]. ${msmeYes(country, a) ? "We are a micro / small enterprise registered under Udyam Registration No. [number]. Under sections 15 and 16 of the MSMED Act, 2006, compound interest at three times the bank rate notified by the Reserve Bank of India is payable on the overdue amount." : /^yes/i.test(val(a, "interest_clause") ?? "") ? "Interest at the agreed rate continues to run on the overdue amount." : ""}`.trim()],
@@ -432,9 +464,12 @@ function paymentDemand(country: string | null, a: Record<string, string>, formal
       ["Settlement", "If you wish to discuss the amount or a payment arrangement, contact [name, email, phone] before the deadline. Any discussion is without prejudice to this demand."],
     ], ["Very truly yours,", "", "[Name], [Title]", "[Company name]", "", "Enclosures: copies of invoice(s) [numbers] and [contract / purchase order]"]);
   }
-  return draft("legal_notice", "Draft legal notice", "Formal Demand for Payment", country, "lawyer", LETTER_HEAD, [
+  const law = countryLaw(country);
+  const head = country === "Japan" ? ["By content-certified mail with delivery certificate (naiyō shōmei yūbin, haitatsu shōmei)", "", ...LETTER_HEAD] : LETTER_HEAD;
+  return draft("legal_notice", `Draft ${(law?.recovery.demandTitle ?? "legal notice").toLowerCase()}`, law?.recovery.demandTitle ?? "Formal Demand for Payment", country, lawyerFor(country), head, [
     ["The debt", `We supplied [goods / services] to you under ${agreed}. ${invoices} for a total of ${amount} have fallen due and remain unpaid despite our reminders${/not yet/i.test(val(a, "reminders") ?? "") ? "" : " dated [dates]"}.`],
     ["Demand", `We demand payment of ${amount}, ${interest}, within ${deadline} of the date of this letter, to: [bank details].`],
+    ...(law?.recovery.legalEffect ? [["Legal effect", law.recovery.legalEffect] as [string, string]] : []),
     ["Consequences", `If we do not receive payment by then, we will ${consequence}, and claim interest and costs, without further notice.`],
     ["Disputes", "If you dispute any part of this amount, set out your reasons in writing before the deadline."],
     ["Reservation", "This letter is without prejudice to our other rights and remedies, all of which are reserved."],
@@ -488,6 +523,7 @@ const noticeReceived: GuidedScenario = {
     first: "sender_type",
   },
   result(country, a) {
+    const law = countryLaw(country);
     const court = /court|tribunal|summons/i.test(val(a, "sender_type") ?? "");
     const short = /^7 days/i.test(val(a, "response_deadline") ?? "") || /more than a week/i.test(val(a, "received") ?? "");
     const position = val(a, "position") ?? "";
@@ -495,11 +531,13 @@ const noticeReceived: GuidedScenario = {
     const partly = /partly/i.test(position);
     const checklist: Item[] = [];
     checklist.push(court
-      ? item("Court papers: strict deadline", `A summons or claim has a strict deadline to respond${country === "Philippines" ? " (for a civil summons, generally 30 calendar days to file an answer)" : ""}. Missing it can lead to a judgment against you without a hearing. Instruct a lawyer now.`, "risk", country === "Philippines" ? "Rules of Civil Procedure (2019 amendments), Rule 11" : null)
+      ? item("Court papers: strict deadline", `A summons or claim has a strict deadline to respond${country === "Philippines" ? " (for a civil summons, generally 30 calendar days to file an answer)" : ""}. ${law?.received.court ? `${law.received.court} ` : "Missing it can lead to a judgment against you without a hearing. "}Instruct a ${lawyerFor(country)} now.`, "risk", country === "Philippines" ? "Rules of Civil Procedure (2019 amendments), Rule 11" : law?.received.courtBasis || null)
       : item("Deadline", `Reply within the deadline in the notice (${val(a, "response_deadline") ?? "check the notice"}). There is usually no legal duty to reply to a private notice, but a measured reply on time protects your position and is often expected by courts.`, short ? "risk" : "required", country === "United Kingdom" ? "Practice Direction – Pre-Action Conduct (reply within a reasonable time: 14 days in a straightforward case, up to 3 months in a very complex one)" : null));
     checklist.push(item("Don't admit liability", "Don't admit fault in calls, emails or messages while you assess the claim. Mark settlement discussions \"without prejudice\".", "required"));
     checklist.push(item("Preserve evidence", "Keep the contract, specifications, delivery records, communications and anything showing the customer's own failures. Don't delete messages.", "required"));
-    if (val(a, "dispute_clause") && !/not sure/i.test(val(a, "dispute_clause")!)) checklist.push(item("Dispute clause", /arbitration/i.test(val(a, "dispute_clause")!) ? "Your contract provides for arbitration: a court claim may be stayed in favour of arbitration if you raise it in time." : /mediation/i.test(val(a, "dispute_clause")!) ? "Your contract requires mediation or negotiation first: point this out in your reply." : "Your contract names the courts: check the claim is brought in the right place.", "check", country === "India" && /arbitration/i.test(val(a, "dispute_clause")!) ? "Arbitration and Conciliation Act 1996, s. 8" : null));
+    if (val(a, "dispute_clause") && !/not sure/i.test(val(a, "dispute_clause")!)) checklist.push(item("Dispute clause", /arbitration/i.test(val(a, "dispute_clause")!) ? "Your contract provides for arbitration: a court claim may be stayed in favour of arbitration if you raise it in time." : /mediation/i.test(val(a, "dispute_clause")!) ? "Your contract requires mediation or negotiation first: point this out in your reply." : "Your contract names the courts: check the claim is brought in the right place.", "check", /arbitration/i.test(val(a, "dispute_clause")!) ? law?.received.arbitrationBasis ?? null : null));
+    if (law) checklist.push(...law.received.points.map((p) => item(p.topic, p.detail, p.status ?? "check", p.basis)));
+    if (!court && law?.received.court) checklist.push(item("If it becomes a court claim", law.received.court, "check", law.received.courtBasis));
     if (country === "India") checklist.push(item("Mediation before suit", "For commercial disputes of the specified value, the customer must generally try pre-institution mediation before suing, unless they need urgent interim relief.", "check", "Commercial Courts Act 2015, s. 12A"));
     if (country === "Philippines" && !court) checklist.push(item("Effect of the demand", "A written demand can put you in delay, so interest and damages may run from it if the claim is valid. Respond promptly, and if any amount is genuinely due, consider paying or settling it.", "check", "Civil Code, Art. 1169"));
     if (yes(val(a, "they_owe_us"))) checklist.push(item("Set-off or counterclaim", "The customer owes you money: raise it in your reply as a set-off or counterclaim.", "check"));
@@ -507,7 +545,7 @@ const noticeReceived: GuidedScenario = {
     if (partly || /^yes/i.test(position)) checklist.push(item("Settlement", "As you accept some or all of the breach, consider proposing a remedy or settlement on a without-prejudice basis, and check any limitation of liability in the contract.", "check"));
     if (/^yes, informally/i.test(val(a, "replied") ?? "")) checklist.push(item("What you've already said", "Note what was said informally; your written reply should be consistent with it or correct it.", "check"));
 
-    const reply = draft("notice_reply", "Draft reply", court ? "Holding Response to Claim" : "Reply to Legal Notice", country, "lawyer", LETTER_HEAD, [
+    const reply = draft("notice_reply", "Draft reply", court ? "Holding Response to Claim" : "Reply to Legal Notice", country, lawyerFor(country), LETTER_HEAD, [
       ["Reference", `We refer to your ${/lawyer/i.test(val(a, "sender_type") ?? "") ? "notice dated [date], sent on behalf of [customer company name]" : "letter dated [date]"} (the "Notice"), received by us on [date], alleging ${(val(a, "alleged_breach") ?? "[a breach]").toLowerCase()} under ${/signed contract/i.test(val(a, "contract_basis") ?? "") ? "the [agreement name] dated [date] (the \"Agreement\")" : "our arrangement for [goods / services]"}.`],
       ["Our position", disputes
         ? `We deny that we are in breach. [Set out briefly why: what was agreed, what was delivered and when, and any acts or omissions of your client that caused the problem.] We do not accept liability for ${val(a, "claim_amount") ? `the ${val(a, "claim_amount")} claimed` : "the amounts claimed"}.`
@@ -534,7 +572,7 @@ const noticeReceived: GuidedScenario = {
         "Have a lawyer review the reply and, ideally, send it on their letterhead.",
         "Keep any settlement talks without prejudice and in writing.",
       ],
-      attorney_message: `A legal notice ${court ? "or court claim " : ""}should be answered with a lawyer's help. Have a disputes lawyer in ${where(country)} review the notice and your reply before the deadline.`,
+      attorney_message: `A legal notice ${court ? "or court claim " : ""}should be answered with a lawyer's help. Have a disputes ${lawyerFor(country)} in ${where(country)} review the notice and your reply before the deadline.`,
     };
   },
 };

@@ -1,0 +1,658 @@
+// Country law profiles for the guided scenarios (hiring, ending a contractor, unpaid invoices and
+// legal notices): minimum wage, employment and contractor rules, privacy and IP, debt recovery and
+// court deadlines. Figures were checked in December 2026 against official or reputable sources and
+// carry their legal basis and effective date; wage orders and thresholds change, so every output
+// tells the customer to have a local lawyer confirm them. Not legal advice.
+
+import type { ComplianceItem } from "../model.js";
+
+export interface LawPoint { topic: string; detail: string; basis: string | null; status?: ComplianceItem["status"] }
+
+/** amount is the lowest rate that may apply in the region; upper, when set, the highest (e.g. Class A vs Class B areas). */
+export interface WageRegion { match: RegExp; label: string; amount: number; upper?: number; basis?: string }
+export interface MinWage {
+  currency: string;
+  per: "hour" | "day" | "month";
+  /** The rate used when the place of work is not known: the main city. */
+  headline: WageRegion;
+  /** Other regional rates, matched against the place of work. */
+  regions: WageRegion[];
+  /** The lowest rate in force anywhere in the country, when known. */
+  lowest: { amount: number; label: string } | null;
+  basis: string;
+  /** Upcoming changes and caveats. */
+  note: string;
+  hoursPerDay: number;
+  daysPerMonth: number;
+}
+
+export interface CountryLaw {
+  country: string;
+  currencyName: string;
+  lawyer: string;
+  minWage: MinWage | null;
+  /** What the minimum pay rules are, in a sentence or two. */
+  wageNote: string;
+  wageBasis: string;
+  /** Place-of-work options for the hiring questions. */
+  places: string[];
+  payExample: string;
+  employee: LawPoint[];
+  employeeAbroad: string;
+  /** Short names, for the short answer and the comparison table. */
+  contributions: string;
+  statutoryExtras: string;
+  workPermit: string;
+  contract: { hours: string; leave: string; contributions: string; probation: string; termination: string; disputes: string; contractorTax: string };
+  contractor: LawPoint[];
+  classificationBasis: string;
+  privacy: { law: string };
+  ip: { creatorOwns: boolean; basis: string; commissioned: string };
+  exit: { asEmployee: string; basis: string; extra: LawPoint[]; taxDoc: string | null };
+  recovery: { noticeName: string; forum: string; points: LawPoint[]; demandTitle: string; legalEffect: string; delivery: string; sender: string };
+  received: { court: string; courtBasis: string; arbitrationBasis: string; points: LawPoint[] };
+}
+
+const P = (topic: string, detail: string, basis: string | null = null, status?: ComplianceItem["status"]): LawPoint => ({ topic, detail, basis, ...(status ? { status } : {}) });
+
+// ---------------------------------------------------------------- Philippines
+
+const PH: CountryLaw = {
+  country: "Philippines",
+  currencyName: "PHP",
+  lawyer: "lawyer",
+  minWage: {
+    currency: "PHP",
+    per: "day",
+    headline: { match: /metro manila|\bncr\b|manila|makati|taguig|quezon|pasig|mandaluyong|pasay|para[ñn]aque|caloocan|marikina|muntinlupa|las pi[ñn]as|valenzuela|malabon|navotas|san juan|pateros/i, label: "Metro Manila (NCR), non-agriculture", amount: 755, basis: "Wage Order No. NCR-28 (from 26 September 2026)" },
+    regions: [
+      { match: /metro cebu|cebu city|mandaue|lapu|class a/i, label: "Central Visayas, Class A areas (including Metro Cebu)", amount: 582, basis: "Wage Order No. ROVII-27 (from 14 October 2026)" },
+      { match: /cebu|central visayas|bohol|negros oriental|siquijor/i, label: "Central Visayas (PHP 582 in Class A areas such as Metro Cebu, PHP 542 in Class B areas)", amount: 542, upper: 582, basis: "Wage Order No. ROVII-27 (from 14 October 2026)" },
+    ],
+    lowest: null,
+    basis: "Wage Order No. NCR-28 (from 26 September 2026); Wage Order No. ROVII-27 (from 14 October 2026)",
+    note: "In Metro Manila, small retail and service businesses with up to 15 workers and agriculture have a lower rate (PHP 718). A further PHP 25 under Wage Order NCR-27 (to PHP 780 from 20 January 2027) is subject to pending court cases. Other regions' rates are set by their own wage boards.",
+    hoursPerDay: 8,
+    daysPerMonth: 26,
+  },
+  wageNote: "Minimum wages are set region by region by the Regional Tripartite Wages and Productivity Boards.",
+  wageBasis: "Republic Act No. 6727 (Wage Rationalization Act)",
+  places: ["Metro Manila (NCR)", "Cebu (Central Visayas)", "Davao (Davao Region)", "Remote, from home"],
+  payExample: "PHP 40,000 per month, or PHP 800 per day",
+  employee: [],
+  employeeAbroad: "",
+  contributions: "SSS, PhilHealth and Pag-IBIG",
+  statutoryExtras: "13th-month pay",
+  workPermit: "A foreign national needs an Alien Employment Permit from DOLE and a work visa.",
+  contract: { hours: "", leave: "", contributions: "", probation: "", termination: "", disputes: "", contractorTax: "" },
+  contractor: [],
+  classificationBasis: "Four-fold test (selection, wages, dismissal, control)",
+  privacy: { law: "Republic Act No. 10173 (Data Privacy Act of 2012)" },
+  ip: { creatorOwns: true, basis: "Republic Act No. 8293 (Intellectual Property Code), s. 178", commissioned: "Copyright in commissioned work stays with the creator unless the contract assigns it." },
+  exit: { asEmployee: "", basis: "", extra: [], taxDoc: null },
+  recovery: { noticeName: "formal demand letter", forum: "a small claims case", points: [], demandTitle: "Final Demand Letter", legalEffect: "", delivery: "registered mail or courier, and email", sender: "lawyer" },
+  received: { court: "", courtBasis: "", arbitrationBasis: "Republic Act No. 9285 (Alternative Dispute Resolution Act of 2004)", points: [] },
+};
+
+// ---------------------------------------------------------------- India
+
+const IN: CountryLaw = {
+  country: "India",
+  currencyName: "INR",
+  lawyer: "advocate",
+  minWage: null,
+  wageNote: "Under the Code on Wages, 2019 (in force from 21 November 2025), minimum wages now apply to every employee. Each state notifies its own rates by skill level and zone, and no state may go below the national floor wage. Check the current rate for the state where they work.",
+  wageBasis: "Code on Wages, 2019",
+  places: ["Bengaluru (Karnataka)", "Mumbai or Pune (Maharashtra)", "Delhi NCR", "Hyderabad (Telangana)", "Chennai (Tamil Nadu)", "Remote, from home"],
+  payExample: "INR 60,000 per month",
+  employee: [
+    P("Labour codes", "The four labour codes are in force from 21 November 2025 and replace 29 older laws. Some central and state rules are still being notified, so check the current rules for your state.", "Code on Wages, 2019; Industrial Relations Code, 2020; Code on Social Security, 2020; OSH Code, 2020", "check"),
+    P("Appointment letter", "Give every employee a written appointment letter setting out the job, pay and terms.", "Occupational Safety, Health and Working Conditions Code, 2020, s. 6", "required"),
+    P("Wage structure", "Basic pay and dearness allowance must be at least 50% of total pay for computing gratuity, PF and other benefits; allowances above that are added back.", "Code on Wages, 2019, s. 2(y)", "required"),
+    P("PF, ESI, gratuity and bonus", "Register with EPFO (12% employer and 12% employee on basic wages) once the establishment has 20 or more employees, and with ESIC (3.25% employer, 0.75% employee) for employees earning up to INR 21,000 a month. Gratuity is due after 5 years' service (1 year for fixed-term employees), and statutory bonus applies to eligible employees.", "Code on Social Security, 2020; Code on Wages, 2019", "required"),
+    P("Shops and establishments registration", "Register under the state's Shops and Establishments Act and follow its working-hours, leave and holiday rules.", "State Shops and Establishments Act", "required"),
+    P("Ending employment", "Follow the notice in the appointment letter. For a 'worker', retrenchment needs one month's notice (or pay) and compensation of 15 days' wages per completed year of service, and an establishment with 300 or more workers needs prior government permission. A non-compete after employment ends is generally unenforceable.", "Industrial Relations Code, 2020; Indian Contract Act, 1872, s. 27", "required"),
+    P("Workplace harassment", "With 10 or more employees, set up an Internal Committee and a policy against sexual harassment.", "Sexual Harassment of Women at Workplace (Prevention, Prohibition and Redressal) Act, 2013", "required"),
+  ],
+  employeeAbroad: "A foreign company without an Indian entity can't register for PF and ESI or run Indian payroll itself. Most use an Indian subsidiary or an Employer of Record.",
+  contributions: "PF and ESI",
+  statutoryExtras: "gratuity and statutory bonus",
+  workPermit: "A foreign national needs an employment visa.",
+  contract: {
+    hours: "Normal working hours are [hours and days], within the limits of the applicable Shops and Establishments Act and the OSH Code. Overtime is paid at twice the ordinary rate where the law requires.",
+    leave: "The Employee is entitled to [number] days of paid annual leave, [number] days of sick and casual leave, national and festival holidays, and statutory maternity leave, as required by the applicable state law and the labour codes.",
+    contributions: "The Employer contributes to the Employees' Provident Fund and, where applicable, the Employees' State Insurance scheme, and pays gratuity and statutory bonus where due, under the Code on Social Security, 2020 and the Code on Wages, 2019.",
+    probation: "The Employee is on probation for [3 / 6] months, during which either party may end employment on [15] days' notice.",
+    termination: "After probation, either party may end employment by giving [one / two / three] months' written notice or pay in lieu. The Employer may end employment for misconduct after a fair inquiry. Any retrenchment follows the Industrial Relations Code, 2020.",
+    disputes: "Disputes are subject to the jurisdiction of the courts at [city], without prejudice to the remedies available under the labour codes.",
+    contractorTax: "The Client deducts tax at source on the fees where the Income-tax Act requires it and issues the TDS certificate. If the Contractor is registered for GST, the Contractor's invoices include GST.",
+  },
+  contractor: [
+    P("Contractor status in practice", "Indian courts look at control and supervision, integration into your business and who bears the financial risk. Under the labour codes 'employee' and 'worker' are defined broadly, so a long-term, full-time 'consultant' working under your direction may be an employee, owed PF, gratuity and notice.", "Code on Social Security, 2020, s. 2; control and integration tests", "check"),
+    P("Tax deduction at source", "An Indian payer generally deducts TDS on professional or technical fees and on contract payments, and issues the TDS certificate. The contractor may need GST registration above the turnover threshold. The Income-tax Act, 2025 applies from 1 April 2026, with new section numbers.", "Income-tax Act, 2025; CGST Act, 2017", "check"),
+  ],
+  classificationBasis: "Control and integration tests",
+  privacy: { law: "Digital Personal Data Protection Act, 2023 (Rules notified in November 2025, phasing in)" },
+  ip: { creatorOwns: true, basis: "Copyright Act, 1957, ss. 17–19", commissioned: "Copyright in a contractor's work stays with the creator unless assigned in writing, and the assignment should state the rights, territory and term." },
+  exit: {
+    asEmployee: "If they are really an employee (a 'worker' under the Industrial Relations Code), ending the engagement may be a retrenchment requiring notice and compensation of 15 days' wages per year of service, and they could claim PF, gratuity and other dues.",
+    basis: "Industrial Relations Code, 2020; Code on Social Security, 2020",
+    extra: [],
+    taxDoc: "Issue the TDS certificate (Form 16A or its equivalent under the Income-tax Act, 2025) for tax deducted on their fees.",
+  },
+  recovery: { noticeName: "legal notice (usually sent by an advocate)", forum: "mediation or a commercial court claim", points: [], demandTitle: "Legal Notice for Recovery of Outstanding Dues", legalEffect: "", delivery: "registered post with acknowledgement due, and email", sender: "advocate" },
+  received: {
+    court: "If you have been served with a suit, file your written statement within 30 days; in a commercial suit the court can extend this to 120 days at most, after which the right is lost.",
+    courtBasis: "Code of Civil Procedure, 1908, Order VIII rule 1 (as amended by the Commercial Courts Act, 2015)",
+    arbitrationBasis: "Arbitration and Conciliation Act 1996, s. 8",
+    points: [],
+  },
+};
+
+// ---------------------------------------------------------------- Singapore
+
+const SG: CountryLaw = {
+  country: "Singapore",
+  currencyName: "SGD",
+  lawyer: "advocate and solicitor",
+  minWage: null,
+  wageNote: "Singapore has no general minimum wage. Progressive Wage Model rates apply in covered sectors (such as cleaning, security, landscape, lift and escalator, waste management, retail, food services and administration), and a company that employs foreign workers must pay each full-time local employee at least the Local Qualifying Salary of S$1,800 a month (from 1 July 2026).",
+  wageBasis: "Employment of Foreign Manpower Act 1990; Progressive Wage Model; Local Qualifying Salary (from 1 July 2026)",
+  places: ["At our office in Singapore", "Remote, from home", "Hybrid"],
+  payExample: "SGD 5,000 per month",
+  employee: [
+    P("Written key employment terms", "Give Key Employment Terms in writing within 14 days of the start, keep employment records and issue itemised payslips.", "Employment Act 1968; Employment (Employment Records and Pay Slips) Regulations", "required"),
+    P("CPF contributions", "For Singapore citizens and permanent residents, contribute CPF every month: for employees aged 55 and below, 17% from you and 20% from the employee, on ordinary wages up to S$8,000 a month (higher rates apply to older workers from 1 January 2026). Foreign employees on work passes are not covered.", "Central Provident Fund Act 1953", "required"),
+    P("Work pass for foreign employees", "A foreign employee needs a work pass from MOM before starting: an Employment Pass (minimum qualifying salary currently S$5,600 a month, higher in financial services, and the COMPASS points test) or an S Pass (from S$3,300). Check MOM's current criteria.", "Employment of Foreign Manpower Act 1990", "check"),
+    P("Hours and overtime", "For workmen earning up to S$4,500 a month and other employees earning up to S$2,600, Part IV of the Employment Act limits normal hours to 44 a week and requires overtime at 1.5 times the hourly rate.", "Employment Act 1968, Part IV", "check"),
+    P("Leave and holidays", "Paid annual leave starts at 7 days after 3 months' service and rises with service; paid sick leave (up to 14 days outpatient and 60 days in hospital); 11 paid public holidays; and the government-paid parental leave schemes.", "Employment Act 1968, ss. 88A–89; Holidays Act 1998", "required"),
+    P("Ending employment", "Give the notice in the contract or, if none, the statutory minimum (1 day to 4 weeks by length of service), or pay in lieu. A dismissal without just cause or for a discriminatory reason can be challenged as wrongful at the Tripartite Alliance for Dispute Management and the Employment Claims Tribunals; the Workplace Fairness Act 2025 adds anti-discrimination duties.", "Employment Act 1968, ss. 10–11 and 14; Employment Claims Act 2016; Workplace Fairness Act 2025", "required"),
+  ],
+  employeeAbroad: "A foreign company without a Singapore entity can't easily run CPF, tax filing (IR8A) and work passes. Most register a Singapore company or use an Employer of Record.",
+  contributions: "CPF",
+  statutoryExtras: "statutory leave",
+  workPermit: "A foreign national needs an MOM work pass (Employment Pass or S Pass).",
+  contract: {
+    hours: "Normal working hours are [hours and days]. Where Part IV of the Employment Act 1968 applies, hours do not exceed 44 a week and overtime is paid at not less than 1.5 times the hourly basic rate.",
+    leave: "The Employee is entitled to [number] days of paid annual leave a year (not less than the Employment Act minimum), paid sick and hospitalisation leave, paid public holidays and the statutory parental leave.",
+    contributions: "Where the Employee is a Singapore citizen or permanent resident, the Employer makes CPF contributions as required by the Central Provident Fund Act 1953.",
+    probation: "The Employee is on probation for [3 / 6] months, during which either party may end employment on [one week's] notice.",
+    termination: "After probation, either party may end employment by giving [one month's] written notice or salary in lieu, and in any case not less than the notice required by the Employment Act 1968. The Employer may dismiss for misconduct after due inquiry.",
+    disputes: "The parties will first try to resolve any employment dispute through the Tripartite Alliance for Dispute Management. Claims within their jurisdiction go to the Employment Claims Tribunals.",
+    contractorTax: "The Contractor is responsible for the Contractor's own income tax and MediSave contributions as a self-employed person. If the Contractor is not tax resident in Singapore and performs services in Singapore, the Client withholds tax where the Income Tax Act 1947 requires it.",
+  },
+  contractor: [
+    P("Contractor status in practice", "Singapore courts look at control, integration into your business, who provides equipment, who bears the financial risk and whether the person works on their own account. A genuine self-employed contractor is outside the Employment Act and CPF.", "Common law tests; MOM guidance on self-employed persons", "check"),
+    P("Tax", "A Singapore-resident contractor handles their own income tax and MediSave contributions. If you pay a non-resident professional for services performed in Singapore, you may need to withhold tax (generally 15% of gross fees, or 24% of net income if they elect).", "Income Tax Act 1947, s. 45", "check"),
+  ],
+  classificationBasis: "Common law tests (control, integration, economic reality)",
+  privacy: { law: "Personal Data Protection Act 2012 (PDPA)" },
+  ip: { creatorOwns: true, basis: "Copyright Act 2021", commissioned: "Under the Copyright Act 2021, the creator generally owns commissioned work unless the contract says otherwise." },
+  exit: {
+    asEmployee: "If they are really an employee, the Employment Act's notice rules (or pay in lieu) apply, and a dismissal without just cause can be challenged as wrongful at TADM and the Employment Claims Tribunals.",
+    basis: "Employment Act 1968, ss. 10–11 and 14",
+    extra: [],
+    taxDoc: null,
+  },
+  recovery: {
+    noticeName: "letter of demand",
+    forum: "a Small Claims Tribunals claim (up to S$20,000) or a Magistrate's Court claim",
+    points: [
+      P("Letter of demand and amicable resolution", "Send a letter of demand with a final date to pay. Before starting a court claim, the Rules of Court 2021 expect you to consider amicable resolution, including making an offer to settle; a party who unreasonably refuses can be penalised in costs.", "Rules of Court 2021, Order 5", "required"),
+      P("Small Claims Tribunals", "Claims up to S$20,000 (S$30,000 if both parties agree in writing) can go to the Small Claims Tribunals, which are quick and where lawyers don't appear. The claim must be filed within 2 years.", "Small Claims Tribunals Act 1984", "check"),
+      P("Courts", "Larger claims go to the Magistrate's Court (up to S$60,000) or the District Court (up to S$250,000).", "State Courts Act 1970", "check"),
+      P("Statutory demand", "If a company owes an undisputed debt of S$15,000 or more, a statutory demand can be served; if it doesn't pay within 3 weeks, it is presumed unable to pay its debts, which supports a winding-up application.", "Insolvency, Restructuring and Dissolution Act 2018, s. 125", "check"),
+      P("Interest", "Claim the contractual interest if agreed; otherwise the court can award interest, and judgment debts carry interest at 5.33% a year.", "Rules of Court 2021; Supreme Court Practice Directions", "check"),
+      P("Time limit", "Contract claims must generally be brought within 6 years of the payment falling due.", "Limitation Act 1959, s. 6", "check"),
+    ],
+    demandTitle: "Letter of Demand",
+    legalEffect: "We send this letter in an attempt to resolve the matter amicably before commencing proceedings, as the Rules of Court 2021 contemplate.",
+    delivery: "registered post or courier, and email",
+    sender: "advocate and solicitor",
+  },
+  received: {
+    court: "If you have been served with an originating claim, file a notice of intention to contest within 14 days of service and a defence within 21 days after that, or the claimant can get judgment in default.",
+    courtBasis: "Rules of Court 2021, Order 6",
+    arbitrationBasis: "International Arbitration Act 1994, s. 6; Arbitration Act 2001, s. 6",
+    points: [],
+  },
+};
+
+// ---------------------------------------------------------------- Malaysia
+
+const MY: CountryLaw = {
+  country: "Malaysia",
+  currencyName: "MYR",
+  lawyer: "advocate and solicitor",
+  minWage: {
+    currency: "MYR",
+    per: "month",
+    headline: { match: /./, label: "Malaysia", amount: 1_700 },
+    regions: [],
+    lowest: { amount: 1_700, label: "nationwide" },
+    basis: "Minimum Wages Order 2024, P.U.(A) 376/2024 (all employers from 1 August 2025)",
+    note: "The hourly equivalent is RM8.72. Budget 2027 announced a rise to RM2,000 a month from June 2027 (micro, small and medium businesses with sales under RM50 million exempted); check whether it has been gazetted.",
+    hoursPerDay: 8,
+    daysPerMonth: 26,
+  },
+  wageNote: "The national minimum wage is RM1,700 a month.",
+  wageBasis: "National Wages Consultative Council Act 2011; Minimum Wages Order 2024",
+  places: ["Kuala Lumpur / Selangor", "Penang", "Johor", "Remote, from home"],
+  payExample: "MYR 4,000 per month",
+  employee: [
+    P("Written contract", "A contract of service for more than one month must be in writing and include how it can be terminated.", "Employment Act 1955, ss. 10–11", "required"),
+    P("EPF, SOCSO and EIS", "Register and contribute monthly: EPF (employer 13% for wages up to RM5,000 and 12% above; 2% for non-citizen employees since October 2025), SOCSO and the Employment Insurance System (about 0.2% each from employer and employee).", "Employees Provident Fund Act 1991; Employees' Social Security Act 1969; Employment Insurance System Act 2017", "required"),
+    P("Hours and overtime", "Normal hours are up to 45 a week. Employees covered by the First Schedule (generally those earning up to RM4,000 a month) are paid overtime of at least 1.5 times the hourly rate.", "Employment Act 1955, ss. 60A and 60D (as amended in 2022)", "required"),
+    P("Leave and holidays", "Paid annual leave of 8 to 16 days by length of service, 14 to 22 days' sick leave (plus up to 60 days in hospital), 11 paid public holidays, 98 days' maternity and 7 days' paternity leave.", "Employment Act 1955, ss. 37, 60A, 60D, 60E, 60F, 60FA", "required"),
+    P("Ending employment", "Give the notice in the contract, or at least 4, 6 or 8 weeks by length of service. A dismissal without just cause or excuse can be challenged as unfair under section 20 of the Industrial Relations Act within 60 days (reinstatement or compensation). Termination benefits are due on redundancy for covered employees.", "Employment Act 1955, s. 12; Industrial Relations Act 1967, s. 20; Employment (Termination and Lay-Off Benefits) Regulations 1980", "required"),
+  ],
+  employeeAbroad: "A foreign company generally needs a Malaysian company (or an Employer of Record) to employ locally and register with EPF, SOCSO and the Inland Revenue Board.",
+  contributions: "EPF, SOCSO and EIS",
+  statutoryExtras: "statutory leave and termination benefits",
+  workPermit: "A foreign national needs an Employment Pass or other work permit.",
+  contract: {
+    hours: "Normal working hours are [hours and days], not exceeding 45 hours a week. Overtime is paid at not less than the rates required by the Employment Act 1955 where it applies.",
+    leave: "The Employee is entitled to paid annual leave, sick and hospitalisation leave, paid public holidays, and maternity or paternity leave of not less than the Employment Act 1955 minimums.",
+    contributions: "The Employer makes contributions to the Employees Provident Fund, the Social Security Organisation (SOCSO) and the Employment Insurance System as required by law.",
+    probation: "The Employee is on probation for [3 / 6] months, during which either party may end employment on [two weeks'] notice.",
+    termination: "After probation, either party may end employment by giving [one / two / three] months' written notice or wages in lieu, and in any case not less than the notice required by section 12 of the Employment Act 1955. The Employer may dismiss for misconduct only after due inquiry.",
+    disputes: "Employment disputes are dealt with under the Employment Act 1955 and the Industrial Relations Act 1967.",
+    contractorTax: "The Contractor is responsible for the Contractor's own income tax and any SOCSO self-employment contributions. Where the Client must withhold tax on payments to a non-resident, it will do so.",
+  },
+  contractor: [
+    P("Presumption of employment", "Under section 101C of the Employment Act, a worker is presumed to be an employee unless you prove otherwise where, for example, you control their manner or hours of work, they are part of your organisation, you provide their tools, they work only or mainly for you, or they are paid regularly. A 'contract for service' label doesn't override the facts.", "Employment Act 1955, s. 101C (from 1 January 2023)", "check"),
+    P("Tax and social security", "A resident contractor handles their own income tax. Payments to a non-resident for services performed in Malaysia can attract withholding tax. Self-employed people in covered sectors must contribute to SOCSO's self-employment scheme.", "Income Tax Act 1967, s. 107A; Self-Employment Social Security Act 2017", "check"),
+  ],
+  classificationBasis: "Employment Act 1955, s. 101C",
+  privacy: { law: "Personal Data Protection Act 2010 (as amended in 2024)" },
+  ip: { creatorOwns: false, basis: "Copyright Act 1987, s. 26", commissioned: "For commissioned works, the Copyright Act generally treats copyright as transferred to the person who commissioned the work, but the contract should still assign it expressly." },
+  exit: {
+    asEmployee: "Under the section 101C presumption they may be treated as an employee. Ending it without just cause or excuse can then lead to an unfair dismissal claim under section 20 of the Industrial Relations Act, filed within 60 days, with reinstatement or compensation.",
+    basis: "Employment Act 1955, s. 101C; Industrial Relations Act 1967, s. 20",
+    extra: [],
+    taxDoc: null,
+  },
+  recovery: {
+    noticeName: "letter of demand",
+    forum: "a small claims or Magistrates' Court claim",
+    points: [
+      P("Letter of demand", "Send a letter of demand, usually through a lawyer, giving a short final period (often 14 days) to pay. It is the normal first step and good evidence.", null, "required"),
+      P("Courts", "Claims up to RM5,000 can use the small claims procedure in the Magistrates' Court without lawyers. Otherwise, the Magistrates' Court hears claims up to RM100,000 and the Sessions Court up to RM1,000,000.", "Subordinate Courts Act 1948; Rules of Court 2012, Order 93", "check"),
+      P("Winding-up notice", "If a company doesn't pay an undisputed debt above RM50,000 within 21 days of a statutory notice of demand, it is presumed unable to pay its debts.", "Companies Act 2016, s. 466", "check"),
+      P("Interest", "Claim the contractual interest if agreed; judgment debts usually carry interest at 5% a year.", "Rules of Court 2012, Order 42 rule 12", "check"),
+      P("Time limit", "Contract claims must be brought within 6 years of the payment falling due.", "Limitation Act 1953, s. 6", "check"),
+    ],
+    demandTitle: "Letter of Demand",
+    legalEffect: "This letter is a formal demand for payment. If payment is not made, we will take legal action without further notice.",
+    delivery: "AR registered post or courier, and email",
+    sender: "advocate and solicitor",
+  },
+  received: {
+    court: "If you have been served with a writ, enter an appearance within 14 days of service and file a defence within 14 days after that, or the claimant can get judgment in default.",
+    courtBasis: "Rules of Court 2012, Orders 12 and 18",
+    arbitrationBasis: "Arbitration Act 2005, s. 10",
+    points: [],
+  },
+};
+
+// ---------------------------------------------------------------- Thailand
+
+const TH: CountryLaw = {
+  country: "Thailand",
+  currencyName: "THB",
+  lawyer: "lawyer",
+  minWage: {
+    currency: "THB",
+    per: "day",
+    headline: { match: /bangkok|krung thep/i, label: "Bangkok", amount: 400 },
+    regions: [
+      { match: /phuket|chon ?buri|pattaya|rayong|chachoengsao|samui/i, label: "Phuket, Chonburi, Rayong, Chachoengsao and Koh Samui", amount: 400 },
+      { match: /nakhon pathom|nonthaburi|pathum thani|samut prakan|samut sakhon/i, label: "Nakhon Pathom, Nonthaburi, Pathum Thani, Samut Prakan and Samut Sakhon", amount: 372 },
+    ],
+    lowest: { amount: 337, label: "the lowest-paying provinces" },
+    basis: "Wage Committee notifications on minimum wage rates (rates from 1 January 2025; Bangkok THB 400 from 1 July 2025)",
+    note: "Rates differ by province, from THB 337 to THB 400 a day. Check the current Wage Committee notification for the province.",
+    hoursPerDay: 8,
+    daysPerMonth: 26,
+  },
+  wageNote: "Minimum wages are set by province, from THB 337 to THB 400 a day.",
+  wageBasis: "Labour Protection Act B.E. 2541, s. 90",
+  places: ["Bangkok", "Chonburi / Pattaya", "Phuket", "Chiang Mai", "Remote, from home"],
+  payExample: "THB 30,000 per month",
+  employee: [
+    P("Written terms and work rules", "Put the employment terms in writing. With 10 or more employees, issue work rules in Thai and keep employee records.", "Labour Protection Act B.E. 2541, ss. 108 and 112", "required"),
+    P("Social security", "Register the employee with the Social Security Office within 30 days. Employer and employee each contribute 5% of wages up to the wage ceiling (THB 15,000 a month, rising in stages from 2026), plus the employer's Workmen's Compensation Fund contribution.", "Social Security Act B.E. 2533; Workmen's Compensation Act B.E. 2537", "required"),
+    P("Hours and overtime", "Normal hours are up to 8 a day and 48 a week. Overtime is paid at 1.5 times the hourly rate, and work on holidays at 2 to 3 times.", "Labour Protection Act B.E. 2541, ss. 23 and 61–63", "required"),
+    P("Leave and holidays", "At least 13 public holidays, 6 days' paid annual leave after one year, up to 30 days' paid sick leave a year, 3 days' personal business leave and 120 days' maternity leave (45 paid by the employer).", "Labour Protection Act B.E. 2541, ss. 29–34 and 41", "required"),
+    P("Ending employment and severance", "Give at least one pay period's notice or pay in lieu. After 120 days' service (including probation), statutory severance is due on termination: from 30 days' wages up to 400 days' wages after 20 years, unless the dismissal is for serious misconduct listed in the Act. Unfair dismissal claims go to the Labour Court.", "Labour Protection Act B.E. 2541, ss. 17, 118–119; Act on the Establishment of Labour Courts B.E. 2522, s. 49", "required"),
+  ],
+  employeeAbroad: "A foreign company without a Thai entity can't register as an employer with the Social Security Office or withhold Thai tax. Most use a Thai company or an Employer of Record.",
+  contributions: "social security",
+  statutoryExtras: "statutory severance",
+  workPermit: "A foreign national needs a Non-Immigrant visa and a work permit.",
+  contract: {
+    hours: "Normal working hours are [hours and days], not exceeding 8 hours a day and 48 hours a week. Overtime and holiday work are paid at not less than the rates in the Labour Protection Act B.E. 2541.",
+    leave: "The Employee is entitled to not less than 13 public holidays, [number] days of paid annual leave a year (not less than 6 days after one year of service), paid sick leave of up to 30 working days a year, personal business leave and maternity leave as provided by the Labour Protection Act B.E. 2541.",
+    contributions: "The Employer registers the Employee with the Social Security Office and deducts and remits contributions as required by the Social Security Act B.E. 2533.",
+    probation: "The Employee is on probation for [119] days. Statutory severance applies once service reaches 120 days, including probation.",
+    termination: "Either party may end employment by giving written notice of at least one pay period before a pay date, or pay in lieu. On termination by the Employer, severance pay is paid as required by section 118 of the Labour Protection Act B.E. 2541, unless an exception in section 119 applies.",
+    disputes: "Employment disputes are within the jurisdiction of the Labour Court.",
+    contractorTax: "The Contractor is responsible for the Contractor's own income tax. Where the Client is required to withhold tax on the fees, it will do so and issue a withholding tax certificate.",
+  },
+  contractor: [
+    P("Contractor status in practice", "Thai law distinguishes a hire of service (employment) from a hire of work (an agreed result). Control over working time and methods, payment by time and integration into your business point to employment.", "Civil and Commercial Code, ss. 575 and 587; Labour Protection Act B.E. 2541, s. 5", "check"),
+    P("Withholding tax", "A Thai company paying a resident individual for services generally withholds 3% and gives a withholding tax certificate (50 Tawi). A foreign company with no Thai presence usually has no Thai withholding duty.", "Revenue Code, s. 50 bis; Revenue Department Order Tor.Por. 4/2528", "check"),
+  ],
+  classificationBasis: "Civil and Commercial Code, ss. 575 and 587",
+  privacy: { law: "Personal Data Protection Act B.E. 2562 (2019)" },
+  ip: { creatorOwns: false, basis: "Copyright Act B.E. 2537, ss. 9–10", commissioned: "For work created under a hire of work, the Copyright Act gives copyright to the hirer unless otherwise agreed, but the contract should still assign it expressly." },
+  exit: {
+    asEmployee: "If they are really an employee, ending the engagement needs notice of at least one pay period and statutory severance after 120 days' service (30 to 400 days' wages), and an unfair dismissal claim can follow at the Labour Court.",
+    basis: "Labour Protection Act B.E. 2541, ss. 17 and 118; Act on the Establishment of Labour Courts B.E. 2522, s. 49",
+    extra: [],
+    taxDoc: "If your Thai company withheld tax on their fees, give them the withholding tax certificates (50 Tawi).",
+  },
+  recovery: {
+    noticeName: "demand letter (notice under section 204 of the Civil and Commercial Code)",
+    forum: "a small claims case (up to THB 300,000) or a civil claim",
+    points: [
+      P("Demand", "Send a written demand fixing a time to pay. Where no payment date was fixed, the debtor is in default only after the demand; where it was fixed, default is automatic but the demand is still good evidence.", "Civil and Commercial Code, s. 204", "required"),
+      P("Interest", "Default interest is 5% a year (the 3% legal rate plus 2%), unless a different rate was validly agreed; a court can reduce an excessive penalty.", "Civil and Commercial Code, ss. 7 and 224 (as amended in 2021)", "check"),
+      P("Small claims", "Claims up to THB 300,000 can use the small claims procedure, which is faster and has low court fees.", "Civil Procedure Code, ss. 189–193; Royal Decree on small claims", "check"),
+      P("Time limit: watch out", "Claims by merchants and service providers for the price of goods or services are often time-barred after only 2 years (5 years where the goods or services were for the customer's own business; 10 years is the general rule). Check which period applies and act quickly.", "Civil and Commercial Code, ss. 193/30, 193/33 and 193/34", "risk"),
+    ],
+    demandTitle: "Demand Letter",
+    legalEffect: "This letter is a demand under section 204 of the Civil and Commercial Code. If you fail to pay by the date above, you will be in default and liable for default interest and damages.",
+    delivery: "registered mail with acknowledgement of receipt (EMS), and email",
+    sender: "lawyer",
+  },
+  received: {
+    court: "If you have been served with a summons and complaint, file an answer within 15 days of service, or the court can give judgment in default.",
+    courtBasis: "Civil Procedure Code, s. 177",
+    arbitrationBasis: "Arbitration Act B.E. 2545, s. 14",
+    points: [],
+  },
+};
+
+// ---------------------------------------------------------------- Vietnam
+
+const VN: CountryLaw = {
+  country: "Vietnam",
+  currencyName: "VND",
+  lawyer: "lawyer",
+  minWage: {
+    currency: "VND",
+    per: "month",
+    headline: { match: /ha ?noi|hanoi|ho chi minh|hcmc|saigon|sai gon|hai phong|dong nai|binh duong|thu duc|region i\b/i, label: "Region I (including Hanoi and Ho Chi Minh City urban districts)", amount: 5_310_000 },
+    regions: [
+      { match: /da ?nang|can tho|region ii\b/i, label: "Region II", amount: 4_730_000 },
+    ],
+    lowest: { amount: 3_700_000, label: "Region IV" },
+    basis: "Decree No. 293/2025/ND-CP (from 1 January 2026)",
+    note: "Regional rates: Region I VND 5,310,000, Region II VND 4,730,000, Region III VND 4,140,000 and Region IV VND 3,700,000 a month (hourly from VND 25,500 in Region I). A rise from 1 January 2027 has been proposed; check whether it has been adopted.",
+    hoursPerDay: 8,
+    daysPerMonth: 26,
+  },
+  wageNote: "Minimum wages are set for four regions, from VND 3,700,000 to VND 5,310,000 a month.",
+  wageBasis: "Labour Code 2019, art. 91",
+  places: ["Ho Chi Minh City", "Hanoi", "Da Nang", "Remote, from home"],
+  payExample: "VND 25,000,000 per month",
+  employee: [
+    P("Written labour contract", "A labour contract must be in writing (paper or electronic) and is either indefinite-term or fixed-term of up to 36 months; after a second fixed-term contract, the next one must be indefinite.", "Labour Code 2019, arts. 13, 14 and 20", "required"),
+    P("Social, health and unemployment insurance", "Register the employee for compulsory insurance: the employer pays about 21.5% of the insured salary (17.5% social, 3% health, 1% unemployment) and the employee 10.5%, plus the 2% trade union fee. Foreign employees are covered too, except for unemployment insurance.", "Law on Social Insurance 2024 (from 1 July 2025); Law on Health Insurance; Law on Employment; Law on Trade Unions", "required"),
+    P("Probation", "Probation is limited by role: up to 180 days for enterprise managers, 60 days for jobs needing a college degree or higher, 30 days for intermediate-level jobs and 6 working days otherwise, at no less than 85% of the salary. No probation for contracts under one month.", "Labour Code 2019, arts. 24–27", "required"),
+    P("Hours and overtime", "Normal hours are up to 8 a day and 48 a week. Overtime is paid at 150% on weekdays, 200% on rest days and 300% on public holidays, and is capped (generally 40 hours a month).", "Labour Code 2019, arts. 98, 105 and 107", "required"),
+    P("Leave and holidays", "At least 12 days' paid annual leave (more with service and for some jobs), 11 public holidays including Tet, and 6 months' maternity leave paid by social insurance.", "Labour Code 2019, arts. 112, 113 and 139", "required"),
+    P("Ending employment", "The employer may end a contract only on the grounds in the Labour Code, with notice of 45 days (indefinite contracts), 30 days (fixed-term of 12 to 36 months) or 3 working days (shorter). Severance of half a month's salary per year of service applies for periods not covered by unemployment insurance. Unlawful termination means reinstatement, back pay and at least 2 months' salary in compensation.", "Labour Code 2019, arts. 36, 41 and 46", "required"),
+  ],
+  employeeAbroad: "A foreign company without a Vietnamese entity can't sign labour contracts or register for insurance directly. Most use a Vietnamese company or a licensed Employer of Record.",
+  contributions: "social, health and unemployment insurance",
+  statutoryExtras: "severance",
+  workPermit: "A foreign national needs a work permit (or an exemption) and a temporary residence card.",
+  contract: {
+    hours: "Normal working hours are [hours and days], not exceeding 8 hours a day and 48 hours a week. Overtime is paid at not less than the rates in Article 98 of the Labour Code 2019 and is subject to the legal limits.",
+    leave: "The Employee is entitled to not less than 12 working days of paid annual leave a year, paid public holidays and the other leave provided by the Labour Code 2019.",
+    contributions: "The Employer and the Employee participate in compulsory social, health and unemployment insurance as required by law, and the Employer deducts the Employee's contributions and personal income tax from the salary.",
+    probation: "The Employee is on probation for [number] days, within the limit for the position under Article 25 of the Labour Code 2019, at [100]% of the salary.",
+    termination: "Either party may end this contract only in the cases and with the notice provided by the Labour Code 2019. Severance or job-loss allowance is paid where required by law.",
+    disputes: "Labour disputes are resolved through negotiation, labour mediation, the labour arbitration council or the People's Court, as provided by the Labour Code 2019.",
+    contractorTax: "The Contractor is responsible for the Contractor's own personal income tax. Where the Client is required by Vietnamese law to withhold personal income tax on the fees, it will do so and issue a withholding certificate.",
+  },
+  contractor: [
+    P("Recharacterisation as a labour contract", "Under article 13 of the Labour Code, any agreement for paid work under one party's management and supervision is a labour contract, whatever it is called. A 'service contract' with a freelancer who works under your direction can be treated as employment.", "Labour Code 2019, art. 13", "check"),
+    P("Personal income tax", "A Vietnamese entity paying an individual without a labour contract generally withholds 10% personal income tax on payments of VND 2 million or more. A foreign company paying a Vietnam-based freelancer usually has no Vietnamese withholding duty; the freelancer declares their own income. Personal income tax rules are being revised, so check the current rules.", "Law on Personal Income Tax; Circular 111/2013/TT-BTC", "check"),
+  ],
+  classificationBasis: "Labour Code 2019, art. 13",
+  privacy: { law: "Personal Data Protection Law 2025 (in force from 1 January 2026)" },
+  ip: { creatorOwns: false, basis: "Law on Intellectual Property, art. 39", commissioned: "Under the Law on Intellectual Property, the organisation that commissioned the work generally owns the economic rights unless otherwise agreed, but the contract should still state it expressly." },
+  exit: {
+    asEmployee: "If the arrangement is really a labour contract (article 13), ending it without a lawful ground and the required notice is unlawful termination: reinstatement, back pay and compensation of at least 2 months' salary.",
+    basis: "Labour Code 2019, arts. 13, 36 and 41",
+    extra: [],
+    taxDoc: "If your Vietnamese company withheld personal income tax on their fees, issue the withholding certificates.",
+  },
+  recovery: {
+    noticeName: "formal demand letter",
+    forum: "negotiation, then arbitration (if agreed) or the People's Court",
+    points: [
+      P("Demand and negotiation", "Send a written demand and try to negotiate. Commercial disputes are resolved by negotiation, mediation, commercial arbitration (only if agreed in writing) or the People's Court.", "Commercial Law 2005, art. 317; Law on Commercial Arbitration 2010", "required"),
+      P("Late-payment interest", "For a commercial contract, unless otherwise agreed, interest runs at the average market rate for overdue loans. For a civil contract, the agreed rate applies (capped at 20% a year); if none was agreed, 10% a year.", "Commercial Law 2005, art. 306; Civil Code 2015, arts. 357 and 468", "check"),
+      P("Time limit: watch out", "Commercial disputes must be brought within 2 years from when your rights were infringed; civil contract disputes within 3 years.", "Commercial Law 2005, art. 319; Civil Code 2015, art. 429", "risk"),
+      P("Courts", "Simple claims with clear evidence can use the simplified procedure in the People's Court.", "Civil Procedure Code 2015, art. 317", "check"),
+    ],
+    demandTitle: "Formal Demand for Payment",
+    legalEffect: "This letter is a formal demand for performance of the payment obligation under the contract and the Commercial Law 2005.",
+    delivery: "registered post or courier, and email",
+    sender: "lawyer",
+  },
+  received: {
+    court: "After the People's Court notifies you that it has accepted a case, you have 15 days to submit your written response and evidence.",
+    courtBasis: "Civil Procedure Code 2015, art. 199",
+    arbitrationBasis: "Law on Commercial Arbitration 2010, art. 6",
+    points: [
+      P("Penalty and damages caps", "For commercial contracts, an agreed penalty for breach can't exceed 8% of the value of the breached obligation, and damages must be proved.", "Commercial Law 2005, arts. 301 and 302", "check"),
+    ],
+  },
+};
+
+// ---------------------------------------------------------------- Japan
+
+const JP: CountryLaw = {
+  country: "Japan",
+  currencyName: "JPY",
+  lawyer: "bengoshi (attorney)",
+  minWage: {
+    currency: "JPY",
+    per: "hour",
+    headline: { match: /tokyo/i, label: "Tokyo", amount: 1_280 },
+    regions: [],
+    lowest: { amount: 1_085, label: "Miyazaki" },
+    basis: "Prefectural minimum wages, FY2026 revisions (Tokyo JPY 1,280 an hour from 1 October 2026; national weighted average JPY 1,177)",
+    note: "Each prefecture sets its own hourly minimum wage, effective between October and December 2026. Check the rate for the prefecture where they work.",
+    hoursPerDay: 8,
+    daysPerMonth: 21,
+  },
+  wageNote: "Minimum wages are set by prefecture, as hourly rates (FY2026 national weighted average JPY 1,177).",
+  wageBasis: "Minimum Wage Act",
+  places: ["Tokyo", "Osaka", "Fukuoka", "Remote, from home"],
+  payExample: "JPY 400,000 per month",
+  employee: [
+    P("Written working conditions", "At hiring, give a written notice of working conditions: contract term and renewal, place of work and duties (including the scope of any changes), hours, pay and termination.", "Labor Standards Act, art. 15", "required"),
+    P("Social and labour insurance", "Enrol the employee in health insurance and employees' pension insurance (premiums shared roughly equally), employment insurance and workers' accident compensation insurance.", "Health Insurance Act; Employees' Pension Insurance Act; Employment Insurance Act; Industrial Accident Compensation Insurance Act", "required"),
+    P("Hours and overtime", "Normal hours are up to 40 a week and 8 a day. Overtime needs a labour-management agreement (a '36 agreement') filed with the Labour Standards Inspection Office, and is paid at a premium of at least 25% (50% above 60 hours a month).", "Labor Standards Act, arts. 32, 36 and 37", "required"),
+    P("Paid leave", "10 days' paid annual leave after 6 months (rising to 20), and you must make sure each employee takes at least 5 days a year.", "Labor Standards Act, art. 39", "required"),
+    P("Rules of employment", "With 10 or more employees, prepare rules of employment and file them with the Labour Standards Inspection Office.", "Labor Standards Act, art. 89", "check"),
+    P("Ending employment", "A dismissal is void unless it is objectively reasonable and socially appropriate. Give 30 days' notice or pay in lieu. A fixed-term employee whose contracts have been renewed beyond 5 years in total can ask to become indefinite-term.", "Labor Contract Act, arts. 16 and 18; Labor Standards Act, art. 20", "required"),
+  ],
+  employeeAbroad: "A foreign company without a Japanese company or registered branch generally can't enrol employees in social insurance itself. Most set up a kabushiki kaisha, godo kaisha or branch, or use an Employer of Record.",
+  contributions: "health insurance, employees' pension and labour insurance",
+  statutoryExtras: "paid annual leave",
+  workPermit: "A foreign national needs a status of residence that allows the work.",
+  contract: {
+    hours: "Normal working hours are [hours and days], not exceeding 8 hours a day and 40 hours a week. Overtime and holiday work are subject to a labour-management agreement under Article 36 of the Labor Standards Act and are paid at not less than the statutory premium rates.",
+    leave: "The Employee is entitled to paid annual leave under Article 39 of the Labor Standards Act (10 days after 6 months of continuous service, increasing with service), national holidays as set out in the rules of employment, and statutory childcare and family-care leave.",
+    contributions: "The Employer enrols the Employee in health insurance, employees' pension insurance, employment insurance and workers' accident compensation insurance as required by law.",
+    probation: "The Employee is on probation for [3] months. Dismissal during or at the end of probation must still be objectively reasonable and socially appropriate.",
+    termination: "The Employer may dismiss the Employee only where it is objectively reasonable and socially appropriate, giving at least 30 days' notice or 30 days' average wages in lieu. The Employee may resign by giving [one month's] notice.",
+    disputes: "The parties will try to resolve any dispute by consultation. The [Tokyo] District Court has exclusive jurisdiction at first instance, without prejudice to labour tribunal proceedings.",
+    contractorTax: "The Client withholds income tax on the fees where the Income Tax Act requires it (generally 10.21% for individuals providing services such as writing, design or translation). The Contractor is responsible for the Contractor's other taxes and insurance.",
+  },
+  contractor: [
+    P("Freelance Act", "When you engage an individual freelancer, the Freelance Act (in force from 1 November 2024) requires you to state the terms in writing or electronically (the work, the fee and the payment date), pay within 60 days of receiving the work, not cut the fee or reject work without cause, and take steps against harassment. For engagements of 6 months or more, give 30 days' notice before ending or not renewing.", "Act on Ensuring Proper Transactions Involving Specified Entrusted Business Operators (Freelance Act)", "required"),
+    P("Contractor status in practice", "A worker is an employee under the Labor Standards Act if they work under your direction and supervision and are paid for their labour. Courts look at freedom to refuse work, control of time and place, whether someone else can do the work and who bears the costs.", "Labor Standards Act, art. 9", "check"),
+    P("Withholding tax", "Fees to individuals for certain services (such as writing, design, translation and professional services) are subject to 10.21% withholding (20.42% on the part above JPY 1 million in one payment), and the payer files a payment record.", "Income Tax Act, art. 204", "check"),
+  ],
+  classificationBasis: "Labor Standards Act, art. 9",
+  privacy: { law: "Act on the Protection of Personal Information (APPI)" },
+  ip: { creatorOwns: true, basis: "Copyright Act, arts. 27, 28, 59 and 61", commissioned: "Copyright stays with the creator unless assigned. The assignment must expressly include the rights in articles 27 and 28 (adaptation and derivative works), and moral rights can't be assigned, so the contract should include an agreement not to exercise them." },
+  exit: {
+    asEmployee: "If they are really an employee, a dismissal must be objectively reasonable and socially appropriate, with 30 days' notice or pay in lieu.",
+    basis: "Labor Contract Act, art. 16; Labor Standards Act, art. 20",
+    extra: [],
+    taxDoc: "Include the payments in the annual payment record (shiharai chōsho) where required.",
+  },
+  recovery: {
+    noticeName: "demand by content-certified mail (naiyō shōmei yūbin)",
+    forum: "a payment demand order, small-claims litigation (up to JPY 600,000) or a Summary Court claim",
+    points: [
+      P("Demand by content-certified mail", "Send the demand by content-certified mail with a delivery certificate. It proves what you demanded and when, and pauses the limitation period for 6 months.", "Civil Code, art. 150", "required"),
+      P("Interest", "Unless a rate was agreed, statutory interest of 3% a year runs on late payments (the rate stays at 3% from April 2026).", "Civil Code, arts. 404 and 419", "check"),
+      P("Quick court routes", "If the debt isn't disputed, a payment demand order (shiharai tokusoku) is a fast paper procedure. Claims up to JPY 600,000 can use small-claims litigation, usually decided in one hearing; Summary Courts hear claims up to JPY 1.4 million.", "Code of Civil Procedure, arts. 368 and 382", "check"),
+      P("Time limit", "Claims generally expire 5 years after you knew you could claim (10 years at most).", "Civil Code, art. 166", "check"),
+      P("If you are a freelancer or small supplier", "If your customer is a business that engaged you as a freelancer or subcontractor, the Freelance Act and the Subcontract Act (revised from 1 January 2026) require payment within 60 days of delivery, and you can report a breach to the Japan Fair Trade Commission.", "Freelance Act; Subcontract Act", "check"),
+    ],
+    demandTitle: "Notice of Demand for Payment",
+    legalEffect: "This notice is sent by content-certified mail with a delivery certificate.",
+    delivery: "content-certified mail with a delivery certificate",
+    sender: "bengoshi (attorney)",
+  },
+  received: {
+    court: "If you have been served with a complaint, file a written answer before the first oral hearing date in the summons. If you neither answer nor appear, the court can treat the claim as admitted.",
+    courtBasis: "Code of Civil Procedure, arts. 158 and 159",
+    arbitrationBasis: "Arbitration Act, art. 14",
+    points: [
+      P("Content-certified mail received", "If the notice came by content-certified mail, it may have started default interest and paused the limitation period. Reply in writing, ideally through a bengoshi.", "Civil Code, arts. 150 and 412", "check"),
+    ],
+  },
+};
+
+export const COUNTRY_LAW: Record<string, CountryLaw> = { Philippines: PH, India: IN, Singapore: SG, Malaysia: MY, Thailand: TH, Vietnam: VN, Japan: JP };
+
+export function countryLaw(country: string | null | undefined): CountryLaw | null {
+  return (country && COUNTRY_LAW[country]) || null;
+}
+
+// ---------------------------------------------------------------- pay and minimum wage
+
+export interface ParsedPay { amount: number; currency: string | null; per: "hour" | "day" | "week" | "month" | "year" | null }
+
+const CURRENCIES: Array<[RegExp, string]> = [
+  [/\bs\$|\bsgd\b|singapore dollars?/i, "SGD"],
+  [/\bus\$|\busd\b|us dollars?/i, "USD"],
+  [/\bphp|₱|\bpesos?\b/i, "PHP"],
+  [/\bmyr\b|\brm ?\d|ringgit/i, "MYR"],
+  [/\bthb\b|฿|\bbaht\b/i, "THB"],
+  [/\bvnd\b|₫|\bdong\b|\bvnđ\b/i, "VND"],
+  [/\bjpy\b|¥|\byen\b|円/i, "JPY"],
+  [/\binr\b|₹|\brs\.? ?\d|rupees?/i, "INR"],
+  [/\bgbp\b|£/i, "GBP"],
+  [/\beur\b|€/i, "EUR"],
+  [/\$/, "USD"],
+];
+
+/** "PHP 500/day", "₱18,000 a month", "USD 1,200 per month", "RM1700", "VND 5.3 million/month". */
+export function parsePay(text: string | null | undefined): ParsedPay | null {
+  if (!text) return null;
+  const t = text.replace(/(\d),(?=\d{2},)/g, "$1").replace(/(\d),(?=\d{3}\b)/g, "$1");
+  const m = t.match(/(\d+(?:\.\d+)?)\s*(k|thousand|m|mn|million|lakh|lakhs|lac)?\b/i);
+  if (!m) return null;
+  let amount = Number(m[1]);
+  const mult = (m[2] ?? "").toLowerCase();
+  if (mult === "k" || mult === "thousand") amount *= 1_000;
+  else if (mult === "m" || mult === "mn" || mult === "million") amount *= 1_000_000;
+  else if (mult.startsWith("la")) amount *= 100_000;
+  if (!(amount > 0)) return null;
+  const currency = CURRENCIES.find(([re]) => re.test(text))?.[1] ?? null;
+  const per = /\b(?:per |an |a |\/ ?)?(?:hour|hr|hrly|hourly)\b|\/ ?h\b/i.test(text) ? "hour"
+    : /\b(?:per |a |\/ ?)?(?:day|daily)\b|\/ ?d\b/i.test(text) ? "day"
+    : /\b(?:per |a |\/ ?)?(?:week|weekly|wk)\b/i.test(text) ? "week"
+    : /\b(?:per |a |\/ ?)?(?:year|yearly|annual(?:ly)?|annum|p\.?a\.?|yr)\b|\bctc\b|\blpa\b/i.test(text) ? "year"
+    : /\b(?:per |a |\/ ?)?(?:month|monthly|mo|mth|pm|p\.m\.)\b/i.test(text) ? "month"
+    : null;
+  return { amount, currency, per };
+}
+
+const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: n < 100 ? 2 : 0 });
+export const money = (currency: string, n: number) => `${currency} ${fmt(n)}`;
+
+/** Converts an amount between pay periods using the country's working pattern. */
+function convert(amount: number, from: NonNullable<ParsedPay["per"]>, to: MinWage["per"], w: MinWage): number {
+  const perMonth = { hour: w.hoursPerDay * w.daysPerMonth, day: w.daysPerMonth, week: 52 / 12, month: 1, year: 1 / 12 }[from];
+  const monthly = amount * perMonth;
+  return to === "month" ? monthly : to === "day" ? monthly / w.daysPerMonth : monthly / (w.daysPerMonth * w.hoursPerDay);
+}
+
+export interface WageCheck {
+  /** below: under the applicable (or every known) rate; maybe: under the main-city rate but the region's rate is unknown; ok; unknown: can't compare. */
+  verdict: "below" | "maybe" | "ok" | "unknown";
+  floor: string | null;
+  where: string | null;
+  payText: string;
+  detail: string;
+  basis: string;
+}
+
+/** Compares the pay the customer entered with the minimum wage for the place of work. */
+export function checkMinimumWage(country: string | null, payText: string | null, place: string | null): WageCheck | null {
+  const law = countryLaw(country);
+  if (!law || !payText) return null;
+  const pay = parsePay(payText);
+  const w = law.minWage;
+  if (!w) {
+    // Singapore: no general minimum wage, but the Local Qualifying Salary matters for firms with foreign workers.
+    if (country === "Singapore" && pay && (pay.currency === "SGD" || pay.currency === null)) {
+      const monthly = pay.per && pay.per !== "month" ? pay.amount * ({ hour: 8 * 22, day: 22, week: 52 / 12, year: 1 / 12 } as Record<string, number>)[pay.per]! : pay.amount;
+      if (monthly < 1_800) return { verdict: "maybe", floor: "SGD 1,800 a month", where: "Local Qualifying Salary", payText, detail: `${law.wageNote} The pay you entered (${payText}) is below the Local Qualifying Salary.`, basis: law.wageBasis };
+    }
+    return { verdict: "unknown", floor: null, where: null, payText, detail: law.wageNote, basis: law.wageBasis };
+  }
+  const placeText = place ?? "";
+  const region = w.headline.match.test(placeText) ? w.headline : w.regions.find((r) => r.match.test(placeText)) ?? null;
+  const unit = w.per === "hour" ? "an hour" : `a ${w.per}`;
+  const floorOf = (r: { amount: number; upper?: number }) => r.upper ? `${w.currency} ${r.amount.toLocaleString("en-US")}–${r.upper.toLocaleString("en-US")} ${unit}` : `${money(w.currency, r.amount)} ${unit}`;
+  const national = !w.regions.length && w.lowest?.amount === w.headline.amount;
+  const target = region ?? w.headline;
+  if (!pay) return { verdict: "unknown", floor: floorOf(target), where: target.label, payText, detail: `The minimum wage is ${floorOf(target)}${national ? " nationwide" : ` in ${target.label}`}. Give the pay with its currency and period (for example ${law.payExample}) so it can be checked.`, basis: w.basis };
+  if (pay.currency && pay.currency !== w.currency) {
+    return { verdict: "unknown", floor: floorOf(target), where: target.label, payText, detail: `The pay is in ${pay.currency}. Convert it to ${w.currency} at the current rate and check it is at least ${floorOf(target)}${national ? "" : ` (${target.label})`}. ${w.note}`, basis: w.basis };
+  }
+  // A bare amount ("RM1500") is read in the usual pay period for the country.
+  const per = pay.per ?? w.per;
+  const assumed = pay.per ? "" : ` (read as ${unit})`;
+  const value = convert(pay.amount, per, w.per, w);
+  const shown = per !== w.per ? ` (about ${money(w.currency, value)} ${unit})` : assumed;
+  const said = `The pay you entered, ${payText}${shown},`;
+  if (region) {
+    const verdict = value < region.amount ? "below" : region.upper && value < region.upper ? "maybe" : "ok";
+    return {
+      verdict, floor: floorOf(region), where: region.label, payText,
+      detail: verdict === "below" ? `${said} is below the ${national ? "national minimum wage" : "minimum wage"} of ${floorOf(region)}${national ? "" : ` for ${region.label}`}. ${w.note}`
+        : verdict === "maybe" ? `${said} is below the higher rate in ${region.label}; check which rate applies where they will work. ${w.note}`
+        : `${said} meets the ${national ? "national minimum wage" : "minimum wage"} of ${floorOf(region)}${national ? "" : ` for ${region.label}`}. ${w.note}`,
+      basis: region.basis ?? w.basis,
+    };
+  }
+  const known = [w.headline, ...w.regions.filter((r) => !w.regions.some((o) => o !== r && o.label.startsWith(r.label.split(",")[0]!) && o.upper))];
+  const lowestKnown = w.lowest?.amount ?? Math.min(...known.map((r) => r.amount));
+  if (value < lowestKnown) {
+    return {
+      verdict: "below", floor: `${money(w.currency, lowestKnown)} ${unit}`, where: w.lowest?.label ?? "every region listed", payText,
+      detail: national ? `${said} is below the national minimum wage of ${floorOf(w.headline)}. ${w.note}`
+        : w.lowest ? `${said} is below the minimum wage everywhere in ${country}: the lowest rate, in ${w.lowest.label}, is ${money(w.currency, w.lowest.amount)} ${unit}, and ${w.headline.label} is ${floorOf(w.headline)}. ${w.note}`
+        : `${said} is below the minimum wage in ${known.map((r) => `${r.label.replace(/ \(.*$/, "")} (${floorOf(r)})`).join(" and ")}. ${w.note} Check the wage order for the region where they will work.`,
+      basis: w.basis,
+    };
+  }
+  if (value < w.headline.amount) return { verdict: "maybe", floor: floorOf(w.headline), where: w.headline.label, payText, detail: `${said} is below the minimum wage in ${w.headline.label} (${floorOf(w.headline)}). Whether it is lawful depends on the rate for the place where they will work. ${w.note}`, basis: w.headline.basis ?? w.basis };
+  return { verdict: "ok", floor: floorOf(w.headline), where: w.headline.label, payText, detail: `${said} meets the minimum wage in ${w.headline.label} (${floorOf(w.headline)}). ${w.note}`, basis: w.headline.basis ?? w.basis };
+}

@@ -6,6 +6,7 @@
 import { z } from "zod";
 import type { JsonCompleter } from "../ai.js";
 import type { FollowUpQuestion } from "../model.js";
+import { countryLaw } from "./country_law.js";
 import { HIRING_LABELS, inCountry } from "./hiring.js";
 import { SCENARIOS, type GuidedScenario } from "./scenarios.js";
 
@@ -25,7 +26,7 @@ const STANDARD_KEYS: Record<string, string> = {
   role: "job title and main duties (free text)",
   work_location: "where they will work (region or city, or remote)",
   start_date: "intended start date (free text)",
-  pay: "amount, currency and frequency (free text)",
+  pay: "amount, currency and frequency (free text); ask for all three so the pay can be checked against the minimum wage",
   control: 'who decides how, when and where the work is done. Options: "They decide; we only agree the deliverables", "We set hours and supervise the work", "A mix of both"',
   exclusivity: 'whether they work for other clients. Options: "Yes, other clients too", "No, only for us", "Not sure"',
   engagement_term: 'project or ongoing. Options: "A defined project with an end date", "Ongoing, no fixed end"',
@@ -39,6 +40,7 @@ const STANDARD_KEYS: Record<string, string> = {
   personal_data: 'whether they will handle personal data. Options: "Yes", "No"',
   ip: 'whether they will create work product (code, designs, content). Options: "Yes", "No"',
   tax_registration: "the contractor's tax registration (in the Philippines: BIR)",
+  work_permit: 'whether an employee can already work legally in the country. Options: "Citizen or permanent resident", "Needs a work visa or permit", "Already holds a valid work permit"',
 };
 
 const SYSTEM = `You plan the intake questions for a legal platform that helps a business engage a new worker (an employee or an independent contractor). After the questions, the platform produces a compliance checklist and a sample contract that the customer is told to have checked by employment counsel.
@@ -102,6 +104,23 @@ export interface QuestionPlan {
   key: string;
 }
 
+/** Verified local points for the planner, so its questions use the country's own rules and figures. */
+export function countryNotes(country: string | null): string | null {
+  const law = countryLaw(country);
+  if (!law) return null;
+  const wage = law.minWage
+    ? `Minimum wage: ${law.minWage.currency} ${law.minWage.headline.amount.toLocaleString("en-US")} a ${law.minWage.per} in ${law.minWage.headline.label}${law.minWage.lowest && law.minWage.lowest.amount !== law.minWage.headline.amount ? ` (lowest: ${law.minWage.currency} ${law.minWage.lowest.amount.toLocaleString("en-US")})` : ""}; it varies by place of work, so ask where they will work (work_location).`
+    : `Minimum pay: ${law.wageNote}`;
+  return [
+    `Local law notes for ${inCountry(law.country)} (verified; use these rather than figures from memory):`,
+    `- ${wage}`,
+    `- Place-of-work options for work_location: ${law.places.map((p) => `"${p}"`).join(", ")}.`,
+    `- Employer contributions: ${law.contributions}. Statutory extras: ${law.statutoryExtras}. ${law.workPermit}`,
+    `- Contractor status: ${law.classificationBasis}. Privacy law: ${law.privacy.law}.`,
+    `- Debt recovery: the usual first step is a ${law.recovery.noticeName}, then ${law.recovery.forum}.`,
+  ].join("\n");
+}
+
 export function planKey(description: string, country: string | null, answers: Record<string, string>): string {
   return JSON.stringify([description.trim(), country ?? "", Object.entries(answers).sort(([a], [b]) => a.localeCompare(b))]);
 }
@@ -152,6 +171,7 @@ export class HiringQuestionPlanner {
       const user = [
         `Customer's request: """${input.description.slice(0, 2_000)}"""`,
         `Country: ${input.country ? inCountry(input.country) : "not yet known"}`,
+        ...(countryNotes(input.country) ? [countryNotes(input.country)!] : []),
         answered.length
           ? `Answers so far:\n${answered.map((k) => `- ${k} (${sc.labels[k] ?? HIRING_LABELS[k] ?? k}): ${input.answers[k]}`).join("\n")}`
           : "Answers so far: none",

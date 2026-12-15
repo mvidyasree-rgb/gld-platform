@@ -65,6 +65,7 @@ const REGIONS: Record<string, string[]> = {
   "att-becker": ["Munich"], "att-schmidt": ["Berlin"], "att-weber": ["Hamburg"], "att-wagner": ["Frankfurt"], "att-fischer": ["Cologne"],
   "att-ortiz": ["New York"], "att-chen": ["San Francisco"], "att-goldberg": ["Chicago"], "att-tan": ["Singapore"],
   "att-reyes": ["Metro Manila"], "att-santos": ["Cebu"], "att-villanueva": ["Davao"],
+  "att-lim": ["Singapore"], "att-aziz": ["Kuala Lumpur"], "att-suwan": ["Bangkok"], "att-nguyen": ["Ho Chi Minh City"], "att-sato": ["Tokyo"],
 };
 
 export function seedNetwork(p: Platform): { attorneys: string[]; rateCards: string[] } {
@@ -105,8 +106,13 @@ export function seedNetwork(p: Platform): { attorneys: string[]; rateCards: stri
   att("att-chen", "Michael Chen", "michael@counsel.example", "Technology contracts and IP, San Francisco", ["United States"], ["contracts", "intellectual_property"], ["English", "Mandarin"], [{ kind: "bar_admission", jurisdiction: "California", detail: "Admitted, State Bar of California", year: 2012 }], { rating: 4.7, rating_count: 21, done: 28, onTime: 0.93, first: 5 });
   att("att-goldberg", "Rachel Goldberg", "rachel@counsel.example", "Employment and commercial contracts, Chicago", ["United States"], ["employment", "contracts"], ["English"], [{ kind: "bar_admission", jurisdiction: "Illinois", detail: "Admitted, Illinois State Bar", year: 2010 }], { rating: 4.6, rating_count: 16, done: 22, onTime: 0.91, first: 5 });
   att("att-reyes", "Atty. Carmela Reyes", "carmela@counsel.example", "Labor and employment, contractor engagements, Makati", ["Philippines"], ["employment", "contracts"], ["English", "Filipino"], [{ kind: "bar_admission", jurisdiction: "Philippines", detail: "Member, Integrated Bar of the Philippines", year: 2011 }], { rating: 4.8, rating_count: 24, done: 33, onTime: 0.94, first: 4 });
-  att("att-santos", "Atty. Miguel Santos", "miguel@counsel.example", "Employment, data privacy and commercial contracts, Cebu", ["Philippines"], ["employment", "data_privacy", "contracts"], ["English", "Filipino", "Cebuano"], [{ kind: "bar_admission", jurisdiction: "Philippines", detail: "Member, Integrated Bar of the Philippines", year: 2014 }], { rating: 4.6, rating_count: 12, done: 17, onTime: 0.9, first: 5 });
+  att("att-santos", "Atty. Miguel Santos", "miguel@counsel.example", "Employment, data privacy, commercial contracts and disputes, Cebu", ["Philippines"], ["employment", "data_privacy", "contracts", "disputes"], ["English", "Filipino", "Cebuano"], [{ kind: "bar_admission", jurisdiction: "Philippines", detail: "Member, Integrated Bar of the Philippines", year: 2014 }], { rating: 4.6, rating_count: 12, done: 17, onTime: 0.9, first: 5 });
   att("att-villanueva", "Atty. Andrea Villanueva", "andrea@counsel.example", "Labor relations and corporate compliance, Davao", ["Philippines"], ["employment", "corporate"], ["English", "Filipino", "Cebuano"], [{ kind: "bar_admission", jurisdiction: "Philippines", detail: "Member, Integrated Bar of the Philippines", year: 2013 }], { rating: 4.7, rating_count: 15, done: 20, onTime: 0.92, first: 5 });
+  att("att-lim", "Rachel Lim", "rachel.lim@counsel.example", "Employment, contractor engagements and commercial disputes, Singapore", ["Singapore"], ["employment", "contracts", "disputes"], ["English", "Mandarin"], [{ kind: "bar_admission", jurisdiction: "Singapore", detail: "Advocate & Solicitor, Supreme Court of Singapore", year: 2012 }], { rating: 4.7, rating_count: 18, done: 26, onTime: 0.93, first: 4 });
+  att("att-aziz", "Nurul Aziz", "nurul@counsel.example", "Employment, debt recovery and commercial contracts, Kuala Lumpur", ["Malaysia"], ["employment", "contracts", "disputes"], ["English", "Malay"], [{ kind: "bar_admission", jurisdiction: "Malaysia", detail: "Advocate & Solicitor, High Court of Malaya", year: 2013 }], { rating: 4.7, rating_count: 15, done: 21, onTime: 0.92, first: 5 });
+  att("att-suwan", "Pimchanok Suwan", "pimchanok@counsel.example", "Labour law, contracts and commercial disputes, Bangkok", ["Thailand"], ["employment", "contracts", "disputes"], ["Thai", "English"], [{ kind: "bar_admission", jurisdiction: "Thailand", detail: "Licensed lawyer, Lawyers Council of Thailand", year: 2011 }], { rating: 4.6, rating_count: 14, done: 19, onTime: 0.91, first: 5 });
+  att("att-nguyen", "Nguyen Thu Ha", "thuha@counsel.example", "Labour, foreign investment and commercial disputes, Ho Chi Minh City", ["Vietnam"], ["employment", "contracts", "disputes", "corporate"], ["Vietnamese", "English"], [{ kind: "bar_admission", jurisdiction: "Vietnam", detail: "Lawyer, Ho Chi Minh City Bar Association", year: 2012 }], { rating: 4.7, rating_count: 16, done: 22, onTime: 0.92, first: 4 });
+  att("att-sato", "Kenji Sato", "kenji@counsel.example", "Employment, freelance engagements and commercial disputes, Tokyo", ["Japan"], ["employment", "contracts", "disputes"], ["Japanese", "English"], [{ kind: "bar_admission", jurisdiction: "Japan", detail: "Bengoshi, Daini Tokyo Bar Association", year: 2010 }], { rating: 4.8, rating_count: 20, done: 28, onTime: 0.95, first: 4 });
   // ------------------------------------------------------------ rate cards (sample fees)
   const rc = (country: string, legal_area: string, matter_type: string, complexity: "standard" | "complex", fee: number, currency: string, sla: number, tax: number, scope: string) =>
     // Never overwrite a fee an admin has already set.
@@ -129,6 +135,17 @@ export function seedNetwork(p: Platform): { attorneys: string[]; rateCards: stri
   rc("United States", "intellectual_property", "question_review", "standard", 700, "USD", 72, 0, "Written answer on one IP question.");
   rc("Philippines", "employment", "drafting", "standard", 25_000, "PHP", 96, 12, "Review and finalisation of an employment or contractor agreement, with a compliance note on wages, benefits and classification.");
   rc("Philippines", "employment", "question_review", "standard", 15_000, "PHP", 72, 12, "Written answer to one labor or employment question under Philippine law.");
+  rc("Philippines", "*", "drafting", "standard", 20_000, "PHP", 72, 12, "Review and finalisation of a demand letter or reply to a legal notice.");
+  rc("Singapore", "employment", "drafting", "standard", 1_500, "SGD", 96, 9, "Review and finalisation of an employment or contractor agreement, with a compliance note.");
+  rc("Singapore", "*", "drafting", "standard", 1_200, "SGD", 72, 9, "Review and finalisation of a letter of demand or reply to a legal notice.");
+  rc("Malaysia", "employment", "drafting", "standard", 3_500, "MYR", 96, 8, "Review and finalisation of an employment or contractor agreement, with a compliance note.");
+  rc("Malaysia", "*", "drafting", "standard", 2_500, "MYR", 72, 8, "Review and finalisation of a letter of demand or reply to a legal notice.");
+  rc("Thailand", "employment", "drafting", "standard", 25_000, "THB", 96, 7, "Review and finalisation of an employment or contractor agreement, with a compliance note.");
+  rc("Thailand", "*", "drafting", "standard", 18_000, "THB", 72, 7, "Review and finalisation of a demand letter or reply to a legal notice.");
+  rc("Vietnam", "employment", "drafting", "standard", 600, "USD", 96, 10, "Review and finalisation of a labour or service contract, with a compliance note.");
+  rc("Vietnam", "*", "drafting", "standard", 400, "USD", 72, 10, "Review and finalisation of a demand letter or reply to a legal notice.");
+  rc("Japan", "employment", "drafting", "standard", 150_000, "JPY", 96, 10, "Review and finalisation of an employment or freelance agreement, with a compliance note.");
+  rc("Japan", "*", "drafting", "standard", 100_000, "JPY", 72, 10, "Review and finalisation of a demand notice or reply to a legal notice.");
   rc("*", "*", "consultation", "standard", 400, "USD", 72, 0, "60-minute consultation with a written summary of advice.");
 
   return { attorneys: p.matching.profiles.list().map((a) => a.id).filter((id) => !beforeAtt.has(id)), rateCards: p.rates.cards.list().map((c) => c.id).filter((id) => !before.has(id)) };

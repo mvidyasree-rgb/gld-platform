@@ -33,7 +33,11 @@ const COUNTRIES: Array<[RegExp, string]> = [
   [/\b(spain|spanish|madrid|\bs\.l\.)\b/i, "Spain"],
   [/\b(italy|italian|\bs\.r\.l\.|milan|rome)\b/i, "Italy"],
   [/\b(?:india|indian|bengaluru|bangalore|mumbai|new delhi|delhi|hyderabad|chennai|pune|karnataka|maharashtra|private limited|pvt\.? ltd|industrial disputes act|gratuity)\b|₹|\brs\.? ?\d/i, "India"],
-  [/\b(singapore|pte\.? ltd)\b/i, "Singapore"],
+  [/\b(singapore|singaporean|pte\.? ltd)\b|\bs\$|\bsgd\b/i, "Singapore"],
+  [/\b(?:malaysia|malaysian|kuala lumpur|selangor|penang|johor|sabah|sarawak|sdn\.? bhd|ringgit|myr)\b|\brm ?\d/i, "Malaysia"],
+  [/\b(?:thailand|bangkok|phuket|chiang mai|pattaya|chonburi|baht|thb)\b|฿/i, "Thailand"],
+  [/\b(?:vietnam|viet nam|vietnamese|hanoi|ha noi|ho chi minh|saigon|da nang|vnd)\b|₫/i, "Vietnam"],
+  [/\b(?:japan|japanese|tokyo|osaka|kyoto|yokohama|fukuoka|nagoya|kabushiki kaisha|godo kaisha|jpy)\b|円/i, "Japan"],
   [/\b(?:united states|usa|u\.s\.a?\.?|america|american|delaware|new york|california|texas|florida)(?=\W|$)/i, "United States"],
   // A bare "US" only in capitals, so the word "us" ("help us") is not read as a country.
   [/\bUS\b/, "United States"],

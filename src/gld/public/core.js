@@ -376,7 +376,7 @@ async function signOut() {
 
 // ---------------------------------------------------------------- sign-in
 // ---------------------------------------------------------------- public screens (signed out)
-const COUNTRIES = ["India", "United Kingdom", "Germany", "France", "Ireland", "Singapore", "United States", "Australia", "Canada", "Netherlands", "Spain", "United Arab Emirates", "Philippines"];
+const COUNTRIES = ["India", "United Kingdom", "Germany", "France", "Ireland", "Singapore", "United States", "Australia", "Canada", "Netherlands", "Spain", "United Arab Emirates", "Philippines", "Malaysia", "Thailand", "Vietnam", "Japan"];
 const field = (label, input, help) => h("label", { class: "field" }, h("span", null, label), input, help ? h("span", { class: "help" }, help) : null);
 const input = (attrs) => h("input", { class: "input", ...attrs });
 const backToSignIn = () => h("a", { class: "small", href: "#/" }, "Back to sign in");

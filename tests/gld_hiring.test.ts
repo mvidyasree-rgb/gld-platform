@@ -53,8 +53,12 @@ describe("hiring intake", () => {
   it("asks the Philippine employee compliance questions", () => {
     const t = triage("We want to employ a support agent in Manila", { worker_type: "Employee", engaging_entity: "Our company registered in the Philippines", role: "Support agent", work_location: "Metro Manila (NCR)", pay: "PHP 30,000 per month" });
     const ids = t.missing_info.map((q) => q.id);
-    for (const id of ["contract_term", "probation", "hours", "min_wage", "statutory_registration"]) expect(ids).toContain(id);
+    for (const id of ["contract_term", "probation", "hours", "statutory_registration", "work_permit"]) expect(ids).toContain(id);
+    // PHP 30,000 a month in Metro Manila is checked against the wage order, so the yes/no question isn't needed.
+    expect(ids).not.toContain("min_wage");
     expect(ids).not.toContain("control");
+    const unclear = triage("We want to employ a support agent in Manila", { worker_type: "Employee", engaging_entity: "Our company registered in the Philippines", role: "Support agent", work_location: "Metro Manila (NCR)", pay: "Market rate" });
+    expect(unclear.missing_info.map((q) => q.id)).toContain("min_wage");
   });
   it("asks the contractor classification questions", () => {
     const t = triage("hire a freelancer in Davao", { worker_type: "Independent contractor / freelancer" });

@@ -95,7 +95,7 @@ export class AIAnswerService {
     if (t.urgency === "urgent") riskReasons.push("Time-critical: a deadline is close.");
     if (t.attorney_review_required) riskReasons.push("Formal notice or high-risk event: attorney review recommended.");
     if (hiringRisks.length) {
-      risk = maxRisk(risk, hiringRisks.some((c) => /classification|entity|employee|court|deadline/i.test(c.topic)) ? "high" : "medium");
+      risk = maxRisk(risk, hiringRisks.some((c) => /classification|entity|employee|court|deadline|minimum wage/i.test(c.topic)) ? "high" : "medium");
       riskReasons.push(...hiringRisks.map((c) => `${c.topic}: needs attention.`));
     }
     if (!riskReasons.length) riskReasons.push(`${t.legal_area_label} matter assessed as ${risk} risk from the facts given.`);
