@@ -1,0 +1,411 @@
+{
+  "topic": "employment_terms",
+  "verified_on": "2026-12-15",
+  "provisions": [
+    {
+      "id": "ea-coverage",
+      "title": "Who the Employment Act covers",
+      "rule": "All employees under a contract of service with an employer are covered by the Employment Act, local or foreign, full-time, part-time, temporary or contract. Seafarers, domestic workers, and statutory board employees or civil servants are not covered; their terms follow their contracts. Employees working less than 35 hours a week fall under the Employment of Part-Time Employees Regulations.",
+      "basis": "Employment Act 1968 (MOM guidance)",
+      "url": "https://www.mom.gov.sg/employment-practices/employment-act/who-is-covered",
+      "effective_from": null,
+      "applies_to": "Employees under a contract of service in Singapore",
+      "exceptions": "Seafarers, domestic workers, statutory board employees and civil servants are excluded.",
+      "keywords": ["employment act", "coverage", "who is covered", "excluded", "seafarer", "domestic worker", "civil servant", "part-time", "contract of service"]
+    },
+    {
+      "id": "ea-part4-thresholds",
+      "title": "Part 4 coverage salary thresholds",
+      "rule": "Part 4 of the Employment Act (rest days, hours of work and other conditions of service) covers a workman earning a monthly basic salary of $4,500 or less, and a non-workman earning a monthly basic salary of $2,600 or less. Basic salary excludes overtime, bonus, annual wage supplement, productivity incentive payments, reimbursement for special expenses and all allowances. Part 4 does not cover managers or executives.",
+      "basis": "Employment Act 1968, Part 4 (MOM guidance)",
+      "url": "https://www.mom.gov.sg/employment-practices/employment-act/who-is-covered",
+      "effective_from": null,
+      "applies_to": "Workmen earning up to $4,500 basic per month; non-workmen earning up to $2,600 basic per month",
+      "exceptions": "Managers and executives are not covered by Part 4.",
+      "keywords": ["part 4", "part iv", "workman", "non-workman", "4500", "2600", "basic salary", "threshold", "manager", "executive"]
+    },
+    {
+      "id": "kets-in-writing",
+      "title": "Key Employment Terms (KETs) in writing",
+      "rule": "Employees with continuous employment of at least 14 days should receive key employment terms in writing, preferably before work starts and no later than 14 days after the start of employment. KETs may be in hard or soft copy (soft copy must be printable); terms common to a group may sit in a handbook or intranet the employee can access and keep.",
+      "basis": "Tripartite Guidelines on Issuance of Key Employment Terms in Writing, paras 3-4, 7",
+      "url": "https://www.mom.gov.sg/-/media/mom/documents/employment-practices/tripartite-guidelines-on-issuance-of-written-key-employment-terms.pdf",
+      "effective_from": null,
+      "applies_to": "Employers of employees with continuous employment of 14 days or more",
+      "exceptions": "Items not relevant to the employee need not be included.",
+      "keywords": ["key employment terms", "kets", "kets in writing", "14 days", "written terms", "employment contract", "handbook"]
+    },
+    {
+      "id": "kets-contents",
+      "title": "Items to include in KETs",
+      "rule": "KETs should cover: employer and employee names, job title and main duties, start date, duration (fixed-term only), working arrangements (daily hours, working days per week, rest days), salary period, basic salary, fixed allowances, fixed deductions, overtime payment period and overtime rate, other salary components (e.g. bonuses), leave entitlements, other medical benefits, probation period, and notice period; place of work is optional. If the employee is a PME to whom overtime pay does not apply, the overtime items can be left out.",
+      "basis": "MOM KETs guidance; Tripartite Guidelines on Issuance of KETs in Writing, para 6",
+      "url": "https://www.mom.gov.sg/employment-practices/contract-of-service/key-employment-terms",
+      "effective_from": null,
+      "applies_to": "Employers issuing KETs",
+      "exceptions": "Items not applicable to the employee may be omitted; overtime items not required for PMEs without overtime pay.",
+      "keywords": ["kets", "job title", "duties", "salary period", "basic salary", "allowances", "deductions", "overtime rate", "leave", "medical benefits", "probation", "notice period", "place of work"]
+    },
+    {
+      "id": "itemised-payslips",
+      "title": "Itemised payslips",
+      "rule": "Employers must issue itemised payslips to all employees covered by the Employment Act, together with payment or within three working days of payment; on termination or dismissal the payslip must be given with the outstanding salary. Payslips may be soft or hard copy (including handwritten) and must show the listed items (names, pay dates, basic salary, salary and overtime periods, allowances, other payments, deductions, overtime hours and pay, net salary) unless not applicable.",
+      "basis": "Employment Act 1968 (MOM guidance on itemised payslips)",
+      "url": "https://www.mom.gov.sg/employment-practices/salary/itemised-payslips",
+      "effective_from": null,
+      "applies_to": "Employers of all employees covered by the Employment Act",
+      "exceptions": "Overtime items can be omitted if overtime pay does not apply; payslips may be consolidated if paid more than once a month.",
+      "keywords": ["payslip", "pay slip", "itemised", "three working days", "net salary", "deductions"]
+    },
+    {
+      "id": "salary-payment-timing",
+      "title": "Timing of salary payment",
+      "rule": "Salary must be paid at least once a month, within 7 days after the end of the salary period; overtime pay within 14 days after the end of the salary period. On resignation with notice served, pay on the last day; resignation without notice, within 7 days of the last day; on dismissal for misconduct or employer termination, on the day or, if not possible, within 3 working days.",
+      "basis": "Employment Act 1968 (MOM guidance on paying salary)",
+      "url": "https://www.mom.gov.sg/employment-practices/salary/paying-salary",
+      "effective_from": null,
+      "applies_to": "Employers of employees covered by the Employment Act",
+      "exceptions": null,
+      "keywords": ["salary payment", "pay day", "7 days", "14 days", "overtime pay timing", "final salary", "last day", "resignation", "dismissal"]
+    },
+    {
+      "id": "salary-deductions",
+      "title": "Permitted salary deductions and 50% cap",
+      "rule": "Only authorised deductions may be made, e.g. absence, damage or loss (after an inquiry, max 25% of one month's salary), accommodation/amenities accepted, recovery of advances/loans/overpaid salary, employee CPF share, court orders, tax recovery, and other purposes consented to in writing (consent withdrawable at any time). Total deductions in a salary period cannot exceed 50% of total salary payable, excluding absence deductions, advance/loan/overpayment recovery and co-operative payments; this cap may be exceeded on termination.",
+      "basis": "Employment Act 1968 (MOM guidance on salary deductions)",
+      "url": "https://www.mom.gov.sg/employment-practices/salary/salary-deductions",
+      "effective_from": null,
+      "applies_to": "Employers of employees covered by the Employment Act",
+      "exceptions": "Advances repaid in instalments over no more than 12 months, each instalment capped at 25% of salary for the period. For migrant workers, deductions for work pass renewal, security bonds, medical insurance, repatriation, compulsory training, medical fees or levy are prohibited.",
+      "keywords": ["deduction", "salary deduction", "50%", "written consent", "damage", "loss", "advance", "loan", "levy", "security bond"]
+    },
+    {
+      "id": "hours-of-work",
+      "title": "Hours of work, 12-hour cap and breaks",
+      "rule": "For Part 4 employees, contractual hours are up to 9 hours a day or 44 hours a week if working 5 days or less a week, or up to 8 hours a day or 44 hours a week if working more than 5 days. An employee may not work more than 12 hours a day, and generally should not work more than 6 consecutive hours without a break.",
+      "basis": "Employment Act 1968, Part 4 (MOM guidance)",
+      "url": "https://www.mom.gov.sg/employment-practices/hours-of-work-overtime-and-rest-days",
+      "effective_from": null,
+      "applies_to": "Employees covered by Part 4 of the Employment Act",
+      "exceptions": "Managers and executives are not covered by Part 4.",
+      "keywords": ["hours of work", "working hours", "44 hours", "8 hours", "9 hours", "12 hours", "break", "6 consecutive hours"]
+    },
+    {
+      "id": "overtime",
+      "title": "Overtime rate, cap and entitlement",
+      "rule": "Overtime must be paid at least 1.5 times the hourly basic rate of pay, and an employee can work at most 72 overtime hours a month. Overtime pay is compulsory for a non-workman earning a monthly basic salary of $2,600 or less and a workman earning $4,500 or less; for these Part 4 employees the employer cannot substitute overtime pay with time off.",
+      "basis": "Employment Act 1968, Part 4 (MOM guidance and FAQs)",
+      "url": "https://www.mom.gov.sg/employment-practices/hours-of-work-overtime-and-rest-days",
+      "effective_from": null,
+      "applies_to": "Employees covered by Part 4 of the Employment Act",
+      "exceptions": "Employees not covered by Part 4 follow their contract. Employers may apply to MOM for overtime exemption.",
+      "keywords": ["overtime", "ot", "1.5 times", "72 hours", "overtime cap", "time off in lieu", "overtime pay"]
+    },
+    {
+      "id": "rest-days",
+      "title": "Rest days",
+      "rule": "Part 4 employees must be given 1 rest day per week, and cannot be compelled to work on a rest day except in exceptional circumstances. Pay for rest-day work depends on hours worked and who requested it; e.g. where the employer requests work beyond normal daily hours, pay is 2 days' salary plus overtime pay.",
+      "basis": "Employment Act 1968, Part 4 (MOM guidance)",
+      "url": "https://www.mom.gov.sg/employment-practices/hours-of-work-overtime-and-rest-days",
+      "effective_from": null,
+      "applies_to": "Employees covered by Part 4 of the Employment Act",
+      "exceptions": "Exceptional circumstances; managers and executives not covered by Part 4.",
+      "keywords": ["rest day", "one rest day", "work on rest day", "sunday", "rest day pay"]
+    },
+    {
+      "id": "annual-leave",
+      "title": "Annual leave entitlement",
+      "rule": "Employees covered by the Employment Act with at least 3 months' service are entitled to paid annual leave: 7 days in the 1st year, increasing by 1 day each year to 14 days from the 8th year. For 3-12 months' service, leave is pro-rated by completed months (fractions below one-half rounded down), including during probation.",
+      "basis": "Employment Act 1968 (MOM guidance on annual leave)",
+      "url": "https://www.mom.gov.sg/employment-practices/leave/annual-leave/eligibility-and-entitlement",
+      "effective_from": null,
+      "applies_to": "Employees covered by the Employment Act with at least 3 months' service",
+      "exceptions": null,
+      "keywords": ["annual leave", "7 days", "14 days", "pro-rated", "3 months", "years of service", "leave entitlement"]
+    },
+    {
+      "id": "annual-leave-carry-forward",
+      "title": "Unused annual leave: carry forward and forfeiture",
+      "rule": "For Part 4 employees, the employer must allow unused annual leave to be carried forward to the next 12 months. Statutory annual leave can be forfeited if the employee is dismissed for misconduct, or is absent without permission or reasonable excuse for more than 20% of working days. For non-Part 4 employees, encashment, carry-forward or forfeiture depends on the contract.",
+      "basis": "Employment Act 1968 (MOM guidance on annual leave special situations)",
+      "url": "https://www.mom.gov.sg/employment-practices/leave/annual-leave/special-situations",
+      "effective_from": null,
+      "applies_to": "Employees covered by the Employment Act",
+      "exceptions": "Non-Part 4 employees follow their contract.",
+      "keywords": ["carry forward", "unused leave", "forfeit", "encash", "leave encashment", "misconduct"]
+    },
+    {
+      "id": "sick-hospitalisation-leave",
+      "title": "Paid sick and hospitalisation leave",
+      "rule": "Employees covered by the Employment Act with at least 3 months' service are entitled to up to 14 days of paid outpatient sick leave and 60 days of paid hospitalisation leave (the 60 days include the 14 outpatient days), if certified by a registered medical practitioner (hospitalisation: one who can admit patients). Between 3 and 6 months of service it is pro-rated: 3 months 5/15, 4 months 8/30, 5 months 11/45 days; full from 6 months.",
+      "basis": "Employment Act 1968 (MOM guidance on sick leave)",
+      "url": "https://www.mom.gov.sg/employment-practices/leave/sick-leave/eligibility-and-entitlement",
+      "effective_from": null,
+      "applies_to": "Employees covered by the Employment Act with at least 3 months' service",
+      "exceptions": null,
+      "keywords": ["sick leave", "medical leave", "mc", "hospitalisation leave", "14 days", "60 days", "medical certificate", "outpatient"]
+    },
+    {
+      "id": "public-holidays",
+      "title": "Paid public holidays",
+      "rule": "Employees covered by the Employment Act are entitled to 11 paid public holidays a year. Work on a public holiday earns an extra day's salary at the basic rate; the holiday may be substituted for another working day by mutual agreement. If it falls on a rest day, the next working day is a paid holiday; if on a non-working day, the employee gets another day off or an extra day's salary.",
+      "basis": "Employment Act 1968 (MOM guidance on public holidays)",
+      "url": "https://www.mom.gov.sg/employment-practices/public-holidays-entitlement-and-pay",
+      "effective_from": null,
+      "applies_to": "Employees covered by the Employment Act",
+      "exceptions": "No holiday pay if absent without consent or reasonable excuse on the working day immediately before or after the holiday, or if the holiday falls on approved unpaid leave.",
+      "keywords": ["public holiday", "11 public holidays", "holiday pay", "substitute", "in lieu", "extra day's salary"]
+    },
+    {
+      "id": "maternity-leave",
+      "title": "Maternity leave (GPML 16 weeks / Employment Act 12 weeks)",
+      "rule": "Mothers of Singapore citizen children who have served the employer continuously for at least 3 months before the birth get 16 weeks of Government-Paid Maternity Leave (GPML), with at least 4 weeks' notice (otherwise half pay unless good reason). Employer pays and claims reimbursement: for 1st and 2nd children the Government reimburses the last 8 weeks; for 3rd and subsequent all 16 weeks, subject to caps. Otherwise, Employment Act-covered employees get 12 weeks; the employer pays the first 8 weeks if conditions are met (including fewer than 2 living children and 1 week's notice), and the last 4 weeks are unpaid unless the contract provides.",
+      "basis": "Child Development Co-Savings Act / Employment Act 1968 (MOM guidance)",
+      "url": "https://www.mom.gov.sg/employment-practices/leave/maternity-leave/eligibility-and-entitlement",
+      "effective_from": null,
+      "applies_to": "Female employees (and self-employed for GPML)",
+      "exceptions": "MOM states the Government will in future reimburse the full duration for Singapore citizen children; implementation date not yet announced (page updated 24 Aug 2026).",
+      "keywords": ["maternity leave", "gpml", "16 weeks", "12 weeks", "pregnancy", "government-paid", "reimbursement"]
+    },
+    {
+      "id": "paternity-leave",
+      "title": "Government-Paid Paternity Leave (4 weeks)",
+      "rule": "For children born (or estimated delivery / formal adoption intent) on or after 1 April 2025, eligible fathers get 4 weeks of Government-Paid Paternity Leave (previously 2 weeks, plus 2 voluntary). The child must be a Singapore citizen and the father must have served the employer continuously for at least 3 months before the birth. Default: 4 continuous weeks within 16 weeks after birth; by mutual agreement, flexibly (including split by working days) within 12 months.",
+      "basis": "Child Development Co-Savings Act (MOM guidance)",
+      "url": "https://www.mom.gov.sg/employment-practices/leave/paternity-leave",
+      "effective_from": "2025-04-01",
+      "applies_to": "Fathers of Singapore citizen children (employees and self-employed)",
+      "exceptions": null,
+      "keywords": ["paternity leave", "gppl", "4 weeks", "father", "new father", "1 april 2025"]
+    },
+    {
+      "id": "shared-parental-leave",
+      "title": "Shared Parental Leave (6 weeks, rising to 10 weeks)",
+      "rule": "Parents of Singapore citizen children born 1 April 2025 to 31 March 2026 get 6 weeks of Shared Parental Leave to share; for children born on or after 1 April 2026, 10 weeks. Employees need 3 continuous months' service before the birth and must give 4 weeks' notice unless the employer agrees otherwise. Default is continuous leave; non-continuous within 12 months with employer agreement; absent agreement, one continuous block within 26 weeks of birth. Employer pays and claims reimbursement capped at $2,500 per week.",
+      "basis": "Child Development Co-Savings Act (MOM guidance)",
+      "url": "https://www.mom.gov.sg/employment-practices/leave/shared-parental-leave",
+      "effective_from": "2025-04-01",
+      "applies_to": "Parents of Singapore citizen children (employees and self-employed); fathers must be or have been lawfully married to the mother within the specified period; adoptive parents with formal intent on or after 1 April 2025",
+      "exceptions": "Births 1 July 2017 to 31 March 2025 fall under the older shared parental leave scheme.",
+      "keywords": ["shared parental leave", "spl", "6 weeks", "10 weeks", "parental leave", "1 april 2026", "1 april 2025"]
+    },
+    {
+      "id": "childcare-leave",
+      "title": "Childcare leave",
+      "rule": "Each eligible working parent of a Singapore citizen child below 7 gets 6 days of paid childcare leave a year (cap 42 days per child), with 3 months' continuous service; the employer pays the first 3 days and the Government reimburses the remaining 3 (capped at $500/day incl. CPF). Parents of non-citizen children below 7 get 2 days a year under the Employment Act (cap 14 days per child), paid by the employer. Parents whose youngest Singaporean child is 7-12 may get 2 days of extended childcare leave.",
+      "basis": "Child Development Co-Savings Act / Employment Act 1968 (MOM guidance)",
+      "url": "https://www.mom.gov.sg/employment-practices/leave/childcare-leave/eligibility-and-entitlement",
+      "effective_from": null,
+      "applies_to": "Working parents with at least 3 months' continuous service",
+      "exceptions": "MOM states childcare leave will be increased with full reimbursement for citizen children; details to be released later.",
+      "keywords": ["childcare leave", "gpcl", "6 days", "2 days", "extended childcare leave", "child below 7"]
+    },
+    {
+      "id": "tg-fwar",
+      "title": "Tripartite Guidelines on Flexible Work Arrangement Requests",
+      "rule": "Effective 1 December 2024, every employer should have a process to properly consider formal FWA requests from employees who have completed probation. Employers must give a written decision within two months of receiving the request, including reasons if rejected, and may reject only on reasonable business grounds (e.g. significant cost, detriment to productivity, infeasibility), not e.g. because management does not believe in FWAs or tradition.",
+      "basis": "Tripartite Guidelines on Flexible Work Arrangement Requests (TG-FWAR), paras 6, 8, 18-22",
+      "url": "https://www.mom.gov.sg/employment-practices/good-work-practices/flexible-work-arrangements",
+      "effective_from": "2024-12-01",
+      "applies_to": "All employers; employees who have completed probation",
+      "exceptions": "Only formal requests (written, with date, FWA requested incl. frequency/duration, reason, start/end date, or per the employer's stipulated format) are covered. Employers may, but need not, consider requests from employees on probation.",
+      "keywords": ["flexible work", "fwa", "work from home", "remote work", "flexi-time", "tg-fwar", "two months", "written decision", "hybrid"]
+    },
+    {
+      "id": "tgfep",
+      "title": "Tripartite Guidelines on Fair Employment Practices",
+      "rule": "Employers should recruit and select on merit regardless of age, race, gender, religion, marital status, family responsibilities or disability; treat employees fairly; give equal opportunity for training; reward fairly; and abide by labour laws. Job advertisements should not use age, gender, race, religion, marital status/family responsibilities, disability or nationality as selection criteria, and language requirements must be job-related with reasons stated.",
+      "basis": "Tripartite Guidelines on Fair Employment Practices (TAFEP)",
+      "url": "https://www.mom.gov.sg/employment-practices/good-work-practices/fair-employment-practices",
+      "effective_from": null,
+      "applies_to": "All employers in Singapore",
+      "exceptions": "Age if bound by legal/regulatory requirements; gender where practical requirements exist (reason stated); religion where the job requires religious functions.",
+      "keywords": ["fair employment", "tgfep", "tafep", "discrimination", "job advertisement", "merit", "age", "race", "gender", "nationality"]
+    },
+    {
+      "id": "fcf-debarment",
+      "title": "Fair Consideration Framework and work pass debarment",
+      "rule": "Employers whose practices breach the Tripartite Guidelines on Fair Employment Practices may be debarred from hiring foreign employees, for a minimum of 12 months and up to 24 months in serious cases, covering new applications and renewals. Employers applying for an EP or S Pass must first advertise on MyCareersFuture for at least 14 consecutive days and fairly consider all candidates.",
+      "basis": "Fair Consideration Framework (MOM)",
+      "url": "https://mom.gov.sg/employment-practices/fair-consideration-framework",
+      "effective_from": null,
+      "applies_to": "Employers hiring work pass holders",
+      "exceptions": "Some jobs are eligible for advertising exemption (criteria not captured here).",
+      "keywords": ["fair consideration framework", "fcf", "debarment", "work pass", "mycareersfuture", "employment pass", "s pass"]
+    },
+    {
+      "id": "workplace-fairness-act-status",
+      "title": "Workplace Fairness Act 2025: passed, not yet in force",
+      "rule": "Parliament passed the Workplace Fairness Bill on 8 January 2025 and the Workplace Fairness (Dispute Resolution) Bill on 4 November 2025; MOM aims for the Act to take effect in end-2027, so it is not in force as of 15 December 2026. It will prohibit adverse employment decisions (hiring, appraisal, training, promotion, dismissal) based on five protected characteristic groups: age; nationality; sex, marital status, pregnancy and caregiving responsibilities; race, religion and language ability; disability and mental health conditions. It will require grievance-handling processes and prohibit retaliation; TGFEP continues to cover other characteristics.",
+      "basis": "Workplace Fairness Act 2025 (MOM press release; TAFEP guide)",
+      "url": "https://www.tal.sg/tafep/workplace-fairness",
+      "effective_from": null,
+      "applies_to": "Employers (size thresholds not verified)",
+      "exceptions": "MOM said it will monitor readiness and adjust the timeline as necessary.",
+      "keywords": ["workplace fairness act", "wfa", "discrimination", "protected characteristics", "grievance handling", "retaliation", "end-2027"]
+    },
+    {
+      "id": "probation-notice",
+      "title": "Probation and notice of termination",
+      "rule": "Probation period and notice period are KET items. Notice during probation follows the contract; if the contract sets no different probation notice, the same notice applies during probation and after confirmation. Either party may end employment at the end of probation by written notice or salary in lieu. If the contract is silent, notice is 1 day (<26 weeks), 1 week (26 weeks-<2 years), 2 weeks (2-<5 years), 4 weeks (5+ years), and the notice period must be the same for employer and employee.",
+      "basis": "Employment Act 1968 (MOM guidance on termination with notice; MOM FAQs)",
+      "url": "https://www.mom.gov.sg/employment-practices/termination-of-employment/termination-with-notice",
+      "effective_from": null,
+      "applies_to": "Employers and employees covered by the Employment Act",
+      "exceptions": null,
+      "keywords": ["probation", "confirmation", "notice period", "termination", "salary in lieu", "written notice"]
+    },
+    {
+      "id": "employee-vs-contractor",
+      "title": "Employee (contract of service) vs contractor (contract for service)",
+      "rule": "A contract of service is an employer-employee relationship (written or verbal); a contract for service is a client-contractor relationship where the contractor carries on business on their own account. There is no single conclusive test; factors include control (who recruits/dismisses, who provides work), who provides tools and equipment, and whether the person shares in profit or bears risk of loss.",
+      "basis": "MOM guidance on contract of service",
+      "url": "https://www.mom.gov.sg/employment-practices/contract-of-service/what-is-a-contract-of-service",
+      "effective_from": null,
+      "applies_to": "Anyone engaging workers or contractors",
+      "exceptions": null,
+      "keywords": ["contractor", "freelancer", "contract for service", "contract of service", "independent contractor", "misclassification", "self-employed"]
+    }
+  ],
+  "checklist": [
+    {
+      "id": "check-ea-part4-status",
+      "check": "Identify whether the employee is covered by the Employment Act and by Part 4 (workman <= $4,500 or non-workman <= $2,600 monthly basic salary; not managers/executives), since hours, overtime and rest-day rules turn on it.",
+      "provision_ids": ["ea-coverage", "ea-part4-thresholds"],
+      "severity": "required",
+      "detect": ["basic salary", "monthly salary", "workman", "manager", "executive", "employment act"]
+    },
+    {
+      "id": "check-kets",
+      "check": "Confirm written KETs are issued within 14 days of start and contain all applicable items (duties, start date, hours/rest days, salary period, basic salary, allowances, deductions, overtime rate, leave, medical benefits, probation, notice period).",
+      "provision_ids": ["kets-in-writing", "kets-contents"],
+      "severity": "required",
+      "detect": ["job title", "commencement date", "start date", "salary period", "basic salary", "probation", "notice period", "working hours", "rest day"]
+    },
+    {
+      "id": "check-payslips-and-pay-timing",
+      "check": "Verify salary is paid at least monthly within 7 days of the salary period end, overtime within 14 days, and itemised payslips issued with payment or within 3 working days.",
+      "provision_ids": ["salary-payment-timing", "itemised-payslips"],
+      "severity": "required",
+      "detect": ["payslip", "pay slip", "paid on", "salary will be paid", "pay day", "7 days"]
+    },
+    {
+      "id": "check-deductions",
+      "check": "Check that any deduction clause is limited to authorised deductions, respects the 50% cap, the 25% cap for damage/loss after inquiry, and does not deduct prohibited items (e.g. levy, security bond) from foreign workers.",
+      "provision_ids": ["salary-deductions"],
+      "severity": "required",
+      "detect": ["deduct", "deduction", "set off", "recover", "levy", "security bond", "damage"]
+    },
+    {
+      "id": "check-hours-overtime",
+      "check": "For Part 4 employees, check hours do not exceed 44 per week / 12 per day, overtime is paid at >= 1.5x hourly basic rate, capped at 72 hours a month, and not replaced by time off in lieu.",
+      "provision_ids": ["hours-of-work", "overtime"],
+      "severity": "required",
+      "detect": ["overtime", "1.5", "time off in lieu", "working hours", "44 hours", "shift"]
+    },
+    {
+      "id": "check-rest-day",
+      "check": "Confirm one rest day per week for Part 4 employees and correct rest-day pay.",
+      "provision_ids": ["rest-days"],
+      "severity": "required",
+      "detect": ["rest day", "off day", "sunday", "work on rest day"]
+    },
+    {
+      "id": "check-annual-leave",
+      "check": "Check annual leave is at least the statutory entitlement (7 days rising to 14 days by year 8, pro-rated after 3 months) and that carry-forward/forfeiture terms comply for Part 4 employees.",
+      "provision_ids": ["annual-leave", "annual-leave-carry-forward"],
+      "severity": "required",
+      "detect": ["annual leave", "vacation", "carry forward", "forfeit", "encash"]
+    },
+    {
+      "id": "check-sick-leave",
+      "check": "Check paid outpatient sick leave (14 days) and hospitalisation leave (60 days, inclusive) are at least statutory after 3 months' service, pro-rated from 3-6 months.",
+      "provision_ids": ["sick-hospitalisation-leave"],
+      "severity": "required",
+      "detect": ["sick leave", "medical leave", "hospitalisation", "medical certificate", "mc"]
+    },
+    {
+      "id": "check-public-holidays",
+      "check": "Confirm 11 paid public holidays and correct pay or substitution for public holiday work.",
+      "provision_ids": ["public-holidays"],
+      "severity": "required",
+      "detect": ["public holiday", "gazetted holiday", "replacement day", "in lieu"]
+    },
+    {
+      "id": "check-parental-leave",
+      "check": "Check the handbook reflects current parental leave: 16 weeks GPML / 12 weeks EA maternity, 4 weeks paternity (births from 1 Apr 2025), shared parental leave of 10 weeks for births from 1 Apr 2026 (6 weeks for 1 Apr 2025-31 Mar 2026), and childcare leave (6 days citizen / 2 days non-citizen child).",
+      "provision_ids": ["maternity-leave", "paternity-leave", "shared-parental-leave", "childcare-leave"],
+      "severity": "required",
+      "detect": ["maternity", "paternity", "shared parental", "childcare leave", "parental leave"]
+    },
+    {
+      "id": "check-fwa-policy",
+      "check": "Check the employer has a process for formal FWA requests from post-probation employees, with a written decision (and reasons if rejected) within two months, based on reasonable business grounds.",
+      "provision_ids": ["tg-fwar"],
+      "severity": "required",
+      "detect": ["flexible work", "work from home", "remote", "hybrid", "fwa", "flexi"]
+    },
+    {
+      "id": "check-fair-employment",
+      "check": "Check job ads and HR policies avoid selection by age, gender, race, religion, marital status/family responsibilities, disability or nationality, and that grievance-handling and anti-retaliation processes are in place ahead of the Workplace Fairness Act.",
+      "provision_ids": ["tgfep", "fcf-debarment", "workplace-fairness-act-status"],
+      "severity": "recommended",
+      "detect": ["equal opportunity", "non-discrimination", "grievance", "anti-harassment", "fair employment", "retaliation"]
+    },
+    {
+      "id": "check-probation-notice",
+      "check": "Check probation period and notice period are stated, notice is in writing, equal for both parties, and salary in lieu is provided for.",
+      "provision_ids": ["probation-notice", "kets-contents"],
+      "severity": "required",
+      "detect": ["probation", "confirmation", "notice period", "salary in lieu", "terminate"]
+    },
+    {
+      "id": "check-worker-classification",
+      "check": "Where someone is engaged as a contractor/freelancer, assess control, provision of tools and profit/loss risk to confirm they are not in substance an employee.",
+      "provision_ids": ["employee-vs-contractor"],
+      "severity": "recommended",
+      "detect": ["independent contractor", "freelance", "consultant", "contract for service", "self-employed"]
+    }
+  ],
+  "escalate_when": [
+    "A worker engaged as a contractor or freelancer may in substance be an employee (misclassification risk).",
+    "Dismissal, termination for misconduct, wrongful dismissal claims, or disputes over notice/salary in lieu.",
+    "Salary or overtime claims, unauthorised deductions, or disputes likely to go to TADM / the Employment Claims Tribunal.",
+    "Allegations of discrimination, harassment or retaliation, especially as Workplace Fairness Act obligations approach commencement.",
+    "MOM investigation, work pass debarment or Fair Consideration Framework scrutiny.",
+    "Contracts with restrictive covenants (non-compete, non-solicitation), IP assignment or clawback clauses.",
+    "Employees not covered by the Employment Act (e.g. seafarers, domestic workers) or cross-border/secondment arrangements.",
+    "Retrenchment or restructuring affecting multiple employees, or unionised workforces with collective agreements.",
+    "Pregnancy, maternity or parental leave disputes, including dismissal during pregnancy or leave."
+  ],
+  "unverified": [
+    {
+      "claim": "Statutory section numbers (e.g. Employment Act s 95A for KETs, s 96 for payslips, s 38 for overtime, s 43 for annual leave, s 89 for sick leave).",
+      "note": "Singapore Statutes Online (sso.agc.gov.sg) returned 403 and could not be fetched, so no section numbers are cited; provisions cite MOM guidance instead."
+    },
+    {
+      "claim": "The mandatory KETs obligation applies to employees covered by the Employment Act who entered a contract of service on or after 1 April 2016 and are employed for 14 days or more, with KETs due within 14 days of start.",
+      "note": "Seen only in search snippets of MOM pages; the fetched MOM KETs page did not show these conditions. The 14-day timing is confirmed only via the Tripartite Guidelines PDF."
+    },
+    {
+      "claim": "The Workplace Fairness Act will initially apply only to employers with 25 or more employees.",
+      "note": "Reported by secondary sources; not confirmed on any MOM or TAFEP page fetched."
+    },
+    {
+      "claim": "Default split of Shared Parental Leave between mother and father, and whether it can be reallocated.",
+      "note": "The MOM SPL page states each parent receives a set number of weeks but the specific allocation was not captured."
+    },
+    {
+      "claim": "Time bars for filing Workplace Fairness Act claims and mediation requests.",
+      "note": "MOM factsheet refers to prescribed time bars in an annex that was not fetched."
+    },
+    {
+      "claim": "Implementation dates for the announced increase in childcare leave and full government reimbursement of maternity leave.",
+      "note": "MOM pages (updated Aug 2026) say details will be released later; no date confirmed."
+    },
+    {
+      "claim": "Penalties for failing to issue KETs or itemised payslips.",
+      "note": "Not stated on the MOM pages fetched."
+    }
+  ]
+}

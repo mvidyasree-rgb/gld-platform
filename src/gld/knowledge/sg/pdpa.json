@@ -1,0 +1,487 @@
+{
+  "topic": "pdpa",
+  "verified_on": "2026-12-15",
+  "sources_note": "Main sources fetched and read in full text: (1) PDPC Advisory Guidelines on Key Concepts in the PDPA. The URL path says 17-may-2022, but the document served is 'Revised 29 April 2026'. (2) PDPC Advisory Guidelines on the PDPA for Selected Topics, revised 23 May 2024. (3) PDPC Advisory Guidelines on Enforcement of the Data Protection Provisions, revised 1 October 2022. (4) PDPC Advisory Guidelines on the Do Not Call Provisions, revised 1 February 2021. (5) PDPC Advisory Guidelines for NRIC and other National Identification Numbers, issued 31 August 2018. (6) PDPC announcement of 29 Jan 2021. (7) MCI (now MDDI) Committee of Supply 2022 speech. sso.agc.gov.sg returned HTTP 403, so section numbers come from PDPC guidelines that quote the Act, not from the Act itself.",
+  "provisions": [
+    {
+      "id": "pdpa-ten-obligations-overview",
+      "title": "Data Protection Provisions: ten main obligations",
+      "rule": "Organisations must comply with the Data Protection Provisions in Parts 3 to 6A of the PDPA. PDPC summarises these as ten obligations: Consent (ss. 13-17), Purpose Limitation (s. 18), Notification (s. 20), Access and Correction (ss. 21, 22, 22A), Accuracy (s. 23), Protection (s. 24), Retention Limitation (s. 25), Transfer Limitation (s. 26), Data Breach Notification (ss. 26A-26E) and Accountability (ss. 11-12). An organisation is responsible for personal data in its possession or under its control (s. 11(2)).",
+      "basis": "Personal Data Protection Act 2012, Parts 3 to 6A; PDPC Advisory Guidelines on Key Concepts in the PDPA (rev. 29 Apr 2026), Overview of the Data Protection Provisions",
+      "url": "https://www.pdpc.gov.sg/-/media/files/pdpc/pdf-files/advisory-guidelines/ag-on-key-concepts/advisory-guidelines-on-key-concepts-in-the-pdpa-17-may-2022.pdf",
+      "effective_from": null,
+      "applies_to": "Private-sector organisations that collect, use or disclose personal data in Singapore",
+      "exceptions": "Several obligations have exceptions or limitations set out in the PDPA and its Schedules. Data intermediaries carry only some of the obligations (see data-intermediary-obligations).",
+      "keywords": ["pdpa", "data protection provisions", "obligations", "personal data", "singapore", "pdpc"]
+    },
+    {
+      "id": "consent-obligation",
+      "title": "Consent Obligation and withdrawal of consent",
+      "rule": "An organisation must obtain the individual's consent before collecting, using or disclosing his personal data for a purpose, unless deemed consent or an exception applies (s. 13). Consent is not valid unless the individual was notified of the purposes (s. 14(1)). Individuals may withdraw consent at any time on reasonable notice. The organisation must tell them the likely consequences, must not prohibit withdrawal, and must stop (and make its data intermediaries and agents stop) collecting, using or disclosing the data unless the PDPA or other written law requires or authorises it (s. 16).",
+      "basis": "Personal Data Protection Act 2012, ss. 13, 14, 16",
+      "url": "https://www.pdpc.gov.sg/-/media/files/pdpc/pdf-files/advisory-guidelines/ag-on-key-concepts/advisory-guidelines-on-key-concepts-in-the-pdpa-17-may-2022.pdf",
+      "effective_from": null,
+      "applies_to": "Organisations",
+      "exceptions": "Deemed consent (ss. 15, 15A). Exceptions in the First and Second Schedules, e.g. legitimate interests, business improvement, evaluative purposes, publicly available data, emergencies. Collection, use or disclosure required or authorised under the PDPA or other written law.",
+      "keywords": ["consent", "withdrawal of consent", "opt-in", "section 13", "section 14", "section 16"]
+    },
+    {
+      "id": "deemed-consent-conduct-contract",
+      "title": "Deemed consent by conduct and by contractual necessity",
+      "rule": "Under s. 15(1), consent is deemed where an individual voluntarily provides personal data for a purpose. This is limited to purposes that are objectively obvious and reasonably appropriate in the circumstances. Under s. 15(3), deemed consent by contractual necessity covers disclosure by organisation A to B, and onward to downstream organisations, where reasonably necessary to conclude or perform the contract between the individual and A.",
+      "basis": "Personal Data Protection Act 2012, s. 15",
+      "url": "https://www.pdpc.gov.sg/-/media/files/pdpc/pdf-files/advisory-guidelines/ag-on-key-concepts/advisory-guidelines-on-key-concepts-in-the-pdpa-17-may-2022.pdf",
+      "effective_from": null,
+      "applies_to": "Organisations",
+      "exceptions": null,
+      "keywords": ["deemed consent", "conduct", "contractual necessity", "section 15", "voluntarily provided"]
+    },
+    {
+      "id": "deemed-consent-notification",
+      "title": "Deemed consent by notification (opt-out)",
+      "rule": "Under s. 15A, an individual is deemed to consent if notified of the purpose and not opted out. Before relying on this, the organisation must assess that the collection, use or disclosure is not likely to have an adverse effect on the individual (s. 15A(4)(a)). It must also take reasonable steps to tell the individual its intention, the purpose, and a reasonable period and manner to opt out (s. 15A(4)(b)). Consent is deemed only after the opt-out period lapses. It cannot be used to send direct marketing messages (Personal Data Protection Regulations 2021).",
+      "basis": "Personal Data Protection Act 2012, s. 15A; Personal Data Protection Regulations 2021",
+      "url": "https://www.pdpc.gov.sg/-/media/files/pdpc/pdf-files/advisory-guidelines/ag-on-key-concepts/advisory-guidelines-on-key-concepts-in-the-pdpa-17-may-2022.pdf",
+      "effective_from": "2021-02-01",
+      "applies_to": "Organisations",
+      "exceptions": "Not available if a likely adverse effect remains after mitigation. Not available for direct marketing. PDPC prescribes no specific opt-out period.",
+      "keywords": ["deemed consent by notification", "opt-out", "section 15a", "adverse effect assessment", "secondary purpose"]
+    },
+    {
+      "id": "legitimate-interests-exception",
+      "title": "Legitimate interests exception",
+      "rule": "Organisations may collect, use or disclose personal data without consent under the general legitimate interests exception (First Schedule, Part 3, para. 1). To do so they must identify the legitimate interest and assess adverse effects and mitigation. If a residual adverse effect remains, they must run a balancing test showing the legitimate interests outweigh it. They must also take reasonable steps to let individuals know they rely on the exception, e.g. in the public data protection policy. The assessment must be kept for as long as the organisation relies on the exception and given to PDPC on request.",
+      "basis": "Personal Data Protection Act 2012, First Schedule, Part 3, para. 1(2)-(3); Personal Data Protection Regulations 2021",
+      "url": "https://www.pdpc.gov.sg/-/media/files/pdpc/pdf-files/advisory-guidelines/ag-on-key-concepts/advisory-guidelines-on-key-concepts-in-the-pdpa-17-may-2022.pdf",
+      "effective_from": "2021-02-01",
+      "applies_to": "Organisations",
+      "exceptions": "Cannot be relied on to send direct marketing messages. Specific legitimate interests exceptions in paras. 2-10 of Part 3 (e.g. evaluative purposes, investigations or proceedings, debt recovery) apply without the general balancing requirement.",
+      "keywords": ["legitimate interests", "balancing test", "first schedule", "without consent", "fraud prevention", "assessment"]
+    },
+    {
+      "id": "business-improvement-exception",
+      "title": "Business improvement exception",
+      "rule": "Organisations may use, without consent, personal data they collected in compliance with the PDPA for business improvement purposes. These are: improving or developing goods or services; improving or developing methods or processes for business operations; understanding individuals' behaviour and preferences; and identifying or personalising suitable goods or services. Two conditions apply: the purpose cannot reasonably be achieved without individually identifiable data, and a reasonable person would consider the use appropriate. The exception also covers sharing between related corporations in a group for the same kinds of purposes.",
+      "basis": "Personal Data Protection Act 2012, First Schedule Part 5 and Second Schedule Part 2 Division 2",
+      "url": "https://www.pdpc.gov.sg/-/media/files/pdpc/pdf-files/advisory-guidelines/ag-on-key-concepts/advisory-guidelines-on-key-concepts-in-the-pdpa-17-may-2022.pdf",
+      "effective_from": "2021-02-01",
+      "applies_to": "Organisations, and group companies (related corporations under the Companies Act)",
+      "exceptions": "Covers use, and intra-group collection and disclosure, only. Disclosure to unrelated third parties is not covered.",
+      "keywords": ["business improvement", "product development", "personalisation", "analytics", "group companies", "without consent"]
+    },
+    {
+      "id": "purpose-limitation",
+      "title": "Purpose Limitation Obligation",
+      "rule": "An organisation may collect, use or disclose personal data only for purposes that a reasonable person would consider appropriate in the circumstances and, where applicable, that have been notified to the individual.",
+      "basis": "Personal Data Protection Act 2012, s. 18",
+      "url": "https://www.pdpc.gov.sg/-/media/files/pdpc/pdf-files/advisory-guidelines/ag-on-key-concepts/advisory-guidelines-on-key-concepts-in-the-pdpa-17-may-2022.pdf",
+      "effective_from": null,
+      "applies_to": "Organisations",
+      "exceptions": null,
+      "keywords": ["purpose limitation", "reasonable person", "section 18", "purposes"]
+    },
+    {
+      "id": "notification-obligation",
+      "title": "Notification Obligation",
+      "rule": "An organisation must notify the individual of the purposes for collecting, using or disclosing his personal data on or before doing so. On request, it must also provide the business contact information of a person who can answer questions about the collection, use or disclosure (s. 20, incl. s. 20(1)(c)). For entering into, managing or terminating an employment relationship, the organisation must still inform the individual of that purpose, and on request give contact details of someone who can answer questions (s. 20(4)-(5)).",
+      "basis": "Personal Data Protection Act 2012, s. 20",
+      "url": "https://www.pdpc.gov.sg/-/media/files/pdpc/pdf-files/advisory-guidelines/ag-on-key-concepts/advisory-guidelines-on-key-concepts-in-the-pdpa-17-may-2022.pdf",
+      "effective_from": null,
+      "applies_to": "Organisations",
+      "exceptions": "Notification is not required for some exceptions to consent, e.g. evaluative purposes (see employee-personal-data).",
+      "keywords": ["notification", "purpose", "privacy notice", "data protection policy", "section 20"]
+    },
+    {
+      "id": "access-correction-obligation",
+      "title": "Access and Correction Obligations including response timeframe",
+      "rule": "On request, an organisation must give an individual his personal data in its possession or control, and information on how that data has been or may have been used or disclosed in the past year (s. 21). It must respond as soon as reasonably possible. If it cannot respond within 30 days, it must tell the individual in writing within 30 days when it will be able to respond. It must correct errors or omissions as soon as practicable (s. 22), with the same 30-day written notice rule if it cannot correct within 30 days. PDPC guidance says the 30 days generally means calendar days.",
+      "basis": "Personal Data Protection Act 2012, ss. 21, 22, 22A; Personal Data Protection Regulations 2021, Part 2",
+      "url": "https://www.pdpc.gov.sg/-/media/files/pdpc/pdf-files/advisory-guidelines/ag-on-key-concepts/advisory-guidelines-on-key-concepts-in-the-pdpa-17-may-2022.pdf",
+      "effective_from": null,
+      "applies_to": "Organisations (not data intermediaries processing under a written contract)",
+      "exceptions": "Access exceptions: Fifth Schedule and s. 21(3), e.g. opinion data kept solely for an evaluative purpose. Correction exceptions: Sixth Schedule. Disclosures to prescribed law enforcement agencies need not be revealed. Where an access request is rejected, PDPC guidance says the requested data should be preserved for at least 30 calendar days.",
+      "keywords": ["access request", "correction request", "dsar", "30 days", "section 21", "section 22", "data subject request"]
+    },
+    {
+      "id": "accuracy-obligation",
+      "title": "Accuracy Obligation",
+      "rule": "An organisation must make a reasonable effort to ensure that personal data it collects, or that is collected on its behalf, is accurate and complete. This applies if the data is likely to be used to make a decision affecting the individual or is disclosed to another organisation.",
+      "basis": "Personal Data Protection Act 2012, s. 23",
+      "url": "https://www.pdpc.gov.sg/-/media/files/pdpc/pdf-files/advisory-guidelines/ag-on-key-concepts/advisory-guidelines-on-key-concepts-in-the-pdpa-17-may-2022.pdf",
+      "effective_from": null,
+      "applies_to": "Organisations",
+      "exceptions": null,
+      "keywords": ["accuracy", "complete", "section 23", "data quality"]
+    },
+    {
+      "id": "protection-obligation",
+      "title": "Protection Obligation",
+      "rule": "An organisation must protect personal data in its possession or under its control through reasonable security arrangements. These must guard against unauthorised access, collection, use, disclosure, copying, modification or disposal, or similar risks, and against the loss of any storage medium or device holding personal data.",
+      "basis": "Personal Data Protection Act 2012, s. 24",
+      "url": "https://www.pdpc.gov.sg/-/media/files/pdpc/pdf-files/advisory-guidelines/ag-on-key-concepts/advisory-guidelines-on-key-concepts-in-the-pdpa-17-may-2022.pdf",
+      "effective_from": null,
+      "applies_to": "Organisations and data intermediaries",
+      "exceptions": null,
+      "keywords": ["protection", "security arrangements", "section 24", "unauthorised access", "safeguards", "encryption"]
+    },
+    {
+      "id": "retention-limitation-obligation",
+      "title": "Retention Limitation Obligation",
+      "rule": "An organisation must stop keeping documents containing personal data, or remove the means of associating the data with individuals, as soon as it is reasonable to assume two things: retention no longer serves the purpose for which the data was collected, and retention is no longer necessary for legal or business purposes.",
+      "basis": "Personal Data Protection Act 2012, s. 25",
+      "url": "https://www.pdpc.gov.sg/-/media/files/pdpc/pdf-files/advisory-guidelines/ag-on-key-concepts/advisory-guidelines-on-key-concepts-in-the-pdpa-17-may-2022.pdf",
+      "effective_from": null,
+      "applies_to": "Organisations and data intermediaries",
+      "exceptions": "PDPA prescribes no fixed retention period. Retention needed for legal or business purposes is allowed.",
+      "keywords": ["retention", "data retention", "deletion", "anonymise", "section 25", "retention period"]
+    },
+    {
+      "id": "transfer-limitation-obligation",
+      "title": "Transfer Limitation Obligation (cross-border transfers)",
+      "rule": "An organisation must not transfer personal data outside Singapore except as prescribed, i.e. it must ensure the recipient protects the data to a standard comparable to the PDPA (s. 26(1); Personal Data Protection Regulations 2021). Comparable protection can come from legally enforceable obligations: law, a contract that specifies the countries or territories, binding corporate rules for related recipients, or another legally binding instrument. It can also come from specified certifications. Organisation recipients may hold Global CBPR or APEC CBPR. Data intermediary recipients may hold Global CBPR, APEC CBPR, Global PRP or APEC PRP.",
+      "basis": "Personal Data Protection Act 2012, s. 26; Personal Data Protection Regulations 2021, Part 3",
+      "url": "https://www.pdpc.gov.sg/-/media/files/pdpc/pdf-files/advisory-guidelines/ag-on-key-concepts/advisory-guidelines-on-key-concepts-in-the-pdpa-17-may-2022.pdf",
+      "effective_from": null,
+      "applies_to": "Organisations transferring personal data outside Singapore",
+      "exceptions": "The transferring organisation is also taken to comply where: the individual consents after being told how the data will be protected (with a reasonable written summary); the transfer is reasonably necessary for a contract with the individual; it is needed in the individual's vital interests or the national interest; the data is in transit; or the data is publicly available in Singapore. PDPC recognises the ASEAN Model Contract Clauses.",
+      "keywords": ["transfer limitation", "cross-border", "overseas transfer", "comparable protection", "binding corporate rules", "cbpr", "prp", "asean model contract clauses", "section 26"]
+    },
+    {
+      "id": "accountability-dpo",
+      "title": "Accountability: mandatory DPO and business contact information",
+      "rule": "An organisation must designate one or more individuals to be responsible for its PDPA compliance, typically called the DPO (s. 11(3)). Designation does not relieve the organisation of its obligations (s. 11(6)). It must make available the business contact information of at least one designated individual (s. 11(5)). PDPC guidance says this may be on ACRA's BizFile+ or a readily accessible part of the website, reachable from Singapore during Singapore business hours, and with a Singapore telephone number if a phone number is given.",
+      "basis": "Personal Data Protection Act 2012, s. 11(3)-(6); Personal Data Protection Regulations 2021, Part 1A",
+      "url": "https://www.pdpc.gov.sg/-/media/files/pdpc/pdf-files/advisory-guidelines/ag-on-key-concepts/advisory-guidelines-on-key-concepts-in-the-pdpa-17-may-2022.pdf",
+      "effective_from": null,
+      "applies_to": "All organisations subject to the Data Protection Provisions",
+      "exceptions": "The DPO need not be an employee. The responsibility may be delegated (s. 11(4)).",
+      "keywords": ["data protection officer", "dpo", "accountability", "business contact information", "bizfile", "section 11"]
+    },
+    {
+      "id": "policies-and-practices",
+      "title": "Accountability: policies, complaints process, training, availability",
+      "rule": "An organisation must do four things under s. 12: (a) develop and implement policies and practices needed to meet its PDPA obligations; (b) develop a process to receive and respond to complaints; (c) communicate its policies and practices to staff; and (d) make information on its policies, practices and complaint process available on request.",
+      "basis": "Personal Data Protection Act 2012, s. 12",
+      "url": "https://www.pdpc.gov.sg/-/media/files/pdpc/pdf-files/advisory-guidelines/ag-on-key-concepts/advisory-guidelines-on-key-concepts-in-the-pdpa-17-may-2022.pdf",
+      "effective_from": null,
+      "applies_to": "Organisations",
+      "exceptions": null,
+      "keywords": ["data protection policy", "complaints process", "staff training", "accountability", "section 12"]
+    },
+    {
+      "id": "data-breach-assessment",
+      "title": "Data breach: duty to assess",
+      "rule": "Once an organisation has credible grounds to believe a data breach occurred, it must take reasonable and expeditious steps to assess whether the breach is notifiable. PDPC guidance says this should generally be done within 30 calendar days, and the organisation should be ready to explain any longer period. All steps in the assessment must be documented. A breach contained within the organisation is not notifiable.",
+      "basis": "Personal Data Protection Act 2012, Part 6A (ss. 26A-26E), incl. s. 26C; PDPC Advisory Guidelines on Key Concepts paras. 20.2-20.6",
+      "url": "https://www.pdpc.gov.sg/-/media/files/pdpc/pdf-files/advisory-guidelines/ag-on-key-concepts/advisory-guidelines-on-key-concepts-in-the-pdpa-17-may-2022.pdf",
+      "effective_from": "2021-02-01",
+      "applies_to": "Organisations (not data intermediaries, which notify the organisation instead)",
+      "exceptions": "The 30-day figure is PDPC guidance ('should generally'), not a fixed statutory deadline. Unreasonable delay is itself a breach.",
+      "keywords": ["data breach", "breach assessment", "30 calendar days", "notifiable", "incident response", "part 6a"]
+    },
+    {
+      "id": "data-breach-notification",
+      "title": "Data breach: criteria and notification to PDPC and individuals",
+      "rule": "A breach is notifiable if it results or is likely to result in significant harm to affected individuals, or is of significant scale, i.e. 500 or more individuals. Prescribed classes of data deemed to cause significant harm are listed in the Personal Data Protection (Notification of Data Breaches) Regulations 2021. Once a breach is assessed as notifiable, the organisation must notify PDPC as soon as practicable and no later than 3 calendar days after that determination. Where significant harm is likely, it must also notify affected individuals as soon as practicable, at the same time as or after notifying PDPC. A breach that is notifiable only because of scale (500+) need not be notified to individuals.",
+      "basis": "Personal Data Protection Act 2012, Part 6A (ss. 26A-26E); Personal Data Protection (Notification of Data Breaches) Regulations 2021",
+      "url": "https://www.pdpc.gov.sg/-/media/files/pdpc/pdf-files/advisory-guidelines/ag-on-key-concepts/advisory-guidelines-on-key-concepts-in-the-pdpa-17-may-2022.pdf",
+      "effective_from": "2021-02-01",
+      "applies_to": "Organisations",
+      "exceptions": "s. 26D lets an organisation skip notifying individuals (but still notify PDPC) where: timely remedial action makes significant harm unlikely; appropriate technological protection (e.g. encryption) applies; a prescribed law enforcement agency or PDPC directs or waives notification. If the number affected is unknown, notify PDPC once there is reason to believe it is at least 500.",
+      "keywords": ["data breach notification", "notify pdpc", "3 calendar days", "500 individuals", "significant harm", "significant scale", "section 26d", "affected individuals"]
+    },
+    {
+      "id": "data-intermediary-obligations",
+      "title": "Data intermediaries' obligations",
+      "rule": "A data intermediary processing personal data for another organisation under a written contract is subject only to the Protection (s. 24) and Retention Limitation (s. 25) obligations and certain Data Breach Notification duties (s. 4(2)). On credible grounds to believe a breach occurred, it must notify the organisation, or public agency, without undue delay. The engaging organisation remains responsible for assessing and notifying, and has the same PDPA obligations as if it processed the data itself (s. 4(3)).",
+      "basis": "Personal Data Protection Act 2012, s. 4(2)-(3), ss. 24, 25, Part 6A (incl. ss. 26C(3)(a), 26E)",
+      "url": "https://www.pdpc.gov.sg/-/media/files/pdpc/pdf-files/advisory-guidelines/ag-on-key-concepts/advisory-guidelines-on-key-concepts-in-the-pdpa-17-may-2022.pdf",
+      "effective_from": null,
+      "applies_to": "Data intermediaries (processors) and the organisations that engage them",
+      "exceptions": "Employees are not data intermediaries. Where there is no written contract, the intermediary does not get the limited-obligation treatment.",
+      "keywords": ["data intermediary", "processor", "vendor", "outsourcing", "without undue delay", "data processing agreement", "section 4"]
+    },
+    {
+      "id": "financial-penalties",
+      "title": "Financial penalties for breaching the Data Protection Provisions",
+      "rule": "PDPC may impose a financial penalty for intentional or negligent breach of the Data Protection Provisions (Parts 3, 4, 5, 6 or 6A). The maximum is S$1 million or 10% of annual Singapore turnover, whichever is higher. The 10% limb applies where annual Singapore turnover exceeds S$10 million (s. 48J). Turnover is taken from the most recent audited accounts available when the penalty is imposed (s. 48J(5A)). The higher cap took effect on 1 October 2022.",
+      "basis": "Personal Data Protection Act 2012, s. 48J; PDPC Advisory Guidelines on Enforcement of the Data Protection Provisions (rev. 1 Oct 2022) para. 27",
+      "url": "https://www.pdpc.gov.sg/-/media/files/pdpc/pdf-files/advisory-guidelines/advisory-guidelines-on-enforcement-of-dp-provisions_1oct2022.pdf",
+      "effective_from": "2022-10-01",
+      "applies_to": "Organisations",
+      "exceptions": "Breaches before 1 Oct 2022 fall under the earlier S$1 million cap. Penalty amounts are set by harm and culpability factors in s. 48J.",
+      "keywords": ["financial penalty", "fine", "10% turnover", "s$1 million", "section 48j", "enforcement"]
+    },
+    {
+      "id": "dnc-duty-to-check",
+      "title": "Do Not Call: duty to check the DNC Register",
+      "rule": "Before sending a specified (marketing) message to a Singapore telephone number by voice call, text or fax, a person must check the DNC Register (s. 43). The only alternative is clear and unambiguous consent in evidential form from the user or subscriber. Results received from 1 February 2021 onwards are valid for 21 days. Senders must also include sender identification and contact information (s. 44) and must not conceal calling line identity on voice calls (s. 45). Withdrawal of consent must be given effect within 21 days.",
+      "basis": "Personal Data Protection Act 2012, Part 9, ss. 43-45, 47(3); PDPC Advisory Guidelines on the Do Not Call Provisions (rev. 1 Feb 2021)",
+      "url": "https://www.pdpc.gov.sg/-/media/Files/PDPC/PDF-Files/Advisory-Guidelines/Advisory-Guidelines-on-the-DNC-Provisions-1-Feb-2021.pdf",
+      "effective_from": "2021-02-01",
+      "applies_to": "Any person (individual or organisation) sending specified messages to Singapore telephone numbers",
+      "exceptions": "Eighth Schedule exclusions include: messages sent in an ongoing relationship whose sole purpose relates to that relationship; messages solely for market research or surveys; and B2B messages sent to an organisation for the receiving organisation's purposes. Penalties: for most DNC breaches, up to S$200,000 for an individual and up to S$1 million otherwise. For dictionary attacks and address-harvesting (s. 48B(1)), up to S$1 million or 5% of Singapore turnover for organisations with turnover over S$20 million.",
+      "keywords": ["do not call", "dnc", "dnc register", "21 days", "specified message", "telemarketing", "sms marketing", "section 43"]
+    },
+    {
+      "id": "direct-marketing-consent",
+      "title": "Direct marketing requires express (opt-in) consent",
+      "rule": "Deemed consent by notification and the legitimate interests exception cannot be used to send direct marketing messages. PDPC says express consent should generally be obtained through opt-in (e.g. an unchecked box). It does not consider pre-checked or opt-out methods appropriate for consent to direct marketing.",
+      "basis": "Personal Data Protection Regulations 2021; PDPC Advisory Guidelines on Key Concepts (rev. 29 Apr 2026)",
+      "url": "https://www.pdpc.gov.sg/-/media/files/pdpc/pdf-files/advisory-guidelines/ag-on-key-concepts/advisory-guidelines-on-key-concepts-in-the-pdpa-17-may-2022.pdf",
+      "effective_from": "2021-02-01",
+      "applies_to": "Organisations sending direct marketing",
+      "exceptions": null,
+      "keywords": ["direct marketing", "opt-in", "pre-checked box", "express consent", "marketing consent"]
+    },
+    {
+      "id": "nric-advisory-guidelines",
+      "title": "NRIC and national identification numbers",
+      "rule": "Organisations generally may not collect, use or disclose NRIC numbers or copies of NRIC. The exceptions are: (a) it is required under the law, or a PDPA exception applies; or (b) it is necessary to accurately establish or verify identity to a high degree of fidelity. Physical NRICs should not be retained unless the law requires it. PDPC has applied this interpretation from 1 September 2019.",
+      "basis": "PDPC Advisory Guidelines on the PDPA for NRIC and other National Identification Numbers (issued 31 Aug 2018), paras. 3.1, 6.1",
+      "url": "https://www.pdpc.gov.sg/-/media/files/pdpc/pdf-files/advisory-guidelines/advisory-guidelines-for-nric-numbers---310818.pdf",
+      "effective_from": "2019-09-01",
+      "applies_to": "Private-sector organisations",
+      "exceptions": "Required by law, or high-fidelity identity verification. The PDF cover note says the guidelines will be updated following the MDDI statement of 13 Dec 2024. Meanwhile they remain valid, and PDPC advises against using NRIC numbers to authenticate identity or as default passwords.",
+      "keywords": ["nric", "nric number", "national identification number", "fin", "identity verification", "copy of nric"]
+    },
+    {
+      "id": "employee-personal-data",
+      "title": "Employee personal data: evaluative purposes and managing the employment relationship",
+      "rule": "Employers may collect, use or disclose personal data without consent where necessary for evaluative purposes, e.g. references or performance records (First Schedule Part 3 para. 2). They may also do so where reasonable for entering into, managing or terminating the employment relationship (para. 10). For the employment-relationship purpose, employees must still be notified of the purposes, e.g. via contract, handbook or intranet. No notification is needed for the evaluative purpose. Consent is required for business or client purposes unrelated to the employment relationship.",
+      "basis": "Personal Data Protection Act 2012, First Schedule Part 3 paras. 2 and 10, s. 20(4)-(5); PDPC Advisory Guidelines on the PDPA for Selected Topics (rev. 23 May 2024) paras. 6.17-6.24",
+      "url": "https://www.pdpc.gov.sg/-/media/files/pdpc/pdf-files/advisory-guidelines/ag-on-selected-topics/advisory-guidelines-on-the-pdpa-for-selected-topics-(revised-may-2024).pdf",
+      "effective_from": null,
+      "applies_to": "Employers (existing and prospective employment relationships)",
+      "exceptions": "Opinion data kept solely for an evaluative purpose is exempt from access (Fifth Schedule) and correction (Sixth Schedule).",
+      "keywords": ["employee data", "hr", "employment", "evaluative purpose", "references", "employee monitoring", "staff handbook", "job applicants"]
+    },
+    {
+      "id": "pdpa-2020-amendments-commencement",
+      "title": "PDPA (Amendment) Act 2020 commencement",
+      "rule": "PDPC announced that amendments to the PDPA took effect from 1 February 2021. These amendments introduced deemed consent by notification, the legitimate interests and business improvement exceptions, and the Data Breach Notification Obligation. The higher financial penalty cap was deferred to 1 October 2022.",
+      "basis": "Personal Data Protection (Amendment) Act 2020; PDPC announcement 29 Jan 2021",
+      "url": "https://www.pdpc.gov.sg/news-and-events/announcements/2021/01/amendments-to-the-personal-data-protection-act-take-effect-from-1-february-2021",
+      "effective_from": "2021-02-01",
+      "applies_to": "Organisations",
+      "exceptions": "The page body was not readable. Only the headline 'Amendments to the PDPA Take Effect From 1 February 2021' (published 29 Jan 2021) was confirmed, plus the MCI Committee of Supply 2022 speech for the 1 Oct 2022 penalty date (https://www.mddi.gov.sg/newsroom/minister-josephine-teo-at-the-mci-committee-of-supply-debate-2022/).",
+      "keywords": ["amendment act 2020", "1 february 2021", "commencement", "pdpa amendments"]
+    }
+  ],
+  "checklist": [
+    {
+      "id": "privacy-policy-purposes",
+      "check": "Privacy policy or notice states the purposes for collection, use and disclosure, given on or before collection",
+      "provision_ids": ["notification-obligation", "consent-obligation", "purpose-limitation"],
+      "severity": "required",
+      "detect": ["purposes for which", "we collect your personal data", "use your personal data to", "purpose of collection"]
+    },
+    {
+      "id": "dpo-contact-published",
+      "check": "Business contact information of the DPO or designated individual is published (website or BizFile+), reachable from Singapore",
+      "provision_ids": ["accountability-dpo"],
+      "severity": "required",
+      "detect": ["data protection officer", "dpo", "contact our dpo", "dpo@"]
+    },
+    {
+      "id": "withdrawal-of-consent",
+      "check": "Explains how to withdraw consent and that consequences will be explained; does not prohibit withdrawal",
+      "provision_ids": ["consent-obligation"],
+      "severity": "required",
+      "detect": ["withdraw your consent", "withdrawal of consent", "unsubscribe", "opt out"]
+    },
+    {
+      "id": "access-correction-procedure",
+      "check": "Explains how to make access and correction requests. Internal process: respond as soon as reasonably possible, and send a written notice within 30 days if the request cannot be met within 30 days",
+      "provision_ids": ["access-correction-obligation"],
+      "severity": "required",
+      "detect": ["access request", "correction request", "request access to", "correct your personal data", "30 days"]
+    },
+    {
+      "id": "complaints-process",
+      "check": "A complaints process exists and information on it is available on request",
+      "provision_ids": ["policies-and-practices"],
+      "severity": "required",
+      "detect": ["complaint", "feedback", "contact us regarding"]
+    },
+    {
+      "id": "legitimate-interests-disclosure",
+      "check": "If relying on legitimate interests, the policy discloses this, and a documented adverse-effect and balancing assessment is kept on file",
+      "provision_ids": ["legitimate-interests-exception"],
+      "severity": "required",
+      "detect": ["legitimate interests", "legitimate interest", "without your consent"]
+    },
+    {
+      "id": "deemed-consent-notification-assessment",
+      "check": "If relying on deemed consent by notification: documented adverse-effect assessment, adequate notice, a reasonable opt-out period, and not used for direct marketing",
+      "provision_ids": ["deemed-consent-notification"],
+      "severity": "required",
+      "detect": ["opt out within", "deemed to have consented", "if you do not opt out"]
+    },
+    {
+      "id": "marketing-opt-in",
+      "check": "Direct marketing consent is opt-in (unchecked box), not pre-ticked or bundled",
+      "provision_ids": ["direct-marketing-consent", "dnc-duty-to-check"],
+      "severity": "required",
+      "detect": ["marketing", "promotional", "i agree to receive", "newsletter"]
+    },
+    {
+      "id": "dnc-check-process",
+      "check": "Process to check the DNC Register (results valid 21 days) before marketing calls, SMS or fax to Singapore numbers, unless clear and unambiguous consent in evidential form is held; sender ID included",
+      "provision_ids": ["dnc-duty-to-check"],
+      "severity": "required",
+      "detect": ["do not call", "dnc", "dnc registry", "telemarketing", "sms"]
+    },
+    {
+      "id": "overseas-transfer-safeguards",
+      "check": "Overseas transfers are covered by legally enforceable obligations (contract specifying countries, BCRs) or by CBPR/PRP certification, or fall under a prescribed circumstance",
+      "provision_ids": ["transfer-limitation-obligation"],
+      "severity": "required",
+      "detect": ["transfer outside singapore", "overseas", "cross-border", "comparable standard of protection", "binding corporate rules", "model contract clauses"]
+    },
+    {
+      "id": "dpa-intermediary-terms",
+      "check": "Data processing agreement with a vendor or data intermediary is in writing and requires reasonable security, deletion when no longer needed, and notice of breaches without undue delay",
+      "provision_ids": ["data-intermediary-obligations", "protection-obligation", "retention-limitation-obligation"],
+      "severity": "required",
+      "detect": ["without undue delay", "data intermediary", "processor", "security measures", "return or delete", "notify of any data breach"]
+    },
+    {
+      "id": "retention-policy",
+      "check": "Retention schedule or policy exists, with deletion or anonymisation once purpose and legal or business need end",
+      "provision_ids": ["retention-limitation-obligation"],
+      "severity": "required",
+      "detect": ["retention", "retain your personal data", "delete", "anonymise", "anonymize"]
+    },
+    {
+      "id": "security-arrangements",
+      "check": "Reasonable security arrangements are documented: access controls, encryption, protection of portable media",
+      "provision_ids": ["protection-obligation"],
+      "severity": "required",
+      "detect": ["security", "encryption", "access control", "safeguard"]
+    },
+    {
+      "id": "breach-response-plan",
+      "check": "Breach response plan covers: assessing expeditiously (guidance: within 30 calendar days) and documenting steps; notifying PDPC within 3 calendar days of determining notifiability; notifying affected individuals where significant harm is likely; counting affected individuals against the 500 threshold",
+      "provision_ids": ["data-breach-assessment", "data-breach-notification"],
+      "severity": "required",
+      "detect": ["data breach", "incident response", "notify the pdpc", "3 calendar days", "500"]
+    },
+    {
+      "id": "nric-collection-justified",
+      "check": "NRIC numbers or copies are collected only where required by law or for high-fidelity identity verification, and NRIC is not used as a password or authenticator",
+      "provision_ids": ["nric-advisory-guidelines"],
+      "severity": "required",
+      "detect": ["nric", "identity card", "fin", "passport number", "nric number"]
+    },
+    {
+      "id": "employee-notice",
+      "check": "Employee handbook or contract notifies purposes of collecting employee data for managing the employment relationship; consent is obtained for unrelated business or client purposes",
+      "provision_ids": ["employee-personal-data", "notification-obligation"],
+      "severity": "required",
+      "detect": ["employee data", "employee handbook", "personal data of employees", "hr purposes"]
+    },
+    {
+      "id": "staff-training",
+      "check": "Staff are trained on and told about data protection policies and practices",
+      "provision_ids": ["policies-and-practices"],
+      "severity": "required",
+      "detect": ["training", "staff awareness", "employees are trained"]
+    },
+    {
+      "id": "business-improvement-scope",
+      "check": "Use of data for analytics or product improvement without consent stays within the business improvement purposes, needs identifiable data, and is reasonable; sharing is only within the corporate group",
+      "provision_ids": ["business-improvement-exception"],
+      "severity": "recommended",
+      "detect": ["improve our services", "analytics", "personalise", "personalize", "product development"]
+    }
+  ],
+  "deadlines": [
+    {
+      "id": "access-request-response",
+      "what": "Respond to an access request (or correct personal data)",
+      "when": "As soon as reasonably possible (access) or as soon as practicable (correction). If not possible within 30 days (generally calendar days), inform the individual in writing within 30 days of when you will respond.",
+      "provision_ids": ["access-correction-obligation"]
+    },
+    {
+      "id": "breach-assessment",
+      "what": "Assess whether a data breach is notifiable",
+      "when": "Reasonable and expeditious steps once there are credible grounds; PDPC guidance: generally within 30 calendar days",
+      "provision_ids": ["data-breach-assessment"]
+    },
+    {
+      "id": "breach-notify-pdpc",
+      "what": "Notify PDPC of a notifiable data breach",
+      "when": "As soon as practicable, no later than 3 calendar days after determining the breach is notifiable. Day 1 is the day after the determination, e.g. determined 1 Jan means notify by 4 Jan.",
+      "provision_ids": ["data-breach-notification"]
+    },
+    {
+      "id": "breach-notify-individuals",
+      "what": "Notify affected individuals (significant-harm breaches)",
+      "when": "As soon as practicable, at the same time as or after notifying PDPC",
+      "provision_ids": ["data-breach-notification"]
+    },
+    {
+      "id": "intermediary-notify-organisation",
+      "what": "Data intermediary notifies the organisation of a breach",
+      "when": "Without undue delay from having credible grounds to believe a breach occurred",
+      "provision_ids": ["data-intermediary-obligations"]
+    },
+    {
+      "id": "dnc-result-validity",
+      "what": "DNC Register check results validity",
+      "when": "21 days from receipt of results (for results received from 1 Feb 2021)",
+      "provision_ids": ["dnc-duty-to-check"]
+    },
+    {
+      "id": "dnc-withdrawal",
+      "what": "Give effect to withdrawal of DNC consent",
+      "when": "Within 21 days (prescribed period under s. 47(3))",
+      "provision_ids": ["dnc-duty-to-check"]
+    },
+    {
+      "id": "rejected-access-preservation",
+      "what": "Preserve personal data after rejecting an access request",
+      "when": "PDPC guidance: for a reasonable period of at least 30 calendar days after rejection",
+      "provision_ids": ["access-correction-obligation"]
+    }
+  ],
+  "escalate_when": [
+    "A data breach has occurred or is suspected, especially where it may involve prescribed classes of data or 500 or more individuals, or the 3-day PDPC notification window is running",
+    "PDPC has opened an investigation, issued a notice or direction, or proposed a financial penalty",
+    "Planning to rely on the legitimate interests exception or deemed consent by notification for a new or high-risk processing activity",
+    "Cross-border transfers to group entities or vendors without a written contract, BCRs or recognised certification, or transfers involving sensitive data",
+    "Collecting or retaining NRIC numbers or physical NRICs, or using NRIC for authentication",
+    "Telemarketing or SMS campaigns to Singapore numbers where DNC compliance or consent evidence is uncertain",
+    "Disputes over access or correction requests, or a request linked to legal proceedings or law enforcement",
+    "Monitoring of employees beyond ordinary management of the employment relationship, or using employee data for client or business purposes",
+    "Sector-specific regimes may also apply (e.g. banking secrecy, healthcare), or other written law requires or overrides PDPA treatment",
+    "A claim by an individual for loss or damage from a PDPA contravention (private right of action)"
+  ],
+  "unverified": [
+    {
+      "claim": "Data portability obligation (Part 6B) is in force",
+      "note": "Not verified as in force. A 2022 PDP Digest article on pdpc.gov.sg (a contributed commentary, not a PDPC statement) says it 'will only come into effect when the relevant regulations are issued'. The PDPC Key Concepts guidelines (rev. 29 Apr 2026) list ten obligations and do not include data portability. No official source was found confirming any commencement as of 2026-12-15. Treat as NOT in force unless confirmed on sso.agc.gov.sg."
+    },
+    {
+      "claim": "Exact PDPA section numbers within Part 6A (e.g. s. 26B criteria, s. 26C assessment)",
+      "note": "Confirmed from PDPC guidelines: Part 6A comprises ss. 26A-26E; s. 26D contains exceptions to notifying individuals; s. 26C(2)/(3)(b) relate to assessment; DIs are subject to ss. 26C(3)(a) and 26E. Assignment of 'notifiable breach' criteria to s. 26B could not be confirmed (sso.agc.gov.sg returned 403)."
+    },
+    {
+      "claim": "Full text of the PDPA on Singapore Statutes Online",
+      "note": "sso.agc.gov.sg returned HTTP 403 for all fetches. All statutory references are taken from PDPC guidelines that cite the Act. Verify wording against SSO before quoting."
+    },
+    {
+      "claim": "Updated NRIC guidance after MDDI statement of 13 Dec 2024",
+      "note": "The NRIC guidelines PDF says they will be updated but remain valid meanwhile. No updated version was found or verified."
+    },
+    {
+      "claim": "Full list of prescribed personal data deemed to result in significant harm",
+      "note": "Exists in the Personal Data Protection (Notification of Data Breaches) Regulations 2021 (Key Concepts para. 20.15, items (i)-(xxv)). Not extracted in full here."
+    },
+    {
+      "claim": "Financial penalties for individuals or other offences (e.g. egregious mishandling offences in Part 9B)",
+      "note": "Not verified; out of scope of fetched passages."
+    }
+  ]
+}

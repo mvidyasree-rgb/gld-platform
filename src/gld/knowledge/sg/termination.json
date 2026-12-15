@@ -1,0 +1,400 @@
+{
+  "topic": "termination",
+  "verified_on": "2026-12-15",
+  "provisions": [
+    {
+      "id": "notice-contractual",
+      "title": "Termination with contractual notice",
+      "rule": "Either party may end the contract by giving the notice period in the employment contract, or by paying salary in lieu of notice. Notice must be in writing (e.g. letter or email), and the notice period must be the same for employer and employee. Both parties may waive notice by mutual consent, in writing.",
+      "basis": "Employment Act 1968 (MOM guidance; section number not verified)",
+      "url": "https://www.mom.gov.sg/employment-practices/termination-of-employment/termination-with-notice",
+      "effective_from": null,
+      "applies_to": "Employees and employers under the Employment Act, including fixed-term contract employees",
+      "exceptions": "Termination without notice for breach or misconduct (see separate provisions)",
+      "keywords": ["notice period", "termination", "resignation", "written notice", "waiver", "salary in lieu"]
+    },
+    {
+      "id": "notice-statutory-minimum",
+      "title": "Minimum notice where contract is silent",
+      "rule": "If the contract has no notice period, the minimum notice depends on length of service: less than 26 weeks = 1 day; 26 weeks to less than 2 years = 1 week; 2 years to less than 5 years = 2 weeks; 5 years or more = 4 weeks.",
+      "basis": "Employment Act 1968 (MOM guidance; the brief's s. 10/11 reference not verified on SSO)",
+      "url": "https://www.mom.gov.sg/employment-practices/termination-of-employment/termination-with-notice",
+      "effective_from": null,
+      "applies_to": "Employees covered by the Employment Act whose contract has no notice clause",
+      "exceptions": null,
+      "keywords": ["minimum notice", "1 day", "1 week", "2 weeks", "4 weeks", "length of service", "26 weeks"]
+    },
+    {
+      "id": "notice-counting-and-leave",
+      "title": "Counting notice; leave during notice",
+      "rule": "The notice period includes the day notice is given, plus public holidays, rest days and non-working days (e.g. 1 month's notice given on 15 July 2025 ends on 14 August 2025). Annual leave may offset notice only with the employer's agreement, and the offset leave is not paid. Sick leave counts toward notice and cannot be used to extend it. Reservist training does not count, so the notice period is extended by that time.",
+      "basis": "Employment Act 1968 (MOM guidance)",
+      "url": "https://www.mom.gov.sg/employment-practices/termination-of-employment/termination-with-notice",
+      "effective_from": null,
+      "applies_to": "Employees and employers serving notice",
+      "exceptions": "Unpaid leave can extend the notice period only if the employee agrees",
+      "keywords": ["notice period", "annual leave", "offset", "sick leave", "reservist", "last day"]
+    },
+    {
+      "id": "salary-in-lieu-of-notice",
+      "title": "Salary in lieu of notice; CPF",
+      "rule": "Salary in lieu of notice equals the salary the employee would have earned during the notice period. CPF contributions are not required on salary in lieu of notice, but are required on salary earned while working through the notice period.",
+      "basis": "Employment Act 1968 (MOM guidance)",
+      "url": "https://www.mom.gov.sg/employment-practices/termination-of-employment/termination-with-notice",
+      "effective_from": null,
+      "applies_to": "Either party ending employment without serving full notice",
+      "exceptions": "Not payable by employer on dismissal for misconduct after due inquiry",
+      "keywords": ["salary in lieu", "notice pay", "cpf", "pay in lieu"]
+    },
+    {
+      "id": "resignation-cannot-be-rejected",
+      "title": "Resignation and handover",
+      "rule": "An employee can resign at any time by serving the required notice or paying salary in lieu; the employer cannot reject a resignation, and it is an offence for an employer to stop an employee from leaving. The employee remains employed until the notice period ends and should work with the employer on a smooth handover.",
+      "basis": "Employment Act 1968 (MOM guidance)",
+      "url": "https://www.mom.gov.sg/employment-practices/termination-of-employment/what-is-termination",
+      "effective_from": null,
+      "applies_to": "All employees, including those on fixed-term contracts",
+      "exceptions": null,
+      "keywords": ["resignation", "reject resignation", "handover", "resign", "notice"]
+    },
+    {
+      "id": "termination-without-notice-breach",
+      "title": "Termination without notice for breach",
+      "rule": "Either party may end the contract without notice by paying salary in lieu of notice, or if the other party has breached the terms of employment. An employee may leave without notice if salary is not paid within 7 days of the due date. An employee absent for more than 2 consecutive working days without approval or good excuse, or without informing (or trying to inform) the employer, is in breach and may be terminated without notice; public holidays are not counted as working days.",
+      "basis": "Employment Act 1968 (MOM guidance; section number not verified)",
+      "url": "https://www.mom.gov.sg/employment-practices/termination-of-employment/termination-without-notice",
+      "effective_from": null,
+      "applies_to": "Employees and employers under the Employment Act",
+      "exceptions": "Early-termination compensation beyond notice pay depends on the contract and falls outside the Employment Act (civil courts)",
+      "keywords": ["without notice", "breach", "absence", "2 consecutive working days", "unpaid salary", "abscond"]
+    },
+    {
+      "id": "misconduct-due-inquiry",
+      "title": "Dismissal for misconduct after due inquiry",
+      "rule": "The employer must hold an inquiry before any disciplinary action. The employee must be told of the alleged misconduct and given a chance to present their case, and the person hearing it should not appear biased. If misconduct is found, the employer may (a) dismiss without notice and without salary in lieu, (b) instantly downgrade, or (c) instantly suspend without pay for up to 1 week.",
+      "basis": "Employment Act 1968 (MOM guidance; the brief's s. 14 reference not verified on SSO)",
+      "url": "https://www.mom.gov.sg/employment-practices/termination-of-employment/termination-due-to-misconduct",
+      "effective_from": null,
+      "applies_to": "Employees covered by the Employment Act",
+      "exceptions": "Misconduct examples: theft, dishonesty, disorderly or immoral conduct at work, insubordination",
+      "keywords": ["misconduct", "due inquiry", "disciplinary", "dismissal", "downgrade", "suspension", "hearing"]
+    },
+    {
+      "id": "suspension-during-inquiry",
+      "title": "Suspension pending inquiry",
+      "rule": "During a misconduct inquiry the employer may suspend the employee for up to 1 week, paying at least half salary. A longer suspension needs the Commissioner for Labour's approval, applied for at least 3 working days before the 1-week period ends. If no misconduct is found, the employer must restore the full salary withheld during suspension.",
+      "basis": "Employment Act 1968 (MOM guidance)",
+      "url": "https://www.mom.gov.sg/employment-practices/termination-of-employment/termination-due-to-misconduct",
+      "effective_from": null,
+      "applies_to": "Employers investigating misconduct of Employment Act employees",
+      "exceptions": null,
+      "keywords": ["suspension", "half salary", "half pay", "commissioner for labour", "inquiry", "1 week"]
+    },
+    {
+      "id": "final-salary-timing",
+      "title": "Timing of final salary",
+      "rule": "Employer terminates or dismisses for misconduct: pay on the last day of employment, or if not possible within 3 working days of termination/dismissal. Employee resigns and serves notice: pay on the last day. Employee resigns without serving notice: pay within 7 days of the last day. Unused annual leave must be paid on termination, except it is forfeited on dismissal for misconduct.",
+      "basis": "Employment Act 1968 (MOM guidance)",
+      "url": "https://www.mom.gov.sg/employment-practices/salary/paying-salary",
+      "effective_from": null,
+      "applies_to": "Employees covered by the Employment Act",
+      "exceptions": "For departing foreign employees, the employer may withhold monies for up to 30 days after notifying the Comptroller of Income Tax for tax clearance",
+      "keywords": ["final salary", "last day", "3 working days", "7 days", "unused leave", "final pay"]
+    },
+    {
+      "id": "wrongful-dismissal-claim",
+      "title": "Wrongful dismissal claim at TADM",
+      "rule": "An employee who believes they were dismissed without just or sufficient cause (including involuntary resignation) may file with TADM within 1 month of the last day of employment. Managers and executives dismissed with notice or salary in lieu (or who resigned involuntarily) must have served at least 6 months (3 months if dismissed while pregnant). Unresolved claims go to the Employment Claims Tribunals, which may order reinstatement with lost pay or compensation.",
+      "basis": "Employment Act 1968; Employment Claims Act 2016",
+      "url": "https://www.mom.gov.sg/employment-practices/termination-of-employment/wrongful-dismissal",
+      "effective_from": null,
+      "applies_to": "Employees except seafarers, domestic workers, statutory board employees and civil servants (per TADM)",
+      "exceptions": "Pregnant employees not paid maternity benefits: within 2 months of the date of confinement/birth",
+      "keywords": ["wrongful dismissal", "tadm", "unfair dismissal", "1 month", "reinstatement", "compensation", "forced resignation"]
+    },
+    {
+      "id": "wrongful-dismissal-burden",
+      "title": "Burden of proof in wrongful dismissal",
+      "rule": "For dismissal without notice, the employer must prove it was not wrongful. For dismissal with notice or salary in lieu, the employee must prove it was wrongful. Where misconduct or poor performance is cited, the employer bears the burden of proving that ground.",
+      "basis": "Employment Act 1968; Tripartite Guidelines on Wrongful Dismissal (Gazette, 23 July 2024)",
+      "url": "https://www.mom.gov.sg/employment-practices/termination-of-employment/wrongful-dismissal",
+      "effective_from": null,
+      "applies_to": "Parties to a wrongful dismissal claim",
+      "exceptions": null,
+      "keywords": ["burden of proof", "wrongful dismissal", "with notice", "without notice"]
+    },
+    {
+      "id": "tripartite-guidelines-wrongful-dismissal",
+      "title": "Tripartite Guidelines on Wrongful Dismissal",
+      "rule": "Misconduct is the only legitimate reason for dismissal without notice; poor performance justifies dismissal only with notice and must be substantiated. Dismissal with notice is presumed not wrongful, and redundancy is a legitimate reason. Dismissal is wrongful if made for discrimination (age, race, gender, religion, marital status and family responsibilities, disability), to deprive benefits (e.g. maternity benefits), to punish the exercise of an employment right (e.g. filing with TADM, declining overtime), or if a stated reason is proven false.",
+      "basis": "Tripartite Guidelines on Wrongful Dismissal, issued under the Employment Claims Act 2016 (first published in the Gazette 23 July 2024)",
+      "url": "https://www.mom.gov.sg/-/media/mom/documents/employment-practices/guidelines/tripartite-guidelines-on-wrongful-dismissal.pdf",
+      "effective_from": "2024-07-23",
+      "applies_to": "Employers, employees, TADM mediators and ECT adjudicators",
+      "exceptions": null,
+      "keywords": ["tripartite guidelines", "wrongful dismissal", "poor performance", "redundancy", "discrimination", "false reason", "retaliation"]
+    },
+    {
+      "id": "ect-jurisdiction-limits",
+      "title": "Employment Claims Tribunals: jurisdiction and limits",
+      "rule": "The ECT hears salary-related and wrongful dismissal claims under the Employment Claims Act 2016; TADM mediation is compulsory first, and a claim referral certificate is needed to file. The claim limit is $20,000, or $30,000 if the claim goes through the Tripartite Mediation Framework or union-assisted mediation; amounts above the limit must be forgone. Lawyers cannot represent parties at the ECT.",
+      "basis": "Employment Claims Act 2016; Employment Claims Rules 2017; Employment Claims Regulations 2017",
+      "url": "https://www.judiciary.gov.sg/civil/file-employment-claim",
+      "effective_from": null,
+      "applies_to": "Employees and employers; interns under a contract of service; public officers, domestic workers and seafarers excluded from contractual salary and wrongful dismissal claims",
+      "exceptions": "TADM lists a combined limit of $40,000 (non-union) / $60,000 (union) where both a salary and a wrongful dismissal claim are filed",
+      "keywords": ["employment claims tribunals", "ect", "claim limit", "20000", "30000", "claim referral certificate", "employment claims act"]
+    },
+    {
+      "id": "salary-claim-time-limits",
+      "title": "Time limits for salary-related claims",
+      "rule": "Salary claims must be filed with TADM within 1 year after the dispute arose if still employed, or within 6 months of the last day of employment if no longer employed; the claim cannot cover a period earlier than 1 year before filing. TADM filing fee is $10 for claims of $10,000 or less and $20 above that, payable within 3 days of filing.",
+      "basis": "Employment Claims Act 2016 (TADM / MOM guidance)",
+      "url": "https://www.tal.sg/tadm/eservices/employees-file-employment-claim",
+      "effective_from": null,
+      "applies_to": "Employees covered by the EA, RRA, CDCA (statutory) and most employees (contractual)",
+      "exceptions": "Employers may file claims for salary in lieu of notice",
+      "keywords": ["salary claim", "6 months", "1 year", "tadm", "filing fee", "time limit"]
+    },
+    {
+      "id": "mandatory-retrenchment-notification",
+      "title": "Mandatory Retrenchment Notification",
+      "rule": "Employers with a business registered in Singapore and at least 10 employees must notify MOM within 5 working days after notifying any employee of their retrenchment, via the 'Notify for retrenchment exercise' eService. Employers with fewer than 10 employees are strongly encouraged, but not required, to notify. A voluntary early alert during planning does not replace this notification.",
+      "basis": "Employment Act 1968 (Mandatory Retrenchment Notifications requirement; section not verified)",
+      "url": "https://www.mom.gov.sg/employment-practices/retrenchment/mandatory-retrenchment-notifications",
+      "effective_from": null,
+      "applies_to": "Employers registered in Singapore with 10 or more employees",
+      "exceptions": null,
+      "keywords": ["mandatory retrenchment notification", "mrn", "5 working days", "10 employees", "notify mom", "retrenchment"]
+    },
+    {
+      "id": "retrenchment-benefit-norms",
+      "title": "Retrenchment benefit norms",
+      "rule": "Employees with at least 2 years' service are eligible for retrenchment benefit; those with less may get an ex-gratia payment. The amount follows the contract or collective agreement, otherwise negotiated; the prevailing norm is 2 weeks to 1 month's salary per year of service, and 1 month per year of service in unionised companies whose collective agreement sets the quantum. If retrenchment follows shortly after a salary cut, use the pre-cut salary. No CPF is payable on retrenchment benefit.",
+      "basis": "Tripartite Advisory on Managing Excess Manpower and Responsible Retrenchment (updated 20 January 2023), Annex C",
+      "url": "https://www.mom.gov.sg/employment-practices/retrenchment/responsible-retrenchment",
+      "effective_from": "2023-01-20",
+      "applies_to": "Employers carrying out retrenchment",
+      "exceptions": "Advisory norm, not a statutory entitlement under the Employment Act",
+      "keywords": ["retrenchment benefit", "2 years", "ex gratia", "per year of service", "severance", "collective agreement"]
+    },
+    {
+      "id": "responsible-retrenchment-process",
+      "title": "Responsible retrenchment process",
+      "rule": "Retrenchment should be a last resort after cost-saving measures. Selection must use objective criteria applied consistently, without discrimination on age, race, gender, religion, marital status and family responsibility, or disability, and should generally not reduce the proportion of local employees. If unionised, the union should be notified before affected employees; where the collective agreement provides, the norm is 1 month before notifying employees. Notice to employees follows the contract, collective agreement or Employment Act, and a longer notice is encouraged.",
+      "basis": "Tripartite Advisory on Managing Excess Manpower and Responsible Retrenchment (updated 20 January 2023)",
+      "url": "https://www.mom.gov.sg/-/media/mom/documents/employment-practices/guidelines/tripartite-advisory-on-managing-excess-manpower-and-responsible-retrenchment.pdf",
+      "effective_from": "2023-01-20",
+      "applies_to": "Employers carrying out retrenchment",
+      "exceptions": "An employer that terminates with no plan to fill the vacancy soon is presumed to have retrenched the employee",
+      "keywords": ["retrenchment", "selection criteria", "union", "one month", "singaporean core", "last resort", "redundancy"]
+    },
+    {
+      "id": "minimum-retirement-age",
+      "title": "Minimum retirement age",
+      "rule": "The minimum retirement age is 64 from 1 July 2026, rising to 65 on 1 January 2029. An employee retires on the day they reach the minimum retirement age. An employee who believes they were dismissed because of age may appeal in writing to the Minister for Manpower within 1 month of dismissal.",
+      "basis": "Retirement and Re-employment Act 1993",
+      "url": "https://www.mom.gov.sg/employment-practices/retirement",
+      "effective_from": "2026-07-01",
+      "applies_to": "Singapore Citizens and Permanent Residents",
+      "exceptions": "Transitional cohorts: per MOM, those born 1 July 1958 to 30 June 1960 retire at 62 and those born 1 July 1960 to 30 June 1963 at 63",
+      "keywords": ["retirement age", "64", "65", "retire", "age discrimination", "rra"]
+    },
+    {
+      "id": "re-employment",
+      "title": "Re-employment up to 69",
+      "rule": "The re-employment age was raised from 68 to 69 from 1 July 2026, rising to 70 on 1 January 2029. Eligible employees are Singapore Citizens or PRs with satisfactory performance who are medically fit; for employees hired at age 55 and above, at least 2 years' service before turning 64. Discussions should start at least 6 months before the employee turns 64, and the offer (or notice of non-eligibility) given at least 3 months before the retirement date; contracts are at least 1 year, renewable up to 69.",
+      "basis": "Retirement and Re-employment Act 1993",
+      "url": "https://www.mom.gov.sg/employment-practices/re-employment",
+      "effective_from": "2026-07-01",
+      "applies_to": "Employers of eligible SC/PR employees reaching retirement age",
+      "exceptions": null,
+      "keywords": ["re-employment", "69", "70", "re-employment offer", "3 months", "6 months", "older employees"]
+    },
+    {
+      "id": "employment-assistance-payment",
+      "title": "Employment Assistance Payment (EAP)",
+      "rule": "Where no re-employment position is available after all options are reviewed, the employer pays a one-off EAP of 3.5 months' salary (minimum $6,250, maximum $14,750). For employees re-employed at least 30 months since age 64, a lower EAP of 2 months' salary (minimum $4,000, maximum $8,500) may be considered. Disputes: notify the Commissioner for Labour within 1 month if not offered re-employment; approach TADM within 6 months if the terms or EAP amount are unreasonable.",
+      "basis": "Retirement and Re-employment Act 1993",
+      "url": "https://www.mom.gov.sg/employment-practices/re-employment",
+      "effective_from": null,
+      "applies_to": "Employers of eligible employees who cannot be re-employed",
+      "exceptions": "EAP minimum/maximum may be pro-rated for part-time re-employment",
+      "keywords": ["employment assistance payment", "eap", "3.5 months", "6250", "14750", "re-employment"]
+    },
+    {
+      "id": "maternity-protection-dismissal",
+      "title": "Dismissal during pregnancy or maternity leave",
+      "rule": "If an employee who has worked at least 3 months and was certified pregnant before receiving notice is dismissed without sufficient cause or retrenched during pregnancy, the employer must still pay the maternity benefits she would have received. It is an offence to dismiss an employee while she is on maternity leave. Dismissing to deprive maternity benefits is wrongful dismissal.",
+      "basis": "Child Development Co-Savings Act, Part 3; Employment Act 1968, Part 9",
+      "url": "https://www.mom.gov.sg/employment-practices/leave/maternity-leave/protections-and-obligations",
+      "effective_from": null,
+      "applies_to": "Pregnant employees and employees on maternity leave",
+      "exceptions": "An employee who works for another employer during maternity leave forfeits maternity benefit and may be dismissed",
+      "keywords": ["pregnancy", "maternity leave", "maternity protection", "dismissal", "retrenched while pregnant", "maternity benefits"]
+    },
+    {
+      "id": "restrictive-covenants-status",
+      "title": "Restrictive covenants / non-competes",
+      "rule": "Tripartite position: restraint of trade (non-compete) clauses should be included only where there is a genuine need to protect legitimate business interests, and must be reasonable in scope, geographic area and duration. As at MOM's 8 January 2025 parliamentary answer, the tripartite guidelines on restrictive clauses had not been released and discussions with NTUC and SNEF were ongoing; enforceability is governed by court-articulated principles.",
+      "basis": "MOM written answers to PQs (5 February 2024; 8 January 2025); common law on restraint of trade",
+      "url": "https://www.mom.gov.sg/newsroom/parliament-questions-and-replies/2025/0108-written-answer-to-pq-on-tripartite-guidelines-on-restraint-of-trade-clauses",
+      "effective_from": null,
+      "applies_to": "Employers using non-compete, non-solicitation or similar clauses",
+      "exceptions": null,
+      "keywords": ["non-compete", "restraint of trade", "restrictive covenant", "non-solicitation", "tripartite guidelines"]
+    },
+    {
+      "id": "foreign-employee-tax-clearance",
+      "title": "Foreign employees: tax clearance pointer",
+      "rule": "When a foreign employee leaves, the employer may withhold monies due for up to 30 days after notifying the Comptroller of Income Tax for tax clearance (IR21 process; see IRAS for the filing rules).",
+      "basis": "MOM salary guidance (tax clearance rules are under the Income Tax Act, administered by IRAS)",
+      "url": "https://www.mom.gov.sg/employment-practices/salary/paying-salary",
+      "effective_from": null,
+      "applies_to": "Employers of departing foreign employees",
+      "exceptions": null,
+      "keywords": ["ir21", "tax clearance", "foreign employee", "withhold", "30 days", "iras"]
+    }
+  ],
+  "checklist": [
+    {
+      "id": "chk-notice-period-stated",
+      "check": "Termination/resignation letter states the notice period matching the contract (or the statutory minimum if the contract is silent) and the last day of employment, counted including the day notice is given",
+      "provision_ids": ["notice-contractual", "notice-statutory-minimum", "notice-counting-and-leave"],
+      "severity": "required",
+      "detect": ["notice period", "weeks' notice", "month's notice", "last day of employment", "last working day"]
+    },
+    {
+      "id": "chk-salary-in-lieu",
+      "check": "If notice is not served, salary in lieu of notice is stated and calculated for the unserved period (no CPF on it)",
+      "provision_ids": ["salary-in-lieu-of-notice"],
+      "severity": "required",
+      "detect": ["salary in lieu", "in lieu of notice", "notice pay"]
+    },
+    {
+      "id": "chk-final-pay-timing",
+      "check": "Final salary, unused annual leave and notice pay are paid on the last day (or within 3 working days if employer-initiated; within 7 days if employee resigned without notice)",
+      "provision_ids": ["final-salary-timing"],
+      "severity": "required",
+      "detect": ["final salary", "final pay", "unused leave", "leave encashment", "3 working days"]
+    },
+    {
+      "id": "chk-misconduct-inquiry",
+      "check": "Summary dismissal for misconduct is preceded by a documented inquiry where the employee was told the allegations and heard by an unbiased person",
+      "provision_ids": ["misconduct-due-inquiry", "tripartite-guidelines-wrongful-dismissal"],
+      "severity": "required",
+      "detect": ["inquiry", "disciplinary hearing", "show cause", "misconduct", "opportunity to respond"]
+    },
+    {
+      "id": "chk-suspension-limits",
+      "check": "Any suspension pending inquiry is at most 1 week with at least half pay, or has Commissioner for Labour approval for longer",
+      "provision_ids": ["suspension-during-inquiry"],
+      "severity": "required",
+      "detect": ["suspension", "suspended", "half pay", "half salary", "commissioner for labour"]
+    },
+    {
+      "id": "chk-no-summary-dismissal-for-performance",
+      "check": "Poor performance is not used as grounds for dismissal without notice; any performance-based dismissal is with notice and backed by documented evidence",
+      "provision_ids": ["tripartite-guidelines-wrongful-dismissal", "wrongful-dismissal-burden"],
+      "severity": "required",
+      "detect": ["performance improvement plan", "pip", "performance review", "poor performance"]
+    },
+    {
+      "id": "chk-reason-accurate",
+      "check": "Any reason stated for dismissal is true and not discriminatory, retaliatory or aimed at depriving benefits",
+      "provision_ids": ["tripartite-guidelines-wrongful-dismissal"],
+      "severity": "required",
+      "detect": ["reason for termination", "due to", "restructuring", "redundant", "redundancy"]
+    },
+    {
+      "id": "chk-pregnancy-maternity",
+      "check": "Confirm the employee is not on maternity leave and, if pregnant, that there is sufficient cause or maternity benefits will be paid",
+      "provision_ids": ["maternity-protection-dismissal"],
+      "severity": "required",
+      "detect": ["maternity", "pregnant", "pregnancy", "confinement"]
+    },
+    {
+      "id": "chk-mrn-filed",
+      "check": "Retrenchment plan schedules the Mandatory Retrenchment Notification to MOM within 5 working days of notifying the first employee (if 10 or more employees)",
+      "provision_ids": ["mandatory-retrenchment-notification"],
+      "severity": "required",
+      "detect": ["mandatory retrenchment notification", "notify mom", "5 working days", "retrenchment notification"]
+    },
+    {
+      "id": "chk-retrenchment-benefit",
+      "check": "Retrenchment benefit offered to employees with 2 or more years' service, in line with the 2 weeks to 1 month per year norm (or collective agreement), computed on pre-cut salary if wages were recently cut",
+      "provision_ids": ["retrenchment-benefit-norms"],
+      "severity": "recommended",
+      "detect": ["retrenchment benefit", "per year of service", "ex gratia", "severance"]
+    },
+    {
+      "id": "chk-selection-criteria",
+      "check": "Retrenchment selection uses objective, non-discriminatory criteria and does not reduce the local employee proportion",
+      "provision_ids": ["responsible-retrenchment-process"],
+      "severity": "recommended",
+      "detect": ["selection criteria", "objective criteria", "singaporean core", "local employees"]
+    },
+    {
+      "id": "chk-union-notified",
+      "check": "If unionised, the union is notified before affected employees (norm: 1 month before, where the collective agreement provides)",
+      "provision_ids": ["responsible-retrenchment-process"],
+      "severity": "recommended",
+      "detect": ["union", "collective agreement", "ntuc"]
+    },
+    {
+      "id": "chk-age-reemployment",
+      "check": "No termination on grounds of age below 64; employees approaching 64 receive re-employment discussions at least 6 months before and an offer or EAP at least 3 months before retirement date",
+      "provision_ids": ["minimum-retirement-age", "re-employment", "employment-assistance-payment"],
+      "severity": "required",
+      "detect": ["retirement", "re-employment", "employment assistance payment", "eap", "age 64"]
+    },
+    {
+      "id": "chk-restrictive-covenants",
+      "check": "Post-termination non-compete/non-solicit clauses protect a legitimate business interest and are reasonable in scope, area and duration",
+      "provision_ids": ["restrictive-covenants-status"],
+      "severity": "recommended",
+      "detect": ["non-compete", "non-solicitation", "restraint of trade", "restrictive covenant", "shall not engage"]
+    },
+    {
+      "id": "chk-foreign-tax-clearance",
+      "check": "For foreign employees, tax clearance (IR21) is initiated and any withholding of final monies is limited to 30 days after notifying the Comptroller",
+      "provision_ids": ["foreign-employee-tax-clearance"],
+      "severity": "recommended",
+      "detect": ["ir21", "tax clearance", "work pass", "employment pass"]
+    }
+  ],
+  "deadlines": [
+    { "id": "dl-final-salary-employer", "what": "Final salary on employer termination or misconduct dismissal", "when": "Last day of employment, or within 3 working days of termination/dismissal if not possible", "provision_ids": ["final-salary-timing"] },
+    { "id": "dl-final-salary-resign-no-notice", "what": "Final salary where employee resigns without serving notice", "when": "Within 7 days of the last day of employment", "provision_ids": ["final-salary-timing"] },
+    { "id": "dl-suspension-extension", "what": "Application to Commissioner for Labour to extend suspension beyond 1 week", "when": "At least 3 working days before the 1-week suspension ends", "provision_ids": ["suspension-during-inquiry"] },
+    { "id": "dl-mrn", "what": "Mandatory Retrenchment Notification to MOM", "when": "Within 5 working days after notifying any employee of retrenchment", "provision_ids": ["mandatory-retrenchment-notification"] },
+    { "id": "dl-union-notice", "what": "Notify union before retrenchment (norm where collective agreement provides)", "when": "1 month before notifying affected employees", "provision_ids": ["responsible-retrenchment-process"] },
+    { "id": "dl-wrongful-dismissal", "what": "File wrongful dismissal claim with TADM", "when": "Within 1 month of last day of employment (within 2 months of confinement if dismissed while pregnant and not paid maternity benefits)", "provision_ids": ["wrongful-dismissal-claim"] },
+    { "id": "dl-salary-claim-left", "what": "File salary claim with TADM after leaving", "when": "Within 6 months of last day of employment", "provision_ids": ["salary-claim-time-limits"] },
+    { "id": "dl-salary-claim-employed", "what": "File salary claim with TADM while still employed", "when": "Within 1 year after the dispute arose", "provision_ids": ["salary-claim-time-limits"] },
+    { "id": "dl-reemployment-discussion", "what": "Start re-employment discussions", "when": "At least 6 months before the employee turns 64", "provision_ids": ["re-employment"] },
+    { "id": "dl-reemployment-offer", "what": "Offer re-employment contract or inform of non-eligibility", "when": "At least 3 months before the retirement date", "provision_ids": ["re-employment"] },
+    { "id": "dl-reemployment-dispute-col", "what": "Notify Commissioner for Labour if not offered re-employment / age dismissal appeal", "when": "Within 1 month after the last day of employment", "provision_ids": ["re-employment", "minimum-retirement-age"] },
+    { "id": "dl-reemployment-dispute-tadm", "what": "Approach TADM on unreasonable re-employment terms or EAP amount", "when": "Within 6 months after the last day of employment", "provision_ids": ["employment-assistance-payment"] },
+    { "id": "dl-foreign-withholding", "what": "Maximum withholding of monies due to departing foreign employee for tax clearance", "when": "Up to 30 days after notifying the Comptroller of Income Tax", "provision_ids": ["foreign-employee-tax-clearance"] }
+  ],
+  "escalate_when": [
+    "Claim value exceeds the ECT limit ($20,000 / $30,000) or involves contractual entitlements (bonuses, equity, early-termination compensation) that may need civil court proceedings",
+    "Enforcing or challenging a non-compete, non-solicitation or confidentiality covenant (restraint of trade is decided by the courts)",
+    "Dismissal of a pregnant employee or one on maternity leave, or any allegation of discrimination or retaliation",
+    "Summary dismissal for serious misconduct where facts are disputed, or criminal conduct is alleged",
+    "Large-scale or cross-border retrenchment, unionised workforce negotiations, or retrenchment following recent wage cuts",
+    "Employees not covered by the Employment Act or ECT (e.g. seafarers, domestic workers, public officers) or senior executives with bespoke contracts",
+    "Disputes over re-employment eligibility, age-related dismissal, or EAP quantum",
+    "Settlement agreements and releases of claims, or any matter already referred to the ECT or courts"
+  ],
+  "unverified": [
+    { "claim": "Section numbers: notice provisions at Employment Act ss. 10/11 and misconduct/due inquiry at s. 14", "note": "sso.agc.gov.sg returned HTTP 403 to automated fetches; MOM pages describe the rules without section numbers. Basis fields therefore omit section numbers." },
+    { "claim": "Mandatory Retrenchment Notification penalties, required content and statutory section", "note": "MOM MRN page (updated 14 July 2026) does not state penalties or the section; not confirmed." },
+    { "claim": "Tripartite Guidelines on the Use of Restrictive Covenants have been released (and their effective date)", "note": "Latest official confirmation fetched is MOM's 8 Jan 2025 PQ answer saying guidelines not yet released. A search summary suggested MOM said at COS in March 2026 that discussions were continuing, but that page was not fetched. Check the MOM newsroom / TAFEP before relying on status as at Dec 2026." },
+    { "claim": "Wrongful dismissal claims will be affected by the Workplace Fairness Act 2025 (commencement date)", "note": "Not researched/fetched; check MOM/TAFEP for commencement and interaction with ECT claims." },
+    { "claim": "IR21 filing deadline (at least 1 month before the foreign employee ceases employment)", "note": "Rule is administered by IRAS (iras.gov.sg), outside the allowed source list; only the MOM 30-day withholding pointer is verified." },
+    { "claim": "Re-employment service requirement for employees hired before age 55", "note": "MOM page fetched states only the 2-year requirement for employees hired at age 55 and above; the general service requirement was not confirmed in the fetched text." },
+    { "claim": "TADM mediation guide lists $40/$60 filing fees", "note": "A secondary search summary reported a conflicting fee schedule on another TADM page; the fetched TADM eService page states $10/$20 (incl. GST). Not reconciled." }
+  ]
+}

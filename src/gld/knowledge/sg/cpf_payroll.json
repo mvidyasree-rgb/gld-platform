@@ -1,0 +1,446 @@
+{
+  "topic": "cpf_payroll",
+  "verified_on": "2026-12-15",
+  "provisions": [
+    {
+      "id": "cpf-who-must-contribute",
+      "title": "CPF applies to Singapore Citizen and PR employees earning more than $50 a month",
+      "rule": "An employer must pay CPF contributions for a Singapore Citizen or Singapore Permanent Resident employee employed in Singapore under a contract of service whose total wages exceed $50 in the calendar month. This covers full-time, part-time, temporary, contract and casual employees. CPF is payable even if the contract was signed overseas.",
+      "basis": "Central Provident Fund Act 1953 (as described by CPF Board guidance)",
+      "url": "https://www.cpf.gov.sg/member/growing-your-savings/cpf-contributions/saving-as-an-employee",
+      "effective_from": null,
+      "applies_to": "Employers of Singapore Citizen and PR employees working in Singapore",
+      "exceptions": "Students who meet exemption criteria, foreigners, and employees of certain United Nations organisations in Singapore are exempt. No contributions are due if total wages are $50 or less in the month.",
+      "keywords": ["cpf", "central provident fund", "citizen", "permanent resident", "pr", "contract of service", "part-time", "$50"]
+    },
+    {
+      "id": "cpf-foreigners-excluded",
+      "title": "No CPF for foreign employees",
+      "rule": "CPF contributions are payable only for Singapore Citizens and Singapore PRs. Foreign employees (for example Employment Pass, S Pass or Work Permit holders) are exempt, and an employer cannot make CPF contributions for them even if they ask. CPF Board points foreigners to the Supplementary Retirement Scheme (SRS) instead.",
+      "basis": "Central Provident Fund Act 1953 and exemption order (as described by CPF Board guidance)",
+      "url": "https://www.cpf.gov.sg/service/article/if-my-foreign-employees-request-to-contribute-to-cpf-can-i-make-cpf-contributions-for-them",
+      "effective_from": null,
+      "applies_to": "Employers of foreign employees",
+      "exceptions": "Once a foreign employee obtains PR status, CPF becomes payable at PR rates.",
+      "keywords": ["foreigner", "foreign employee", "employment pass", "s pass", "work permit", "srs", "cpf exempt"]
+    },
+    {
+      "id": "cpf-rates-2026-citizens",
+      "title": "CPF contribution rates from 1 Jan 2026 (Citizens and 3rd-year+ PRs, wages above $750)",
+      "rule": "For monthly total wages above $750, the 2026 rates of OW and AW are: age 55 and below 37% total (employer 17%, employee 20%); above 55 to 60, 34% (employer 16%, employee 18%); above 60 to 65, 25% (employer 12.5%, employee 12.5%); above 65 to 70, 16.5% (employer 9%, employee 7.5%); above 70, 12.5% (employer 7.5%, employee 5%). The employer's share is the total contribution minus the employee's share.",
+      "basis": "CPF Board, CPF Contribution Rate Table from 1 January 2026, Table 1 (Private Sector / Non-Pensionable)",
+      "url": "https://www.cpf.gov.sg/content/dam/web/employer/employer-obligations/documents/CPFcontributionratesfrom1Jan2026.pdf",
+      "effective_from": "2026-01-01",
+      "applies_to": "Private-sector and non-pensionable employers of Singapore Citizens and PRs from their 3rd year of PR",
+      "exceptions": "Lower wage bands are covered by the next provision. Graduated rates apply to PRs in their first 2 years.",
+      "keywords": ["contribution rate", "37%", "34%", "25%", "16.5%", "12.5%", "employer share", "employee share", "age band", "senior worker"]
+    },
+    {
+      "id": "cpf-rates-2026-senior-increase",
+      "title": "2026 increase for senior workers aged above 55 to 65",
+      "rule": "From 1 Jan 2026, total CPF rates rose by 1.5 percentage points for employees aged above 55 to 60 (32.5% to 34%) and above 60 to 65 (23.5% to 25%). The employer share went up by 0.5 points and the employee share by 1 point. The extra contributions go to the Retirement Account up to the Full Retirement Sum, and then to the Ordinary Account.",
+      "basis": "CPF Board news release on CPF-related changes in 2026",
+      "url": "https://www.cpf.gov.sg/member/infohub/news/news-releases/cpf-related-changes-taking-place-in-2026-what-you-need-to-know",
+      "effective_from": "2026-01-01",
+      "applies_to": "Employers of Citizen and PR employees aged above 55 to 65",
+      "exceptions": null,
+      "keywords": ["senior worker", "55 to 60", "60 to 65", "rate increase", "retirement account", "2026"]
+    },
+    {
+      "id": "cpf-low-wage-bands",
+      "title": "Low-wage bands: $50 or less, >$50 to $500, >$500 to $750",
+      "rule": "Wages of $50 or less: no contribution. Above $50 to $500: employer-only contribution (17% of total wages for age 55 and below; 16%, 12.5%, 9% and 7.5% for the older bands), with no employee share. Above $500 to $750: the employer rate on total wages plus a phased-in employee share (for age 55 and below, 0.6 x (total wages - $500)). The full rates apply above $750.",
+      "basis": "CPF Board, CPF Contribution Rate Table from 1 January 2026, Table 1",
+      "url": "https://www.cpf.gov.sg/content/dam/web/employer/employer-obligations/documents/CPFcontributionratesfrom1Jan2026.pdf",
+      "effective_from": "2026-01-01",
+      "applies_to": "Employers of low-wage Citizen and PR employees",
+      "exceptions": "Phase-in factors for age bands above 55: 0.54 (above 55 to 60), 0.375 (above 60 to 65), 0.225 (above 65 to 70), 0.15 (above 70).",
+      "keywords": ["$50", "$500", "$750", "low wage", "phase-in", "no employee share", "total wages"]
+    },
+    {
+      "id": "cpf-rounding",
+      "title": "Rounding rules for CPF contributions",
+      "rule": "Round the total CPF contribution to the nearest dollar (below 50 cents rounds down, 50 cents and above rounds up). Round the employee's share down to the nearest dollar. The employer's share is the total minus the employee's share.",
+      "basis": "CPF Board, CPF Contribution Rate Table from 1 January 2026 (steps to compute)",
+      "url": "https://www.cpf.gov.sg/content/dam/web/employer/employer-obligations/documents/CPFcontributionratesfrom1Jan2026.pdf",
+      "effective_from": "2026-01-01",
+      "applies_to": "All CPF-contributing employers",
+      "exceptions": null,
+      "keywords": ["rounding", "nearest dollar", "round down", "employee share", "computation"]
+    },
+    {
+      "id": "cpf-pr-graduated-rates",
+      "title": "Graduated rates for PRs in their 1st and 2nd year",
+      "rule": "In the 1st and 2nd year of PR status, lower graduated rates (G/G) apply by default. For age 55 and below with wages above $750: 1st year 9% total (employee 5%, employer 4%); 2nd year 24% total (employee 15%, employer 9%). Full rates apply from the 3rd year. The employer and employee can jointly apply to CPF Board to pay full employer and graduated employee rates (F/G), or full rates for both (F/F).",
+      "basis": "CPF Board, CPF Contribution Rate Table from 1 January 2026, Tables 2 to 5",
+      "url": "https://www.cpf.gov.sg/content/dam/web/employer/employer-obligations/documents/CPFcontributionratesfrom1Jan2026.pdf",
+      "effective_from": "2026-01-01",
+      "applies_to": "Employers of Singapore PRs in their first 2 years of PR status",
+      "exceptions": "Higher rates apply only after CPF Board approves a joint employer-employee application. CPF Board notes there have been no changes to the graduated rates since 1 Jan 2016.",
+      "keywords": ["permanent resident", "pr", "graduated", "first year", "second year", "g/g", "f/g", "joint application"]
+    },
+    {
+      "id": "cpf-ow-ceiling-2026",
+      "title": "Ordinary Wage ceiling of $8,000 a month from 2026",
+      "rule": "From 1 Jan 2026 the Ordinary Wage ceiling is $8,000 a month, the final step of a phased increase (2024: $6,800; 2025: $7,400). OW above the ceiling attracts no CPF. At age 55 and below, the maximum total contribution on OW is $2,960 a month, of which the employee's share is $1,600.",
+      "basis": "CPF Board guidance on the OW ceiling; CPF contribution rate table from 1 Jan 2026",
+      "url": "https://www.cpf.gov.sg/service/article/what-is-the-ordinary-wage-ow-ceiling",
+      "effective_from": "2026-01-01",
+      "applies_to": "All CPF-contributing employers",
+      "exceptions": null,
+      "keywords": ["ordinary wage", "ow ceiling", "$8,000", "salary ceiling", "monthly cap", "$2,960"]
+    },
+    {
+      "id": "cpf-aw-ceiling",
+      "title": "Additional Wage ceiling: $102,000 minus OW subject to CPF",
+      "rule": "The AW ceiling caps the Additional Wages (for example bonuses) that attract CPF in a calendar year. It is $102,000 minus the total OW subject to CPF for the year, applied per employee and per employer. An employee earning at least $8,000 OW every month in 2026 has an AW ceiling of $6,000. The annual salary ceiling stays at $102,000.",
+      "basis": "CPF Board guidance on the AW ceiling; CPF news release on 2026 changes",
+      "url": "https://www.cpf.gov.sg/service/article/what-is-the-additional-wage-aw-ceiling",
+      "effective_from": null,
+      "applies_to": "All CPF-contributing employers paying bonuses or other AW",
+      "exceptions": "The AW ceiling that applies depends on the year the AW is due and payable.",
+      "keywords": ["additional wage", "aw ceiling", "bonus", "$102,000", "annual salary ceiling", "13th month", "aws"]
+    },
+    {
+      "id": "cpf-ow-aw-definitions",
+      "title": "What counts as OW, AW and non-wages",
+      "rule": "Ordinary Wages are wages due for employment in the month and payable by the 14th of the following month, such as monthly salary. All other wages are Additional Wages, such as an annual performance bonus. Payments that are not wages include termination compensation not given for work done (for example retrenchment benefit), reimbursements of official expenses up to the amount spent, and benefits in kind.",
+      "basis": "CPF Board guidance on what constitutes wages",
+      "url": "https://www.cpf.gov.sg/employer/employer-obligations/what-constitutes-wages-for-cpf-contributions",
+      "effective_from": null,
+      "applies_to": "All CPF-contributing employers",
+      "exceptions": null,
+      "keywords": ["ordinary wages", "additional wages", "bonus", "reimbursement", "retrenchment benefit", "benefit in kind", "allowance"]
+    },
+    {
+      "id": "cpf-payment-deadline",
+      "title": "CPF due at month-end; enforcement if unpaid by the 14th of the following month",
+      "rule": "CPF contributions are due on the last day of the calendar month. CPF Board takes enforcement action against employers who do not pay by the 14th of the following month (or the next working day if the 14th is a weekend or public holiday).",
+      "basis": "Central Provident Fund Act 1953 and regulations (as described by CPF Board guidance)",
+      "url": "https://www.cpf.gov.sg/employer/making-cpf-contributions",
+      "effective_from": null,
+      "applies_to": "All CPF-contributing employers",
+      "exceptions": null,
+      "keywords": ["due date", "14th", "payment deadline", "late payment", "cpf submission"]
+    },
+    {
+      "id": "cpf-late-payment-penalties",
+      "title": "Late CPF payment: 1.5% monthly interest, composition and prosecution",
+      "rule": "Late CPF contributions attract interest of 1.5% per month from the first day after the due date, with a minimum of $5. CPF Board may impose a composition amount of up to $1,000 per offence, where each month and each employee counts separately. If taken to court, first-time offenders face fines of $1,000 to $5,000 per offence and/or up to 6 months' jail, and repeat offenders $2,000 to $10,000 and/or up to 12 months. Company directors can also be charged.",
+      "basis": "CPF Board guidance on paying CPF contributions on time",
+      "url": "https://www.cpf.gov.sg/member/infohub/educational-resources/paying-your-employees-cpf-contributions-on-time",
+      "effective_from": null,
+      "applies_to": "Employers who pay CPF late or underpay",
+      "exceptions": "Employers who paid on time in at least 2 of the past 3 months get a reminder instead of enforcement for one missed payment.",
+      "keywords": ["late payment interest", "1.5%", "composition", "prosecution", "director liability", "fine", "underpayment"]
+    },
+    {
+      "id": "sdl-levy",
+      "title": "Skills Development Levy: 0.25% of monthly total wages, min $2, max $11.25",
+      "rule": "Employers must pay SDL for all employees working in Singapore, including foreign employees. It is 0.25% of each employee's monthly total wages, with a minimum of $2 (wages under $800) and a maximum of $11.25 (wages over $4,500). SDL is paid together with monthly CPF contributions and collected by CPF Board. Per-employee amounts are added up and the total is rounded down to the nearest dollar.",
+      "basis": "CPF Board guidance on the Skills Development Levy (collected on behalf of the Skills and Workforce Development Agency)",
+      "url": "https://www.cpf.gov.sg/employer/employer-obligations/skills-development-levy",
+      "effective_from": null,
+      "applies_to": "All employers, for local and foreign employees working in Singapore",
+      "exceptions": "Employers with only foreign employees pay SDL directly to the Skills and Workforce Development Agency. In CPF EZPay, SDL for foreign employees must be entered manually.",
+      "keywords": ["sdl", "skills development levy", "0.25%", "$2", "$11.25", "foreign employees", "levy"]
+    },
+    {
+      "id": "shg-contributions",
+      "title": "Self-Help Group contributions (CDAC, ECF, MBMF, SINDA)",
+      "rule": "Employers are expected to deduct Self-Help Group contributions from employees' wages and pay them to CPF Board with the CPF contributions. CDAC applies to Chinese Citizens and PRs, ECF to Eurasian Citizens and PRs, SINDA to Indian-descent Citizens, PRs and Employment Pass holders, and MBMF (by religion) to Muslim Citizens, PRs and foreign employees. Race follows the NRIC, using the first race where two are listed. Amounts are monthly flat sums tiered by total wages; CDAC, for example, ranges from $0.50 (wages $2,000 or less) to $3 (above $7,500).",
+      "basis": "CPF Board guidance on contributions to self-help groups",
+      "url": "https://www.cpf.gov.sg/employer/employer-obligations/contributions-to-self-help-groups",
+      "effective_from": null,
+      "applies_to": "Employers of employees in the covered communities",
+      "exceptions": "Employees who do not wish to contribute, or want to contribute a different amount, must contact the relevant Self-Help Group. The employer does not decide the opt-out. A Muslim employee of Indian race contributes to both MBMF and SINDA.",
+      "keywords": ["self-help group", "shg", "cdac", "ecf", "mbmf", "sinda", "opt out", "deduction", "race", "muslim"]
+    },
+    {
+      "id": "iras-employment-income-reporting",
+      "title": "Employers must prepare IR8A and appendices by 1 March",
+      "rule": "Employers must prepare Form IR8A (with Appendix 8A for benefits in kind and Appendix 8B for stock option or share plan gains, where relevant) for all employees by 1 March of the year after the income is earned. This covers part-time and non-resident employees, directors, board members receiving fees, pensioners, and employees who left during the year. AIS employers submit the data electronically to IRAS and do not issue hardcopies. Non-AIS employers give the hardcopy forms to employees and do not submit them to IRAS.",
+      "basis": "Income Tax Act 1947, s. 68(2) (as cited by IRAS)",
+      "url": "https://www.iras.gov.sg/taxes/individual-income-tax/employers/auto-inclusion-scheme-(ais)-for-employment-income/reporting-employee-earnings-(ir8a-appendix-8a-appendix-8b)",
+      "effective_from": null,
+      "applies_to": "All employers in Singapore",
+      "exceptions": "Non-AIS employers must send Appendix 8B and the matching IR8A to IRAS for Citizen and PR employees who left or were posted overseas and had taxable stock option or share plan gains.",
+      "keywords": ["ir8a", "appendix 8a", "appendix 8b", "1 march", "employment income", "iras", "tax filing", "benefits in kind"]
+    },
+    {
+      "id": "iras-ais-mandatory",
+      "title": "AIS is mandatory for employers with 5 or more employees",
+      "rule": "For income year 2026 (filed by 1 Mar 2027), employers must submit employment income electronically under the Auto-Inclusion Scheme if they have 5 or more employees in 2026, received a Notice to File from IRAS, or were registered for AIS on or before 1 March 2026 and still registered then. Existing AIS employers must keep filing even if they have fewer than 5 employees.",
+      "basis": "Income Tax Act 1947, s. 68(2) notice (as published by IRAS)",
+      "url": "https://www.iras.gov.sg/taxes/individual-income-tax/employers/auto-inclusion-scheme-(ais)-for-employment-income",
+      "effective_from": null,
+      "applies_to": "Employers with 5 or more employees, or previously registered or notified",
+      "exceptions": "Employers with fewer than 5 employees that are not registered or notified may join voluntarily.",
+      "keywords": ["auto-inclusion scheme", "ais", "5 employees", "five or more employees", "electronic submission", "iras"]
+    },
+    {
+      "id": "iras-ais-penalties",
+      "title": "Penalties for late or wrong AIS submissions",
+      "rule": "AIS employers who miss the 1 March deadline can be fined up to $5,000 under s. 94(1) of the Income Tax Act 1947. Directors or precedent partners who do not respond to IRAS notices can be fined up to $10,000 and/or jailed for up to 12 months. Submitting incorrect income information is an offence that may attract a penalty of up to double the tax undercharged.",
+      "basis": "Income Tax Act 1947, s. 94(1) (as cited by IRAS)",
+      "url": "https://www.iras.gov.sg/news-events/newsroom/123-000-ais-employers-to-submit-employees--employment-income-data-by-1-mar-2026--enabling-iras-to-pre-fill-over-2-million-tax-returns",
+      "effective_from": null,
+      "applies_to": "AIS employers and their directors or partners",
+      "exceptions": null,
+      "keywords": ["ais penalty", "late filing", "$5,000", "section 94", "director", "incorrect return"]
+    },
+    {
+      "id": "iras-ir21-tax-clearance",
+      "title": "IR21 tax clearance for non-citizen employees leaving",
+      "rule": "An employer must file Form IR21 at least one month before a non-Singapore Citizen employee (foreign or PR) stops working, is posted overseas, or leaves Singapore for more than 3 months. From the date the employer learns of the departure, it must withhold all monies due to the employee (such as salary, overtime pay, leave pay, allowances, reimbursements, gratuities and lump sums) until IRAS issues a clearance directive. If it cannot give one month's notice or cannot withhold, it must state the reason in the form, or it may be liable for the employee's tax.",
+      "basis": "Income Tax Act 1947 (as described by IRAS tax clearance guidance)",
+      "url": "https://www.iras.gov.sg/taxes/individual-income-tax/employers/tax-clearance-for-foreign-spr-employees-(ir21)/getting-tax-clearance-a-step-by-step-guide",
+      "effective_from": null,
+      "applies_to": "Employers of foreign and PR employees, including all work pass holders",
+      "exceptions": "Tax clearance is not needed in some cases, which IRAS's Tax Clearance Calculator identifies. Singapore Citizens are not covered.",
+      "keywords": ["ir21", "tax clearance", "withhold", "foreign employee", "resignation", "cessation", "overseas posting", "leaving singapore"]
+    },
+    {
+      "id": "iras-ir21-penalties-payment",
+      "title": "IR21: payment of withheld tax and late filing fine",
+      "rule": "After processing an IR21, IRAS issues either a Directive to Pay Tax, which must be paid within 10 days of its date, or a Notification to Release Monies. Employers who do not file or file late may be fined up to $5,000 unless they have a valid reason (for example the employee resigned with immediate effect). If an amended or additional IR21 is filed, withheld monies must not be released until a new clearance directive is received.",
+      "basis": "Income Tax Act 1947 (as described by IRAS tax clearance guidance)",
+      "url": "https://www.iras.gov.sg/taxes/individual-income-tax/employers/tax-clearance-for-foreign-spr-employees-(ir21)/getting-tax-clearance-a-step-by-step-guide",
+      "effective_from": null,
+      "applies_to": "Employers filing IR21",
+      "exceptions": null,
+      "keywords": ["directive to pay tax", "release monies", "10 days", "ir21 penalty", "$5,000"]
+    },
+    {
+      "id": "wica-compulsory-insurance",
+      "title": "Compulsory work injury compensation insurance",
+      "rule": "Employers must buy work injury compensation insurance for all employees doing manual work, whatever their salary, and for non-manual employees earning $2,600 or less a month. The salary test excludes overtime, bonus, annual wage supplement, productivity incentive payments and allowances. This covers local and foreign employees. From 1 Jan 2021, policies must be issued by a MOM-designated insurer on MOM's compulsory terms.",
+      "basis": "Work Injury Compensation Act 2019 (as described by MOM guidance)",
+      "url": "https://www.mom.gov.sg/workplace-safety-and-health/work-injury-compensation/work-injury-compensation-insurance",
+      "effective_from": null,
+      "applies_to": "Employers of manual workers and lower-paid non-manual employees",
+      "exceptions": "Insurance is optional for non-manual employees earning above $2,600, but the employer must still pay compensation for valid claims.",
+      "keywords": ["work injury compensation", "wica", "wic insurance", "manual worker", "$2,600", "designated insurer", "insurance"]
+    },
+    {
+      "id": "wica-penalty",
+      "title": "Penalty for not insuring under WICA",
+      "rule": "Failing to provide the required work injury compensation insurance is an offence punishable by a fine of up to $10,000, up to 12 months' jail, or both.",
+      "basis": "Work Injury Compensation Act 2019 (as described by MOM guidance)",
+      "url": "https://www.mom.gov.sg/workplace-safety-and-health/work-injury-compensation/work-injury-compensation-insurance",
+      "effective_from": null,
+      "applies_to": "Employers required to insure",
+      "exceptions": null,
+      "keywords": ["wica offence", "$10,000", "uninsured", "penalty"]
+    },
+    {
+      "id": "fwl-payment-timing",
+      "title": "Foreign worker levy deducted by GIRO on the 17th of the following month",
+      "rule": "Each month's foreign worker levy is deducted by GIRO on the 17th of the following month (or the next working day). The employer must have enough funds in the account by 6pm one working day before. Late payment attracts a penalty. If levy is unpaid for 2 consecutive months, existing Work Permits and S Passes are revoked the following month, new Work Permit applications are barred, and the government may sue to recover the levy.",
+      "basis": "MOM guidance on paying the foreign worker levy",
+      "url": "https://www.mom.gov.sg/passes-and-permits/work-permit-for-foreign-worker/foreign-worker-levy/paying-the-levy",
+      "effective_from": null,
+      "applies_to": "Employers of Work Permit and S Pass holders",
+      "exceptions": "Employers whose GIRO application is not yet approved may pay by PayNow QR. Levy rates and quotas are covered by another knowledge pack.",
+      "keywords": ["foreign worker levy", "fwl", "giro", "17th", "levy payment", "work permit", "s pass"]
+    },
+    {
+      "id": "lqs-2026",
+      "title": "Local Qualifying Salary raised to $1,800 from 1 July 2026",
+      "rule": "Firms that hire foreign workers (Work Permit, S Pass or Employment Pass) must pay all local employees not covered by a Progressive Wage Model at least the Local Qualifying Salary. From 1 July 2026 it is $1,800 a month for full-time locals (up from $1,600), and at least $10.50 an hour for part-time locals. For foreign worker quota, a local paid at least $1,800 counts as 1 and a local paid $900 to below $1,800 counts as 0.5. Non-compliant firms cannot apply for or renew work passes.",
+      "basis": "MOM factsheet on lower-wage worker policies (Committee of Supply 2026); MOM LQS page",
+      "url": "https://www.mom.gov.sg/-/media/mom/documents/press-releases/2026/factsheet-on-lower-wage-workers-03032026.pdf",
+      "effective_from": "2026-07-01",
+      "applies_to": "Firms employing foreign work pass holders, for their Citizen and PR employees",
+      "exceptions": "Locals earning below $900 a month are not counted toward quota. For full-time work over 44 hours a week, the LQS rises with each overtime hour (see MOM's LQS wage schedule).",
+      "keywords": ["local qualifying salary", "lqs", "$1,800", "$10.50", "foreign worker quota", "local workforce", "part-time"]
+    },
+    {
+      "id": "pwm-general",
+      "title": "Progressive Wage Model: sectors and general rule",
+      "rule": "Employers must pay eligible Citizen and PR workers in covered sectors or occupations at least the PWM wage for their job level and meet PWM training requirements. The sectoral PWMs are cleaning, security, landscape, lift and escalator, retail, food services and waste management. There are also Occupational Progressive Wages for administrators and drivers. PWM is enforced through licensing or registration (cleaning and waste management: NEA; security: Police Licensing and Regulatory Department; landscape: Landscape Company Register; lift and escalator: BCA) or, for retail, food services, administrators and drivers and in-house roles, as a work pass condition.",
+      "basis": "MOM guidance on the Progressive Wage Model",
+      "url": "https://www.mom.gov.sg/employment-practices/progressive-wage-model/what-is-pwm",
+      "effective_from": null,
+      "applies_to": "Employers of local workers in the PWM sectors and occupations",
+      "exceptions": "PWM does not cover foreign employees directly.",
+      "keywords": ["progressive wage model", "pwm", "cleaning", "security", "landscape", "lift and escalator", "retail", "food services", "waste management", "administrators", "drivers", "occupational progressive wages"]
+    }
+  ],
+  "checklist": [
+    {
+      "id": "chk-cpf-eligibility",
+      "check": "Confirm each employee's citizenship or PR status (and PR start date) and apply CPF only to Citizens and PRs earning more than $50 a month. Foreign employees must not be on CPF.",
+      "provision_ids": ["cpf-who-must-contribute", "cpf-foreigners-excluded", "cpf-pr-graduated-rates"],
+      "severity": "required",
+      "detect": ["cpf", "citizen", "permanent resident", "pr", "nric", "residency status"]
+    },
+    {
+      "id": "chk-cpf-rate-age",
+      "check": "Check the CPF rate used matches the employee's age band and the 2026 table (e.g. 17%/20% for age 55 and below; 16%/18% for above 55 to 60; 12.5%/12.5% for above 60 to 65), including the low-wage bands up to $750.",
+      "provision_ids": ["cpf-rates-2026-citizens", "cpf-rates-2026-senior-increase", "cpf-low-wage-bands"],
+      "severity": "required",
+      "detect": ["employer cpf", "employee cpf", "cpf contribution", "17%", "20%", "contribution rate"]
+    },
+    {
+      "id": "chk-pr-graduated",
+      "check": "For PRs in their 1st or 2nd year, check whether graduated (G/G) rates apply or whether a joint F/G or F/F application has been approved by CPF Board.",
+      "provision_ids": ["cpf-pr-graduated-rates"],
+      "severity": "required",
+      "detect": ["graduated", "first year pr", "second year pr", "g/g", "f/g", "joint application"]
+    },
+    {
+      "id": "chk-ow-aw-ceilings",
+      "check": "Check that Ordinary Wages are capped at $8,000 a month for CPF in 2026, and that CPF on bonuses and other Additional Wages respects the AW ceiling ($102,000 minus OW subject to CPF for the year).",
+      "provision_ids": ["cpf-ow-ceiling-2026", "cpf-aw-ceiling", "cpf-ow-aw-definitions"],
+      "severity": "required",
+      "detect": ["ordinary wage", "additional wage", "ow ceiling", "aw ceiling", "bonus", "$8,000", "$102,000"]
+    },
+    {
+      "id": "chk-cpf-deadline",
+      "check": "Confirm CPF (plus SDL and SHG funds) is paid by the 14th of the following month, and that the payroll calendar does not routinely pay later.",
+      "provision_ids": ["cpf-payment-deadline", "cpf-late-payment-penalties"],
+      "severity": "required",
+      "detect": ["14th", "cpf payment date", "cpf submission", "due date", "ezpay"]
+    },
+    {
+      "id": "chk-employer-cpf-not-deducted",
+      "check": "Check that the payslip deducts only the employee's CPF share from wages, and that the employer's share is not taken from the employee's pay.",
+      "provision_ids": ["cpf-rates-2026-citizens", "cpf-rounding"],
+      "severity": "required",
+      "detect": ["employee cpf deduction", "employer cpf", "cpf deduction", "payslip"]
+    },
+    {
+      "id": "chk-sdl",
+      "check": "Confirm SDL is paid for every employee, including foreign employees: 0.25% of total wages, minimum $2, maximum $11.25 per employee.",
+      "provision_ids": ["sdl-levy"],
+      "severity": "required",
+      "detect": ["sdl", "skills development levy", "0.25%"]
+    },
+    {
+      "id": "chk-shg",
+      "check": "Check that the correct Self-Help Group fund (CDAC, ECF, MBMF, SINDA) is deducted based on race or religion, and that opt-outs are supported by the employee having arranged it with the Self-Help Group.",
+      "provision_ids": ["shg-contributions"],
+      "severity": "recommended",
+      "detect": ["cdac", "ecf", "mbmf", "sinda", "self-help group", "shg"]
+    },
+    {
+      "id": "chk-ir8a-ais",
+      "check": "Check that IR8A (and Appendix 8A/8B where relevant) is prepared by 1 March. If the employer had 5 or more employees in the year, or is already in AIS, confirm electronic AIS submission.",
+      "provision_ids": ["iras-employment-income-reporting", "iras-ais-mandatory", "iras-ais-penalties"],
+      "severity": "required",
+      "detect": ["ir8a", "auto-inclusion scheme", "ais", "appendix 8a", "appendix 8b", "1 march"]
+    },
+    {
+      "id": "chk-ir21",
+      "check": "For any foreign or PR employee resigning, being posted overseas, or leaving Singapore for more than 3 months, confirm IR21 is filed at least one month before and all monies due are withheld until IRAS clearance.",
+      "provision_ids": ["iras-ir21-tax-clearance", "iras-ir21-penalties-payment"],
+      "severity": "required",
+      "detect": ["ir21", "tax clearance", "withhold", "final salary", "last day", "resignation"]
+    },
+    {
+      "id": "chk-wica",
+      "check": "Confirm a WICA policy from a MOM-designated insurer covers all manual workers and all non-manual employees earning $2,600 or less a month (basic salary test).",
+      "provision_ids": ["wica-compulsory-insurance", "wica-penalty"],
+      "severity": "required",
+      "detect": ["work injury compensation", "wica", "wic insurance", "designated insurer"]
+    },
+    {
+      "id": "chk-lqs-pwm",
+      "check": "If the firm employs foreign work pass holders, confirm full-time locals earn at least $1,800 a month (from 1 July 2026) or $10.50 an hour part-time, and that locals in PWM sectors or occupations get PWM wages.",
+      "provision_ids": ["lqs-2026", "pwm-general"],
+      "severity": "required",
+      "detect": ["local qualifying salary", "lqs", "progressive wage", "pwm", "$1,800"]
+    },
+    {
+      "id": "chk-fwl",
+      "check": "Confirm a GIRO account is set up for the foreign worker levy and funded before the 17th of each month.",
+      "provision_ids": ["fwl-payment-timing"],
+      "severity": "recommended",
+      "detect": ["foreign worker levy", "levy", "giro"]
+    }
+  ],
+  "deadlines": [
+    {
+      "id": "dl-cpf-monthly",
+      "what": "Pay monthly CPF contributions, SDL and Self-Help Group funds to CPF Board",
+      "when": "Due on the last day of the month; enforcement if unpaid by the 14th of the following month (next working day if the 14th is a weekend or public holiday)",
+      "provision_ids": ["cpf-payment-deadline", "cpf-late-payment-penalties", "sdl-levy", "shg-contributions"]
+    },
+    {
+      "id": "dl-ir8a",
+      "what": "Prepare IR8A and appendices; AIS employers submit electronically to IRAS, non-AIS employers give hardcopies to employees",
+      "when": "By 1 March of the year after the income year (e.g. 1 Mar 2027 for 2026 income)",
+      "provision_ids": ["iras-employment-income-reporting", "iras-ais-mandatory", "iras-ais-penalties"]
+    },
+    {
+      "id": "dl-ir21",
+      "what": "File Form IR21 for a non-citizen employee who is leaving, posted overseas, or leaving Singapore for more than 3 months",
+      "when": "At least one month before the cessation or departure date",
+      "provision_ids": ["iras-ir21-tax-clearance"]
+    },
+    {
+      "id": "dl-ir21-directive",
+      "what": "Pay tax under an IRAS Directive to Pay Tax after IR21",
+      "when": "Within 10 days of the date of the directive",
+      "provision_ids": ["iras-ir21-penalties-payment"]
+    },
+    {
+      "id": "dl-fwl",
+      "what": "Foreign worker levy GIRO deduction",
+      "when": "17th of the following month (funds in place by 6pm one working day before)",
+      "provision_ids": ["fwl-payment-timing"]
+    },
+    {
+      "id": "dl-lqs",
+      "what": "New Local Qualifying Salary of $1,800 a month for full-time locals takes effect",
+      "when": "From 1 July 2026",
+      "provision_ids": ["lqs-2026"]
+    }
+  ],
+  "escalate_when": [
+    "CPF Board has started enforcement (composition offer, summons or prosecution), or a director is personally named",
+    "Unpaid or underpaid CPF covering several months or employees, or a dispute over whether a payment is a wage, AW or non-wage (e.g. termination payments, allowances, commissions)",
+    "A dispute over whether a worker is an employee under a contract of service or an independent contractor or platform worker, for CPF, WICA or tax purposes",
+    "Directors, shareholders or overseas-based staff whose CPF or tax position is unclear (e.g. working in Singapore for an overseas employer, secondments, cross-border payroll)",
+    "IR21 cases where monies could not be withheld, the employee has already left, or stock options or deferred compensation are involved",
+    "AIS or IR8A penalties, amended returns, or IRAS investigations",
+    "A work injury claim where the employer had no valid WICA insurance",
+    "Work pass applications or renewals refused for LQS or PWM non-compliance, or a foreign worker levy default that risks pass revocation",
+    "A request to opt out of CPF or to treat a Citizen or PR as exempt"
+  ],
+  "unverified": [
+    {
+      "claim": "Statutory section numbers: CPF Act 1953 s. 7 (employer's duty to pay contributions monthly at First Schedule rates), the CPF Regulations rule that contributions are payable within 14 days after month-end, and the CPF (Exemption) Order 2018 exemption for non-citizen, non-PR employees.",
+      "note": "Seen only in search snippets. sso.agc.gov.sg returned HTTP 403 to every fetch, so the provisions cite CPF Board guidance instead of section numbers."
+    },
+    {
+      "claim": "CPF rates for age above 55 to 60 rise again from 1 Jan 2027 (to 35.5% total: employer 16.5%, employee 19%).",
+      "note": "Mentioned in search summaries of CPF pages. The CPF 2026 news release I fetched did not list any 2027 rate change. Do not use until it is confirmed on cpf.gov.sg."
+    },
+    {
+      "claim": "The CPF 2026 news release table shows the employee share for age above 55 to 60 as 12.5%.",
+      "note": "This looks like a typo on the CPF page (16% + 12.5% does not equal 34%). The official 2026 rate table PDF gives the employee share as 18%, and that figure is used in the provisions."
+    },
+    {
+      "claim": "The legal basis for SDL is the Skills Development Levy Act 1979, with SDL administered by the Skills and Workforce Development Agency (SWDA).",
+      "note": "The CPF SDL page names SWDA as the collecting agency but cites no statute. The Act name and sections were not confirmed on an official page."
+    },
+    {
+      "claim": "Work Injury Compensation Act 2019 section numbers for compulsory insurance and the related offence.",
+      "note": "The MOM page gives the requirement and penalty but not section numbers, and SSO could not be fetched."
+    },
+    {
+      "claim": "Penalty rate for late foreign worker levy payment (a 2020 MOM FAQ refers to 2% a month, capped).",
+      "note": "The current MOM levy page says only that a late payment penalty applies, without a rate."
+    },
+    {
+      "claim": "IR21 legal basis (Income Tax Act 1947 s. 68(7)) and the late payment penalties on withheld tax (5%, plus 1% a month up to 12%).",
+      "note": "Seen in search summaries only. The fetched IRAS step-by-step guide confirms the one-month notice, the withholding, the 10-day payment and the up-to-$5,000 fine, but not the section number or these penalty rates."
+    },
+    {
+      "claim": "Exact Self-Help Group contribution tables for ECF, MBMF and SINDA, and the wage-band boundaries.",
+      "note": "The CPF SHG page was fetched, but the tables were paraphrased by the fetch tool, so the band boundaries (inclusive or exclusive) were not quoted exactly. Check the CPF page before computing deductions."
+    }
+  ]
+}
