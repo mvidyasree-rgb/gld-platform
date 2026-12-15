@@ -110,6 +110,10 @@ export interface ComplianceItem {
   /** required: the law requires it; check: confirm before signing; risk: a problem to resolve; ok: covered. */
   status: "required" | "check" | "risk" | "ok";
   basis: string | null;
+  /** Where to check the point: an official or reputable source (covered countries only). */
+  source?: { title: string; url: string } | null;
+  /** When the country's rules behind this point were last checked (YYYY-MM-DD). */
+  checked_on?: string | null;
 }
 /** A sample contract generated from the hiring answers. Not legal advice. */
 export interface SampleContract {

@@ -11,6 +11,7 @@ import { DEMO_LOGINS, DEMO_PASSWORD, SAMPLE_TERMINATION_LETTER, SAMPLE_VOICE_NOT
 import { ProfileInputSchema } from "./services/attorneys.js";
 import { DOC_KIND_LABELS } from "./services/vault.js";
 import { extractText } from "./services/extract.js";
+import { COUNTRY_LAW, compareCountries } from "./services/country_law.js";
 
 const MAX_BODY = 2 * 1024 * 1024;
 const COOKIE = "gld_session";
@@ -155,6 +156,10 @@ export async function handleGldApi(p: Platform, req: IncomingMessage, url: URL, 
   if (is("POST", "/extract")) {
     const d = parse(ExtractSchema, body, "file");
     return ok(await extractText(d.filename, d.data_base64));
+  }
+  if (is("GET", "/countries/compare")) {
+    const wanted = (url.searchParams.get("c") ?? "").split(",").map((c) => c.trim()).filter(Boolean);
+    return ok(compareCountries(wanted.length ? wanted : Object.keys(COUNTRY_LAW)));
   }
   if (is("POST", "/me/password")) return ok(p.accounts.changePassword(ctx, body, token));
   if (is("GET", "/me")) {

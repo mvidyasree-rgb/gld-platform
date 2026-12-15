@@ -8,6 +8,7 @@ GLD.navs.customer = [
   { href: "#/ai", label: "AI Legal Workspace", icon: "spark", layer: "ai" },
   { href: "#/matters", label: "My Matters", icon: "folder", layer: "ai" },
   { href: "#/vault", label: "Document Vault", icon: "doc", layer: "ai" },
+  { href: "#/compare", label: "Compare Countries", icon: "globe", layer: "ai" },
   { href: "#/messages", label: "Messages", icon: "chat", layer: "at" },
   { section: "Account" },
   { href: "#/billing", label: "Billing", icon: "card" },
@@ -374,8 +375,46 @@ function complianceList(items) {
   return h("div", { class: "clauses", id: "compliance-checklist" }, items.map((c) => h("div", { class: "clause" },
     h("div", { class: "row between" }, h("b", null, c.topic), h("span", { class: `pill ${CHECK_STATUS[c.status]?.[1] ?? "plain"}` }, CHECK_STATUS[c.status]?.[0] ?? c.status)),
     h("div", { class: "small" }, c.detail),
-    c.basis ? h("div", { class: "tiny muted", style: { marginTop: "4px" } }, c.basis) : null)));
+    c.basis || c.source ? h("div", { class: "tiny muted", style: { marginTop: "4px" } },
+      c.basis ?? "",
+      c.source ? [c.basis ? " · " : "", h("a", { href: c.source.url, target: "_blank", rel: "noopener noreferrer", class: "source-link" }, "Source: ", c.source.title)] : null,
+      c.checked_on ? ` · Checked ${day(c.checked_on)}` : null) : null)));
 }
+
+// ---------------------------------------------------------------- compare countries
+const COMPARE_COUNTRIES = ["Philippines", "India", "Singapore", "Malaysia", "Thailand", "Vietnam", "Japan"];
+route("compare", async () => {
+  const chosen = new Set(["Philippines", "Vietnam", "Malaysia", "Japan"]);
+  const host = h("div", { id: "compare-table" });
+  let seq = 0;
+  const draw = async () => {
+    const mine = ++seq;
+    if (!chosen.size) { clear(host).append(emptyInline("Choose at least one country.")); return; }
+    const c = await api(`/countries/compare?c=${encodeURIComponent(COMPARE_COUNTRIES.filter((n) => chosen.has(n)).join(","))}`);
+    if (mine !== seq) return; // a newer choice is already loading
+    clear(host).append(
+      ...c.sections.map((sct) => h("div", { class: "stack", style: { marginBottom: "18px" } },
+        h("h3", { style: { margin: "0" } }, sct.title),
+        h("div", { class: "table-wrap" }, h("table", { class: "table compare" },
+          h("thead", null, h("tr", null, h("th", { scope: "col" }, ""), c.countries.map((n) => h("th", { scope: "col" }, n)))),
+          h("tbody", null, sct.rows.map((row) => h("tr", null, h("th", { scope: "row" }, row.label), row.values.map((v, i) => h("td", { class: "small", "data-label": c.countries[i] }, v))))))))),
+      h("div", { class: "stack" },
+        h("h3", { style: { margin: "0" } }, "Sources"),
+        c.sources.map((s) => h("div", { class: "small" }, h("b", null, s.country, ": "),
+          s.sources.map((src, i) => [i ? " · " : "", h("a", { href: src.url, target: "_blank", rel: "noopener noreferrer" }, src.title)])))),
+      h("p", { class: "tiny muted" }, c.note));
+  };
+  const picker = h("div", { class: "row", style: { flexWrap: "wrap", gap: "8px" }, role: "group", "aria-label": "Countries to compare" },
+    COMPARE_COUNTRIES.map((n) => {
+      const b = h("button", { class: `chip${chosen.has(n) ? " on" : ""}`, "aria-pressed": String(chosen.has(n)), type: "button" }, n);
+      b.onclick = () => { chosen.has(n) ? chosen.delete(n) : chosen.add(n); b.classList.toggle("on", chosen.has(n)); b.setAttribute("aria-pressed", String(chosen.has(n))); draw(); };
+      return b;
+    }));
+  await draw();
+  return h("div", null,
+    pageHead("Compare countries", "Hiring, freelancer and debt-recovery rules side by side, from checked sources."),
+    h("section", { class: "card stack" }, picker, host));
+}, { role: "customer", title: "Compare Countries" });
 
 function engagementTable(o) {
   return h("div", { class: "stack", id: "engagement-options" },

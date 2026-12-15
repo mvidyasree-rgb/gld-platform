@@ -6,7 +6,7 @@
 import { z } from "zod";
 import type { JsonCompleter } from "../ai.js";
 import type { FollowUpQuestion } from "../model.js";
-import { countryLaw } from "./country_law.js";
+import { countryLaw, dropWrongFigures } from "./country_law.js";
 import { HIRING_LABELS, inCountry } from "./hiring.js";
 import { SCENARIOS, type GuidedScenario } from "./scenarios.js";
 
@@ -191,7 +191,8 @@ export class HiringQuestionPlanner {
           id: v.id,
           field: "fact",
           question: v.question,
-          why: v.why,
+          // Drop any sentence that quotes a minimum wage contradicting the checked rules.
+          why: dropWrongFigures(input.country, v.why) || "This affects which rules apply in that country.",
           required: v.required,
           source: "ai",
           ...(v.label ? { label: v.label } : {}),

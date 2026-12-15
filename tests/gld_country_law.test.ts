@@ -113,3 +113,50 @@ describe("countries", () => {
     expect(extractIntake({ text: "We want to engage a designer in Tokyo" }).country).toBe("Japan");
   });
 });
+
+import { attachSources, checkFigures, compareCountries, dropWrongFigures } from "../src/gld/services/country_law.js";
+
+describe("sources and checked dates", () => {
+  it("links each checklist item to a source for covered countries", () => {
+    const items = attachSources("Philippines", hiringChecklist("Philippines", { worker_type: "Employee", work_location: "Metro Manila (NCR)", pay: "PHP 500/day", personal_data: "Yes" }));
+    expect(items.every((c) => c.source?.url.startsWith("https://") && c.checked_on)).toBe(true);
+    expect(items.find((c) => c.topic === "Minimum wage")!.source!.url).toContain("ncr-wage-hike");
+    expect(items.find((c) => c.topic === "Data privacy")!.source!.url).toContain("privacy.gov.ph");
+  });
+  it("leaves other countries unchanged", () => {
+    const items = [{ topic: "X", detail: "Y", status: "check", basis: null }];
+    expect(attachSources("Germany", items)).toEqual(items);
+  });
+});
+
+describe("country comparison", () => {
+  it("compares the chosen countries side by side", () => {
+    const c = compareCountries(["Philippines", "Japan", "Atlantis"]);
+    expect(c.countries).toEqual(["Philippines", "Japan"]);
+    const wage = c.sections[0]!.rows.find((r) => r.label === "Minimum wage")!;
+    expect(wage.values[0]).toContain("PHP 755");
+    expect(wage.values[1]).toContain("JPY 1,085–1,280");
+    for (const s of c.sections) for (const r of s.rows) expect(r.values).toHaveLength(2);
+    expect(c.sources.every((s) => s.sources.length > 0)).toBe(true);
+  });
+});
+
+describe("AI figure check", () => {
+  it("catches an out-of-date minimum wage", () => {
+    const w = checkFigures("Philippines", "The Metro Manila minimum wage is PHP 570–645/day (2024).");
+    expect(w).toHaveLength(1);
+    expect(w[0]!.expected).toContain("PHP 755");
+  });
+  it("accepts the checked figures and other regions' rates", () => {
+    expect(checkFigures("Philippines", "The minimum wage in Metro Manila is PHP 755 a day.")).toEqual([]);
+    expect(checkFigures("Philippines", "In Davao the minimum wage is PHP 540 a day.")).toEqual([]);
+    expect(checkFigures("Japan", "Osaka's minimum wage is ¥1,177 an hour.")).toEqual([]);
+    expect(checkFigures("Japan", "The minimum wage is ¥900 an hour.")).toHaveLength(1);
+  });
+  it("ignores the pay the customer entered", () => {
+    expect(checkFigures("Malaysia", "Your pay of RM1,500 is below the minimum wage of RM1,700.", [1500])).toEqual([]);
+  });
+  it("drops a wrong sentence from a question hint", () => {
+    expect(dropWrongFigures("Philippines", "Wage orders change. The NCR minimum wage is PHP 610 a day. Ask where they work.")).toBe("Wage orders change. Ask where they work.");
+  });
+});

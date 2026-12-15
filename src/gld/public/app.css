@@ -255,6 +255,9 @@ p { margin: 0; }
 .followup .why { font-size: 12.5px; color: var(--mute); }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .chip { border: 1px solid var(--ai-200); background: var(--surface); color: var(--ai-700); border-radius: 20px; padding: 4px 11px; font-size: 12.5px; font-weight: 560; cursor: pointer; }
+.chip.on { background: var(--ai-600, #6d4aff); border-color: var(--ai-600, #6d4aff); color: #fff; }
+.table.compare td, .table.compare th[scope="row"] { vertical-align: top; min-width: 160px; }
+.source-link { color: inherit; text-decoration: underline; }
 .chip:hover { background: var(--ai-100); }
 .chat-input { display: flex; gap: 8px; padding: 12px 14px; border-top: 1px solid var(--line); }
 .facts { display: grid; gap: 2px; }
@@ -595,6 +598,8 @@ button.doc-name.link:hover { color: var(--ai-700); text-decoration: underline; }
   .table td:first-child { grid-column: 1 / -1; }
   .table td:first-child::before { display: none; }
   .table td > .pill, .table td > .row { justify-self: start; }
+  .table.compare th[scope="row"] { grid-column: 1 / -1; padding: 0; background: none; }
+  .table.compare td { min-width: 0; align-content: start; }
   .table tr.click:hover td { background: transparent; }
   .table tr.click:active { background: var(--surface-2); }
   .table-wrap { overflow: visible; }

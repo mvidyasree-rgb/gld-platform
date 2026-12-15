@@ -656,3 +656,302 @@ export function checkMinimumWage(country: string | null, payText: string | null,
   if (value < w.headline.amount) return { verdict: "maybe", floor: floorOf(w.headline), where: w.headline.label, payText, detail: `${said} is below the minimum wage in ${w.headline.label} (${floorOf(w.headline)}). Whether it is lawful depends on the rate for the place where they will work. ${w.note}`, basis: w.headline.basis ?? w.basis };
   return { verdict: "ok", floor: floorOf(w.headline), where: w.headline.label, payText, detail: `${said} meets the minimum wage in ${w.headline.label} (${floorOf(w.headline)}). ${w.note}`, basis: w.headline.basis ?? w.basis };
 }
+
+// ---------------------------------------------------------------- sources, dates and comparison
+
+/** When the figures and rules in these profiles were last checked against their sources. */
+export const LAW_CHECKED_ON = "2026-12-15";
+
+export interface LawSource { title: string; url: string }
+type SourceKey = "wage" | "employment" | "contributions" | "permit" | "contractor" | "tax" | "privacy" | "ip" | "recovery" | "court";
+
+/** Official or reputable sources per country and topic (URLs checked on LAW_CHECKED_ON). */
+const SOURCES: Record<string, Partial<Record<SourceKey, LawSource>>> = {
+  Philippines: {
+    wage: { title: "NCR wage order NCR-28 takes effect (Philstar)", url: "https://www.philstar.com/headlines/2026/09/27/2559226/ncr-wage-hike-takes-effect" },
+    employment: { title: "Labor Code of the Philippines (Lawphil)", url: "https://lawphil.net/statutes/presdecs/pd1974/pd_442_1974.html" },
+    contributions: { title: "Social Security System", url: "https://www.sss.gov.ph/" },
+    permit: { title: "Department of Labor and Employment", url: "https://www.dole.gov.ph/" },
+    contractor: { title: "Labor Code of the Philippines (Lawphil)", url: "https://lawphil.net/statutes/presdecs/pd1974/pd_442_1974.html" },
+    tax: { title: "Bureau of Internal Revenue", url: "https://www.bir.gov.ph/" },
+    privacy: { title: "Data Privacy Act of 2012 (National Privacy Commission)", url: "https://privacy.gov.ph/data-privacy-act/" },
+    ip: { title: "Intellectual Property Office of the Philippines", url: "https://www.ipophil.gov.ph/" },
+    recovery: { title: "Supreme Court of the Philippines", url: "https://sc.judiciary.gov.ph/" },
+    court: { title: "Supreme Court of the Philippines", url: "https://sc.judiciary.gov.ph/" },
+  },
+  India: {
+    wage: { title: "Labour codes come into force (PIB)", url: "https://pib.gov.in/PressReleasePage.aspx?PRID=2192463" },
+    employment: { title: "Ministry of Labour and Employment", url: "https://labour.gov.in/" },
+    contributions: { title: "Employees' Provident Fund Organisation", url: "https://www.epfindia.gov.in/" },
+    contractor: { title: "Labour codes come into force (PIB)", url: "https://pib.gov.in/PressReleasePage.aspx?PRID=2192463" },
+    tax: { title: "Income Tax Department", url: "https://www.incometax.gov.in/" },
+    privacy: { title: "Ministry of Electronics and IT (DPDP Act)", url: "https://www.meity.gov.in/" },
+    ip: { title: "Copyright Office", url: "https://copyright.gov.in/" },
+    recovery: { title: "MSME Samadhaan (delayed payments)", url: "https://samadhaan.msme.gov.in/" },
+    court: { title: "India Code", url: "https://www.indiacode.nic.in/" },
+  },
+  Singapore: {
+    wage: { title: "MOM: Local Qualifying Salary from 1 July 2026", url: "https://www.mom.gov.sg/newsroom/press-releases/2026/0303-partnering-businesses-and-workers-to-thrive-in-a-changed-world" },
+    employment: { title: "MOM: Employment Act", url: "https://www.mom.gov.sg/employment-practices/employment-act" },
+    contributions: { title: "CPF changes in 2026", url: "https://www.cpf.gov.sg/member/infohub/news/news-releases/cpf-related-changes-taking-place-in-2026-what-you-need-to-know" },
+    permit: { title: "MOM: Passes and permits", url: "https://www.mom.gov.sg/passes-and-permits" },
+    contractor: { title: "MOM: Employment Act", url: "https://www.mom.gov.sg/employment-practices/employment-act" },
+    tax: { title: "Inland Revenue Authority of Singapore", url: "https://www.iras.gov.sg/" },
+    privacy: { title: "Personal Data Protection Commission", url: "https://www.pdpc.gov.sg/" },
+    ip: { title: "Copyright Act 2021 (Singapore Statutes Online)", url: "https://sso.agc.gov.sg/Act/CA2021" },
+    recovery: { title: "Singapore Courts: Small Claims Tribunals", url: "https://www.judiciary.gov.sg/civil/cases-eligible-small-claim" },
+    court: { title: "Rules of Court 2021 (Singapore Statutes Online)", url: "https://sso.agc.gov.sg/SL/SCJA1969-S914-2021" },
+  },
+  Malaysia: {
+    wage: { title: "Budget 2027: minimum wage to RM2,000 from June 2027 (NST)", url: "https://www.nst.com.my/amp/news/nation/2026/10/1551498/2027-budget-minimum-wage-raised-rm2000-june" },
+    employment: { title: "Department of Labour Peninsular Malaysia", url: "https://jtksm.mohr.gov.my/" },
+    contributions: { title: "Employees Provident Fund", url: "https://www.kwsp.gov.my/" },
+    contractor: { title: "Department of Labour Peninsular Malaysia", url: "https://jtksm.mohr.gov.my/" },
+    tax: { title: "Inland Revenue Board of Malaysia", url: "https://www.hasil.gov.my/" },
+    privacy: { title: "Personal Data Protection Department", url: "https://www.pdp.gov.my/" },
+    recovery: { title: "Office of the Chief Registrar, Federal Court of Malaysia", url: "https://www.kehakiman.gov.my/" },
+    court: { title: "Office of the Chief Registrar, Federal Court of Malaysia", url: "https://www.kehakiman.gov.my/" },
+  },
+  Thailand: {
+    wage: { title: "Thailand raises minimum wage for Bangkok (Tilleke & Gibbins)", url: "https://www.tilleke.com/insights/thailand-raises-minimum-wage-for-bangkok-and-certain-businesses-nationwide/" },
+    employment: { title: "Ministry of Labour", url: "https://www.mol.go.th/" },
+    contributions: { title: "Social Security Office", url: "https://www.sso.go.th/" },
+    contractor: { title: "Ministry of Labour", url: "https://www.mol.go.th/" },
+    tax: { title: "Revenue Department", url: "https://www.rd.go.th/" },
+    privacy: { title: "Personal Data Protection Committee", url: "https://www.pdpc.or.th/" },
+    ip: { title: "Department of Intellectual Property", url: "https://www.ipthailand.go.th/" },
+    recovery: { title: "Small claims in Thailand (Thai Law Online)", url: "https://www.thailawonline.com/small-claims-in-thailand/" },
+    court: { title: "Court of Justice", url: "https://www.coj.go.th/" },
+  },
+  Vietnam: {
+    wage: { title: "Vietnam: regional minimum wage 2026 (Baker McKenzie)", url: "https://www.bakermckenzie.com/en/insight/publications/2026/03/vietnam-change-to-the-regional-minimum-wage-in-2026" },
+    employment: { title: "National Database of Legal Documents", url: "https://vbpl.vn/" },
+    contractor: { title: "National Database of Legal Documents", url: "https://vbpl.vn/" },
+    tax: { title: "General Department of Taxation", url: "https://www.gdt.gov.vn/" },
+    privacy: { title: "Government portal", url: "https://chinhphu.vn/" },
+    ip: { title: "National Database of Legal Documents", url: "https://vbpl.vn/" },
+    recovery: { title: "National Database of Legal Documents", url: "https://vbpl.vn/" },
+    court: { title: "Supreme People's Court", url: "https://toaan.gov.vn/" },
+  },
+  Japan: {
+    wage: { title: "MHLW: minimum wages by prefecture", url: "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/koyou_roudou/roudoukijun/minimumichiran/" },
+    employment: { title: "e-Gov law search", url: "https://laws.e-gov.go.jp/" },
+    contributions: { title: "Ministry of Health, Labour and Welfare", url: "https://www.mhlw.go.jp/" },
+    contractor: { title: "Japan Fair Trade Commission (Freelance Act)", url: "https://www.jftc.go.jp/en/" },
+    tax: { title: "National Tax Agency", url: "https://www.nta.go.jp/english/" },
+    privacy: { title: "Personal Information Protection Commission", url: "https://www.ppc.go.jp/en/" },
+    ip: { title: "Agency for Cultural Affairs: copyright", url: "https://www.bunka.go.jp/english/" },
+    recovery: { title: "Ministry of Justice: statutory interest rate", url: "https://www.moj.go.jp/MINJI/minji07_00366.html" },
+    court: { title: "Courts in Japan", url: "https://www.courts.go.jp/english/" },
+  },
+};
+
+/** The topic of a checklist item decides which source it links to. */
+function sourceKeyFor(topic: string): SourceKey {
+  const t = topic.toLowerCase();
+  if (/minimum wage/.test(t)) return "wage";
+  if (/privacy|data,/.test(t)) return "privacy";
+  if (/ownership|copyright|\bip\b|work product|their work/.test(t)) return "ip";
+  if (/permit|right to work/.test(t)) return "permit";
+  if (/classification|presumption|contractor status|recharacteris|freelance act|really an employee|employment\?/.test(t)) return "contractor";
+  if (/tax|withholding|bir/.test(t)) return "tax";
+  if (/sss|philhealth|cpf|epf|socso|pf, esi|insurance|social|contribution/.test(t)) return "contributions";
+  if (/court|deadline|summons|arbitration|dispute|penalty/.test(t)) return "court";
+  if (/demand|interest|small claims|time limit|statutory demand|winding|debt|courts|msme|recovery|evidence|payment|invoice/.test(t)) return "recovery";
+  return "employment";
+}
+
+export interface SourcedItem { topic: string; detail: string; status: string; basis: string | null; source?: LawSource | null; checked_on?: string | null }
+
+/** Adds a source link and the date the rules were checked to each checklist item, for the covered countries. */
+export function attachSources<T extends SourcedItem>(country: string | null, items: T[]): T[] {
+  const s = country ? SOURCES[country] : undefined;
+  if (!s) return items;
+  return items.map((c) => {
+    const src = s[sourceKeyFor(c.topic)] ?? s.employment ?? null;
+    return { ...c, source: src, checked_on: LAW_CHECKED_ON };
+  });
+}
+
+interface CompareFacts {
+  severance: string; notice: string; contractorTest: string; demand: string; smallClaims: string; interest: string; limitation: string; courtAnswer: string;
+}
+const COMPARE: Record<string, CompareFacts> = {
+  Philippines: {
+    notice: "Just or authorised cause with due process; 30 days' notice to the employee and DOLE for an authorised cause",
+    severance: "Separation pay for authorised causes (half a month to one month per year of service)",
+    contractorTest: "Four-fold test, control above all",
+    demand: "Formal demand letter (puts the debtor in delay)",
+    smallClaims: "Small claims up to PHP 1,000,000",
+    interest: "Legal interest 6% a year from demand, unless agreed",
+    limitation: "10 years on a written contract, 6 years if oral",
+    courtAnswer: "30 calendar days to file an answer",
+  },
+  India: {
+    notice: "As the appointment letter says; for a 'worker', 1 month's notice for retrenchment",
+    severance: "Retrenchment compensation of 15 days' wages per year (workers); gratuity after 5 years",
+    contractorTest: "Control and integration; broad 'employee' definitions in the labour codes",
+    demand: "Legal notice sent by an advocate",
+    smallClaims: "No small claims track; commercial courts from INR 3 lakh; MSE Facilitation Council for registered micro and small suppliers",
+    interest: "As agreed or as the court allows; MSMED Act interest at 3 times the bank rate for registered micro and small suppliers",
+    limitation: "3 years",
+    courtAnswer: "30 days for the written statement (120 days at most in commercial suits)",
+  },
+  Singapore: {
+    notice: "As the contract says, or 1 day to 4 weeks by length of service",
+    severance: "No statutory severance; retrenchment benefits by contract or tripartite guidelines",
+    contractorTest: "Common law tests (control, integration, own account)",
+    demand: "Letter of demand, and consider amicable resolution first",
+    smallClaims: "Small Claims Tribunals up to S$20,000 (S$30,000 by consent)",
+    interest: "As agreed; judgment debts 5.33% a year",
+    limitation: "6 years",
+    courtAnswer: "Notice of intention to contest in 14 days, defence 21 days after",
+  },
+  Malaysia: {
+    notice: "As the contract says, or at least 4, 6 or 8 weeks by length of service",
+    severance: "Termination benefits of 10 to 20 days' wages per year (covered employees)",
+    contractorTest: "Presumption of employment under s. 101C",
+    demand: "Letter of demand, usually through a lawyer",
+    smallClaims: "Small claims procedure up to RM5,000",
+    interest: "As agreed; judgment debts usually 5% a year",
+    limitation: "6 years",
+    courtAnswer: "Appearance in 14 days, defence 14 days after",
+  },
+  Thailand: {
+    notice: "At least one pay period, or pay in lieu",
+    severance: "30 to 400 days' wages after 120 days' service",
+    contractorTest: "Hire of service vs hire of work; control and pay by time",
+    demand: "Demand under s. 204 of the Civil and Commercial Code",
+    smallClaims: "Small claims up to THB 300,000",
+    interest: "Default interest 5% a year, unless agreed",
+    limitation: "Often only 2 years for trade debts (10 years general)",
+    courtAnswer: "15 days to file an answer",
+  },
+  Vietnam: {
+    notice: "Lawful ground only, with 45, 30 or 3 days' notice by contract type",
+    severance: "Half a month's salary per year not covered by unemployment insurance",
+    contractorTest: "Any paid work under management is a labour contract (art. 13)",
+    demand: "Formal demand, then negotiation",
+    smallClaims: "Simplified procedure in the People's Court for clear, simple claims",
+    interest: "Commercial: market overdue rate unless agreed; civil: agreed (max 20%) or 10% a year",
+    limitation: "2 years for commercial disputes, 3 years for civil contracts",
+    courtAnswer: "15 days after the court accepts the case",
+  },
+  Japan: {
+    notice: "30 days' notice or pay; dismissal must be objectively reasonable",
+    severance: "No statutory severance",
+    contractorTest: "Direction and supervision (Labor Standards Act art. 9); Freelance Act for freelancers",
+    demand: "Demand by content-certified mail (pauses limitation for 6 months)",
+    smallClaims: "Small-claims litigation up to JPY 600,000; payment demand orders",
+    interest: "Statutory rate 3% a year, unless agreed",
+    limitation: "5 years from knowing you can claim (10 at most)",
+    courtAnswer: "Written answer before the first hearing date",
+  },
+};
+
+export interface CountryComparison {
+  countries: string[];
+  checked_on: string;
+  sections: Array<{ title: string; rows: Array<{ label: string; values: string[] }> }>;
+  sources: Array<{ country: string; sources: LawSource[] }>;
+  note: string;
+}
+
+function wageCell(law: CountryLaw): string {
+  const w = law.minWage;
+  if (!w) return law.country === "Singapore" ? "No general minimum wage (Local Qualifying Salary S$1,800 a month for firms with foreign workers; sector rates under the Progressive Wage Model)" : "Set by each state under the Code on Wages, 2019; check the state rate";
+  const unit = w.per === "hour" ? "an hour" : `a ${w.per}`;
+  const n = (x: number) => x.toLocaleString("en-US");
+  if (!w.regions.length && w.lowest?.amount === w.headline.amount) return `${w.currency} ${n(w.headline.amount)} ${unit} nationwide`;
+  if (w.lowest) return `${w.currency} ${n(w.lowest.amount)}–${n(w.headline.amount)} ${unit} by area (${w.headline.label.replace(/ \(.*$/, "")}: ${w.currency} ${n(w.headline.amount)})`;
+  const parts = [w.headline, ...w.regions.filter((r) => r.upper)].map((r) => `${r.label.replace(/ \(.*$/, "").replace(/,.*$/, "")}: ${w.currency} ${n(r.amount)}${r.upper ? `–${n(r.upper)}` : ""} ${unit}`);
+  return `${parts.join("; ")}; other regions set by their wage boards`;
+}
+
+/** Side-by-side rules for the covered countries. */
+export function compareCountries(countries: string[]): CountryComparison {
+  const list = countries.filter((c) => COUNTRY_LAW[c] && COMPARE[c]);
+  const law = list.map((c) => COUNTRY_LAW[c]!);
+  const cf = list.map((c) => COMPARE[c]!);
+  const row = (label: string, values: string[]) => ({ label, values: values.map((v) => v.charAt(0).toUpperCase() + v.slice(1)) });
+  return {
+    countries: list,
+    checked_on: LAW_CHECKED_ON,
+    sections: [
+      { title: "Employing someone", rows: [
+        row("Minimum wage", law.map(wageCell)),
+        row("Employer contributions", law.map((l) => l.contributions)),
+        row("Statutory extras", law.map((l) => l.statutoryExtras)),
+        row("Ending employment", cf.map((c) => c.notice)),
+        row("Severance", cf.map((c) => c.severance)),
+        row("Foreign employee", law.map((l) => l.workPermit)),
+      ] },
+      { title: "Engaging a freelancer", rows: [
+        row("Employee or freelancer?", cf.map((c) => c.contractorTest)),
+        row("Who owns their work", law.map((l) => (l.ip.creatorOwns ? "The freelancer, unless assigned in writing" : "Generally the client who commissioned it, but assign it expressly"))),
+        row("Privacy law", law.map((l) => l.privacy.law)),
+      ] },
+      { title: "Unpaid invoices and legal notices", rows: [
+        row("First step", cf.map((c) => c.demand)),
+        row("Small claims", cf.map((c) => c.smallClaims)),
+        row("Late-payment interest", cf.map((c) => c.interest)),
+        row("Time limit to sue", cf.map((c) => c.limitation)),
+        row("If you are sued", cf.map((c) => c.courtAnswer)),
+      ] },
+    ],
+    sources: list.map((c) => ({ country: c, sources: [...new Map(Object.values(SOURCES[c] ?? {}).map((s) => [s.url, s])).values()] })),
+    note: `Figures and rules checked on ${LAW_CHECKED_ON}. Wage orders, rates and procedures change; confirm current figures with a local lawyer before you act. Not legal advice.`,
+  };
+}
+
+// ---------------------------------------------------------------- checking AI-written figures
+
+export interface FigureWarning { found: string; expected: string; source: LawSource | null }
+
+/**
+ * Finds minimum-wage figures in AI-written text that don't match the checked country rules
+ * (for example an old wage order), so they can be flagged or removed.
+ */
+export function checkFigures(country: string | null, text: string | null | undefined, ignore: number[] = []): FigureWarning[] {
+  const law = countryLaw(country);
+  const w = law?.minWage;
+  if (!w || !text) return [];
+  // Other checked figures that may legitimately appear with the headline rate.
+  const extras: Record<string, number[]> = { Philippines: [718, 780], Malaysia: [2_000, 8.72], Japan: [1_177], Vietnam: [25_500] };
+  const unit = w.per === "hour" ? "an hour" : `a ${w.per}`;
+  const fmtR = (r: WageRegion) => `${w.currency} ${r.amount.toLocaleString("en-US")}${r.upper ? `–${r.upper.toLocaleString("en-US")}` : ""} ${unit} in ${r.label}`;
+  const allKnown = [w.headline, ...w.regions].flatMap((r) => [r.amount, ...(r.upper ? [r.upper] : [])]);
+  const hi = Math.max(...allKnown, ...(extras[law!.country] ?? []));
+  const out: FigureWarning[] = [];
+  for (const sentence of text.split(/(?<=[.!?])\s+|\n+/)) {
+    if (!/minimum wage|min\.? wage|wage order|wage floor/i.test(sentence)) continue;
+    // Which checked rate applies: the place named in the sentence, else the country's range.
+    const national = !w.regions.length && w.lowest?.amount === w.headline.amount;
+    const region = national ? w.headline : w.headline.match.test(sentence) ? w.headline : w.regions.find((r) => r.match.test(sentence)) ?? null;
+    const re = /(?:PHP|₱|RM|MYR|THB|฿|VND|₫|JPY|¥|INR|₹|Rs\.?)\s?(\d[\d,]*(?:\.\d+)?)(?:\s?[–-]\s?(?:PHP|₱|RM|MYR|THB|฿|VND|₫|JPY|¥)?\s?(\d[\d,]*(?:\.\d+)?))?|(\d[\d,]*(?:\.\d+)?)\s?(?:pesos|ringgit|baht|dong|yen)/gi;
+    for (const m of sentence.matchAll(re)) {
+      const nums = [m[1], m[2], m[3]].filter(Boolean).map((n) => Number(n!.replace(/,/g, ""))).filter((n) => !ignore.includes(n));
+      // Only figures of the right size for a wage (not salaries, fees or claim amounts).
+      const relevant = nums.filter((n) => n >= (w.lowest?.amount ?? Math.min(...allKnown)) / 3 && n <= hi * 1.5);
+      let wrong: number[] = [];
+      if (region) {
+        const ok = new Set([region.amount, ...(region.upper ? [region.upper] : []), ...(region === w.headline ? extras[law!.country] ?? [] : []), ...(w.lowest && national ? [w.lowest.amount] : [])]);
+        wrong = relevant.filter((n) => !ok.has(n));
+      } else if (w.lowest) {
+        // No place named: only figures outside the country's whole range are certainly wrong.
+        wrong = relevant.filter((n) => n < w.lowest!.amount || n > hi);
+      }
+      if (wrong.length) {
+        const r = region ?? w.headline;
+        out.push({ found: m[0].trim(), expected: region ? fmtR(r) : `${w.currency} ${w.lowest!.amount.toLocaleString("en-US")}–${w.headline.amount.toLocaleString("en-US")} ${unit}`, source: SOURCES[law!.country]?.wage ?? null });
+      }
+    }
+  }
+  return out;
+}
+
+/** Removes sentences with wrong minimum-wage figures from short AI-written text such as a question's "why". */
+export function dropWrongFigures(country: string | null, text: string, ignore: number[] = []): string {
+  if (!checkFigures(country, text, ignore).length) return text;
+  return text.split(/(?<=[.!?])\s+/).filter((s) => !checkFigures(country, s, ignore).length).join(" ");
+}

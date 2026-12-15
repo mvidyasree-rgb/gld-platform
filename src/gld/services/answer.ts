@@ -6,6 +6,7 @@
 
 import type { AiProvider } from "../ai.js";
 import type { AnswerOutput, GldRiskLevel } from "../model.js";
+import { attachSources, checkFigures } from "./country_law.js";
 import { inCountry } from "./hiring.js";
 import { scenarioFor } from "./scenarios.js";
 
@@ -79,7 +80,7 @@ export class AIAnswerService {
     const hiring = !!scenario;
     const scenarioAnswers = Object.fromEntries(t.facts.map((f) => [f.key, f.value]));
     const result = scenario ? scenario.result(country, scenarioAnswers, { description: input.question }) : null;
-    const checklist = result?.checklist ?? [];
+    const checklist = attachSources(country, result?.checklist ?? []);
     const draft = result?.drafts[0] ?? null;
     const hiringRisks = checklist.filter((c) => c.status === "risk");
     const shortAnswer = result?.short_answer ?? null;
@@ -154,12 +155,18 @@ export class AIAnswerService {
       ...input.documents.filter((d) => d.excerpt).map((d) => `Document "${d.title}" (extract):\n${d.excerpt}`),
     ].join("\n");
     const summary = await this.ai.summarise({ question: input.question, country, context, fallback });
+    // The AI may quote an old or wrong minimum wage: compare its figures with the checked rules.
+    const typed = [...`${input.question} ${t.facts.map((f) => f.value).join(" ")}`.matchAll(/\d[\d,]*(?:\.\d+)?/g)].map((m) => Number(m[0].replace(/,/g, "")));
+    const figureWarnings = summary.provenance.engine === "rules" ? [] : checkFigures(country, summary.text, typed);
+    const figureNote = figureWarnings.length
+      ? ` Correction: this summary gives ${figureWarnings.map((w) => w.found).join(" and ")} as a minimum wage, which doesn't match the checked rate of ${figureWarnings[0]!.expected}${figureWarnings[0]!.source ? ` (source: ${figureWarnings[0]!.source.title})` : ""}. Rely on the checked figure.`
+      : "";
 
     return {
       version: ANSWER_VERSION,
       provenance: summary.provenance,
       generated_at: input.now.toISOString(),
-      executive_summary: summary.text,
+      executive_summary: summary.text + figureNote,
       matter_overview: [
         { label: "Jurisdiction", value: t.jurisdiction ?? "Not identified" },
         { label: "Legal area", value: t.legal_area_label },
@@ -180,6 +187,7 @@ export class AIAnswerService {
         ...(r?.limitations ?? ["No legal research was available for this matter."]),
         "Based only on the facts and documents provided. Missing or incorrect facts can change the answer.",
         ...(draft ? ["The draft is a starting template. Laws, rates and procedures change, so check current figures and requirements before use."] : []),
+        ...(figureWarnings.length ? [`The AI summary quoted a minimum wage (${figureWarnings.map((w) => w.found).join(", ")}) that doesn't match the checked rules; the checked figure is ${figureWarnings[0]!.expected}.`] : []),
         ...(summary.provenance.engine === "rules" ? ["The summary was written by rules, not an AI model."] : ["The summary was written by an AI model and has not been reviewed by a lawyer."]),
       ],
       disclaimer: disclaimerFor(country),
