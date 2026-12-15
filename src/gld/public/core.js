@@ -68,6 +68,10 @@ const ICONS = {
   plus: "M12 5v14M5 12h14",
   lock: "M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4",
   flag: "M5 21V4M5 4h11l-2 4 2 4H5",
+  monitor: "M3 5h18v11H3zM8 21h8M12 16v5",
+  eye: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+  eyeOff: "M3 3l18 18M10.6 5.1A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4M6.6 6.6C3.8 8.5 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2",
+  alert: "M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z",
 };
 function icon(name, cls = "ico") {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -275,14 +279,44 @@ async function renderRoute() {
 window.addEventListener("hashchange", renderRoute);
 
 // ---------------------------------------------------------------- shell
-function setTheme(next) {
-  document.documentElement.setAttribute("data-theme", next);
-  try { localStorage.setItem("gld.theme", next); } catch {}
+// ---------------------------------------------------------------- theme
+// One preference, "light", "dark" or "system", kept in localStorage as gld.theme. boot.js applies
+// it in <head> before first paint; this keeps it applied when the preference or the OS changes.
+const THEMES = [["light", "sun", "Light"], ["dark", "moon", "Dark"], ["system", "monitor", "System"]];
+const systemDark = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+function themePref() {
+  try { const v = localStorage.getItem("gld.theme"); return v === "light" || v === "dark" ? v : "system"; } catch { return "system"; }
 }
-function themeButton() {
-  const dark = () => document.documentElement.getAttribute("data-theme") === "dark";
-  const b = h("button", { class: "btn ghost icon-btn", "aria-label": "Toggle dark mode", title: "Toggle light / dark theme", onclick: () => { setTheme(dark() ? "light" : "dark"); b.replaceChildren(icon(dark() ? "sun" : "moon")); } }, icon(dark() ? "sun" : "moon"));
-  return b;
+function applyTheme(pref = themePref()) {
+  const dark = pref === "dark" || (pref === "system" && !!systemDark?.matches);
+  document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+  document.documentElement.setAttribute("data-theme-pref", pref);
+  for (const b of $$(".theme-switch [data-value]")) {
+    const on = b.dataset.value === pref;
+    b.setAttribute("aria-checked", String(on));
+    b.tabIndex = on ? 0 : -1;
+  }
+}
+function setTheme(pref) {
+  try { localStorage.setItem("gld.theme", pref); } catch { /* storage blocked: applies to this page only */ }
+  applyTheme(pref);
+}
+systemDark?.addEventListener?.("change", () => { if (themePref() === "system") applyTheme("system"); });
+window.addEventListener("storage", (e) => { if (e.key === "gld.theme") applyTheme(); });
+/** Light / Dark / System selector (a radio group; arrow keys move between options). */
+function themeSwitch({ labels = false } = {}) {
+  const pref = themePref();
+  const group = h("div", { class: `theme-switch${labels ? " labelled" : ""}`, role: "radiogroup", "aria-label": "Colour theme" },
+    THEMES.map(([value, ic, label]) => h("button", { type: "button", role: "radio", "data-value": value, "aria-checked": String(value === pref), tabindex: value === pref ? "0" : "-1", "aria-label": `${label} theme`, title: `${label} theme`, onclick: () => setTheme(value) }, icon(ic), labels ? h("span", null, label) : null)));
+  group.addEventListener("keydown", (e) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const i = (THEMES.findIndex(([v]) => v === themePref()) + step + THEMES.length) % THEMES.length;
+    setTheme(THEMES[i][0]);
+    group.querySelector(`[data-value="${THEMES[i][0]}"]`).focus();
+  });
+  return group;
 }
 function highlightNav(hash) {
   const path = hash.split("?")[0];
@@ -303,6 +337,7 @@ function renderShell() {
   const bellDot = h("span", { class: "dot", hidden: !me.unread }, String(me.unread || ""));
   const drawerHost = h("div");
   const root = $("#root");
+  document.title = APP_TITLE;
   clear(root).append(
     h("div", { class: "app" },
       h("aside", { class: "side", "aria-label": "Main navigation" },
@@ -310,7 +345,7 @@ function renderShell() {
         h("nav", { class: "nav" }, nav.map((n) => (n.section ? h("div", { class: "nav-label" }, n.section) : h("a", { href: n.href, class: n.layer ? `${n.layer}-link` : "" }, icon(n.icon), n.label)))),
         h("div", { class: "side-foot" },
           h("div", { class: "who" }, h("div", { class: `avatar ${role === "attorney" ? "at" : ""}` }, initials(me.user.name)), h("div", { style: { minWidth: 0 } }, h("div", { class: "who-name" }, me.user.name), h("div", { class: "who-role" }, roleLabel))),
-          h("div", { class: "row" }, themeButton(), h("button", { class: "btn ghost sm", onclick: signOut }, icon("out"), "Sign out")))),
+          h("div", { class: "row between" }, themeSwitch(), h("button", { class: "btn ghost sm", onclick: signOut }, icon("out"), "Sign out")))),
       h("div", { class: "main" },
         h("header", { class: "top" },
           h("button", { class: "btn ghost icon-btn menu-btn", "aria-label": "Open menu", onclick: () => $(".side").classList.toggle("open") }, icon("menu")),
@@ -345,33 +380,99 @@ const field = (label, input, help) => h("label", { class: "field" }, h("span", n
 const input = (attrs) => h("input", { class: "input", ...attrs });
 const backToSignIn = () => h("a", { class: "small", href: "#/" }, "Back to sign in");
 
-function signInView(demo, cfg) {
-  const email = input({ type: "email", name: "email", autocomplete: "username", required: true, id: "login-email" });
-  const pw = input({ type: "password", name: "password", autocomplete: "current-password", required: true, id: "login-password" });
-  const err = h("div");
-  const submit = h("button", { class: "btn dark lg", type: "submit" }, "Sign in");
-  const form = h("form", { class: "login-box", onsubmit: async (e) => {
+const APP_TITLE = document.title;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** Plain-language text for a failed sign-in. */
+function signInError(x) {
+  if (!(x instanceof ApiError)) return "We couldn't reach Pynk Counsel. Check your internet connection and try again.";
+  if (x.status === 401) return "The email or password you entered is incorrect. Check them and try again.";
+  if (x.status >= 500) return "Something went wrong on our side. Please try again in a moment.";
+  return x.message; // e.g. too many attempts
+}
+/** A labelled control with an inline error message linked by aria-describedby. */
+function loginField({ id, label, control, body, aside, after }) {
+  const msg = h("div", { class: "field-error", id: `${id}-error`, hidden: true });
+  control.setAttribute("aria-describedby", `${id}-error`);
+  return {
+    wrap: h("div", { class: "lf" }, h("div", { class: "lf-head" }, h("label", { for: id }, label), aside || null), body || control, after || null, msg),
+    setError(text) {
+      msg.replaceChildren(...(text ? [icon("alert"), h("span", null, text)] : []));
+      msg.hidden = !text;
+      if (text) control.setAttribute("aria-invalid", "true"); else control.removeAttribute("aria-invalid");
+    },
+  };
+}
+
+function signInView(cfg) {
+  const email = h("input", { class: "input", type: "email", name: "email", id: "login-email", autocomplete: "username", inputmode: "email", autocapitalize: "none", spellcheck: "false", placeholder: "name@company.com", required: true });
+  const pw = h("input", { class: "input", type: "password", name: "password", id: "login-password", autocomplete: "current-password", placeholder: "Enter your password", required: true });
+  const eye = h("button", { type: "button", class: "pw-toggle", id: "toggle-password", "aria-controls": "login-password", "aria-pressed": "false", "aria-label": "Show password", title: "Show password" }, icon("eye"));
+  eye.addEventListener("click", () => {
+    const show = pw.type === "password";
+    pw.type = show ? "text" : "password";
+    const label = show ? "Hide password" : "Show password";
+    eye.setAttribute("aria-pressed", String(show));
+    eye.setAttribute("aria-label", label);
+    eye.title = label;
+    eye.replaceChildren(icon(show ? "eyeOff" : "eye"));
+  });
+  const caps = h("div", { class: "field-hint", id: "caps-hint", hidden: true }, icon("alert"), "Caps Lock is on");
+  const capsCheck = (e) => { if (e.getModifierState) caps.hidden = !e.getModifierState("CapsLock"); };
+  pw.addEventListener("keydown", capsCheck);
+  pw.addEventListener("keyup", capsCheck);
+  pw.addEventListener("blur", () => { caps.hidden = true; });
+
+  const emailF = loginField({ id: "login-email", label: "Email address", control: email });
+  const pwF = loginField({ id: "login-password", label: "Password", control: pw, body: h("div", { class: "pw-wrap" }, pw, eye), after: caps,
+    aside: h("a", { class: "lf-link", href: "#/forgot", id: "forgot-link" }, "Forgot password?") });
+  const alert = h("div", { class: "form-alert", id: "login-alert", role: "alert" });
+  const showAlert = (text) => alert.replaceChildren(icon("alert"), h("span", null, text));
+  const submit = h("button", { class: "btn dark lg login-submit", type: "submit", id: "login-submit" }, "Sign in");
+
+  let tried = false;
+  let pending = false;
+  const validate = () => {
+    const value = email.value.trim();
+    const emailMsg = !value ? "Enter your email address." : !EMAIL_RE.test(value) ? "Enter a valid email address, like name@company.com." : "";
+    const pwMsg = pw.value ? "" : "Enter your password.";
+    emailF.setError(emailMsg);
+    pwF.setError(pwMsg);
+    return emailMsg ? email : pwMsg ? pw : null;
+  };
+  const setLoading = (on) => {
+    pending = on;
+    submit.disabled = on;
+    submit.setAttribute("aria-busy", String(on));
+    submit.replaceChildren(...(on ? [h("span", { class: "spinner", "aria-hidden": "true" }), "Signing in…"] : ["Sign in"]));
+    email.readOnly = on;
+    pw.readOnly = on;
+  };
+  for (const el of [email, pw]) el.addEventListener("input", () => { alert.replaceChildren(); if (tried) validate(); });
+
+  const form = h("form", { class: "login-box", id: "login-form", novalidate: true, "aria-labelledby": "login-title", onsubmit: async (e) => {
     e.preventDefault();
-    clear(err);
-    await busy(submit, async () => {
-      try { await api("/auth/login", { body: { email: email.value, password: pw.value }, allow401: true }); announceSession(); location.hash = "#/"; await boot(); }
-      catch (x) { err.append(errorBox(x)); }
-    });
+    if (pending) return; // one request at a time
+    tried = true;
+    alert.replaceChildren();
+    const invalid = validate();
+    if (invalid) return invalid.focus();
+    setLoading(true);
+    try {
+      await api("/auth/login", { body: { email: email.value.trim(), password: pw.value }, allow401: true });
+      announceSession();
+      history.replaceState(null, "", location.pathname + location.search + "#/"); // no hashchange: the form stays busy until the app opens
+      await boot();
+    } catch (x) {
+      setLoading(false);
+      showAlert(signInError(x));
+      if (x instanceof ApiError && x.status === 401) { pw.focus(); pw.select(); }
+    }
   } },
-    h("div", null, h("h1", null, "Sign in"), h("p", { class: "muted", style: { marginTop: "4px" } }, "Your legal desk for every jurisdiction you operate in.")),
-    field("Work email", email),
-    h("label", { class: "field" }, h("span", { class: "row between" }, h("span", null, "Password"), h("a", { class: "small", href: "#/forgot", id: "forgot-link" }, "Forgot password?")), pw),
-    err, submit,
-    cfg.signup ? h("div", { class: "stack", style: { gap: "6px" } },
-      h("div", { class: "small" }, "New to GLD? ", h("a", { href: "#/signup", id: "signup-link" }, "Create a business account")),
-      h("div", { class: "small" }, "Lawyer? ", h("a", { href: "#/apply", id: "apply-link" }, "Apply to join as an attorney"))) : null,
-    demo.enabled ? h("div", { class: "stack" },
-      h("div", { class: "row between" }, h("span", { class: "label" }, "Demo accounts"), h("span", { class: "tiny muted" }, `Password: `, h("code", { class: "mono" }, demo.password))),
-      h("div", { class: "demo-list" }, demo.logins.map((l) => h("button", { type: "button", class: "demo-item", onclick: () => { email.value = l.email; pw.value = demo.password; submit.focus(); } },
-        h("div", { class: `avatar ${l.role === "attorney" ? "at" : ""}` }, initials(l.name)),
-        h("div", { style: { minWidth: 0 } }, h("div", { class: "small", style: { fontWeight: 600 } }, l.name, " ", h("span", { class: "pill plain", style: { marginLeft: "4px" } }, { customer: "Customer", attorney: "Counsel", admin: "Pynk Admin" }[l.role])), h("div", { class: "tiny muted" }, l.note))))),
-      h("p", { class: "tiny muted" }, "Sample organisations, people and attorneys. No real client data.")) : null,
-    h("div", { class: "row" }, themeButton(), demo.enabled ? h("a", { class: "small muted", href: "/bench" }, "Module test bench") : null));
+    h("div", { class: "login-head" }, h("h1", { id: "login-title" }, "Welcome back"), h("p", null, "Sign in to your Pynk Counsel workspace.")),
+    alert, emailF.wrap, pwF.wrap, submit,
+    cfg.signup ? h("div", { class: "login-alt" },
+      h("div", null, "New to Pynk Counsel? ", h("a", { href: "#/signup", id: "signup-link" }, "Create a business account")),
+      h("div", null, "Are you a lawyer? ", h("a", { href: "#/apply", id: "apply-link" }, "Apply to join as an attorney"))) : null);
   return { node: form, focus: email };
 }
 
@@ -481,7 +582,6 @@ function resetView(cfg, token) {
 
 async function renderLogin() {
   const root = $("#root");
-  if (!GLD.state.demo) GLD.state.demo = await api("/demo", { allow401: true }).catch(() => ({ enabled: false }));
   if (!GLD.state.authConfig) GLD.state.authConfig = await api("/auth/config", { allow401: true }).catch(() => ({ signup: false, password_min: 12 }));
   if (!GLD.state.meta) GLD.state.meta = await api("/meta", { allow401: true }).catch(() => null);
   const cfg = GLD.state.authConfig;
@@ -490,17 +590,49 @@ async function renderLogin() {
     : hash === "#/signup" ? signUpView(cfg)
     : hash === "#/apply" ? applyView(cfg)
     : hash === "#/forgot" ? forgotView()
-    : signInView(GLD.state.demo, cfg);
+    : signInView(cfg);
+  const signingIn = !(hash.startsWith("#/reset/") || ["#/signup", "#/apply", "#/forgot"].includes(hash));
+  document.title = `${signingIn ? "Sign in" : "Account"} · Pynk Counsel`;
   clear(root).append(h("div", { class: "login" },
-    h("div", { class: "login-art" },
-      h("div", { class: "brand" }, h("img", { class: "pynk-logo", src: "/assets/pynk-logo-light.png", alt: "Pynk" }), h("div", { class: "brand-name", style: { color: "#fff" } }, "Global Legal Desk")),
-      h("h1", null, "Legal answers first. Attorneys when it matters."),
-      h("p", { style: { color: "#bdb6ca", maxWidth: "46ch" } }, "Describe a legal issue, upload a document or just speak. GLD's AI legal engine triages it, researches the law in your jurisdiction and writes a structured answer. If you need a lawyer, you get three verified attorneys and a fixed fee before you pay anything."),
-      h("div", { class: "layers" },
-        h("div", { class: "layer", style: { "--c": "#9b84ff" } }, h("div", { class: "t" }, "AI Legal Engine · included in your subscription"), h("p", null, "Triage, research, draft & review, document vault and AI answers.")),
-        h("div", { class: "layer", style: { "--c": "#2fc29c" } }, h("div", { class: "t" }, "Attorney Services · pay per matter"), h("p", null, "Matching, fixed-fee quotes, secure payment, GLD tickets and a final written opinion.")))),
-    h("div", { class: "login-form" }, view.node)));
+    h("aside", { class: "login-art", "aria-label": "About Pynk Counsel" },
+      loginBrand(),
+      h("div", { class: "login-pitch" },
+        h("p", { class: "login-eyebrow" }, "AI legal workspace for business"),
+        h("h2", { class: "login-headline" }, h("span", null, "Legal clarity."), " ", h("span", null, "Smarter decisions.")),
+        h("p", { class: "login-lead" }, "Upload contracts and legal documents for a structured AI analysis of the issues, risks and next steps, then consult a qualified attorney in your jurisdiction when the matter needs one."),
+        loginVisual()),
+      h("p", { class: "login-legal" }, `© ${new Date().getFullYear()} Pynk. AI analysis is information, not legal advice.`)),
+    h("main", { class: "login-main" },
+      h("div", { class: "login-top" }, loginBrand(), themeSwitch({ labels: true })),
+      h("div", { class: "login-center" },
+        h("div", { class: "login-card" }, view.node),
+        signingIn && !cfg.signup ? h("p", { class: "login-note" }, "Need access? Your Pynk Counsel administrator can create an account for you.") : null))));
   view.focus?.focus();
+}
+
+function loginBrand() {
+  return h("div", { class: "login-brand" }, pynkLogo(), h("span", { class: "login-brand-name" }, "Counsel"));
+}
+/** A quiet product illustration: a document mid-analysis and attorney support. Decorative only. */
+function loginVisual() {
+  const line = (w) => h("span", { class: "lv-line", style: { width: w } });
+  return h("div", { class: "lv", "aria-hidden": "true" },
+    h("div", { class: "lv-card" },
+      h("div", { class: "lv-head" },
+        h("span", { class: "lv-doc" }, icon("doc")),
+        h("div", { class: "lv-title" }, h("b", null, "Master services agreement"), h("span", null, "PDF · 12 pages")),
+        h("span", { class: "lv-pill" }, icon("spark"), "Analysed")),
+      h("div", { class: "lv-body" },
+        line("92%"), line("80%"),
+        h("div", { class: "lv-flag" }, h("span", { class: "lv-tag" }, "Clause 9.2 · Limitation of liability"), line("86%"), line("58%")),
+        line("88%"), line("46%")),
+      h("div", { class: "lv-stats" },
+        h("div", { class: "lv-stat" }, h("span", null, "Risk level"), h("b", null, h("i", { class: "lv-dot" }), "Medium")),
+        h("div", { class: "lv-stat" }, h("span", null, "Clauses"), h("b", null, "18 reviewed")),
+        h("div", { class: "lv-stat" }, h("span", null, "Jurisdiction"), h("b", null, "United Kingdom")))),
+    h("div", { class: "lv-float" },
+      h("span", { class: "lv-avatar" }, icon("scale")),
+      h("div", null, h("b", null, "Attorney review"), h("span", null, "Qualified counsel when you need it"))));
 }
 
 /** Change-password card, shared by every role's settings page. */
