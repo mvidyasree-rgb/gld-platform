@@ -76,9 +76,14 @@ export function seedNetwork(p: Platform): { attorneys: string[]; rateCards: stri
   {
     const regions = REGIONS[id] ?? [];
     const existing = p.matching.profiles.get(id);
-    // Idempotent: re-seeding adds new sample attorneys and fills in regions on older records.
+    // Idempotent: re-seeding adds new sample attorneys, fills in regions on older records and adds
+    // practice areas newly given to a sample profile (never removes any, never touches real profiles).
     if (existing) {
-      if (!existing.regions?.length && regions.length) p.matching.profiles.put({ ...existing, regions });
+      const newAreas = existing.sample ? areas.filter((x) => !existing.practice_areas.includes(x as never)) : [];
+      const fillRegions = !existing.regions?.length && regions.length > 0;
+      if (fillRegions || newAreas.length) {
+        p.matching.profiles.put({ ...existing, ...(fillRegions ? { regions } : {}), ...(newAreas.length ? { practice_areas: [...existing.practice_areas, ...newAreas] as never, headline } : {}) });
+      }
       return;
     }
     p.matching.addProfile(systemCtx, { id, name, email, headline, countries, regions, practice_areas: areas as never, languages, credentials, sample: true }, { rating: stats.rating, rating_count: stats.rating_count, sla_history: { tickets_completed: stats.done, on_time_rate: stats.onTime, avg_first_response_hours: stats.first }, verified });
