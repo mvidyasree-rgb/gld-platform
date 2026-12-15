@@ -159,6 +159,33 @@ export class AttorneyMatchingService {
     return profile;
   }
 
+  /**
+   * System only (UAT data top-up): adds practice areas to a sample profile and to its matching
+   * record, which is what attorney matching reads. Never removes areas. Returns true if anything changed.
+   */
+  addSampleAreas(ctx: Ctx, id: string, areas: GldLegalArea[], headline: string): boolean {
+    if (!ctx.system) throw new GldError("forbidden", "Only the platform can update sample profiles.");
+    const p = this.profiles.get(id);
+    if (!p?.sample) return false;
+    let changed = false;
+    const newAreas = areas.filter((a) => !p.practice_areas.includes(a));
+    if (newAreas.length) {
+      this.profiles.put({ ...p, practice_areas: [...p.practice_areas, ...newAreas], headline });
+      changed = true;
+    }
+    const rec = this.directory.records.get(id);
+    if (rec) {
+      const wanted = [...new Set([...p.practice_areas, ...newAreas].map((a) => ESCALATION_AREA[a]))];
+      const missing = wanted.filter((a) => !rec.legal_areas.includes(a));
+      if (missing.length) {
+        this.directory.records.put({ ...rec, legal_areas: [...rec.legal_areas, ...missing] });
+        changed = true;
+      }
+    }
+    if (changed) this.audit.record(ctx, "attorney.areas_added", { type: "attorney", id, label: p.name }, `Sample profile practice areas: ${[...p.practice_areas, ...newAreas].join(", ")}.`, null);
+    return changed;
+  }
+
   verify(ctx: Ctx, id: string, decision: "verified" | "rejected", note: string): AttorneyProfile {
     const u = requireRole(ctx, "admin");
     const p = this.profiles.get(id);
