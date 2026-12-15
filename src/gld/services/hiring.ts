@@ -339,7 +339,7 @@ export function hiringShortAnswer(country: string | null, a: Record<string, stri
   if (kind === "contractor") {
     const base = abroad(entity) || !entity
       ? `Yes. You can usually engage a genuine independent contractor in ${where} without setting up a local entity, by contracting directly from your existing company or through a contractor management platform.`
-      : `Yes. You can engage an independent contractor in ${where} through ${entity.charAt(0).toLowerCase()}${entity.slice(1)}.`;
+      : `Yes. You can engage an independent contractor in ${where} through ${entity.replace(/^through\s+/i, "").replace(/\bour\b/gi, "your").replace(/^./, (c) => c.toLowerCase())}.`;
     const risk = cls?.reasons.length
       ? " But from your answers the relationship looks like employment, so there is a real misclassification risk: change how the work is managed, or engage them as an employee through a local entity or an Employer of Record."
       : ` The main risk is misclassification: the label doesn't decide status, how the work is actually managed does${ph ? " (the four-fold test, control above all)" : ""}.`;
