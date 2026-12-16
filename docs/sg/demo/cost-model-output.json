@@ -1,0 +1,291 @@
+{
+  "measured": {
+    "packTokens": {
+      "cpf_payroll": 8321,
+      "employment_terms": 8003,
+      "pdpa": 10440,
+      "termination": 7911,
+      "work_passes": 8365
+    },
+    "checklistTok": {
+      "cpf_payroll": 867,
+      "employment_terms": 1035,
+      "pdpa": 1119,
+      "termination": 934,
+      "work_passes": 1133
+    },
+    "checklistCount": {
+      "cpf_payroll": 13,
+      "employment_terms": 14,
+      "pdpa": 18,
+      "termination": 15,
+      "work_passes": 14
+    },
+    "sampleContractTokens": 855,
+    "margin": 1.35
+  },
+  "prices": {
+    "claude-opus-5-5": {
+      "in": 4,
+      "cw5m": 5,
+      "cw1h": 8,
+      "cr": 0.2,
+      "out": 20
+    },
+    "claude-sonnet-5-5": {
+      "in": 2,
+      "cw5m": 2.5,
+      "cw1h": 4,
+      "cr": 0.1,
+      "out": 10
+    },
+    "claude-haiku-5-5": {
+      "in": 0.1,
+      "cw5m": 0.125,
+      "cw1h": 0.2,
+      "cr": 0.01,
+      "out": 0.5
+    }
+  },
+  "scenarios": {
+    "S1 Simple question, one agent, no document": {
+      "calls": [
+        {
+          "name": "Orchestrator: scope gate, topics, facts",
+          "input": 1600,
+          "cached": 0,
+          "output": 600,
+          "thinking": 1200
+        },
+        {
+          "name": "Specialist cpf_payroll: explanation from verified provisions + rule results",
+          "input": 12321,
+          "cached": 9821,
+          "output": 1200,
+          "thinking": 1500
+        },
+        {
+          "name": "Composer: executive summary",
+          "input": 3500,
+          "cached": 0,
+          "output": 500,
+          "thinking": 800
+        }
+      ],
+      "claude-opus-5-5/warm": {
+        "usd": 0.1483642,
+        "inTok": 17421,
+        "outTok": 5800
+      },
+      "claude-opus-5-5/cold": {
+        "usd": 0.195505,
+        "inTok": 17421,
+        "outTok": 5800
+      },
+      "claude-sonnet-5-5/warm": {
+        "usd": 0.0741821,
+        "inTok": 17421,
+        "outTok": 5800
+      },
+      "claude-sonnet-5-5/cold": {
+        "usd": 0.0977525,
+        "inTok": 17421,
+        "outTok": 5800
+      },
+      "claude-haiku-5-5/warm": {
+        "usd": 0.00375821,
+        "inTok": 17421,
+        "outTok": 5800
+      },
+      "claude-haiku-5-5/cold": {
+        "usd": 0.004887625,
+        "inTok": 17421,
+        "outTok": 5800
+      }
+    },
+    "S2 PR-hire demo: 4 agents, sample contract, one clarifying round": {
+      "calls": [
+        {
+          "name": "Orchestrator: scope gate, topics, facts",
+          "input": 2455,
+          "cached": 0,
+          "output": 600,
+          "thinking": 1200
+        },
+        {
+          "name": "Orchestrator: re-check facts after answers",
+          "input": 2000,
+          "cached": 0,
+          "output": 300,
+          "thinking": 600
+        },
+        {
+          "name": "Clause extraction (verbatim quotes) for all engaged checklist items",
+          "input": 6310,
+          "cached": 0,
+          "output": 4800,
+          "thinking": 2000
+        },
+        {
+          "name": "Specialist employment_terms: explanation from verified provisions + rule results",
+          "input": 12003,
+          "cached": 9503,
+          "output": 1200,
+          "thinking": 1500
+        },
+        {
+          "name": "Specialist cpf_payroll: explanation from verified provisions + rule results",
+          "input": 12321,
+          "cached": 9821,
+          "output": 1200,
+          "thinking": 1500
+        },
+        {
+          "name": "Specialist pdpa: explanation from verified provisions + rule results",
+          "input": 14440,
+          "cached": 11940,
+          "output": 1200,
+          "thinking": 1500
+        },
+        {
+          "name": "Specialist termination: explanation from verified provisions + rule results",
+          "input": 11911,
+          "cached": 9411,
+          "output": 1200,
+          "thinking": 1500
+        },
+        {
+          "name": "Composer: executive summary",
+          "input": 3500,
+          "cached": 0,
+          "output": 500,
+          "thinking": 800
+        }
+      ],
+      "claude-opus-5-5/warm": {
+        "usd": 0.5371950000000001,
+        "inTok": 64940,
+        "outTok": 21600
+      },
+      "claude-opus-5-5/cold": {
+        "usd": 0.7324350000000001,
+        "inTok": 64940,
+        "outTok": 21600
+      },
+      "claude-sonnet-5-5/warm": {
+        "usd": 0.26859750000000004,
+        "inTok": 64940,
+        "outTok": 21600
+      },
+      "claude-sonnet-5-5/cold": {
+        "usd": 0.36621750000000003,
+        "inTok": 64940,
+        "outTok": 21600
+      },
+      "claude-haiku-5-5/warm": {
+        "usd": 0.01363325,
+        "inTok": 64940,
+        "outTok": 21600
+      },
+      "claude-haiku-5-5/cold": {
+        "usd": 0.018310875,
+        "inTok": 64940,
+        "outTok": 21600
+      }
+    },
+    "S3 Heavy: 4 agents, 15-page contract + handbook extract (~12k tokens)": {
+      "calls": [
+        {
+          "name": "Orchestrator: scope gate, topics, facts",
+          "input": 7600,
+          "cached": 0,
+          "output": 600,
+          "thinking": 1200
+        },
+        {
+          "name": "Orchestrator: re-check facts after answers",
+          "input": 2000,
+          "cached": 0,
+          "output": 300,
+          "thinking": 600
+        },
+        {
+          "name": "Clause extraction (verbatim quotes) for all engaged checklist items",
+          "input": 17455,
+          "cached": 0,
+          "output": 4800,
+          "thinking": 2000
+        },
+        {
+          "name": "Specialist employment_terms: explanation from verified provisions + rule results",
+          "input": 12003,
+          "cached": 9503,
+          "output": 1200,
+          "thinking": 1500
+        },
+        {
+          "name": "Specialist cpf_payroll: explanation from verified provisions + rule results",
+          "input": 12321,
+          "cached": 9821,
+          "output": 1200,
+          "thinking": 1500
+        },
+        {
+          "name": "Specialist pdpa: explanation from verified provisions + rule results",
+          "input": 14440,
+          "cached": 11940,
+          "output": 1200,
+          "thinking": 1500
+        },
+        {
+          "name": "Specialist termination: explanation from verified provisions + rule results",
+          "input": 11911,
+          "cached": 9411,
+          "output": 1200,
+          "thinking": 1500
+        },
+        {
+          "name": "Composer: executive summary",
+          "input": 3500,
+          "cached": 0,
+          "output": 500,
+          "thinking": 800
+        }
+      ],
+      "claude-opus-5-5/warm": {
+        "usd": 0.6023550000000001,
+        "inTok": 81230,
+        "outTok": 21600
+      },
+      "claude-opus-5-5/cold": {
+        "usd": 0.797595,
+        "inTok": 81230,
+        "outTok": 21600
+      },
+      "claude-sonnet-5-5/warm": {
+        "usd": 0.30117750000000004,
+        "inTok": 81230,
+        "outTok": 21600
+      },
+      "claude-sonnet-5-5/cold": {
+        "usd": 0.3987975,
+        "inTok": 81230,
+        "outTok": 21600
+      },
+      "claude-haiku-5-5/warm": {
+        "usd": 0.015262250000000002,
+        "inTok": 81230,
+        "outTok": 21600
+      },
+      "claude-haiku-5-5/cold": {
+        "usd": 0.019939875000000003,
+        "inTok": 81230,
+        "outTok": 21600
+      }
+    }
+  },
+  "current_live_research_search_fees": {
+    "max_searches": 6,
+    "usd_per_matter_max": 0.06
+  }
+}

@@ -1,0 +1,1132 @@
+{
+  "generated_at": "2026-12-16T04:58:50.219Z",
+  "facts": {
+    "employee": {
+      "residency": "PR",
+      "pr_since": "2019-06-01",
+      "date_of_birth": "1969-03-14",
+      "role": "Senior Operations Manager",
+      "manual_work": false,
+      "basic_salary": 9200,
+      "fixed_allowance": 300,
+      "start_date": "2026-12-01",
+      "race": null
+    },
+    "employer": {
+      "headcount": null,
+      "employs_foreign_pass_holders": null
+    },
+    "payroll": {
+      "month": "2026-12",
+      "sign_on_bonus": 5000
+    }
+  },
+  "routing": {
+    "primary": "employment_terms",
+    "secondary": [
+      "cpf_payroll",
+      "pdpa",
+      "termination"
+    ],
+    "not_engaged": [
+      {
+        "topic": "work_passes",
+        "reason": "Employee is a Singapore PR, so the work-pass agent is not engaged (internal routing rule; no stored provision states the PR exemption in these words: see gap G-PR)."
+      }
+    ],
+    "why": {
+      "cpf_payroll": "PR employee + salary + CPF clause",
+      "pdpa": "contract clause 13 collects NRIC and personal data",
+      "termination": "notice clause 11 and non-compete clause 14"
+    }
+  },
+  "calculations": {
+    "age_at_month_end": 57,
+    "pr_years_completed": 7,
+    "cpf_rate_path": "full rates (3rd year of PR onwards)",
+    "cpf_december_2026": {
+      "computable": true,
+      "band": "above 55 to 60",
+      "rates": {
+        "total": 0.34,
+        "employer": 0.16,
+        "employee": 0.18
+      },
+      "ow": 9500,
+      "ow_subject": 8000,
+      "aw": 5000,
+      "aw_ceiling": 94000,
+      "aw_subject": 5000,
+      "wages_subject": 13000,
+      "total": 4420,
+      "employee": 2340,
+      "employer": 2080,
+      "sources": [
+        {
+          "ref": "cpf_payroll/cpf-who-must-contribute",
+          "basis": "Central Provident Fund Act 1953 (as described by CPF Board guidance)",
+          "url": "https://www.cpf.gov.sg/member/growing-your-savings/cpf-contributions/saving-as-an-employee",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        },
+        {
+          "ref": "cpf_payroll/cpf-pr-graduated-rates",
+          "basis": "CPF Board, CPF Contribution Rate Table from 1 January 2026, Tables 2 to 5",
+          "url": "https://www.cpf.gov.sg/content/dam/web/employer/employer-obligations/documents/CPFcontributionratesfrom1Jan2026.pdf",
+          "effective_from": "2026-01-01",
+          "verified_on": "2026-12-15"
+        },
+        {
+          "ref": "cpf_payroll/cpf-rates-2026-citizens",
+          "basis": "CPF Board, CPF Contribution Rate Table from 1 January 2026, Table 1 (Private Sector / Non-Pensionable)",
+          "url": "https://www.cpf.gov.sg/content/dam/web/employer/employer-obligations/documents/CPFcontributionratesfrom1Jan2026.pdf",
+          "effective_from": "2026-01-01",
+          "verified_on": "2026-12-15"
+        },
+        {
+          "ref": "cpf_payroll/cpf-ow-ceiling-2026",
+          "basis": "CPF Board guidance on the OW ceiling; CPF contribution rate table from 1 Jan 2026",
+          "url": "https://www.cpf.gov.sg/service/article/what-is-the-ordinary-wage-ow-ceiling",
+          "effective_from": "2026-01-01",
+          "verified_on": "2026-12-15"
+        },
+        {
+          "ref": "cpf_payroll/cpf-aw-ceiling",
+          "basis": "CPF Board guidance on the AW ceiling; CPF news release on 2026 changes",
+          "url": "https://www.cpf.gov.sg/service/article/what-is-the-additional-wage-aw-ceiling",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        },
+        {
+          "ref": "cpf_payroll/cpf-ow-aw-definitions",
+          "basis": "CPF Board guidance on what constitutes wages",
+          "url": "https://www.cpf.gov.sg/employer/employer-obligations/what-constitutes-wages-for-cpf-contributions",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        },
+        {
+          "ref": "cpf_payroll/cpf-rounding",
+          "basis": "CPF Board, CPF Contribution Rate Table from 1 January 2026 (steps to compute)",
+          "url": "https://www.cpf.gov.sg/content/dam/web/employer/employer-obligations/documents/CPFcontributionratesfrom1Jan2026.pdf",
+          "effective_from": "2026-01-01",
+          "verified_on": "2026-12-15"
+        }
+      ]
+    },
+    "sdl_december_2026": {
+      "total_wages": 14500,
+      "sdl": 11.25,
+      "rule": "0.25% of total wages, min $2, max $11.25",
+      "source": {
+        "ref": "cpf_payroll/sdl-levy",
+        "basis": "CPF Board guidance on the Skills Development Levy (collected on behalf of the Skills and Workforce Development Agency)",
+        "url": "https://www.cpf.gov.sg/employer/employer-obligations/skills-development-levy",
+        "effective_from": null,
+        "verified_on": "2026-12-15"
+      }
+    },
+    "part4_employment_act": {
+      "covered": false,
+      "reason": "Manager with basic salary $9200 (> $2,600 non-workman threshold; Part 4 excludes managers)",
+      "source": {
+        "ref": "employment_terms/ea-part4-thresholds",
+        "basis": "Employment Act 1968, Part 4 (MOM guidance)",
+        "url": "https://www.mom.gov.sg/employment-practices/employment-act/who-is-covered",
+        "effective_from": null,
+        "verified_on": "2026-12-15"
+      }
+    },
+    "wica_compulsory": {
+      "compulsory": false,
+      "reason": "Non-manual employee earning more than $2,600 a month",
+      "source": {
+        "ref": "cpf_payroll/wica-compulsory-insurance",
+        "basis": "Work Injury Compensation Act 2019 (as described by MOM guidance)",
+        "url": "https://www.mom.gov.sg/workplace-safety-and-health/work-injury-compensation/work-injury-compensation-insurance",
+        "effective_from": null,
+        "verified_on": "2026-12-15"
+      }
+    },
+    "annual_leave_statutory_first_year": {
+      "days": 7,
+      "contract_days": 14,
+      "source": {
+        "ref": "employment_terms/annual-leave",
+        "basis": "Employment Act 1968 (MOM guidance on annual leave)",
+        "url": "https://www.mom.gov.sg/employment-practices/leave/annual-leave/eligibility-and-entitlement",
+        "effective_from": null,
+        "verified_on": "2026-12-15"
+      }
+    },
+    "kets_deadline": {
+      "start": "2026-12-01",
+      "latest": "2026-12-15",
+      "issued": "2026-11-20 (letter date)",
+      "source": {
+        "ref": "employment_terms/kets-in-writing",
+        "basis": "Tripartite Guidelines on Issuance of Key Employment Terms in Writing, paras 3-4, 7",
+        "url": "https://www.mom.gov.sg/-/media/mom/documents/employment-practices/tripartite-guidelines-on-issuance-of-written-key-employment-terms.pdf",
+        "effective_from": null,
+        "verified_on": "2026-12-15"
+      }
+    },
+    "variants": {
+      "if_age_55_or_below": {
+        "computable": true,
+        "band": "55 and below",
+        "rates": {
+          "total": 0.37,
+          "employer": 0.17,
+          "employee": 0.2
+        },
+        "ow": 9500,
+        "ow_subject": 8000,
+        "aw": 5000,
+        "aw_ceiling": 94000,
+        "aw_subject": 5000,
+        "wages_subject": 13000,
+        "total": 4810,
+        "employee": 2600,
+        "employer": 2210,
+        "sources": [
+          {
+            "ref": "cpf_payroll/cpf-who-must-contribute",
+            "basis": "Central Provident Fund Act 1953 (as described by CPF Board guidance)",
+            "url": "https://www.cpf.gov.sg/member/growing-your-savings/cpf-contributions/saving-as-an-employee",
+            "effective_from": null,
+            "verified_on": "2026-12-15"
+          },
+          {
+            "ref": "cpf_payroll/cpf-pr-graduated-rates",
+            "basis": "CPF Board, CPF Contribution Rate Table from 1 January 2026, Tables 2 to 5",
+            "url": "https://www.cpf.gov.sg/content/dam/web/employer/employer-obligations/documents/CPFcontributionratesfrom1Jan2026.pdf",
+            "effective_from": "2026-01-01",
+            "verified_on": "2026-12-15"
+          },
+          {
+            "ref": "cpf_payroll/cpf-rates-2026-citizens",
+            "basis": "CPF Board, CPF Contribution Rate Table from 1 January 2026, Table 1 (Private Sector / Non-Pensionable)",
+            "url": "https://www.cpf.gov.sg/content/dam/web/employer/employer-obligations/documents/CPFcontributionratesfrom1Jan2026.pdf",
+            "effective_from": "2026-01-01",
+            "verified_on": "2026-12-15"
+          },
+          {
+            "ref": "cpf_payroll/cpf-ow-ceiling-2026",
+            "basis": "CPF Board guidance on the OW ceiling; CPF contribution rate table from 1 Jan 2026",
+            "url": "https://www.cpf.gov.sg/service/article/what-is-the-ordinary-wage-ow-ceiling",
+            "effective_from": "2026-01-01",
+            "verified_on": "2026-12-15"
+          },
+          {
+            "ref": "cpf_payroll/cpf-aw-ceiling",
+            "basis": "CPF Board guidance on the AW ceiling; CPF news release on 2026 changes",
+            "url": "https://www.cpf.gov.sg/service/article/what-is-the-additional-wage-aw-ceiling",
+            "effective_from": null,
+            "verified_on": "2026-12-15"
+          },
+          {
+            "ref": "cpf_payroll/cpf-ow-aw-definitions",
+            "basis": "CPF Board guidance on what constitutes wages",
+            "url": "https://www.cpf.gov.sg/employer/employer-obligations/what-constitutes-wages-for-cpf-contributions",
+            "effective_from": null,
+            "verified_on": "2026-12-15"
+          },
+          {
+            "ref": "cpf_payroll/cpf-rounding",
+            "basis": "CPF Board, CPF Contribution Rate Table from 1 January 2026 (steps to compute)",
+            "url": "https://www.cpf.gov.sg/content/dam/web/employer/employer-obligations/documents/CPFcontributionratesfrom1Jan2026.pdf",
+            "effective_from": "2026-01-01",
+            "verified_on": "2026-12-15"
+          }
+        ]
+      },
+      "if_second_year_pr_age_57": {
+        "computable": false,
+        "reason": "Graduated PR rates for age above 55 are not in the verified knowledge base (only age 55 and below is stored). Not calculated; ask CPF Board's table or a payroll adviser."
+      }
+    },
+    "freshness_flags": [
+      "January 2027 payroll: the stored rate table is effective from 1 Jan 2026 and a 2027 rate change for age above 55 to 60 is reported but UNVERIFIED (cpf_payroll unverified item 2). The calculator will refuse January 2027 until the 2027 table is verified.",
+      "Gap G-AGE: the rule for the month in which a new age-band rate starts is not in the knowledge base. Not material here (birthday in March, band unchanged in December), but the calculator asks for confirmation within 1 month of a band boundary."
+    ]
+  },
+  "checklist_results": [
+    {
+      "item": "employment_terms/check-ea-part4-status",
+      "severity": "required",
+      "status": "ok",
+      "detail": "Covered by the Employment Act; not covered by Part 4 (manager, basic $9,200).",
+      "evidence": "Clause 1, 4",
+      "sources": [
+        {
+          "ref": "employment_terms/ea-coverage",
+          "basis": "Employment Act 1968 (MOM guidance)",
+          "url": "https://www.mom.gov.sg/employment-practices/employment-act/who-is-covered",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        },
+        {
+          "ref": "employment_terms/ea-part4-thresholds",
+          "basis": "Employment Act 1968, Part 4 (MOM guidance)",
+          "url": "https://www.mom.gov.sg/employment-practices/employment-act/who-is-covered",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "item": "employment_terms/check-kets",
+      "severity": "required",
+      "status": "check",
+      "detail": "Issued 20 Nov 2026, before the 1 Dec start (within the 14-day limit). Items not found: rest days, fixed deductions, medical benefits, public holidays. Overtime items may be omitted for a PME without overtime pay.",
+      "evidence": "Whole letter",
+      "sources": [
+        {
+          "ref": "employment_terms/kets-in-writing",
+          "basis": "Tripartite Guidelines on Issuance of Key Employment Terms in Writing, paras 3-4, 7",
+          "url": "https://www.mom.gov.sg/-/media/mom/documents/employment-practices/tripartite-guidelines-on-issuance-of-written-key-employment-terms.pdf",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        },
+        {
+          "ref": "employment_terms/kets-contents",
+          "basis": "MOM KETs guidance; Tripartite Guidelines on Issuance of KETs in Writing, para 6",
+          "url": "https://www.mom.gov.sg/employment-practices/contract-of-service/key-employment-terms",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "item": "employment_terms/check-payslips-and-pay-timing",
+      "severity": "required",
+      "status": "risk",
+      "detail": "Salary is paid by day 10 after the month ends; the limit is 7 days after the salary period. Payslip clause not found.",
+      "evidence": "Salary will be paid by the 10th of the following month.",
+      "sources": [
+        {
+          "ref": "employment_terms/salary-payment-timing",
+          "basis": "Employment Act 1968 (MOM guidance on paying salary)",
+          "url": "https://www.mom.gov.sg/employment-practices/salary/paying-salary",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        },
+        {
+          "ref": "employment_terms/itemised-payslips",
+          "basis": "Employment Act 1968 (MOM guidance on itemised payslips)",
+          "url": "https://www.mom.gov.sg/employment-practices/salary/itemised-payslips",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "item": "employment_terms/check-deductions",
+      "severity": "required",
+      "status": "risk",
+      "detail": "Deduction for loss or damage is allowed only after an inquiry and is capped at 25% of one month's salary; the clause has neither limit.",
+      "evidence": "The Company may deduct from your salary any loss or damage to Company property caused by you.",
+      "sources": [
+        {
+          "ref": "employment_terms/salary-deductions",
+          "basis": "Employment Act 1968 (MOM guidance on salary deductions)",
+          "url": "https://www.mom.gov.sg/employment-practices/salary/salary-deductions",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "item": "employment_terms/check-annual-leave",
+      "severity": "required",
+      "status": "ok",
+      "detail": "14 days per year exceeds the 7-day statutory minimum for year 1 (pro-rated in the joining year).",
+      "evidence": "You are entitled to 14 days of paid annual leave per calendar year, pro-rated in the year of joining.",
+      "sources": [
+        {
+          "ref": "employment_terms/annual-leave",
+          "basis": "Employment Act 1968 (MOM guidance on annual leave)",
+          "url": "https://www.mom.gov.sg/employment-practices/leave/annual-leave/eligibility-and-entitlement",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "item": "employment_terms/check-sick-leave",
+      "severity": "required",
+      "status": "check",
+      "detail": "Medical leave refers to company policy with no figure; confirm the policy gives at least 14 days outpatient and 60 days hospitalisation after 3 months (pro-rated from 3 to 6 months).",
+      "evidence": "Medical leave is granted in accordance with the Company's policy.",
+      "sources": [
+        {
+          "ref": "employment_terms/sick-hospitalisation-leave",
+          "basis": "Employment Act 1968 (MOM guidance on sick leave)",
+          "url": "https://www.mom.gov.sg/employment-practices/leave/sick-leave/eligibility-and-entitlement",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "item": "employment_terms/check-public-holidays",
+      "severity": "required",
+      "status": "check",
+      "detail": "Not mentioned. The employee is entitled to 11 paid public holidays a year; add a clause or confirm the handbook covers it.",
+      "evidence": null,
+      "sources": [
+        {
+          "ref": "employment_terms/public-holidays",
+          "basis": "Employment Act 1968 (MOM guidance on public holidays)",
+          "url": "https://www.mom.gov.sg/employment-practices/public-holidays-entitlement-and-pay",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "item": "employment_terms/check-parental-leave",
+      "severity": "required",
+      "status": "check",
+      "detail": "Not in the letter; confirm the handbook reflects current maternity, paternity, shared parental and childcare leave.",
+      "evidence": null,
+      "sources": [
+        {
+          "ref": "employment_terms/paternity-leave",
+          "basis": "Child Development Co-Savings Act (MOM guidance)",
+          "url": "https://www.mom.gov.sg/employment-practices/leave/paternity-leave",
+          "effective_from": "2025-04-01",
+          "verified_on": "2026-12-15"
+        },
+        {
+          "ref": "employment_terms/shared-parental-leave",
+          "basis": "Child Development Co-Savings Act (MOM guidance)",
+          "url": "https://www.mom.gov.sg/employment-practices/leave/shared-parental-leave",
+          "effective_from": "2025-04-01",
+          "verified_on": "2026-12-15"
+        },
+        {
+          "ref": "employment_terms/childcare-leave",
+          "basis": "Child Development Co-Savings Act / Employment Act 1968 (MOM guidance)",
+          "url": "https://www.mom.gov.sg/employment-practices/leave/childcare-leave/eligibility-and-entitlement",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "item": "employment_terms/check-fwa-policy",
+      "severity": "required",
+      "status": "check",
+      "detail": "Not assessable from a contract; confirm a written process for flexible-work requests (decision within 2 months).",
+      "evidence": null,
+      "sources": [
+        {
+          "ref": "employment_terms/tg-fwar",
+          "basis": "Tripartite Guidelines on Flexible Work Arrangement Requests (TG-FWAR), paras 6, 8, 18-22",
+          "url": "https://www.mom.gov.sg/employment-practices/good-work-practices/flexible-work-arrangements",
+          "effective_from": "2024-12-01",
+          "verified_on": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "item": "employment_terms/check-fair-employment",
+      "severity": "recommended",
+      "status": "check",
+      "detail": "Not assessable from a contract; confirm the job advertisement and hiring process followed fair employment guidelines.",
+      "evidence": null,
+      "sources": [
+        {
+          "ref": "employment_terms/tgfep",
+          "basis": "Tripartite Guidelines on Fair Employment Practices (TAFEP)",
+          "url": "https://www.mom.gov.sg/employment-practices/good-work-practices/fair-employment-practices",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "item": "employment_terms/check-probation-notice",
+      "severity": "required",
+      "status": "risk",
+      "detail": "Notice after confirmation differs: employee 1 month, Company 2 weeks. The notice period must be the same for employer and employee.",
+      "evidence": "After confirmation, you may resign by giving one (1) month's written notice, and the Company may terminate your employment by giving two (2) weeks' notice or salary in lieu.",
+      "sources": [
+        {
+          "ref": "employment_terms/probation-notice",
+          "basis": "Employment Act 1968 (MOM guidance on termination with notice; MOM FAQs)",
+          "url": "https://www.mom.gov.sg/employment-practices/termination-of-employment/termination-with-notice",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        },
+        {
+          "ref": "termination/notice-contractual",
+          "basis": "Employment Act 1968 (MOM guidance; section number not verified)",
+          "url": "https://www.mom.gov.sg/employment-practices/termination-of-employment/termination-with-notice",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "item": "employment_terms/check-hours-overtime",
+      "severity": "required",
+      "status": "n/a",
+      "detail": "Part 4 does not apply (manager, basic above $2,600); statutory hours and overtime rules not engaged.",
+      "evidence": "As a managerial employee, you are not entitled to overtime pay.",
+      "sources": [
+        {
+          "ref": "employment_terms/ea-part4-thresholds",
+          "basis": "Employment Act 1968, Part 4 (MOM guidance)",
+          "url": "https://www.mom.gov.sg/employment-practices/employment-act/who-is-covered",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        },
+        {
+          "ref": "employment_terms/overtime",
+          "basis": "Employment Act 1968, Part 4 (MOM guidance and FAQs)",
+          "url": "https://www.mom.gov.sg/employment-practices/hours-of-work-overtime-and-rest-days",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "item": "employment_terms/check-rest-day",
+      "severity": "required",
+      "status": "n/a",
+      "detail": "Part 4 rest-day rules do not apply to this employee.",
+      "evidence": null,
+      "sources": [
+        {
+          "ref": "employment_terms/ea-part4-thresholds",
+          "basis": "Employment Act 1968, Part 4 (MOM guidance)",
+          "url": "https://www.mom.gov.sg/employment-practices/employment-act/who-is-covered",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        },
+        {
+          "ref": "employment_terms/rest-days",
+          "basis": "Employment Act 1968, Part 4 (MOM guidance)",
+          "url": "https://www.mom.gov.sg/employment-practices/hours-of-work-overtime-and-rest-days",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "item": "employment_terms/check-worker-classification",
+      "severity": "recommended",
+      "status": "n/a",
+      "detail": "Engaged as an employee under a contract of service; no contractor arrangement.",
+      "evidence": null,
+      "sources": [
+        {
+          "ref": "employment_terms/employee-vs-contractor",
+          "basis": "MOM guidance on contract of service",
+          "url": "https://www.mom.gov.sg/employment-practices/contract-of-service/what-is-a-contract-of-service",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "item": "cpf_payroll/chk-cpf-eligibility",
+      "severity": "required",
+      "status": "required",
+      "detail": "PR in the 3rd year or later of PR status: CPF applies at full rates.",
+      "evidence": "Facts: PR since 1 Jun 2019",
+      "sources": [
+        {
+          "ref": "cpf_payroll/cpf-who-must-contribute",
+          "basis": "Central Provident Fund Act 1953 (as described by CPF Board guidance)",
+          "url": "https://www.cpf.gov.sg/member/growing-your-savings/cpf-contributions/saving-as-an-employee",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        },
+        {
+          "ref": "cpf_payroll/cpf-pr-graduated-rates",
+          "basis": "CPF Board, CPF Contribution Rate Table from 1 January 2026, Tables 2 to 5",
+          "url": "https://www.cpf.gov.sg/content/dam/web/employer/employer-obligations/documents/CPFcontributionratesfrom1Jan2026.pdf",
+          "effective_from": "2026-01-01",
+          "verified_on": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "item": "cpf_payroll/chk-cpf-rate-age",
+      "severity": "required",
+      "status": "check",
+      "detail": "Contract states employer CPF of 17%, which is the 2026 rate for age 55 and below. For age 57 (above 55 to 60) the 2026 employer rate is 16% and the employee rate 18%. Confirm whether 17% is an intended contractual promise or a drafting error, and that payroll deducts the employee share at 18%.",
+      "evidence": "The Company will contribute employer CPF at 17% of your wages, and your employee contribution will be deducted from your salary at the prevailing rates.",
+      "sources": [
+        {
+          "ref": "cpf_payroll/cpf-rates-2026-citizens",
+          "basis": "CPF Board, CPF Contribution Rate Table from 1 January 2026, Table 1 (Private Sector / Non-Pensionable)",
+          "url": "https://www.cpf.gov.sg/content/dam/web/employer/employer-obligations/documents/CPFcontributionratesfrom1Jan2026.pdf",
+          "effective_from": "2026-01-01",
+          "verified_on": "2026-12-15"
+        },
+        {
+          "ref": "cpf_payroll/cpf-rates-2026-senior-increase",
+          "basis": "CPF Board news release on CPF-related changes in 2026",
+          "url": "https://www.cpf.gov.sg/member/infohub/news/news-releases/cpf-related-changes-taking-place-in-2026-what-you-need-to-know",
+          "effective_from": "2026-01-01",
+          "verified_on": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "item": "cpf_payroll/chk-pr-graduated",
+      "severity": "required",
+      "status": "n/a",
+      "detail": "PR status for more than 2 years: graduated rates no longer apply.",
+      "evidence": null,
+      "sources": [
+        {
+          "ref": "cpf_payroll/cpf-pr-graduated-rates",
+          "basis": "CPF Board, CPF Contribution Rate Table from 1 January 2026, Tables 2 to 5",
+          "url": "https://www.cpf.gov.sg/content/dam/web/employer/employer-obligations/documents/CPFcontributionratesfrom1Jan2026.pdf",
+          "effective_from": "2026-01-01",
+          "verified_on": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "item": "cpf_payroll/chk-ow-aw-ceilings",
+      "severity": "required",
+      "status": "required",
+      "detail": "OW $9500 capped at $8000; sign-on bonus $5000 is AW within the AW ceiling of $94000.",
+      "evidence": null,
+      "sources": [
+        {
+          "ref": "cpf_payroll/cpf-ow-ceiling-2026",
+          "basis": "CPF Board guidance on the OW ceiling; CPF contribution rate table from 1 Jan 2026",
+          "url": "https://www.cpf.gov.sg/service/article/what-is-the-ordinary-wage-ow-ceiling",
+          "effective_from": "2026-01-01",
+          "verified_on": "2026-12-15"
+        },
+        {
+          "ref": "cpf_payroll/cpf-aw-ceiling",
+          "basis": "CPF Board guidance on the AW ceiling; CPF news release on 2026 changes",
+          "url": "https://www.cpf.gov.sg/service/article/what-is-the-additional-wage-aw-ceiling",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        },
+        {
+          "ref": "cpf_payroll/cpf-ow-aw-definitions",
+          "basis": "CPF Board guidance on what constitutes wages",
+          "url": "https://www.cpf.gov.sg/employer/employer-obligations/what-constitutes-wages-for-cpf-contributions",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "item": "cpf_payroll/chk-cpf-deadline",
+      "severity": "required",
+      "status": "required",
+      "detail": "December 2026 CPF, SDL and SHG funds: pay by 14 January 2027 at the latest.",
+      "evidence": null,
+      "sources": [
+        {
+          "ref": "cpf_payroll/cpf-payment-deadline",
+          "basis": "Central Provident Fund Act 1953 and regulations (as described by CPF Board guidance)",
+          "url": "https://www.cpf.gov.sg/employer/making-cpf-contributions",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        },
+        {
+          "ref": "cpf_payroll/cpf-late-payment-penalties",
+          "basis": "CPF Board guidance on paying CPF contributions on time",
+          "url": "https://www.cpf.gov.sg/member/infohub/educational-resources/paying-your-employees-cpf-contributions-on-time",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "item": "cpf_payroll/chk-employer-cpf-not-deducted",
+      "severity": "required",
+      "status": "required",
+      "detail": "Payslip must deduct only the employee share; the employer share must not reduce pay.",
+      "evidence": null,
+      "sources": [
+        {
+          "ref": "cpf_payroll/cpf-rates-2026-citizens",
+          "basis": "CPF Board, CPF Contribution Rate Table from 1 January 2026, Table 1 (Private Sector / Non-Pensionable)",
+          "url": "https://www.cpf.gov.sg/content/dam/web/employer/employer-obligations/documents/CPFcontributionratesfrom1Jan2026.pdf",
+          "effective_from": "2026-01-01",
+          "verified_on": "2026-12-15"
+        },
+        {
+          "ref": "cpf_payroll/cpf-rounding",
+          "basis": "CPF Board, CPF Contribution Rate Table from 1 January 2026 (steps to compute)",
+          "url": "https://www.cpf.gov.sg/content/dam/web/employer/employer-obligations/documents/CPFcontributionratesfrom1Jan2026.pdf",
+          "effective_from": "2026-01-01",
+          "verified_on": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "item": "cpf_payroll/chk-sdl",
+      "severity": "required",
+      "status": "required",
+      "detail": "SDL $11.25 for December (total wages $14500).",
+      "evidence": null,
+      "sources": [
+        {
+          "ref": "cpf_payroll/sdl-levy",
+          "basis": "CPF Board guidance on the Skills Development Levy (collected on behalf of the Skills and Workforce Development Agency)",
+          "url": "https://www.cpf.gov.sg/employer/employer-obligations/skills-development-levy",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "item": "cpf_payroll/chk-shg",
+      "severity": "recommended",
+      "status": "needs-fact",
+      "detail": "Race on NRIC not provided, so the Self-Help Group fund cannot be determined. Clarifying question asked.",
+      "evidence": null,
+      "sources": [
+        {
+          "ref": "cpf_payroll/shg-contributions",
+          "basis": "CPF Board guidance on contributions to self-help groups",
+          "url": "https://www.cpf.gov.sg/employer/employer-obligations/contributions-to-self-help-groups",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "item": "cpf_payroll/chk-ir8a-ais",
+      "severity": "required",
+      "status": "needs-fact",
+      "detail": "Report 2026 income on IR8A by 1 March 2027. Headcount not provided, so AIS (mandatory at 5 or more employees) is not yet determined.",
+      "evidence": null,
+      "sources": [
+        {
+          "ref": "cpf_payroll/iras-employment-income-reporting",
+          "basis": "Income Tax Act 1947, s. 68(2) (as cited by IRAS)",
+          "url": "https://www.iras.gov.sg/taxes/individual-income-tax/employers/auto-inclusion-scheme-(ais)-for-employment-income/reporting-employee-earnings-(ir8a-appendix-8a-appendix-8b)",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        },
+        {
+          "ref": "cpf_payroll/iras-ais-mandatory",
+          "basis": "Income Tax Act 1947, s. 68(2) notice (as published by IRAS)",
+          "url": "https://www.iras.gov.sg/taxes/individual-income-tax/employers/auto-inclusion-scheme-(ais)-for-employment-income",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "item": "cpf_payroll/chk-ir21",
+      "severity": "required",
+      "status": "n/a",
+      "detail": "Applies when a PR employee leaves; recorded as a future obligation for this employee (file IR21 at least one month before cessation).",
+      "evidence": null,
+      "sources": [
+        {
+          "ref": "cpf_payroll/iras-ir21-tax-clearance",
+          "basis": "Income Tax Act 1947 (as described by IRAS tax clearance guidance)",
+          "url": "https://www.iras.gov.sg/taxes/individual-income-tax/employers/tax-clearance-for-foreign-spr-employees-(ir21)/getting-tax-clearance-a-step-by-step-guide",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "item": "cpf_payroll/chk-wica",
+      "severity": "required",
+      "status": "n/a",
+      "detail": "Not compulsory: non-manual employee earning more than $2,600 a month. Voluntary cover is a business decision.",
+      "evidence": null,
+      "sources": [
+        {
+          "ref": "cpf_payroll/wica-compulsory-insurance",
+          "basis": "Work Injury Compensation Act 2019 (as described by MOM guidance)",
+          "url": "https://www.mom.gov.sg/workplace-safety-and-health/work-injury-compensation/work-injury-compensation-insurance",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "item": "cpf_payroll/chk-lqs-pwm",
+      "severity": "required",
+      "status": "needs-fact",
+      "detail": "Applies only if the company employs foreign work pass holders (this employee earns well above $1,800). Clarifying question asked.",
+      "evidence": null,
+      "sources": [
+        {
+          "ref": "cpf_payroll/lqs-2026",
+          "basis": "MOM factsheet on lower-wage worker policies (Committee of Supply 2026); MOM LQS page",
+          "url": "https://www.mom.gov.sg/-/media/mom/documents/press-releases/2026/factsheet-on-lower-wage-workers-03032026.pdf",
+          "effective_from": "2026-07-01",
+          "verified_on": "2026-12-15"
+        },
+        {
+          "ref": "cpf_payroll/pwm-general",
+          "basis": "MOM guidance on the Progressive Wage Model",
+          "url": "https://www.mom.gov.sg/employment-practices/progressive-wage-model/what-is-pwm",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "item": "cpf_payroll/chk-fwl",
+      "severity": "recommended",
+      "status": "needs-fact",
+      "detail": "Applies only if the company employs Work Permit or S Pass holders.",
+      "evidence": null,
+      "sources": [
+        {
+          "ref": "cpf_payroll/fwl-payment-timing",
+          "basis": "MOM guidance on paying the foreign worker levy",
+          "url": "https://www.mom.gov.sg/passes-and-permits/work-permit-for-foreign-worker/foreign-worker-levy/paying-the-levy",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "item": "pdpa/nric-collection-justified",
+      "severity": "required",
+      "status": "check",
+      "detail": "Collecting a copy of the NRIC is allowed only where required by law or for high-fidelity identity verification; the letter gives no such reason. Confirm the legal basis or stop collecting the copy.",
+      "evidence": "You consent to the Company collecting a copy of your NRIC and retaining it, together with your other personal data, indefinitely and for any purpose.",
+      "sources": [
+        {
+          "ref": "pdpa/nric-advisory-guidelines",
+          "basis": "PDPC Advisory Guidelines on the PDPA for NRIC and other National Identification Numbers (issued 31 Aug 2018), paras. 3.1, 6.1",
+          "url": "https://www.pdpc.gov.sg/-/media/files/pdpc/pdf-files/advisory-guidelines/advisory-guidelines-for-nric-numbers---310818.pdf",
+          "effective_from": "2019-09-01",
+          "verified_on": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "item": "pdpa/retention-policy",
+      "severity": "required",
+      "status": "risk",
+      "detail": "Keeping personal data 'indefinitely' conflicts with the duty to stop retaining data once the purpose and legal or business need end.",
+      "evidence": "retaining it, together with your other personal data, indefinitely and for any purpose.",
+      "sources": [
+        {
+          "ref": "pdpa/retention-limitation-obligation",
+          "basis": "Personal Data Protection Act 2012, s. 25",
+          "url": "https://www.pdpc.gov.sg/-/media/files/pdpc/pdf-files/advisory-guidelines/ag-on-key-concepts/advisory-guidelines-on-key-concepts-in-the-pdpa-17-may-2022.pdf",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "item": "pdpa/employee-notice",
+      "severity": "required",
+      "status": "risk",
+      "detail": "'For any purpose' does not notify specific purposes. Employee data may be used without consent to manage employment, but the purposes must be notified; other purposes need consent.",
+      "evidence": "for any purpose",
+      "sources": [
+        {
+          "ref": "pdpa/employee-personal-data",
+          "basis": "Personal Data Protection Act 2012, First Schedule Part 3 paras. 2 and 10, s. 20(4)-(5); PDPC Advisory Guidelines on the PDPA for Selected Topics (rev. 23 May 2024) paras. 6.17-6.24",
+          "url": "https://www.pdpc.gov.sg/-/media/files/pdpc/pdf-files/advisory-guidelines/ag-on-selected-topics/advisory-guidelines-on-the-pdpa-for-selected-topics-(revised-may-2024).pdf",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        },
+        {
+          "ref": "pdpa/notification-obligation",
+          "basis": "Personal Data Protection Act 2012, s. 20",
+          "url": "https://www.pdpc.gov.sg/-/media/files/pdpc/pdf-files/advisory-guidelines/ag-on-key-concepts/advisory-guidelines-on-key-concepts-in-the-pdpa-17-may-2022.pdf",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "item": "pdpa/privacy-policy-purposes",
+      "severity": "required",
+      "status": "not-triggered",
+      "detail": "Organisation-wide PDPA item, not raised by hiring one employee. Offered as a separate PDPA review.",
+      "evidence": null,
+      "sources": []
+    },
+    {
+      "item": "pdpa/dpo-contact-published",
+      "severity": "required",
+      "status": "not-triggered",
+      "detail": "Organisation-wide PDPA item, not raised by hiring one employee. Offered as a separate PDPA review.",
+      "evidence": null,
+      "sources": []
+    },
+    {
+      "item": "pdpa/withdrawal-of-consent",
+      "severity": "required",
+      "status": "not-triggered",
+      "detail": "Organisation-wide PDPA item, not raised by hiring one employee. Offered as a separate PDPA review.",
+      "evidence": null,
+      "sources": []
+    },
+    {
+      "item": "pdpa/access-correction-procedure",
+      "severity": "required",
+      "status": "not-triggered",
+      "detail": "Organisation-wide PDPA item, not raised by hiring one employee. Offered as a separate PDPA review.",
+      "evidence": null,
+      "sources": []
+    },
+    {
+      "item": "pdpa/complaints-process",
+      "severity": "required",
+      "status": "not-triggered",
+      "detail": "Organisation-wide PDPA item, not raised by hiring one employee. Offered as a separate PDPA review.",
+      "evidence": null,
+      "sources": []
+    },
+    {
+      "item": "pdpa/legitimate-interests-disclosure",
+      "severity": "required",
+      "status": "not-triggered",
+      "detail": "Organisation-wide PDPA item, not raised by hiring one employee. Offered as a separate PDPA review.",
+      "evidence": null,
+      "sources": []
+    },
+    {
+      "item": "pdpa/deemed-consent-notification-assessment",
+      "severity": "required",
+      "status": "not-triggered",
+      "detail": "Organisation-wide PDPA item, not raised by hiring one employee. Offered as a separate PDPA review.",
+      "evidence": null,
+      "sources": []
+    },
+    {
+      "item": "pdpa/marketing-opt-in",
+      "severity": "required",
+      "status": "not-triggered",
+      "detail": "Organisation-wide PDPA item, not raised by hiring one employee. Offered as a separate PDPA review.",
+      "evidence": null,
+      "sources": []
+    },
+    {
+      "item": "pdpa/dnc-check-process",
+      "severity": "required",
+      "status": "not-triggered",
+      "detail": "Organisation-wide PDPA item, not raised by hiring one employee. Offered as a separate PDPA review.",
+      "evidence": null,
+      "sources": []
+    },
+    {
+      "item": "pdpa/overseas-transfer-safeguards",
+      "severity": "required",
+      "status": "not-triggered",
+      "detail": "Organisation-wide PDPA item, not raised by hiring one employee. Offered as a separate PDPA review.",
+      "evidence": null,
+      "sources": []
+    },
+    {
+      "item": "pdpa/dpa-intermediary-terms",
+      "severity": "required",
+      "status": "not-triggered",
+      "detail": "Organisation-wide PDPA item, not raised by hiring one employee. Offered as a separate PDPA review.",
+      "evidence": null,
+      "sources": []
+    },
+    {
+      "item": "pdpa/security-arrangements",
+      "severity": "required",
+      "status": "not-triggered",
+      "detail": "Organisation-wide PDPA item, not raised by hiring one employee. Offered as a separate PDPA review.",
+      "evidence": null,
+      "sources": []
+    },
+    {
+      "item": "pdpa/breach-response-plan",
+      "severity": "required",
+      "status": "not-triggered",
+      "detail": "Organisation-wide PDPA item, not raised by hiring one employee. Offered as a separate PDPA review.",
+      "evidence": null,
+      "sources": []
+    },
+    {
+      "item": "pdpa/staff-training",
+      "severity": "required",
+      "status": "not-triggered",
+      "detail": "Organisation-wide PDPA item, not raised by hiring one employee. Offered as a separate PDPA review.",
+      "evidence": null,
+      "sources": []
+    },
+    {
+      "item": "pdpa/business-improvement-scope",
+      "severity": "recommended",
+      "status": "not-triggered",
+      "detail": "Organisation-wide PDPA item, not raised by hiring one employee. Offered as a separate PDPA review.",
+      "evidence": null,
+      "sources": []
+    },
+    {
+      "item": "termination/chk-notice-period-stated",
+      "severity": "required",
+      "status": "risk",
+      "detail": "Same finding as the probation and notice check: notice must be equal for both parties.",
+      "evidence": "After confirmation, you may resign by giving one (1) month's written notice, and the Company may terminate your employment by giving two (2) weeks' notice or salary in lieu.",
+      "sources": [
+        {
+          "ref": "termination/notice-contractual",
+          "basis": "Employment Act 1968 (MOM guidance; section number not verified)",
+          "url": "https://www.mom.gov.sg/employment-practices/termination-of-employment/termination-with-notice",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "item": "termination/chk-restrictive-covenants",
+      "severity": "recommended",
+      "status": "risk",
+      "detail": "24-month worldwide non-compete: must be reasonable in scope, area and duration to protect a legitimate interest. Tripartite guidelines were not released as at Jan 2025 (later status unverified). Enforceability is decided by the courts; a Singapore lawyer should review the clause before signing.",
+      "evidence": "For 24 months after your employment ends, you shall not work for or provide services to any business that competes with the Company anywhere in the world.",
+      "sources": [
+        {
+          "ref": "termination/restrictive-covenants-status",
+          "basis": "MOM written answers to PQs (5 February 2024; 8 January 2025); common law on restraint of trade",
+          "url": "https://www.mom.gov.sg/newsroom/parliament-questions-and-replies/2025/0108-written-answer-to-pq-on-tripartite-guidelines-on-restraint-of-trade-clauses",
+          "effective_from": null,
+          "verified_on": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "item": "termination/chk-salary-in-lieu",
+      "severity": "required",
+      "status": "not-triggered",
+      "detail": "Relates to ending employment; not raised by a new hire.",
+      "evidence": null,
+      "sources": []
+    },
+    {
+      "item": "termination/chk-final-pay-timing",
+      "severity": "required",
+      "status": "not-triggered",
+      "detail": "Relates to ending employment; not raised by a new hire.",
+      "evidence": null,
+      "sources": []
+    },
+    {
+      "item": "termination/chk-misconduct-inquiry",
+      "severity": "required",
+      "status": "not-triggered",
+      "detail": "Relates to ending employment; not raised by a new hire.",
+      "evidence": null,
+      "sources": []
+    },
+    {
+      "item": "termination/chk-suspension-limits",
+      "severity": "required",
+      "status": "not-triggered",
+      "detail": "Relates to ending employment; not raised by a new hire.",
+      "evidence": null,
+      "sources": []
+    },
+    {
+      "item": "termination/chk-no-summary-dismissal-for-performance",
+      "severity": "required",
+      "status": "not-triggered",
+      "detail": "Relates to ending employment; not raised by a new hire.",
+      "evidence": null,
+      "sources": []
+    },
+    {
+      "item": "termination/chk-reason-accurate",
+      "severity": "required",
+      "status": "not-triggered",
+      "detail": "Relates to ending employment; not raised by a new hire.",
+      "evidence": null,
+      "sources": []
+    },
+    {
+      "item": "termination/chk-pregnancy-maternity",
+      "severity": "required",
+      "status": "not-triggered",
+      "detail": "Relates to ending employment; not raised by a new hire.",
+      "evidence": null,
+      "sources": []
+    },
+    {
+      "item": "termination/chk-mrn-filed",
+      "severity": "required",
+      "status": "not-triggered",
+      "detail": "Relates to ending employment; not raised by a new hire.",
+      "evidence": null,
+      "sources": []
+    },
+    {
+      "item": "termination/chk-retrenchment-benefit",
+      "severity": "recommended",
+      "status": "not-triggered",
+      "detail": "Relates to ending employment; not raised by a new hire.",
+      "evidence": null,
+      "sources": []
+    },
+    {
+      "item": "termination/chk-selection-criteria",
+      "severity": "recommended",
+      "status": "not-triggered",
+      "detail": "Relates to ending employment; not raised by a new hire.",
+      "evidence": null,
+      "sources": []
+    },
+    {
+      "item": "termination/chk-union-notified",
+      "severity": "recommended",
+      "status": "not-triggered",
+      "detail": "Relates to ending employment; not raised by a new hire.",
+      "evidence": null,
+      "sources": []
+    },
+    {
+      "item": "termination/chk-age-reemployment",
+      "severity": "required",
+      "status": "not-triggered",
+      "detail": "Relates to ending employment; not raised by a new hire.",
+      "evidence": null,
+      "sources": []
+    },
+    {
+      "item": "termination/chk-foreign-tax-clearance",
+      "severity": "recommended",
+      "status": "not-triggered",
+      "detail": "Relates to ending employment; not raised by a new hire.",
+      "evidence": null,
+      "sources": []
+    }
+  ],
+  "coverage": {
+    "engaged_packs": [
+      "employment_terms",
+      "cpf_payroll",
+      "pdpa",
+      "termination"
+    ],
+    "registry_items": 60,
+    "dispositions": 60,
+    "missing": [],
+    "required_items": 50,
+    "required_without_disposition": [],
+    "by_status": {
+      "ok": 2,
+      "check": 8,
+      "risk": 7,
+      "n/a": 6,
+      "required": 5,
+      "needs-fact": 4,
+      "not-triggered": 28
+    }
+  }
+}

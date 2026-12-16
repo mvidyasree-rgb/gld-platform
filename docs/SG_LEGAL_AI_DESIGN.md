@@ -1,8 +1,28 @@
 # Pynk Counsel: Singapore-first legal AI (design)
 
-Status: design for stakeholder review. No production code has been changed yet.
-Date: 15 December 2026. Scope: Singapore only. Topics approved: employment terms, CPF and payroll,
-termination and retrenchment, work passes, PDPA.
+Status: design for stakeholder review (revision 2). No production code has been changed.
+Date: 16 December 2026 (revision 1: 15 December 2026). Scope: Singapore only.
+Topics: **five proposed topics, pending stakeholder confirmation**: employment terms, CPF and
+payroll, termination and retrenchment, work passes, PDPA. The stakeholder asked for five agents; the
+choice of these five topics is our proposal and has not been confirmed.
+
+Companion documents for this review:
+- [docs/sg/KB_EVIDENCE.md](sg/KB_EVIDENCE.md): evidence for the knowledge-pack counts, per-provision
+  sources, verification status, link checks and gaps (generated from the JSON files).
+- [docs/sg/PR_HIRE_WORKING_FLOW.md](sg/PR_HIRE_WORKING_FLOW.md): one complete working flow (hiring a
+  Singapore PR), mandatory-coverage mechanism, and the four kinds of output.
+
+### Changes in revision 2
+| Review point | Where addressed |
+|---|---|
+| 1. Topics are proposed, not approved | This header; section 2 |
+| 2. How the agents are created and how they talk to the product | New section 3.0 |
+| 3. Evidence for 119 / 74 / 35 | Section 4 and `docs/sg/KB_EVIDENCE.md` |
+| 4. End-to-end PR-hire scenario | `docs/sg/PR_HIRE_WORKING_FLOW.md` sections 1 to 4 |
+| 5. How mandatory requirements cannot be missed | Section 3.7 (summary); working flow section 5 |
+| 6. Verified sources vs unverified vs calculations vs LLM text | Section 3.8 (summary); working flow section 6 |
+| 7. Cost recalculated from actual pricing and measured token sizes | Section 6 (rewritten) |
+| 8. Approved UI unchanged | Section 3.0 and working flow section 7: no screen, route or component changes |
 
 This document covers the seven deliverables in section 8 of the brief:
 1. existing architecture audit, 2. the five topics, 3. the five-agent architecture,
@@ -60,9 +80,15 @@ Code: `src/gld/services/matters.ts` (`analyse`), `triage.ts`, `research.ts`, `li
 
 ---
 
-## 2. The five approved topics
+## 2. Five proposed topics (pending stakeholder confirmation)
 
-| # | Agent | Why it is in the MVP |
+The stakeholder requested five Singapore agents. The five topics below are our recommendation, based
+on what Singapore employers ask most and where missed obligations carry penalties. They are **not yet
+confirmed**. The architecture does not depend on these exact topics: each agent is a definition plus a
+knowledge pack, so a topic can be swapped (for example PDPA for commercial contracts) by replacing one
+pack and its tests, without changing the orchestrator or the UI.
+
+| # | Proposed agent | Why we propose it |
 |---|---|---|
 | A1 | Employment terms and contracts | Every Singapore employer; most uploaded documents are offer letters, contracts and handbooks. |
 | A2 | CPF, payroll and statutory contributions | The stakeholder's "mandatory employer contributions"; monthly deadlines and penalties. |
@@ -70,11 +96,60 @@ Code: `src/gld/services/matters.ts` (`analyse`), `triage.ts`, `research.ts`, `li
 | A4 | Work passes and foreign manpower | Common for Singapore employers; qualifying salaries change often; criminal penalties under EFMA. |
 | A5 | Personal data protection (PDPA) | Applies to every business; 3-day breach notification; fines up to 10% of turnover. |
 
-Deferred (agent 6 candidates): commercial contracts, company secretarial / ACRA, payroll tax beyond IR8A.
+Alternatives the stakeholder may prefer instead of one of the above: commercial contracts, company
+secretarial / ACRA filings, payroll tax beyond IR8A, workplace safety and health.
+
+**Decision needed:** confirm these five, or name replacements. Research already done (the five packs)
+is reusable only for the topics that stay.
 
 ---
 
 ## 3. Five-agent architecture
+
+### 3.0 Where the agents run and how they talk to the product
+
+**Recommendation: build the agents inside the existing application**, as TypeScript modules in the
+same Node server that serves the approved UI today (deployed from `main` by GitHub Actions to the
+existing AWS Lightsail host, `deploy/`). No new service, no new screens.
+
+"MyCloud" does not appear anywhere in the codebase or deployment files. We have assumed it means *a
+hosted agent service in the cloud* (for example Anthropic's Managed Agents, or an agent builder in a
+cloud platform) as opposed to code inside our application. If it is a specific product, please name it
+and we will check the comparison below against it.
+
+| | A. Inside our application (recommended) | B. Hosted agent service (e.g. Anthropic Managed Agents) | C. Separate agent microservice |
+|---|---|---|---|
+| What an "agent" is | A module: system prompt + knowledge pack + rules + calculators + one or two Claude API calls | A stored agent config; Anthropic runs the agent loop and a per-session sandbox | Same modules as A, behind its own HTTP API and deployment |
+| Fit to this design | Good. The flow is a fixed workflow (gate, rules, a few LLM calls, validation), not an open-ended tool-using loop | Poor fit: built for long-running, tool-using agents; our rules and calculators would still have to run in our app | Works, but adds a network hop and a second deployment for no functional gain at MVP scale |
+| Customer data (employment contracts hold personal data, PDPA) | Documents stay on our server; only the needed text is sent to the Claude API per call | Documents and session history are stored by the hosted service until deleted; extra data-processing review needed. Not eligible for zero data retention | Same as A, plus a second place holding data |
+| Cost | Tokens only | Tokens plus session runtime | Tokens plus a second host |
+| Change control | Prompts, packs and rules versioned in git and released with the app; tests run in the existing CI | Agent configs versioned in the provider; rules still in our repo: two places to keep in step | As A, but two release pipelines |
+| Maturity | Uses the Claude Messages API the product already calls | Beta | As A |
+
+**How the agents communicate with the product (option A).** All in-process; the browser and the API
+routes do not change.
+
+```
+Browser (approved UI, unchanged)
+  -> POST /matters/:id/analyse                        existing route (src/gld/http.ts)
+     -> MatterService.analyse()                       existing entry point
+        -> if Singapore matter and GLD_SG_AGENTS=on:  feature flag, off = today's behaviour
+             SgOrchestrator.run(matter, documents)
+               -> scope gate, routing, facts           rules + one Claude call
+               -> agents A1..A5 in parallel            function calls, not network calls
+                    each: rules + calculators          deterministic, no LLM
+                          AiProvider.json(schema)      Claude Messages API over HTTPS, server-side key
+               -> validator -> composer               rules
+             returns AnswerOutput                      the same object the UI renders today
+           else: existing pipeline (unchanged)
+     -> saved to the matter, run log written          existing storage and run log
+  <- UI renders AnswerOutput                          unchanged
+```
+
+Agents never call each other. The orchestrator holds one fact sheet per matter (from the question,
+the follow-up answers and the documents) and gives each agent the facts and document passages it
+needs. Every step, rule result and LLM call is written to the existing run log, so each answer can be
+traced. Turning the feature flag off restores today's behaviour immediately.
 
 ### 3.1 Request flow
 
@@ -87,7 +162,7 @@ Orchestrator ------------------------------------------------------------+
      out-of-scope answer + attorney option (existing flow kept for        |
      documents, labelled "not covered by a Singapore specialist")          |
   2. Intent + topic classification (LLM, JSON; rules fallback)            |
-     -> primary agent + up to 2 secondary agents                          |
+     -> primary agent + up to 3 secondary agents                          |
   3. Clarifying questions: each agent declares the facts it needs          |
      (e.g. employee age band, citizenship, monthly basic salary);         |
      missing ones become the existing follow-up questions                 |
@@ -190,6 +265,42 @@ calculations[], clarifications_needed[], escalate: { needed, reasons[] }, out_of
 - **Never claimed as confirmed:** provenance stays `verified: false` until a Singapore lawyer signs
   off a knowledge pack version; the UI already shows this.
 
+### 3.7 How mandatory requirements cannot be silently missed (summary)
+
+Full mechanism with the worked example: `docs/sg/PR_HIRE_WORKING_FLOW.md` section 5.
+
+1. **Rules decide which agents run.** Deterministic triggers (e.g. a Citizen or PR employee always
+   engages CPF; any uploaded employment contract engages employment terms, termination and PDPA). The
+   LLM classifier may add agents, never remove a rule-triggered one.
+2. **Every checklist item of every engaged agent is evaluated.** The registry is the union of the
+   engaged packs' checklist items (60 in the PR-hire example, 50 of them required). Each one must end
+   with exactly one disposition: `ok`, `required`, `check`, `risk`, `needs-fact`, `n/a` (with the
+   fact that makes it not applicable) or `not-triggered` (with the reason).
+3. **Rules set the status, not the LLM.** The LLM may extract clause values from a document, but
+   each value must carry a quote found verbatim in the document; the status is computed by rules.
+4. **Fail closed.** A value that could not be read never yields `ok`; it yields `check` or
+   `needs-fact` and a clarifying question. (The prototype hit exactly this case: see the working flow.)
+5. **Coverage assertion before release.** If any registry item lacks a disposition, the answer is
+   not released as complete: confidence is set to low, an attorney is recommended, and the gap is
+   logged and listed in limitations.
+6. **The checklist shown to the customer is built from rule dispositions**, not from LLM text, so an
+   LLM cannot drop or soften an item.
+
+Limit: the mechanism guarantees coverage of what is in the knowledge packs. It cannot cover an
+obligation that is not in a pack; that is why the scope gate, lawyer review of the packs and the gap
+list in the evidence report matter.
+
+### 3.8 Four kinds of output, kept apart (summary)
+
+| Kind | Example (PR-hire) | Produced by | Shown as |
+|---|---|---|---|
+| Verified source | "From 1 Jan 2026 total CPF for age above 55 to 60 is 34%" with CPF Board URL | Knowledge pack (source-checked, not yet lawyer-reviewed) | Law or checklist item with source link and "checked on" date |
+| Unverified knowledge | A 2027 CPF rate change seen only in search summaries | Held back in the pack's `unverified` list | Never stated as fact; at most "not confirmed, not used" in limitations |
+| Deterministic calculation | December CPF $4,420 (employee $2,340, employer $2,080) | Calculator code with inputs and provision ids | Figure with the inputs and rules used |
+| LLM explanation | The executive summary and plain-English explanations | Claude, given only verified provisions and rule results | Labelled as an AI-written explanation; figures must match the calculation or the cited provision |
+
+Details and the validation rules: working flow section 6.
+
 ---
 
 ## 4. Singapore legal knowledge sources
@@ -206,8 +317,17 @@ All provisions in the current packs cite pages fetched from these publishers on 
 | Singapore Courts (judiciary.gov.sg) | Employment Claims Tribunals | 1 |
 | Singapore Statutes Online (sso.agc.gov.sg) | Primary legislation and section numbers | 0, see below |
 
-Knowledge packs today: 119 provisions, 74 checklist items, 35 deadlines, 36 unverified items held
-back.
+Knowledge packs today: 119 provisions, 74 checklist items (63 required, 11 recommended), 35
+deadlines, 36 unverified items held back. These counts, the per-provision source list, the live link
+check (79 of 79 distinct source URLs loaded on 16 Dec 2026) and the gaps are in
+[docs/sg/KB_EVIDENCE.md](sg/KB_EVIDENCE.md), generated by `node scripts/sg/kb-evidence.mjs` from:
+`src/gld/knowledge/sg/cpf_payroll.json`, `employment_terms.json`, `pdpa.json`, `termination.json`,
+`work_passes.json`.
+
+**Verification status, stated plainly:** every provision was written from an official page that was
+fetched and read (by research agents, on 15 Dec 2026), and its URL is stored. **No provision has been
+reviewed by a Singapore lawyer.** Only 33 of 119 cite a section or paragraph, and those numbers come
+from the guidance pages, not from the statutes themselves. Only 34 of 119 record an effective date.
 
 **Known gaps to close before launch**
 - Section numbers: sso.agc.gov.sg blocks automated fetching (HTTP 403). Packs cite the Act and the
@@ -237,32 +357,79 @@ About 6–7 weeks of engineering, plus lawyer review time in phase 0, which can 
 
 ---
 
-## 6. API and infrastructure estimate
+## 6. API and infrastructure estimate (recalculated)
 
-Prices are Anthropic first-party rates for Claude Opus 5.5 (the model the product already uses):
-$4 per million input tokens, $20 per million output tokens, $0.20 per million cached input tokens.
+### Prices used
+Anthropic first-party prices, read from the official pricing page
+(platform.claude.com/docs/en/about-claude/pricing) on 16 December 2026, USD per million tokens:
 
-Estimated tokens for one analysed matter (one primary agent, one uploaded document):
+| Model | Input | Cache write (5 min) | Cache read | Output |
+|---|---|---|---|---|
+| Claude Opus 5.5 (used by the product today; recommended) | $4.00 | $5.00 | $0.20 | $20.00 |
+| Claude Sonnet 5.5 (for comparison) | $2.00 | $2.50 | $0.10 | $10.00 |
+| Claude Haiku 5.5 (for comparison; prompts up to 100k tokens) | $0.10 | $0.125 | $0.01 | $0.50 |
 
-| Call | Input tokens | Output tokens |
+Web search tool: $10 per 1,000 searches. Batch API: 50% off input and output (for non-urgent jobs only).
+
+### Token sizes: measured, not assumed
+`node scripts/sg/cost-model.mjs` measures the real inputs (characters / 4, plus a 35% margin
+because the Opus 5.5 tokenizer can produce up to about 1.35 times the tokens of older tokenizers):
+
+| Input | Tokens |
+|---|---|
+| Knowledge pack: CPF and payroll / employment terms / PDPA / termination / work passes | 8,321 / 8,003 / 10,440 / 7,911 / 8,365 |
+| Sample employment contract (`docs/sg/demo/sample-employment-contract.txt`) | 855 |
+| Agent system prompt (planned) | about 1,500 |
+
+Claude Opus 5.5 always thinks (it cannot be switched off); thinking is billed as output and is
+estimated at 800 to 2,000 tokens per call at the default "medium" effort. These are estimates until
+token logs from UAT replace them (`usage` is returned on every call and will be logged).
+
+### Calls and cost per matter (Claude Opus 5.5)
+
+| Scenario | Claude calls | Input tokens | Output tokens (incl. thinking) | Cost, cache warm | Cost, cache cold |
+|---|---|---|---|---|---|
+| S1 Simple question, one agent, no document | 3 | 17,400 | 5,800 | $0.15 | $0.20 |
+| S2 The PR-hire flow: 4 agents, sample contract, one round of follow-up questions | 8 | 64,900 | 21,600 | $0.54 | $0.73 |
+| S3 Heavy: 4 agents, 15-page contract plus handbook extract | 8 | 81,200 | 21,600 | $0.60 | $0.80 |
+
+"Warm" means the agent's system prompt and knowledge pack were cached by a matter in the previous 5
+minutes; "cold" pays the cache-write price. At low volume most matters will be cold. Output is
+about 80% of the cost: the clause-extraction call (about 6,800 output tokens for 60 checklist items) is
+the single largest item.
+
+Per-call detail for S2:
+
+| Call | Input (cached) | Output + thinking |
 |---|---|---|
-| Orchestrator classification | 3,000 | 400 |
-| Specialist agent (system prompt and knowledge cached, plus retrieved document chunks) | 30,000 (about 10,000 cached) | 4,000 (including thinking) |
-| Validator (LLM pass) | 10,000 | 1,000 |
-| **Total** | **about 43,000** | **about 5,400** |
+| Orchestrator: scope gate, topics, facts | 2,455 (0) | 600 + 1,200 |
+| Orchestrator: re-check facts after the customer's answers | 2,000 (0) | 300 + 600 |
+| Clause extraction with verbatim quotes, 60 checklist items | 6,310 (0) | 4,800 + 2,000 |
+| Specialist explanations x 4 (employment terms, CPF, PDPA, termination) | 50,675 (40,675) | 4,800 + 6,000 |
+| Composer: executive summary | 3,500 (0) | 500 + 800 |
 
-Cost per matter: about **$0.20–0.30**; a multi-topic matter (three agents) about **$0.50–0.80**.
-At 1,000 matters a month: about **$250–500**. Live web research, now used only as a fallback, adds web
-search charges and its own tokens when it runs (not estimated here; measure in UAT). All figures
-are estimates to confirm with token logs in UAT.
+### Monthly estimate
+For 1,000 matters a month with a mix of 60% S1, 30% S2 and 10% S3 on Claude Opus 5.5: about
+**$310 (warm) to $420 (cold)** a month. Revision 1 estimated $250 to $500; the measured figure falls
+inside that range, with the per-matter cost now higher for multi-agent matters ($0.54 to $0.80, against
+$0.50 to $0.80) and lower for simple ones.
 
-Levers if cost matters more than quality on a route (stakeholder decision): a smaller model for
-the orchestrator classification only, lower thinking effort for simple questions, batch processing
-for non-urgent re-checks.
+Compared with today: the current pipeline runs live web research on every matter, with up to 6 web
+searches ($0.06 in search fees) plus the search-result tokens it reads (not measured; to be logged in
+UAT). In the new design live research runs only when the knowledge packs do not cover the question.
 
-Infrastructure: no new servers. SQLite (already used) holds the knowledge base and index; BM25 runs
-in process. Optional: an embedding provider API key. Rate limits: Anthropic tier limits apply per
-organisation; the per-matter call budget and 429 handling keep the app within them.
+### Cheaper models (stakeholder decision, not recommended by default)
+The same S2 flow costs about $0.27 to $0.37 on Sonnet 5.5 and about $0.01 to $0.02 on Haiku 5.5. We do
+not recommend switching to save cost without measuring quality on the evaluation set first: the
+deterministic rules protect the checklist and figures, but clause extraction and explanations are where
+answer quality comes from. A sensible test is Sonnet 5.5 or Haiku 5.5 for the orchestrator
+classification only, measured against the routing test set.
+
+### Infrastructure
+No new servers. SQLite (already used) holds the knowledge base and index; BM25 retrieval runs in the
+process. Optional: an embedding provider (not priced here; only needed for long documents). Anthropic
+rate limits apply per organisation; the per-matter call budget and 429 handling keep the app within
+them.
 
 ---
 
@@ -281,7 +448,9 @@ organisation; the per-matter call budget and 429 handling keep the app within th
 | Regression | All existing 296 tests stay green; existing matters render unchanged | `npm test` in CI |
 | Human review | A Singapore employment lawyer grades a sample of answers each release | Sign-off checklist |
 
-Example scenarios: hiring a 58-year-old PR in their second year of PR status (CPF rates); an S Pass
+Example scenarios: hiring a PR aged 57 in the 7th year of PR status (the worked PR-hire flow, CPF
+$4,420); a PR aged 58 in the 2nd year of PR status (the calculator must refuse: graduated rates above 55
+are not in the verified pack); an S Pass
 holder resigning (pass cancellation, IR21, final pay); retrenching 6 of 40 staff (MOM notification
 within 5 working days, benefit norms); a lost laptop with 800 customer records (breach notification
 within 3 calendar days); an employment contract missing KETs; a question about Malaysian law
@@ -291,8 +460,10 @@ within 3 calendar days); an employment contract missing KETs; a question about M
 
 ## Decisions needed from the stakeholder
 
-1. Approve this architecture and roadmap.
-2. Arrange Singapore lawyer review of the five knowledge packs (and section numbers from SSO).
-3. Embedding provider: start with BM25 only (recommended for the MVP), or add Voyage AI / Gemini embeddings now.
-4. Non-Singapore matters during the MVP: answer as out of scope with attorney referral (recommended),
+1. Confirm the five proposed topics, or name replacements (section 2).
+2. Confirm hosting inside the existing application (section 3.0), or name the "MyCloud" product to assess.
+3. Approve this architecture and roadmap.
+4. Arrange Singapore lawyer review of the five knowledge packs (and section numbers from SSO).
+5. Embedding provider: start with BM25 only (recommended for the MVP), or add Voyage AI / Gemini embeddings now.
+6. Non-Singapore matters during the MVP: answer as out of scope with attorney referral (recommended),
    or keep today's generic answers labelled "not covered by a Singapore specialist".
