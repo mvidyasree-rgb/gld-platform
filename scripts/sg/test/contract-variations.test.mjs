@@ -100,7 +100,7 @@ const CASES = [
   { id: "S6", title: "allowances without an amount", replace: [[ALLOWANCE, "You will receive allowances as determined by the Company from time to time."]], field: "fixed_allowances", model: said("You will receive allowances as determined by the Company from time to time."), expect: { state: "rejected", ket: { n: 9, status: "needs_fact" } } },
   { id: "S7", title: "'S$ 9,200' with a space", replace: [[SALARY, "Your basic salary is S$ 9,200 per month."]], field: "basic_salary", model: said("Your basic salary is S$ 9,200 per month."), expect: { state: "verified", value: 9_200, ket: { n: 8, status: "compliant" } } },
   { id: "D1", title: "fixed deduction with an amount: status", replace: [[DEDUCTION, "S$300 will be deducted from your salary each month for staff accommodation."]], field: "fixed_deductions", model: said("S$300 will be deducted from your salary each month for staff accommodation."), facts: { has_fixed_deductions: null }, expect: { state: "verified", ket: { n: 10, status: "compliant" }, check: { id: "employment_terms/check-deductions", status: "needs_fact" } } },
-  { id: "D1r", title: "fixed deduction with an amount: deductions check acknowledges it", replace: [[DEDUCTION, "S$300 will be deducted from your salary each month for staff accommodation."]], field: "fixed_deductions", model: said("S$300 will be deducted from your salary each month for staff accommodation."), facts: { has_fixed_deductions: null }, expect: { check: { id: "employment_terms/check-deductions", status: "needs_fact", reasonNot: /No deduction clause found/ } }, todo: "G8: the reason says 'No deduction clause found' although a fixed deduction is stated" },
+  { id: "D1r", title: "fixed deduction with an amount: deductions check acknowledges it", replace: [[DEDUCTION, "S$300 will be deducted from your salary each month for staff accommodation."]], field: "fixed_deductions", model: said("S$300 will be deducted from your salary each month for staff accommodation."), facts: { has_fixed_deductions: null }, expect: { check: { id: "employment_terms/check-deductions", status: "needs_fact", reasonNot: /No deduction clause found/ } } }, // fixed by G8 (was todo: the reason says 'No deduction clause found' although a fixed deduction is stated). Expectations unchanged.
   { id: "D2", title: "fixed deduction without an amount", replace: [[DEDUCTION, "A fixed monthly deduction will be made for your staff loan repayment."]], field: "fixed_deductions", model: said("A fixed monthly deduction will be made for your staff loan repayment."), facts: { has_fixed_deductions: null }, expect: { state: "verified", ket: { n: 10, status: "compliant" } } }, // legal question F10: must the amount be stated?
   { id: "D3", title: "variable deduction offered as fixed", replace: [[DEDUCTION, "Deductions will be made for unpaid leave taken."]], field: "fixed_deductions", model: said("Deductions will be made for unpaid leave taken."), facts: { has_fixed_deductions: null }, expect: { state: "rejected", ket: { n: 10, status: "needs_fact" } } },
   { id: "D4", title: "'may deduct S$200 each month'", replace: [[DEDUCTION, "The Company may deduct S$200 each month for parking."]], field: "fixed_deductions", model: said("The Company may deduct S$200 each month for parking."), facts: { has_fixed_deductions: null }, expect: { state: "rejected", ket: { n: 10, status: "needs_fact" } } },
@@ -787,8 +787,8 @@ describe("Fix C: KET item questions reach follow_up_questions", () => {
 const TWO_MONTHS_D = "Either party may terminate this employment by giving two (2) months' notice.";
 const NOTICE_CONFLICT = add(BASE, TWO_MONTHS_D);
 const REST_BOTH = add(BASE, "No rest day is provided.");
-function tamper(text, inj, fn) {
-  const out = flow(text, inj);
+function tamper(text, inj, fn, factsPatch = {}) { // factsPatch: optional customer facts (G8)
+  const out = flow(text, inj, factsPatch);
   const t = JSON.parse(JSON.stringify(out)); // as stored or sent: plain JSON, no shared objects
   fn(t);
   return validateOutput(makeDocument(text), t, kb);
@@ -1578,6 +1578,114 @@ describe("G7: an annual salary keeps its period; every allowance is read", () =>
     caught(tamper(text, inj, (t) => { for (const k of ketIn(t, 9)) k.items[1].amount = 5_000; }), /does not match its clause/);
     caught(tamper(text, inj, (t) => { for (const k of ketIn(t, 9)) k.items.push({ name: "car allowance", amount: 900, period: "month", quote: "Zqx a car allowance of S$900 per month." }); }), /has no clause in the document/);
     caught(tamper(text, inj, (t) => { for (const k of ketIn(t, 9)) k.items.pop(); }), /missing from the list/);
+  });
+});
+
+// ------------------------------------------------------------------ G8: fixed deductions acknowledged by the deductions check (D1r)
+// Every fixed deduction is read as { description, amount, period } and listed (KET item 10 items) with its exact clause;
+// the deductions check names them and never says no deduction clause was found when one is stated. Whether a deduction
+// may be made is not decided (lawyer review). Not stated or an invented quote: possibly stated, needs_fact, never "none".
+const FD = "fixed_deductions";
+const D1_CLAUSE = "S$300 will be deducted from your salary each month for staff accommodation.";
+const PARKING = "A fixed deduction of S$50 for car parking will be made each month.";
+const NO_DED = { has_fixed_deductions: null };
+const dedCheck = (out) => out.checklist.find((r) => r.item === "employment_terms/check-deductions");
+const dedItems = (out) => ketOf(out, 10).items?.map(({ description, amount, period }) => ({ description, amount, period }));
+const fdFlow = (text, answer) => flow(text, { [FD]: answer }, NO_DED);
+
+describe("G8: fixed deductions stated in the contract are acknowledged, never reported as absent", () => {
+  test("G8-1 a fixed deduction with an amount, quoted or as a fragment: KET 10 compliant; the check names it with its exact clause, says its legality is not decided, and asks for lawyer review", () => {
+    const text = BASE.replace(DEDUCTION, D1_CLAUSE);
+    for (const q of [D1_CLAUSE, "S$300 will be deducted from your salary each month"]) {
+      const out = fdFlow(text, said(q));
+      assert.equal(ketOf(out, 10).status, "compliant", q);
+      assert.deepEqual(dedItems(out), [{ description: "staff accommodation", amount: 300, period: "month" }], q);
+      const c = dedCheck(out);
+      assert.equal(c.status, "needs_fact", q);
+      assert.doesNotMatch(c.reason, /No deduction clause found/, q);
+      assert.match(c.reason, /staff accommodation, S\$300, per month/, q);
+      assert.match(c.reason, /separate legal assessment, not decided here/, q);
+      assert.ok(c.evidence.some((e) => e.text.includes(D1_CLAUSE)), `${q}: the exact clause is kept`);
+      assert.equal(c.lawyer_review, true, q);
+      assert.equal(out.validation.passed, true, q);
+    }
+  });
+  test("G8-2 other descriptions and formats, and a fixed deduction without an amount", () => {
+    for (const [clause, item] of [["A fixed deduction of S$200 for accommodation will be made each month.", { description: "accommodation", amount: 200, period: "month" }], ["A monthly accommodation charge of S$300 will be deducted from your salary.", { description: "accommodation", amount: 300, period: "month" }], ["A fixed monthly deduction of SGD 150 will be made for your gym membership.", { description: "gym membership", amount: 150, period: "month" }], ["A fixed monthly deduction will be made for your staff loan repayment.", { description: "staff loan repayment", amount: null, period: "month" }]]) {
+      const out = fdFlow(BASE.replace(DEDUCTION, clause), said(clause));
+      assert.deepEqual(dedItems(out), [item], clause);
+      assert.doesNotMatch(dedCheck(out).reason, /No deduction clause found/, clause);
+      if (item.amount === null) assert.match(dedCheck(out).reason, /amount not stated/);
+    }
+  });
+  test("G8-3 several deductions in one clause: each listed, amounts never added together", () => {
+    const clause = "S$300 for accommodation and S$50 for parking will be deducted from your salary each month.";
+    const out = fdFlow(BASE.replace(DEDUCTION, clause), said(clause));
+    assert.deepEqual(dedItems(out), [{ description: "accommodation", amount: 300, period: "month" }, { description: "parking", amount: 50, period: "month" }]);
+    assert.match(dedCheck(out).reason, /2 fixed deductions/);
+    assert.ok(!dedItems(out).some((i) => i.amount === 350));
+  });
+  test("G8-4 deductions in separate clauses: both listed whichever clause the model quoted, each with its own clause", () => {
+    const text = BASE.replace(DEDUCTION, `${D1_CLAUSE} ${PARKING}`);
+    for (const q of [D1_CLAUSE, PARKING]) {
+      const out = fdFlow(text, said(q));
+      assert.deepEqual([...dedItems(out)].sort((a, b) => a.amount - b.amount), [{ description: "car parking", amount: 50, period: "month" }, { description: "staff accommodation", amount: 300, period: "month" }], q);
+      for (const cl of [D1_CLAUSE, PARKING]) assert.ok(dedCheck(out).evidence.some((e) => e.text.includes(cl)), `${q}: ${cl} in the evidence`);
+      assert.equal(out.validation.passed, true, q);
+    }
+  });
+  test("G8-5 salary and allowance amounts are not deductions", () => {
+    const clause = "Your basic salary is S$9,200 per month, from which S$300 will be deducted each month for staff accommodation.";
+    assert.deepEqual(dedItems(fdFlow(BASE.replace(DEDUCTION, clause), said(clause))), [{ description: "staff accommodation", amount: 300, period: "month" }]);
+    for (const q of [SALARY, ALLOWANCE]) {
+      const out = fdFlow(BASE.replace(DEDUCTION, ""), said(q));
+      assert.equal(out.extraction_check.fields[FD].state, "rejected", q);
+      assert.equal(ketOf(out, 10).items, undefined, q);
+      assert.doesNotMatch(dedCheck(out).reason, /states (?:a|\d+) fixed deduction/, q);
+    }
+    const base = fdFlow(BASE, { found: false, quote: null });
+    assert.equal(dedCheck(base).status, "risk", "the loss-or-damage clause rule is unchanged");
+    assert.doesNotMatch(dedCheck(base).reason, /fixed deduction/);
+    assert.equal(dedCheck(fdFlow(BASE.replace(DEDUCTION, ""), { found: false, quote: null })).reason, "No deduction clause found; confirm no unauthorised deductions are made.", "no deduction anywhere: unchanged");
+  });
+  test("G8-6 not stated or an invented quote with a fixed deduction in the contract: possibly stated, needs_fact, the clause offered, never 'no deduction clause found'", () => {
+    const text = BASE.replace(DEDUCTION, D1_CLAUSE);
+    for (const [label, answer] of [["not stated", { found: false, quote: null }], ["invented", said("Zqx S$900 will be deducted each month for a company car.")]]) {
+      const out = fdFlow(text, answer);
+      assert.equal(out.extraction_check.fields[FD].state, "possibly_stated", label);
+      assert.equal(ketOf(out, 10).status, "needs_fact", label);
+      const c = dedCheck(out);
+      assert.equal(c.status, "needs_fact", label);
+      assert.doesNotMatch(c.reason, /No deduction clause found/, label);
+      assert.ok(c.evidence.some((e) => e.text.includes(D1_CLAUSE)), label);
+      assert.ok(!JSON.stringify(customerView(out)).includes("Zqx"), `${label}: rejected quote shown`);
+      if (label === "invented") assert.ok(out.internal_audit.extraction_log.some((e) => e.field === FD && e.rejected_quote?.startsWith("Zqx")), "kept internally");
+      assert.equal(out.validation.passed, true, label);
+    }
+  });
+  test("G8-7 earlier results kept: 'Monthly deductions: none.' (negated, not applicable), 'may deduct' and variable deductions (rejected), and a loss-or-damage clause (risk) with the fixed deduction acknowledged", () => {
+    const none = fdFlow(BASE.replace(DEDUCTION, "Monthly deductions: none."), said("Monthly deductions: none."));
+    assert.equal(ketOf(none, 10).status, "not_applicable");
+    for (const c of ["The Company may deduct S$200 each month for parking.", "Deductions will be made for unpaid leave taken."]) {
+      const out = fdFlow(BASE.replace(DEDUCTION, c), said(c));
+      assert.equal(out.extraction_check.fields[FD].state, "rejected", c);
+      assert.doesNotMatch(dedCheck(out).reason, /states (?:a|\d+) fixed deduction/, c);
+    }
+    const both = fdFlow(add(BASE, D1_CLAUSE), said(D1_CLAUSE));
+    assert.equal(dedCheck(both).status, "risk");
+    assert.match(dedCheck(both).reason, /loss or damage/);
+    assert.match(dedCheck(both).reason, /staff accommodation, S\$300/);
+    assert.equal(dedCheck(both).lawyer_review, true);
+  });
+  test("G8-8 the output check: a changed amount, an invented deduction, a dropped deduction, or a check reworded to 'no deduction clause found' is caught", () => {
+    const clause = "S$300 for accommodation and S$50 for parking will be deducted from your salary each month.";
+    const text = BASE.replace(DEDUCTION, clause);
+    const inj = { [FD]: said(clause) };
+    const t2 = (fn) => tamper(text, inj, fn, NO_DED);
+    caught(t2((t) => { for (const k of ketIn(t, 10)) k.items[0].amount = 30; }), /does not match its clause/);
+    caught(t2((t) => { for (const k of ketIn(t, 10)) k.items.push({ description: "company car", amount: 900, period: "month", quote: "Zqx S$900 for a company car." }); }), /has no clause in the document/);
+    caught(t2((t) => { for (const k of ketIn(t, 10)) k.items.pop(); }), /missing from the list/);
+    caught(t2((t) => { checkIn(t, "check-deductions").reason = "No deduction clause found; confirm no unauthorised deductions are made."; }), /says no deduction clause was found/);
   });
 });
 

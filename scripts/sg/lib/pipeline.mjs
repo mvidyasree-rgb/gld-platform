@@ -147,6 +147,29 @@ function noticeCheck(fields) {
   return { status: STATUS.NEEDS_FACT, reason: `Notice is stated in units that cannot be compared without an assumption (employee ${n.employee.text}, Company ${n.company.text}); the knowledge base does not say whether, for example, one month equals four weeks.`, question: "Are the employee's and the Company's notice periods intended to be the same length?", evidence: q(nf), refs };
 }
 
+/**
+ * The deductions check. The loss-or-damage clause rule and the no-clause result are unchanged. G8: fixed deductions
+ * stated in the contract are acknowledged with their exact clauses (description, amount, period), so the check never
+ * says no deduction clause was found when one is stated. Whether a fixed deduction may be made is not decided here.
+ */
+function deductionsCheck(fields) {
+  const refs = ["employment_terms/salary-deductions"];
+  const fd = fields.fixed_deductions;
+  const fixed = fd?.state === E.VERIFIED ? (fd.items ?? (fd.value ?? []).map((v) => ({ ...v, quote: fd.quote }))) : [];
+  const quotes = [...new Set(fixed.map((i) => i.quote))];
+  const describe = (i) => [i.description ?? "purpose not stated", i.amount !== null && i.amount !== undefined ? "S$" + i.amount.toLocaleString("en-SG") : "amount not stated", i.period ? `per ${i.period}` : null].filter(Boolean).join(", ");
+  const fixedText = fixed.length ? `The contract states ${fixed.length === 1 ? "a fixed deduction" : `${fixed.length} fixed deductions`}: ${quotes.map((qt) => `${fixed.filter((i) => i.quote === qt).map(describe).join("; ")} ("${qt}")`).join("; ")}. Whether ${fixed.length === 1 ? "it" : "they"} may be made is a separate legal assessment, not decided here.` : "";
+  const fixedReview = fixed.length ? { lawyer_review: true, lawyer_review_reason: "Whether a fixed deduction stated in the contract may be made is a legal question; it is not assessed by this check." } : {};
+  const pending = fd && [E.POSSIBLY_STATED, E.REJECTED, E.CONFLICTING].includes(fd.state);
+  const pendingText = !pending ? "" : fd.candidate ? `The contract may state a fixed deduction ("${fd.candidate}"); the extraction did not confirm it.` : "A quote offered for a fixed deduction could not be verified; whether the contract states one is not known.";
+  const extra = [fixedText, pendingText].filter(Boolean).join(" ");
+  const extraEvidence = [...quotes, ...(pending && fd.candidate ? [fd.candidate] : [])].map((t) => ({ type: "quote", text: t }));
+  if (unsure(fields.deduction_clause)) return pendingEvidence(fields.deduction_clause, "deductions from salary", refs, "Are any deductions made from salary other than CPF?");
+  if (fields.deduction_clause.found) return { status: STATUS.RISK, reason: `Deduction for loss or damage is allowed only after an inquiry and is capped at 25% of one month's salary; the clause states neither limit.${extra ? ` ${extra}` : ""}`, evidence: [...q(fields.deduction_clause), ...extraEvidence], refs, ...fixedReview, action: "Limit the clause to authorised deductions, with the inquiry requirement and the 25% cap." };
+  if (fixed.length || pending) return { status: STATUS.NEEDS_FACT, reason: `No deduction clause for loss or damage was found. ${extra}`, question: fixed.length ? "Are any deductions made from salary other than CPF and the fixed deductions stated in the contract?" : "Is a fixed deduction made from salary, and if so, what is it and how much?", evidence: extraEvidence, refs, ...fixedReview };
+  return { status: STATUS.NEEDS_FACT, reason: "No deduction clause found; confirm no unauthorised deductions are made.", question: "Are any deductions made from salary other than CPF?", evidence: [], refs };
+}
+
 function employmentTerms(ctx) {
   const { fields, facts, kets } = ctx;
   const e = facts.employee;
@@ -167,9 +190,7 @@ function employmentTerms(ctx) {
       lawyer_review: kets.items.some((i) => i.status === STATUS.UNVERIFIED || i.lawyer_review || i.parts?.some((p) => p.status === STATUS.UNVERIFIED || p.lawyer_review)),
     },
     "check-payslips-and-pay-timing": payAndPayslips(fields),
-    "check-deductions": unsure(fields.deduction_clause) ? pendingEvidence(fields.deduction_clause, "deductions from salary", ["employment_terms/salary-deductions"], "Are any deductions made from salary other than CPF?") : fields.deduction_clause.found
-      ? { status: STATUS.RISK, reason: "Deduction for loss or damage is allowed only after an inquiry and is capped at 25% of one month's salary; the clause states neither limit.", evidence: q(fields.deduction_clause), refs: ["employment_terms/salary-deductions"], action: "Limit the clause to authorised deductions, with the inquiry requirement and the 25% cap." }
-      : { status: STATUS.NEEDS_FACT, reason: "No deduction clause found; confirm no unauthorised deductions are made.", question: "Are any deductions made from salary other than CPF?", evidence: [], refs: ["employment_terms/salary-deductions"] },
+    "check-deductions": deductionsCheck(fields),
     "check-hours-overtime": part4 !== false ? { status: STATUS.NEEDS_FACT, reason: "Part 4 applies; hours and overtime must be checked.", evidence: [], refs: ["employment_terms/hours-of-work", "employment_terms/overtime"] } : { status: STATUS.NOT_APPLICABLE, reason: "Part 4 does not apply (manager, basic salary above $2,600).", evidence: [fact("part4_covered", false), ...q(fields.overtime_excluded)], refs: ["employment_terms/ea-part4-thresholds", "employment_terms/overtime"] },
     "check-rest-day": part4 !== false && fields.rest_day.state === E.NEGATED ? { status: STATUS.NEEDS_FACT, reason: `${part4 === null ? "Part 4 coverage is not known. " : "Part 4 applies. "}The contract states "${fields.rest_day.quote}". The rest-day rule must be checked against how the employee actually works; no conclusion is drawn from the clause here.`, question: "Which day is the employee's rest day, and is the employee asked to work on it?", evidence: [{ type: "quote", text: fields.rest_day.quote }], refs: ["employment_terms/rest-days"], lawyer_review: true, lawyer_review_reason: "The contract states that no rest day is provided. What follows from such a clause for an employee covered by Part 4 is for lawyer review (GAPS F12)." }
       : part4 !== false ? { status: STATUS.NEEDS_FACT, reason: "Part 4 applies; rest day must be checked.", evidence: [], refs: ["employment_terms/rest-days"] } : { status: STATUS.NOT_APPLICABLE, reason: "Part 4 rest-day entitlement does not apply to this employee.", evidence: [fact("part4_covered", false)], refs: ["employment_terms/ea-part4-thresholds", "employment_terms/rest-days"] },
@@ -410,16 +431,25 @@ export function validateConsistency(doc, out) {
       if (e.field && negated.has(e.field) && e.status === STATUS.COMPLIANT) fail.push(`${where}: compliant on a negative statement`);
     }
     if (i.parts && i.status !== worst(i.parts.map((p) => p.status))) fail.push(`KET item ${i.n}: status does not match its parts`);
+    // G8: when fixed deductions are listed, the deductions check may not say that no deduction clause was found.
+    if (i.field === "fixed_deductions" && i.items?.length) {
+      const d = results.find((r) => r.item === "employment_terms/check-deductions");
+      if (d && /No deduction clause found/.test(d.reason ?? "")) fail.push("check-deductions: says no deduction clause was found, but fixed deductions are stated");
+      if (d && !i.items.every((it) => (d.evidence ?? []).some((e) => e.text === it.quote))) fail.push("check-deductions: a stated fixed deduction is missing from the evidence");
+    }
     // G7: listed items (fixed allowances). Each must be read from its own clause, which is in the document, with the
     // same name, amount and period; none of the quoted clause's items may be missing.
     if (i.items) {
       const parse = FIELD_SPECS[i.field]?.parse;
-      const sameItem = (a, b) => a.name === b.name && a.amount === b.amount && (a.period ?? null) === (b.period ?? null);
+      const strip = ({ quote, ...rest }) => rest;
+      const sameItem = (a, b) => JSON.stringify(strip(a)) === JSON.stringify(strip(b)); // every key but the clause (G8: deductions too)
       for (const it of i.items) {
-        if (!it.quote || !doc.locate(it.quote)) { fail.push(`KET item ${i.n}: listed item "${it.name}" has no clause in the document`); continue; }
-        if (!(parse?.(it.quote) ?? []).some((v) => sameItem(v, it))) fail.push(`KET item ${i.n}: listed item "${it.name}" does not match its clause`);
+        if (!it.quote || !doc.locate(it.quote)) { fail.push(`KET item ${i.n}: listed item "${it.name ?? it.description ?? "item"}" has no clause in the document`); continue; }
+        if (!(parse?.(it.quote) ?? []).some((v) => sameItem(v, it))) fail.push(`KET item ${i.n}: listed item "${it.name ?? it.description ?? "item"}" does not match its clause`);
       }
-      for (const v of (i.quote && parse?.(i.quote)) || []) if (!i.items.some((it) => sameItem(v, it))) fail.push(`KET item ${i.n}: an item stated in the quoted clause is missing from the list`);
+      // A value read from the quoted clause must be listed; keys it leaves empty (a fragment without the description) may be filled from the clause.
+      const covers = (it, v) => Object.entries(v).every(([k, x]) => x === null || x === undefined || JSON.stringify(it[k]) === JSON.stringify(x));
+      for (const v of (i.quote && parse?.(i.quote)) || []) if (!i.items.some((it) => covers(it, v))) fail.push(`KET item ${i.n}: an item stated in the quoted clause is missing from the list`);
     }
   }
 

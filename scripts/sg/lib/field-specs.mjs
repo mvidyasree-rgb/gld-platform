@@ -103,6 +103,37 @@ export function parseAllowances(text) {
   }
   return out.length ? out.sort((a, b) => a.at - b.at).map(({ at, ...x }) => x) : null;
 }
+/**
+ * G8 fixed deductions: every deduction in the text as { description, amount, period }, in order. The amount is the one
+ * stated for the deduction (amounts that follow "salary is/of" or "allowance of/is" are not deductions); the description
+ * is what it is for ("for staff accommodation"); the period only when stated. A fixed deduction stated without an
+ * amount gives one entry with amount null. Amounts are never added together.
+ */
+const DEDUCTION_FOR = /\bfor (?:the |your |a |an )?([a-z][a-z -]*?)(?=\s+(?:and|will|each|every|per|monthly|from|is|are|shall|of)\b|[,;.()]|$)/i;
+export function parseDeductions(text) {
+  const t = String(text);
+  const cut = /;|\.(?=\s+[A-Z]|\s*$)/;
+  const out = [];
+  for (const m of t.matchAll(new RegExp(AMOUNT.source, "g"))) {
+    const before = t.slice(0, m.index);
+    if (/\b(?:salary|pay|wages?|allowances?)\s+(?:is|of|will be|amounting to)\s*$/i.test(before)) continue;
+    const after = t.slice(m.index + m[0].length).split(cut)[0];
+    // "for <what>" after the amount; else "<what> charge/fee/deduction of" before it, keeping only the words after the last
+    // article or stop word (so a clause heading such as "Deductions" is not part of the description).
+    const forMatch = after.match(DEDUCTION_FOR);
+    let desc = forMatch ? forMatch[1] : null;
+    if (!desc) {
+      const m2 = before.split(cut).pop().match(/((?:[A-Za-z-]+\s+){0,5})(?:deduction|charge|fee|repayment)\s+of\s*$/i);
+      const words = (m2?.[1] ?? "").trim().split(/\s+/).filter(Boolean);
+      let k = words.length; while (k > 0 && !/^(?:a|an|the|your|of|for|and|deductions?)$/i.test(words[k - 1])) k--;
+      desc = words.slice(k).filter((w) => !/^(?:fixed|monthly|annual|yearly|weekly|daily)$/i.test(w)).join(" ") || null;
+    }
+    out.push({ description: desc ? desc.trim().toLowerCase() : null, amount: Number(m[1].replace(/,/g, "")), period: periodAround(before.split(cut).pop(), after) });
+  }
+  if (out.length) return out;
+  const d = t.match(DEDUCTION_FOR);
+  return [{ description: d ? d[1].trim().toLowerCase() : null, amount: null, period: periodAround(t, "") }];
+}
 const firstDuration = (text) => { const d = parseDurations(text)[0]; return d ? { n: d.n, unit: d.unit, text: d.text } : null; };
 
 /** Notice after confirmation: { employee, company } durations, or null if the two parties' periods cannot be told apart. */
@@ -188,6 +219,7 @@ export const FIELD_SPECS = {
   fixed_deductions: {
     label: "a fixed deduction",
     must: [/\bdeduct/i, /\b(?:fixed|each month|every month|per month|monthly)\b/i],
+    parse: parseDeductions, collect: true, collectFromClause: true, // G8: each deduction read and listed (see parseDeductions)
     mustNot: [[/\b(?:loss|damage)\b/i, "describes a deduction for loss or damage, which is made only when an event occurs, not a fixed deduction"], [/\bmay deduct\b/i, "describes a deduction the Company may make, not a fixed deduction"], [/\bCPF\b/, "describes the CPF contribution, assessed separately"]],
     negative: [/\bno (?:fixed |monthly )?deductions?\b/i, /\bdeductions?\s*:\s*(?:none|nil|not applicable)\b/i, /\bno (?:amount|sum)s? (?:will|shall) be deducted\b/i],
     examples: { negated: "Monthly deductions: none.", pass: "A fixed deduction of S$200 for accommodation will be made each month.", fail: "The Company may deduct from your salary any loss or damage to Company property caused by you." },

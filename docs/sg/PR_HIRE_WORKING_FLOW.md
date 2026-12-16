@@ -310,6 +310,8 @@ Vague terms (W5, W9, M2): daily hours given as "normal office hours" or "at time
 
 Salary period and allowances (G7): an annual basic salary keeps its period (`{ amount, period: "year" }`), and is never read as monthly. Every fixed allowance is read with its name, amount and stated period; with verified evidence, allowances in separate clauses are listed on KET item 9, each with its own clause, and the output check verifies each against the document.
 
+Fixed deductions (G8): every fixed deduction is read with its description, amount and period and listed on KET item 10 with its exact clause. The deductions check names them, never says no deduction clause was found when one is stated, and leaves whether they may be made to a separate legal assessment (lawyer review).
+
 Values (pay day, days of leave, notice durations, CPF rate, dates) are read from the verified quote by the
 field's parser; any value the extractor supplies is discarded (and logged if it contradicts the quote).
 `evaluateKets` refuses fields that have not been through this check.

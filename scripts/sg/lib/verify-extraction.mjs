@@ -241,12 +241,14 @@ export function verifyExtraction(doc, raw, { detector = null } = {}) {
   // G6: for the fields whose wording G6 widened, a "not stated" answer is checked against the whole document with the
   // same field rules (the deterministic detector knows only the template wording). A clause that passes them makes the
   // field possibly stated (needs_fact), never verified: the existing rule for a clause the extraction missed.
-  for (const name of G6_SCANNED) {
+  for (const name of [...G6_SCANNED, ...G8_SCANNED]) {
     const f = fields[name];
-    if (f.state !== EVIDENCE_STATE.NOT_STATED) continue;
+    // G8: for fixed deductions a rejected (e.g. invented) quote is treated like "not stated" here, so a fixed deduction
+    // clause in the contract is never reported as absent; the rejected quote stays internal (extraction_rejected).
+    if (f.state !== EVIDENCE_STATE.NOT_STATED && !(G8_SCANNED.includes(name) && f.state === EVIDENCE_STATE.REJECTED)) continue;
     const hit = DECISIVE[name] ? scanField(doc, name)[0] : scanUnits(doc, name)[0];
     if (!hit) continue;
-    fields[name] = { state: EVIDENCE_STATE.POSSIBLY_STATED, found: false, quote: null, value: null, candidate: hit.quote, found_by: "whole_document_scan", previous_state: f.state };
+    fields[name] = { state: EVIDENCE_STATE.POSSIBLY_STATED, found: false, quote: null, value: null, candidate: hit.quote, found_by: "whole_document_scan", previous_state: f.state, ...(f.state === EVIDENCE_STATE.REJECTED ? { extraction_rejected: { quote: f.offered_quote ?? null, reasons: f.reasons ?? [] } } : {}) };
     log.push({ field: name, event: "possibly_stated", candidate: hit.quote, found_by: "whole_document_scan", note: "Extraction said not stated; a clause that passes the field rules was found in the document." });
   }
 
@@ -372,8 +374,12 @@ export function verifyExtraction(doc, raw, { detector = null } = {}) {
     if (!FIELD_SPECS[name].collect) continue;
     const f = fields[name];
     if (f.state !== EVIDENCE_STATE.VERIFIED || !Array.isArray(f.value)) continue;
-    const own = f.value.map((v) => ({ ...v, quote: f.quote }));
-    const others = scanUnits(doc, name).filter((u) => !(f.location && u.location.start < f.location.end && f.location.start < u.location.end));
+    // G8 (deductions): a fragment is read from the clause it sits in, so "S$300 will be deducted each month" keeps the
+    // "for staff accommodation" of its clause. Allowances (G7) are read from the quote, as before.
+    const units = scanUnits(doc, name);
+    const clause = FIELD_SPECS[name].collectFromClause && f.location ? units.find((u) => u.location.start <= f.location.start && f.location.end <= u.location.end) : null;
+    const own = clause ? (checkQuote(doc, name, clause.quote).value ?? f.value).map((v) => ({ ...v, quote: clause.quote })) : f.value.map((v) => ({ ...v, quote: f.quote }));
+    const others = units.filter((u) => !(clause && u === clause)).filter((u) => !(f.location && u.location.start < f.location.end && f.location.start < u.location.end));
     const extra = others.flatMap((u) => (checkQuote(doc, name, u.quote).value ?? []).map((v) => ({ ...v, quote: u.quote })));
     f.items = [...own, ...extra];
     if (extra.length) log.push({ field: name, event: "items_listed", count: f.items.length, quotes: [...new Set(f.items.map((i) => i.quote))], found_by: "whole_document_scan", note: "Every clause that states this item was read; each item is listed with its own clause. Values are not added together." });
@@ -450,6 +456,7 @@ function scanLawReferences(doc, name) {
 }
 
 const G6_SCANNED = ["daily_hours", "rest_day", "notice_after_confirmation", "basic_salary"];
+const G8_SCANNED = ["fixed_deductions"];
 /** G6: clause parts (then sentences) that pass the field's rules as a positive statement (non-decisive fields). */
 function scanUnits(doc, name) {
   if (!doc.units) return [];

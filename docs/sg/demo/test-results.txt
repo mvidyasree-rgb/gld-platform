@@ -1,6 +1,6 @@
 # Prototype test results
 # Command: npm run test:sg (node --test --test-reporter=spec "scripts/sg/test/*.test.mjs")
-# Run on 2026-12-16T10:55Z, Node v24.14.0
+# Run on 2026-12-16T11:03Z, Node v24.14.0
 ▶ Contract variations: 1. Working hours
   ✔ W1 '9am-6pm'
   ✔ W2 24-hour '09:00 to 18:00'
@@ -57,7 +57,7 @@
 ✔ Contract variations: 4a. Salary and allowances
 ▶ Contract variations: 4b. Deductions
   ✔ D1 fixed deduction with an amount: status
-  ⚠ D1r fixed deduction with an amount: deductions check acknowledges it # G8: the reason says 'No deduction clause found' although a fixed deduction is stated
+  ✔ D1r fixed deduction with an amount: deductions check acknowledges it
   ✔ D2 fixed deduction without an amount
   ✔ D3 variable deduction offered as fixed
   ✔ D4 'may deduct S$200 each month'
@@ -252,6 +252,16 @@
   ✔ G7-7 safeguards: a negated allowance is not listed; allowances without an amount are not read; the same allowance with two amounts is listed twice, never merged
   ✔ G7-8 the output check: a listed allowance with a changed amount, an invented allowance, or an allowance dropped from the quoted clause is caught
 ✔ G7: an annual salary keeps its period; every allowance is read
+▶ G8: fixed deductions stated in the contract are acknowledged, never reported as absent
+  ✔ G8-1 a fixed deduction with an amount, quoted or as a fragment: KET 10 compliant; the check names it with its exact clause, says its legality is not decided, and asks for lawyer review
+  ✔ G8-2 other descriptions and formats, and a fixed deduction without an amount
+  ✔ G8-3 several deductions in one clause: each listed, amounts never added together
+  ✔ G8-4 deductions in separate clauses: both listed whichever clause the model quoted, each with its own clause
+  ✔ G8-5 salary and allowance amounts are not deductions
+  ✔ G8-6 not stated or an invented quote with a fixed deduction in the contract: possibly stated, needs_fact, the clause offered, never 'no deduction clause found'
+  ✔ G8-7 earlier results kept: 'Monthly deductions: none.' (negated, not applicable), 'may deduct' and variable deductions (rejected), and a loss-or-damage clause (risk) with the fixed deduction acknowledged
+  ✔ G8-8 the output check: a changed amount, an invented deduction, a dropped deduction, or a check reworded to 'no deduction clause found' is caught
+✔ G8: fixed deductions stated in the contract are acknowledged, never reported as absent
 ▶ Contract variations: the case table itself
   ✔ every case has a unique id, one field, and at least one expectation
 ✔ Contract variations: the case table itself
@@ -355,34 +365,11 @@
   ✔ work-pass agent evaluators (not built in this prototype; a foreign-hire matter is blocked, see previous test) # TODO
   ✔ SHG contribution amounts (tables held as unverified in the knowledge base) # TODO
 ✔ Statuses, coverage and the release gate
-ℹ tests 282
-ℹ suites 36
-ℹ pass 279
+ℹ tests 290
+ℹ suites 37
+ℹ pass 288
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
-ℹ todo 3
-ℹ duration_ms 8662.2974
-
-✖ failing tests:
-
-test at scripts\sg\test\contract-variations.test.mjs:177:19
-⚠ D1r fixed deduction with an amount: deductions check acknowledges it # G8: the reason says 'No deduction clause found' although a fixed deduction is stated
-  AssertionError [ERR_ASSERTION]: D1r: employment_terms/check-deductions reason
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:165:35)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:177:55)
-      at Test.runInAsyncScope (node:async_hooks:228:14)
-      at Test.run (node:internal/test_runner/test:1118:25)
-      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
-      at Test.postRun (node:internal/test_runner/test:1247:19)
-      at Test.run (node:internal/test_runner/test:1175:12)
-      at async Promise.all (index 0)
-      at async Suite.run (node:internal/test_runner/test:1533:7)
-      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
-    generatedMessage: false,
-    code: 'ERR_ASSERTION',
-    actual: 'No deduction clause found; confirm no unauthorised deductions are made.',
-    expected: /No deduction clause found/,
-    operator: 'doesNotMatch',
-    diff: 'simple'
-  }
+ℹ todo 2
+ℹ duration_ms 9112.4483
