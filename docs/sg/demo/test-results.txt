@@ -1,6 +1,6 @@
 # Prototype test results
 # Command: npm run test:sg (node --test --test-reporter=spec "scripts/sg/test/*.test.mjs")
-# Run on 2026-12-16T10:08Z, Node v24.14.0
+# Run on 2026-12-16T10:15Z, Node v24.14.0
 ▶ Contract variations: 1. Working hours
   ⚠ W1 '9am-6pm' # G6: rejected today as too short (7 characters); the time range is specific enough
   ⚠ W2 24-hour '09:00 to 18:00' # G6: the field rule requires am/pm
@@ -28,7 +28,7 @@
   ✔ N8b silent, model quotes the probation notice instead
   ✔ N9a contradictory clauses, model quotes clause 11
   ✔ N9b contradictory clauses, model quotes the later clause
-  ⚠ N10 'as provided in the Employment Act' # G4: KET item 17 compliant today; a reference to the law is read like a policy reference (legal question F9)
+  ✔ N10 'as provided in the Employment Act'
   ✔ N11 employee 4 weeks, Company 1 month (not comparable without an assumption)
   ✔ N12 either party, 1 month or salary in lieu
 ✔ Contract variations: 2. Notice period
@@ -202,6 +202,16 @@
   ✔ G6C-2 with an unconditional 'Your rest day is Sunday.' as well: needs_fact for both model choices (which applies is not decided)
   ✔ G6C-3 a rest-day clause that is not conditional on the rest day being granted is unaffected ('If you work on your rest day, ...')
 ✔ G6 (first part): a rest day stated only on a condition
+▶ G4: a general reference to the Employment Act is not a stated notice period
+  ✔ G4-1 reference alone: law_reference, KET 17 unverified with lawyer review, notice check needs_fact with lawyer review and a question, for every model answer
+  ✔ G4-2 other general references: 'statutory notice', 'in accordance with the Act', 'as required by law' (no period stated)
+  ✔ G4-3 explicit notice durations are unchanged: verified, KET 17 compliant (notice check as before)
+  ✔ G4-4 a stated period that also mentions the Act in the same clause is read as stating the period
+  ✔ G4-5 a reference in one clause and a stated period in another: needs_fact with lawyer review, both kept, for every model answer
+  ✔ G4-6 a reference plus contradictory stated clauses: the G3 conflict stands (needs_fact, lawyer review) and the reference is kept with the clauses, for every model answer
+  ✔ G4-7 the output check: a law-reference item relabelled compliant, or its stated clause dropped, is caught
+  ✔ G4-8 the governing-law clause and other clauses that mention the law are not notice references
+✔ G4: a general reference to the Employment Act is not a stated notice period
 ▶ Contract variations: the case table itself
   ✔ every case has a unique id, one field, and at least one expectation
 ✔ Contract variations: the case table itself
@@ -305,14 +315,14 @@
   ✔ work-pass agent evaluators (not built in this prototype; a foreign-hire matter is blocked, see previous test) # TODO
   ✔ SHG contribution amounts (tables held as unverified in the knowledge base) # TODO
 ✔ Statuses, coverage and the release gate
-ℹ tests 242
-ℹ suites 31
-ℹ pass 226
+ℹ tests 250
+ℹ suites 32
+ℹ pass 235
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
-ℹ todo 16
-ℹ duration_ms 4948.0236
+ℹ todo 15
+ℹ duration_ms 5433.688
 
 ✖ failing tests:
 
@@ -470,30 +480,6 @@ test at scripts\sg\test\contract-variations.test.mjs:176:19
     actual: null,
     expected: { employee: { n: 1, unit: 'month' }, company: { n: 1, unit: 'month' } },
     operator: 'deepStrictEqual',
-    diff: 'simple'
-  }
-
-test at scripts\sg\test\contract-variations.test.mjs:176:19
-⚠ N10 'as provided in the Employment Act' # G4: KET item 17 compliant today; a reference to the law is read like a policy reference (legal question F9)
-  AssertionError [ERR_ASSERTION]: N10: KET item 17
-  + actual - expected
-  
-  + 'compliant'
-  - 'unverified'
-  
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:157:30)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:176:55)
-      at Test.runInAsyncScope (node:async_hooks:228:14)
-      at Test.run (node:internal/test_runner/test:1118:25)
-      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
-      at Test.postRun (node:internal/test_runner/test:1247:19)
-      at Test.run (node:internal/test_runner/test:1175:12)
-      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
-    generatedMessage: false,
-    code: 'ERR_ASSERTION',
-    actual: 'compliant',
-    expected: 'unverified',
-    operator: 'strictEqual',
     diff: 'simple'
   }
 

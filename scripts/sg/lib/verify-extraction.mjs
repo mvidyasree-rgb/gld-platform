@@ -21,7 +21,7 @@
 import { normalise } from "./extract.mjs";
 import { FIELD_SPECS, DECISIVE, STATEMENT_SCOPE, sameItem, DEFAULT_MIN_QUOTE, LEAVE_REFERENCE, NEGATION_QUALIFIER, NEGATION_EXCEPTION } from "./field-specs.mjs";
 
-export const EVIDENCE_STATE = Object.freeze({ VERIFIED: "verified", REFERENCE_ONLY: "reference_only", NOT_STATED: "not_stated", POSSIBLY_STATED: "possibly_stated", REJECTED: "rejected", NEGATED: "negated", CONFLICTING: "conflicting" });
+export const EVIDENCE_STATE = Object.freeze({ VERIFIED: "verified", REFERENCE_ONLY: "reference_only", NOT_STATED: "not_stated", POSSIBLY_STATED: "possibly_stated", REJECTED: "rejected", NEGATED: "negated", CONFLICTING: "conflicting", LAW_REFERENCE: "law_reference" });
 const ALLOWED_KEYS = new Set(["found", "quote", "value"]);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -55,6 +55,8 @@ export function checkQuote(doc, name, quote) {
   if (!reasons.length && spec.context) { const why = contextProblem(doc, location, q, spec.context); if (why) reasons.push(why); }
   if (reasons.length) return { ok: false, reasons, location, ...(spec.context && location ? { context: doc.contextOf(location) } : {}) };
   const value = spec.parse ? spec.parse(q) : null;
+  // G4: the clause refers to the law instead of stating the value (no value can be read from it).
+  if (spec.lawReference && (value === null || value === undefined) && spec.lawReference.some((re) => re.test(q))) return { ok: false, law_reference: true, reasons: [`refers to the law instead of stating ${spec.label}`], location };
   const reference_only = !!spec.leave && value === null && LEAVE_REFERENCE.test(q);
   return { ok: true, reasons: [], location, value, reference_only };
 }
@@ -104,6 +106,12 @@ export function verifyExtraction(doc, raw, { detector = null } = {}) {
       fields[name] = negatedField(quote, c, positiveElsewhere(doc, name, detector, c.location));
       if (fields[name].also_stated) log.push({ field: name, event: "negated_and_stated", quote, also_stated: fields[name].also_stated, note: "The document also contains a statement of this item; neither is used as a value." });
       log.push({ field: name, event: "negated", quote, qualified: c.qualified, note: "The quote states that the item is absent or excluded; it is not evidence that the item is provided." });
+      continue;
+    }
+    if (c.law_reference) {
+      // G4: a general reference to legislation is neither a stated value nor "not stated": its own evidence state.
+      fields[name] = { state: EVIDENCE_STATE.LAW_REFERENCE, found: false, quote, value: null, location: c.location, reasons: c.reasons, law_references: [quote] };
+      log.push({ field: name, event: "law_reference", quote, note: "The clause refers to the law instead of stating the value. Not used as a stated value; its legal effect is not decided." });
       continue;
     }
     if (c.conditional) {
@@ -199,7 +207,7 @@ export function verifyExtraction(doc, raw, { detector = null } = {}) {
   // and is kept among the conflicts as a negative statement (value null), marked as the model's selection.
   for (const name of Object.keys(DECISIVE)) {
     const f = fields[name];
-    if (![EVIDENCE_STATE.VERIFIED, EVIDENCE_STATE.NOT_STATED, EVIDENCE_STATE.POSSIBLY_STATED, EVIDENCE_STATE.REJECTED, EVIDENCE_STATE.NEGATED].includes(f.state)) continue;
+    if (![EVIDENCE_STATE.VERIFIED, EVIDENCE_STATE.NOT_STATED, EVIDENCE_STATE.POSSIBLY_STATED, EVIDENCE_STATE.REJECTED, EVIDENCE_STATE.NEGATED, EVIDENCE_STATE.LAW_REFERENCE].includes(f.state)) continue;
     const selected = f.state === EVIDENCE_STATE.VERIFIED && f.value !== null && f.value !== undefined ? [{ quote: f.quote, value: f.value, location: f.location, selected: true }] : [];
     const others = scanField(doc, name).filter((c) => !selected.some((s) => s.location && c.location.start < s.location.end && s.location.start < c.location.end));
     const entries = [...selected, ...others];
@@ -217,6 +225,36 @@ export function verifyExtraction(doc, raw, { detector = null } = {}) {
       ...(f.state === EVIDENCE_STATE.NEGATED ? { negated_statement: { quote: f.quote, qualified: !!f.qualified } } : {}),
     };
     log.push({ field: name, event: "conflicting", conflicts, previous_state: f.state, ...(f.state === EVIDENCE_STATE.REJECTED ? { rejected_quote: f.offered_quote ?? null } : {}), note: "The document states this field in more than one clause with different values. All are kept; which applies is not decided." });
+  }
+
+  // References to the law (G4), read across the whole document whatever the extractor answered: the clause quoted,
+  // "not stated", a rejected quote or a fragment. Alone: law_reference. With a clause that states the value: also
+  // law_reference, with the stated clause kept (also_stated), so the item needs a fact and lawyer review. With
+  // contradictory stated clauses (G3): the conflict stands and the reference is added to the clauses kept.
+  for (const name of Object.keys(FIELD_SPECS)) {
+    if (!FIELD_SPECS[name].lawReference) continue;
+    const f = fields[name];
+    const refs = scanLawReferences(doc, name);
+    if (f.state === EVIDENCE_STATE.LAW_REFERENCE && f.location && !refs.some((r) => r.location.start < f.location.end && f.location.start < r.location.end)) refs.unshift({ quote: f.quote, location: f.location });
+    if (!refs.length) continue;
+    const refQuotes = refs.map((r) => r.quote);
+    if (f.state === EVIDENCE_STATE.CONFLICTING) {
+      for (const q of refQuotes) if (!f.conflicts.some((c) => c.quote === q)) f.conflicts.push({ kind: "law_reference", quote: q, value: null });
+      log.push({ field: name, event: "law_reference", quotes: refQuotes, with: "conflicting", note: "The contract also refers to the law for this item. Kept with the conflicting clauses; its legal effect is not decided." });
+      continue;
+    }
+    if (![EVIDENCE_STATE.VERIFIED, EVIDENCE_STATE.NOT_STATED, EVIDENCE_STATE.POSSIBLY_STATED, EVIDENCE_STATE.REJECTED, EVIDENCE_STATE.LAW_REFERENCE].includes(f.state)) continue;
+    const stated = DECISIVE[name] ? scanField(doc, name) : [];
+    const selected = f.state === EVIDENCE_STATE.VERIFIED && f.value !== null && f.value !== undefined ? [{ quote: f.quote, value: f.value, location: f.location }] : [];
+    const explicit = [...selected, ...stated.filter((s) => !selected.some((x) => x.location && s.location.start < x.location.end && x.location.start < s.location.end))];
+    const rejected = f.state === EVIDENCE_STATE.REJECTED ? { extraction_rejected: { quote: f.offered_quote ?? null, reasons: f.reasons ?? [] } } : f.extraction_rejected ? { extraction_rejected: f.extraction_rejected } : {};
+    const statements = [...explicit.map((e) => ({ kind: "positive", quote: e.quote, value: e.value })), ...refQuotes.map((q) => ({ kind: "law_reference", quote: q, value: null }))];
+    fields[name] = {
+      state: EVIDENCE_STATE.LAW_REFERENCE, found: false, quote: refQuotes[0], value: null, location: refs[0].location, law_references: refQuotes,
+      reasons: [explicit.length ? `states ${FIELD_SPECS[name].label} and, in another clause, refers to the law for it` : `refers to the law instead of stating ${FIELD_SPECS[name].label}`],
+      ...(explicit.length ? { also_stated: explicit[0].quote, statements } : {}), found_by: "whole_document_scan", previous_state: f.state, ...rejected,
+    };
+    log.push({ field: name, event: "law_reference", quotes: refQuotes, ...(explicit.length ? { statements } : {}), found_by: "whole_document_scan", previous_state: f.state, note: explicit.length ? "The contract states this item and also refers to the law for it. Neither is used as the value; whether they agree is not decided." : "The contract refers to the law instead of stating this item. Not used as a stated value; its legal effect is not decided." });
   }
 
   const summary = Object.fromEntries(Object.values(EVIDENCE_STATE).map((s) => [s, Object.values(fields).filter((f) => f.state === s).length]));
@@ -253,6 +291,16 @@ function contextProblem(doc, location, quote, rule) {
  * are joined by a semicolon). Each candidate passes the same rules as an extracted quote, including context (G2) and
  * negation (G1), plus the field's require/exclude wording for the same employment context.
  */
+/** G4: clause parts (then sentences) that refer to the law instead of stating the field's value. */
+function scanLawReferences(doc, name) {
+  if (!doc.units) return [];
+  const { sentences, parts } = doc.units();
+  const read = (u) => (checkQuote(doc, name, u.text).law_reference ? { quote: u.text, location: { start: u.start, end: u.end } } : null);
+  const fromParts = parts.map(read).filter(Boolean);
+  const fromSentences = sentences.filter((s) => !fromParts.some((p) => p.location.start >= s.start && p.location.end <= s.end)).map(read).filter(Boolean);
+  return [...fromParts, ...fromSentences];
+}
+
 function scanField(doc, name) {
   if (!doc.units) return [];
   const rule = DECISIVE[name];

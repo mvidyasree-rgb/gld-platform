@@ -73,7 +73,7 @@ const CASES = [
   { id: "N8b", title: "silent, model quotes the probation notice instead", replace: [[NOTICE, ""]], field: "notice_after_confirmation", model: said("During probation, either party may terminate this employment by giving one (1) day's notice."), expect: { state: "rejected", ket: { n: 17, status: "needs_fact" }, check: { id: "employment_terms/check-probation-notice", status: "needs_fact" } } }, // fixed by G2 (was todo: accepted today as the notice after confirmation (compliant); a probation clause must not be used for this field)
   { id: "N9a", title: "contradictory clauses, model quotes clause 11", replace: [[LAW, `${bothParties("two (2) months'").replace("After confirmation, either", "Either")} ${LAW}`]], field: "notice_after_confirmation", model: said(NOTICE), expect: { ket: { n: 17, status: "needs_fact" }, check: { id: "employment_terms/check-probation-notice", status: "needs_fact" } } }, // fixed by G3 (was todo: risk today; two clauses give different notice, so needs_fact whichever is quoted (legal question F13)). KET 17 changed from compliant to needs_fact by the user's G3 decision (conflicting values: the KET item is needs_fact with lawyer review, never compliant); the notice-check expectation is unchanged.
   { id: "N9b", title: "contradictory clauses, model quotes the later clause", replace: [[LAW, `${bothParties("two (2) months'").replace("After confirmation, either", "Either")} ${LAW}`]], field: "notice_after_confirmation", model: said("Either party may terminate this employment by giving two (2) months' notice."), expect: { ket: { n: 17, status: "needs_fact" }, check: { id: "employment_terms/check-probation-notice", status: "needs_fact" } } }, // fixed by G3 (was todo: compliant today; must match N9a (legal question F13)). KET 17 changed from compliant to needs_fact by the user's G3 decision (conflicting values: the KET item is needs_fact with lawyer review, never compliant); the notice-check expectation is unchanged.
-  { id: "N10", title: "'as provided in the Employment Act'", replace: [[NOTICE, "After confirmation, notice of termination shall be as provided in the Employment Act."]], field: "notice_after_confirmation", model: said("After confirmation, notice of termination shall be as provided in the Employment Act."), expect: { ket: { n: 17, status: "unverified" }, check: { id: "employment_terms/check-probation-notice", status: "needs_fact" } }, todo: "G4: KET item 17 compliant today; a reference to the law is read like a policy reference (legal question F9)" },
+  { id: "N10", title: "'as provided in the Employment Act'", replace: [[NOTICE, "After confirmation, notice of termination shall be as provided in the Employment Act."]], field: "notice_after_confirmation", model: said("After confirmation, notice of termination shall be as provided in the Employment Act."), expect: { ket: { n: 17, status: "unverified" }, check: { id: "employment_terms/check-probation-notice", status: "needs_fact" } } }, // fixed by G4 (was todo: KET item 17 compliant today; a reference to the law is read like a policy reference (legal question F9)). Expectations unchanged.
   { id: "N11", title: "employee 4 weeks, Company 1 month (not comparable without an assumption)", replace: [[NOTICE, "After confirmation, you may resign by giving four (4) weeks' notice, and the Company may terminate your employment by giving one (1) month's notice."]], field: "notice_after_confirmation", model: said("After confirmation, you may resign by giving four (4) weeks' notice, and the Company may terminate your employment by giving one (1) month's notice."), expect: { state: "verified", check: { id: "employment_terms/check-probation-notice", status: "needs_fact" } } },
   { id: "N12", title: "either party, 1 month or salary in lieu", replace: [[NOTICE, "After confirmation, either party may terminate this employment by giving one (1) month's notice or salary in lieu."]], field: "notice_after_confirmation", model: said("After confirmation, either party may terminate this employment by giving one (1) month's notice or salary in lieu."), expect: { state: "verified", check: { id: "employment_terms/check-probation-notice", status: "compliant" } } },
 
@@ -1072,6 +1072,112 @@ describe("G6 (first part): a rest day stated only on a condition", () => {
     const out = flow(add(BASE, "If you work on your rest day, you will be paid at the rest-day rate."), { rest_day: said(REST) });
     assert.equal(out.extraction_check.fields.rest_day.state, "verified");
     assert.equal(ketOf(out, 6, "rest day").status, "compliant");
+  });
+});
+
+// ------------------------------------------------------------------ G4: a general reference to the law
+// "Notice ... as provided in the Employment Act" is not a stated notice period. Evidence state law_reference: alone, KET
+// item 17 unverified (lawyer review) and the notice check needs_fact; with a stated period elsewhere, needs_fact with
+// lawyer review and both kept; with contradictory clauses, the G3 conflict with the reference kept. The same whatever
+// the model answered. The legal effect of the reference is not decided.
+const LAW_REF = "After confirmation, notice of termination shall be as provided in the Employment Act.";
+const LAW_REF_PLAIN = "Notice of termination shall be as provided in the Employment Act.";
+const NOTICE_F = "notice_after_confirmation";
+const g4 = (out) => ({ state: out.extraction_check.fields[NOTICE_F].state, ket: ketOf(out, 17), check: noticeCheck(out) });
+const g4Answers = (clause) => ({
+  "the clause quoted": said(clause), "not stated": { found: false, quote: null },
+  "an invented quote (rejected)": said("Zqx after confirmation, notice is one week."),
+  "a fragment without the word notice": said("as provided in the Employment Act."),
+  "a partial quote": said(clause.replace(/^After confirmation, /, "")),
+});
+function g4Common(out, label) {
+  assert.equal(out.validation.passed, true, label);
+  assert.ok(!JSON.stringify(customerView(out)).includes("Zqx"), `${label}: rejected quote shown`);
+  for (const r of out.checklist) if (r.status === "compliant") assert.ok(!r.evidence.some((e) => /Employment Act/.test(String(e.text))), `${label}: ${r.item} compliant on the reference to the law`);
+}
+
+describe("G4: a general reference to the Employment Act is not a stated notice period", () => {
+  test("G4-1 reference alone: law_reference, KET 17 unverified with lawyer review, notice check needs_fact with lawyer review and a question, for every model answer", () => {
+    const text = BASE.replace(NOTICE, LAW_REF);
+    for (const [label, answer] of Object.entries(g4Answers(LAW_REF))) {
+      const out = flow(text, { [NOTICE_F]: answer });
+      const r = g4(out);
+      assert.equal(r.state, "law_reference", label);
+      assert.equal(r.ket.status, "unverified", label);
+      assert.equal(r.ket.lawyer_review, true, label);
+      assert.match(r.ket.reason, /refers to the law instead of stating/, label);
+      assert.equal(r.check.status, "needs_fact", label);
+      assert.equal(r.check.lawyer_review, true, label);
+      assert.ok(r.check.question, label);
+      assert.ok(r.check.evidence.some((e) => e.text === LAW_REF), `${label}: the reference is kept as evidence`);
+      assert.ok(out.confirmation_needed.some((c) => c.item.includes("KET item 17") && c.needs === "lawyer_review"), label);
+      g4Common(out, label);
+      if (label.startsWith("an invented")) assert.ok(out.internal_audit.extraction_log.some((e) => e.field === NOTICE_F && e.rejected_quote?.startsWith("Zqx")), "rejected quote kept internally");
+    }
+  });
+  test("G4-2 other general references: 'statutory notice', 'in accordance with the Act', 'as required by law' (no period stated)", () => {
+    for (const clause of ["After confirmation, either party may terminate this employment by giving statutory notice.", "After confirmation, notice shall be given in accordance with the Act.", "After confirmation, either party shall give notice as required by law."]) {
+      const out = flow(BASE.replace(NOTICE, clause), { [NOTICE_F]: said(clause) });
+      assert.equal(g4(out).state, "law_reference", clause);
+      assert.equal(g4(out).ket.status, "unverified", clause);
+      g4Common(out, clause);
+    }
+  });
+  test("G4-3 explicit notice durations are unchanged: verified, KET 17 compliant (notice check as before)", () => {
+    const out = flow(BASE, { [NOTICE_F]: said(NOTICE) });
+    assert.equal(g4(out).state, "verified");
+    assert.equal(g4(out).ket.status, "compliant");
+    assert.equal(g4(out).check.status, "risk"); // employee 1 month, Company 2 weeks: unchanged rule
+    const equal = "After confirmation, either party may terminate this employment by giving one (1) month's notice.";
+    assert.equal(g4(flow(BASE.replace(NOTICE, equal), { [NOTICE_F]: said(equal) })).check.status, "compliant");
+  });
+  test("G4-4 a stated period that also mentions the Act in the same clause is read as stating the period", () => {
+    const clause = "After confirmation, either party may terminate this employment by giving one (1) month's notice in accordance with the Employment Act.";
+    const out = flow(BASE.replace(NOTICE, clause), { [NOTICE_F]: said(clause) });
+    assert.equal(g4(out).state, "verified");
+    assert.equal(g4(out).ket.status, "compliant");
+    assert.equal(g4(out).check.status, "compliant");
+  });
+  test("G4-5 a reference in one clause and a stated period in another: needs_fact with lawyer review, both kept, for every model answer", () => {
+    const text = add(BASE, LAW_REF_PLAIN);
+    for (const [label, answer] of Object.entries({ "the stated period quoted": said(NOTICE), "the reference quoted": said(LAW_REF_PLAIN), "not stated": { found: false, quote: null }, "an invented quote": said("Zqx notice is one week."), "a fragment": said("as provided in the Employment Act.") })) {
+      const out = flow(text, { [NOTICE_F]: answer });
+      const r = g4(out);
+      assert.equal(r.state, "law_reference", label);
+      assert.equal(r.ket.status, "needs_fact", label);
+      assert.equal(r.ket.lawyer_review, true, label);
+      assert.deepEqual(r.ket.conflicts.map((c) => c.kind).sort(), ["law_reference", "positive"], label);
+      assert.equal(r.check.status, "needs_fact", label);
+      assert.equal(r.check.lawyer_review, true, label);
+      for (const q of [NOTICE, LAW_REF_PLAIN]) assert.ok(r.check.evidence.some((e) => e.text.includes(q)), `${label}: ${q}`); // a clause heading may be attached (no paragraph breaks)
+      g4Common(out, label);
+    }
+  });
+  test("G4-6 a reference plus contradictory stated clauses: the G3 conflict stands (needs_fact, lawyer review) and the reference is kept with the clauses, for every model answer", () => {
+    const text = add(add(BASE, "Either party may terminate this employment by giving two (2) months' notice."), LAW_REF_PLAIN);
+    for (const [label, answer] of Object.entries({ "clause 11 quoted": said(NOTICE), "the reference quoted": said(LAW_REF_PLAIN), "not stated": { found: false, quote: null }, "an invented quote": said("Zqx notice is one week.") })) {
+      const out = flow(text, { [NOTICE_F]: answer });
+      const r = g4(out);
+      assert.equal(r.state, "conflicting", label);
+      assert.equal(r.ket.status, "needs_fact", label);
+      assert.equal(r.ket.lawyer_review, true, label);
+      assert.ok(r.ket.conflicts.some((c) => c.kind === "law_reference" && c.quote.includes(LAW_REF_PLAIN)), `${label}: reference kept`);
+      assert.ok(r.ket.conflicts.filter((c) => c.value !== null).length >= 2, label);
+      assert.equal(r.check.status, "needs_fact", label);
+      assert.equal(r.check.lawyer_review, true, label);
+      g4Common(out, label);
+    }
+  });
+  test("G4-7 the output check: a law-reference item relabelled compliant, or its stated clause dropped, is caught", () => {
+    const text = add(BASE, LAW_REF_PLAIN);
+    caught(tamper(text, { [NOTICE_F]: said(NOTICE) }, (t) => { for (const k of ketIn(t, 17)) k.status = "compliant"; }), /KET item 17/);
+    caught(tamper(text, { [NOTICE_F]: said(NOTICE) }, (t) => { const r = checkIn(t, "check-probation-notice"); r.evidence = r.evidence.filter((e) => e.text !== NOTICE); }), /conflicting clause missing from the evidence/);
+  });
+  test("G4-8 the governing-law clause and other clauses that mention the law are not notice references", () => {
+    const out = flow(BASE, { [NOTICE_F]: said(NOTICE) });
+    assert.ok(out.contract_text === undefined);
+    assert.equal(g4(out).state, "verified");
+    assert.ok(!out.extraction_check.log.some((e) => e.event === "law_reference"));
   });
 });
 

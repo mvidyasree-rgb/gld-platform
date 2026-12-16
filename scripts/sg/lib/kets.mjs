@@ -23,6 +23,17 @@ const ITEM_FIELD = {
   medical_benefits: "medical_benefits", probation: "probation", notice: "notice_after_confirmation", place_of_work: "place_of_work",
 };
 
+/**
+ * G4: the contract refers to the law instead of stating the item. Alone: unverified (whether a reference to the law
+ * satisfies the item is not stated in the knowledge base; lawyer review). With a clause that states it: needs_fact with
+ * lawyer review, both clauses kept. The legal effect of the reference is not decided.
+ */
+function lawReferenceResult(f, label, n) {
+  const refs = (f.law_references ?? [f.quote]).map((q) => `"${q}"`).join("; ");
+  if (f.statements) return { status: STATUS.NEEDS_FACT, reason: `The contract states ${label} (${f.statements.filter((s) => s.kind === "positive").map((s) => `"${s.quote}"`).join("; ")}) and, in another clause, refers to the law for it (${refs}). Whether they agree is not decided here (lawyer review).`, question: `The contract states a ${label} and also refers to the law for it. Which ${label} applies to this employee?`, quote: f.quote, conflicts: f.statements, law_reference: true, lawyer_review: true };
+  return { status: STATUS.UNVERIFIED, reason: `The contract refers to the law instead of stating the ${label} (${refs}). Whether a reference to the law satisfies item ${n} is not stated in the knowledge base (lawyer review).`, quote: f.quote, law_reference: true, lawyer_review: true };
+}
+
 /** needs_fact for evidence that exists in some form but could not be verified (rejected or possibly stated). */
 function unconfirmed(f, label) {
   if (f.conditional) return { status: STATUS.NEEDS_FACT, reason: `The contract states ${label} only on a condition ("${f.candidate}"). Whether the condition is met for this employee is not stated, so this is not evidence that it is provided.`, question: `The contract states ${label} only on a condition. Does it apply to this employee, and what is it?`, candidate_quote: f.candidate };
@@ -103,6 +114,7 @@ export function evaluateKets(kb, fields, facts) {
       return { ...base, status: worst(parts.map((p) => p.status)), parts };
     }
     const f = fields[ITEM_FIELD[it.key]];
+    if (f.state === E.LAW_REFERENCE) return { ...base, ...lawReferenceResult(f, it.item.replace(/ \(.*\)$/, "").toLowerCase(), it.n) };
     if (f.state === E.VERIFIED || f.state === E.REFERENCE_ONLY) return { ...base, status: STATUS.COMPLIANT, quote: f.quote };
     if (f.state === E.CONFLICTING) return { ...base, ...conflictResult(f, it.item.replace(/ \(.*\)$/, "").toLowerCase()) };
     if (f.state === E.NEGATED) {

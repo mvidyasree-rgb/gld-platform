@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-16T09:55:29.117Z",
+  "generated_at": "2026-12-16T10:15:06.468Z",
   "scenario": "Singapore employer hires a Singapore PR (fictional parties)",
   "routing": {
     "engaged": [
@@ -146,7 +146,8 @@
       "possibly_stated": 0,
       "rejected": 0,
       "negated": 0,
-      "conflicting": 0
+      "conflicting": 0,
+      "law_reference": 0
     },
     "log": [],
     "fields": {

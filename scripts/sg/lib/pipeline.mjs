@@ -44,13 +44,15 @@ const calcEv = (name, value) => ({ type: "calculation", name, value });
  * statement ("No rest day is provided"). Every check that tests unsure() first gives needs_fact for these, so none of
  * them can become compliant or "not stated" (risk) by default.
  */
-const unsure = (f) => f?.state === E.REJECTED || f?.state === E.POSSIBLY_STATED || f?.state === E.NEGATED || f?.state === E.CONFLICTING;
+const unsure = (f) => f?.state === E.REJECTED || f?.state === E.POSSIBLY_STATED || f?.state === E.NEGATED || f?.state === E.CONFLICTING || f?.state === E.LAW_REFERENCE;
 const unsureReason = (f, label) => (f.state === E.CONFLICTING
   ? `The contract states ${label} in more than one clause, with different values: ${f.conflicts.map((c) => `"${c.quote}"`).join("; ")}. These clauses contradict each other; which applies is not decided here.`
   : f.state === E.REJECTED
   ? `A quote was offered for ${label} but could not be verified (${f.reasons.join("; ")}), so it is not used as evidence.`
   : f.state === E.NEGATED
   ? `The contract states "${f.quote}"${f.qualified ? ", limited to a period or condition" : ""}: a negative statement, not a statement of ${label}.${f.also_stated ? ` The contract also states "${f.also_stated}".` : ""} No legal consequence is drawn from it here.`
+  : f.state === E.LAW_REFERENCE
+  ? `The contract refers to the law for ${label} (${(f.law_references ?? [f.quote]).map((q) => `"${q}"`).join("; ")})${f.also_stated ? ` and also states it in another clause ("${f.also_stated}")` : " instead of stating it"}. Its legal effect is not decided here.`
   : f.conditional
   ? `The contract states ${label} only on a condition ("${f.candidate}"); whether it applies to this employee is not stated.`
   : `The extraction reported ${label} as not stated, but the document contains text that may state it.`);
@@ -72,7 +74,8 @@ function pendingKetItems(items) {
   return out;
 }
 
-const pendingEvidence = (f, label, refs, question) => ({ about: f, status: STATUS.NEEDS_FACT, reason: `${unsureReason(f, label)} The rule cannot be applied until this is confirmed.`, question: question ?? `Please confirm what the contract says about ${label}.`, evidence: f.state === E.NEGATED ? (f.statements ? f.statements.map((s) => ({ type: "quote", text: s.quote })) : [{ type: "quote", text: f.quote }, ...(f.also_stated ? [{ type: "quote", text: f.also_stated }] : [])]) : f.state === E.CONFLICTING ? f.conflicts.map((c) => ({ type: "quote", text: c.quote })) : [], refs,
+const pendingEvidence = (f, label, refs, question) => ({ about: f, status: STATUS.NEEDS_FACT, reason: `${unsureReason(f, label)} The rule cannot be applied until this is confirmed.`, question: question ?? `Please confirm what the contract says about ${label}.`, evidence: f.state === E.LAW_REFERENCE ? (f.statements ?? (f.law_references ?? [f.quote]).map((q) => ({ quote: q }))).map((s) => ({ type: "quote", text: s.quote })) : f.state === E.NEGATED ? (f.statements ? f.statements.map((s) => ({ type: "quote", text: s.quote })) : [{ type: "quote", text: f.quote }, ...(f.also_stated ? [{ type: "quote", text: f.also_stated }] : [])]) : f.state === E.CONFLICTING ? f.conflicts.map((c) => ({ type: "quote", text: c.quote })) : [], refs,
+  ...(f.state === E.LAW_REFERENCE ? { lawyer_review: true, lawyer_review_reason: `The contract refers to the law for ${label} instead of stating it${f.also_stated ? " (and also states it in another clause)" : ""}; the effect of such a reference is a legal question.` } : {}),
   ...(f.state === E.NEGATED && f.also_stated ? { lawyer_review: true, lawyer_review_reason: `The contract both states ${label} and states that there is none; which clause applies is a question of contract interpretation.` } : {}),
   ...(f.state === E.CONFLICTING ? { lawyer_review: true, lawyer_review_reason: `Contradictory clauses about ${label}; which clause prevails is a question of contract interpretation (GAPS F13).` } : {}) });
 /** A negative statement in the contract sets an applicability fact to false only when the customer has not given it. */
@@ -326,6 +329,7 @@ export function referenceFromFields(fields) {
     if (f.state === E.REJECTED && f.offered_quote) rejected.push({ field: name, quote: f.offered_quote });
     if (f.extraction_rejected?.quote) rejected.push({ field: name, quote: f.extraction_rejected.quote });
     if (f.state === E.CONFLICTING) conflicts[name] = { kind: "conflicting", quotes: f.conflicts.map((c) => c.quote) };
+    if (f.state === E.LAW_REFERENCE && f.statements) conflicts[name] = { kind: "law_reference_and_stated", quotes: f.statements.map((x) => x.quote) };
     if (f.state === E.NEGATED) {
       negated.add(name);
       if (f.also_stated) conflicts[name] = { kind: "stated_and_negated", quotes: f.statements ? f.statements.map((x) => x.quote) : [f.quote, f.also_stated] };
@@ -341,6 +345,7 @@ export function referenceFromOutput(out) {
   const rejected = (out.internal_audit?.extraction_log ?? []).filter((e) => e.rejected_quote).map((e) => ({ field: e.field, quote: e.rejected_quote }));
   for (const [name, f] of Object.entries(out.extraction_check.fields)) {
     const last = (event) => log.findLast((e) => e.field === name && e.event === event);
+    if (f.state === "law_reference") { const e = last("law_reference"); if (e?.statements) conflicts[name] = { kind: "law_reference_and_stated", quotes: e.statements.map((x) => x.quote) }; }
     if (f.state === "conflicting") { const e = last("conflicting"); if (e) conflicts[name] = { kind: "conflicting", quotes: e.conflicts.map((c) => c.quote) }; }
     if (f.state === "negated") {
       negated.add(name);
