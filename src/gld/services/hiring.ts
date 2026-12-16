@@ -80,11 +80,13 @@ export function classify(a: Record<string, string>): { kind: "employee" | "contr
 
 export const SG_RESIDENCY_OPTIONS = ["Singapore Citizen", "Singapore Permanent Resident (PR)", "Neither (foreign national)"] as const;
 export const SG_WORKER_OPTIONS = ["Employee", "Independent contractor / freelancer"] as const;
+export const SG_ENTITY_OPTIONS = ["Yes, our company is registered in Singapore", "No, our company has no Singapore entity"] as const;
+export type SingaporeScopeReason = "contractor" | "unsure" | "foreign" | "no_entity" | "not_direct";
 const sgLocal = (v: string | null) => !!v && /\bcitizen\b|permanent resident|\bPR\b/i.test(v) && !/^neither\b|foreign/i.test(v);
 const sgPr = (v: string | null) => sgLocal(v) && /permanent resident|\bPR\b/i.test(v ?? "");
 
 /** Why a Singapore hiring matter is outside the MVP scope, or null when it is in scope (or not yet known). */
-export function singaporeOutOfScope(country: string | null, a: Record<string, string>): "contractor" | "unsure" | "foreign" | null {
+export function singaporeOutOfScope(country: string | null, a: Record<string, string>): SingaporeScopeReason | null {
   if (country !== "Singapore") return null;
   if (answered(a, "worker_type")) {
     const kind = workerKind(a);
@@ -92,14 +94,25 @@ export function singaporeOutOfScope(country: string | null, a: Record<string, st
     if (kind === "unsure") return "unsure";
   }
   if (answered(a, "sg_residency") && !sgLocal(val(a, "sg_residency"))) return "foreign";
+  // Direct hiring by the customer's own Singapore company only. (Older matters may hold the earlier
+  // options: an Employer of Record or a platform/agency, or a company abroad.)
+  const entity = val(a, "engaging_entity");
+  if (entity && (viaEor(entity) || viaPlatform(entity))) return "not_direct";
+  if (entity && /^no\b|abroad|no local|no singapore|foreign|outside singapore/i.test(entity)) return "no_entity";
   return null;
 }
 
 /** The customer-facing message for an out-of-scope Singapore hiring matter. */
-export function singaporeScopeMessage(reason: "contractor" | "unsure" | "foreign"): string {
-  const scope = "GLD's Singapore hiring service currently covers hiring employees who are Singapore Citizens or Singapore Permanent Residents (PRs) only.";
+export function singaporeScopeMessage(reason: SingaporeScopeReason): string {
+  const scope = reason === "no_entity" || reason === "not_direct"
+    ? "GLD's Singapore hiring service currently covers a company registered in Singapore hiring a Singapore Citizen or Singapore Permanent Resident (PR) directly as its own employee."
+    : "GLD's Singapore hiring service currently covers hiring employees who are Singapore Citizens or Singapore Permanent Residents (PRs) only.";
   const why = reason === "foreign"
     ? "Hiring someone who is neither a Singapore Citizen nor a PR is outside this service, including any work pass or immigration question."
+    : reason === "no_entity"
+      ? "Hiring through a company that has no Singapore entity is outside this service."
+    : reason === "not_direct"
+      ? "Hiring through an Employer of Record, an agency or a platform is outside this service."
     : reason === "contractor"
       ? "Engaging an independent contractor or freelancer is outside this service."
       : "Whether the person should be engaged as an employee or as a contractor is outside this service.";
@@ -120,8 +133,13 @@ function singaporeQuestions(a: Record<string, string>): FollowUpQuestion[] {
   if (!answered(a, "sg_residency") || singaporeOutOfScope("Singapore", a)) return qs;
   if (sgPr(val(a, "sg_residency"))) q("pr_start_month", false, "In which month and year did they become a Singapore PR (for example, March 2025)?",
     "Kept for later CPF guidance: CPF rates for Permanent Residents can depend on how long they have held PR status.");
-  // The employee questions as asked today for Singapore, without the work-permit question (out of scope here).
-  const rest = otherHiringQuestions("Singapore", { ...a, worker_type: "Employee" }).filter((x) => x.id !== "worker_type" && x.id !== "work_permit");
+  q("engaging_entity", true, "Will your own company, registered in Singapore, employ them directly?",
+    "GLD's Singapore hiring service covers direct hiring by a company registered in Singapore.", SG_ENTITY_OPTIONS);
+  if (!answered(a, "engaging_entity") || singaporeOutOfScope("Singapore", a)) return qs;
+  // The employee questions as asked today for Singapore, without the scope questions above, the
+  // work-permit question and the "for a client" question (out of scope here).
+  const SG_SKIP = new Set(["worker_type", "work_permit", "engaging_entity", "purpose"]);
+  const rest = otherHiringQuestions("Singapore", { ...a, worker_type: "Employee" }).filter((x) => !SG_SKIP.has(x.id));
   return [...qs, ...rest];
 }
 
@@ -330,7 +348,8 @@ export function hiringChecklist(country: string | null, a: Record<string, string
     if (kind === "employee") out.push(item("Written terms and ending employment", `Give written terms of employment and follow ${where}'s notice and termination rules.`, "required"));
   }
 
-  if (/client/i.test(val(a, "purpose") ?? "")) out.push(item("Engaging for a client", "Decide who contracts with the worker: your client directly, your company (then a separate services agreement with the client covers fees, liability and IP pass-through), or an Employer of Record. Make sure the worker's IP and confidentiality terms flow through to the client.", "check"));
+  // Singapore MVP: direct hiring for the customer's own company only, so no "for a client" point.
+  if (country !== "Singapore" && /client/i.test(val(a, "purpose") ?? "")) out.push(item("Engaging for a client", "Decide who contracts with the worker: your client directly, your company (then a separate services agreement with the client covers fees, liability and IP pass-through), or an Employer of Record. Make sure the worker's IP and confidentiality terms flow through to the client.", "check"));
   if (yes(val(a, "personal_data"))) out.push(item("Data privacy", ph ? "Include confidentiality and data-protection terms, give access only to the data needed, and train them on your privacy policies." : `Include confidentiality and data-protection terms${law ? ` that meet the ${law.privacy.law.replace(/ \(.*$/, "")}` : ""}, and give access only to the data needed.`, "required", law?.privacy.law ?? null));
   if (yes(val(a, "ip"))) out.push(item("Ownership of work product", kind === "contractor"
     ? (law ? `${law.ip.commissioned} The sample contract assigns all rights in the deliverables to you.` : "Without a written assignment, rights in a contractor's work may stay with them. The sample contract assigns them to you.")
