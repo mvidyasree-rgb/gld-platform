@@ -52,12 +52,12 @@ const CASES = [
   { id: "W3", title: "'8 hours a day'", replace: [[HOURS, "You will work 8 hours a day, Monday to Friday."]], field: "daily_hours", model: said("You will work 8 hours a day"), expect: { state: "verified", ket: { n: 6, part: "daily working hours", status: "compliant" } } },
   { id: "W4", title: "weekly hours only ('44 hours a week')", replace: [[HOURS, "You will work 44 hours a week, Monday to Friday."]], field: "daily_hours", model: said("You will work 44 hours a week"), expect: { state: "rejected", ket: { n: 6, part: "daily working hours", status: "needs_fact" } } },
   { id: "W5a", title: "'normal office hours', model quotes it", replace: [[HOURS, "You will work normal office hours, Monday to Friday."]], field: "daily_hours", model: said("You will work normal office hours"), expect: { ket: { n: 6, part: "daily working hours", status: "needs_fact" } } },
-  { id: "W5b", title: "'normal office hours', model says not stated", replace: [[HOURS, "You will work normal office hours, Monday to Friday."]], field: "daily_hours", model: notStated, expect: { ket: { n: 6, part: "daily working hours", status: "needs_fact" } }, todo: "G5: risk today; the same contract must give needs_fact whatever the model answers (legal question F8)" },
+  { id: "W5b", title: "'normal office hours', model says not stated", replace: [[HOURS, "You will work normal office hours, Monday to Friday."]], field: "daily_hours", model: notStated, expect: { ket: { n: 6, part: "daily working hours", status: "needs_fact" } } }, // fixed by the vague-term round (was todo: risk today; the same contract must give needs_fact whatever the model answers (legal question F8)). Expectations unchanged.
   { id: "W6", title: "hours missing", replace: [[HOURS, "You will work Monday to Friday."]], field: "daily_hours", model: notStated, expect: { state: "not_stated", ket: { n: 6, part: "daily working hours", status: "risk" } } },
   { id: "W7", title: "'9.00 a.m. to 6.00 p.m.'", replace: [[HOURS, "Normal working hours are Monday to Friday, 9.00 a.m. to 6.00 p.m."]], field: "daily_hours", model: said("9.00 a.m. to 6.00 p.m."), expect: { state: "verified", ket: { n: 6, part: "daily working hours", status: "compliant" } } },
   { id: "W8", title: "'between 9 am and 6 pm'", replace: [[HOURS, "You will work between 9 am and 6 pm, Monday to Friday."]], field: "daily_hours", model: said("between 9 am and 6 pm"), expect: { state: "verified", ket: { n: 6, part: "daily working hours", status: "compliant" } } }, // fixed by G6 remaining (was todo: 'between ... and' not recognised). Expectations unchanged.
   { id: "W9a", title: "'at times to be agreed', model quotes it", replace: [[HOURS, "Normal working hours are Monday to Friday, at times to be agreed with your manager."]], field: "daily_hours", model: said("at times to be agreed with your manager"), expect: { ket: { n: 6, part: "daily working hours", status: "needs_fact" } } },
-  { id: "W9b", title: "'at times to be agreed', model says not stated", replace: [[HOURS, "Normal working hours are Monday to Friday, at times to be agreed with your manager."]], field: "daily_hours", model: notStated, expect: { ket: { n: 6, part: "daily working hours", status: "needs_fact" } }, todo: "G5: risk today; must match W9a (legal question F8)" },
+  { id: "W9b", title: "'at times to be agreed', model says not stated", replace: [[HOURS, "Normal working hours are Monday to Friday, at times to be agreed with your manager."]], field: "daily_hours", model: notStated, expect: { ket: { n: 6, part: "daily working hours", status: "needs_fact" } } }, // fixed by the vague-term round (was todo: risk today; must match W9a (legal question F8)). Expectations unchanged.
   { id: "W10", title: "'9:00am to 6:00pm'", replace: [[HOURS, "Normal working hours are Monday to Friday, 9:00am to 6:00pm."]], field: "daily_hours", model: said("9:00am to 6:00pm"), expect: { state: "verified", ket: { n: 6, part: "daily working hours", status: "compliant" } } },
   { id: "W11", title: "'9 am to 6 pm'", replace: [[HOURS, "Normal working hours are Monday to Friday, 9 am to 6 pm."]], field: "daily_hours", model: said("9 am to 6 pm"), expect: { state: "verified", ket: { n: 6, part: "daily working hours", status: "compliant" } } },
 
@@ -123,7 +123,7 @@ const CASES = [
   // ------------------------------------------------------------------ 6. Missing and ambiguous information
   { id: "M1", title: "start date genuinely missing", replace: [[START, ""]], field: "start_date", model: notStated, expect: { state: "not_stated", ket: { n: 4, status: "risk" } } },
   { id: "M2a", title: "start date 'to be confirmed', model quotes it", replace: [[START, "Your employment will start on a date to be confirmed."]], field: "start_date", model: said("Your employment will start on a date to be confirmed."), expect: { ket: { n: 4, status: "needs_fact" } } },
-  { id: "M2b", title: "start date 'to be confirmed', model says not stated", replace: [[START, "Your employment will start on a date to be confirmed."]], field: "start_date", model: notStated, expect: { ket: { n: 4, status: "needs_fact" } }, todo: "G5: risk today; the same contract must give needs_fact whatever the model answers (legal question F8)" },
+  { id: "M2b", title: "start date 'to be confirmed', model says not stated", replace: [[START, "Your employment will start on a date to be confirmed."]], field: "start_date", model: notStated, expect: { ket: { n: 4, status: "needs_fact" } } }, // fixed by the vague-term round (was todo: risk today; the same contract must give needs_fact whatever the model answers (legal question F8)). Expectations unchanged.
   { id: "M3", title: "medical benefits not mentioned, applicability unknown: follow-up question", replace: [[MEDICAL, ""]], field: "medical_benefits", model: notStated, facts: { has_medical_benefits: null }, expect: { state: "not_stated", ket: { n: 15, status: "needs_fact", question: true } } },
   { id: "M4", title: "start date quote that is not in the document", field: "start_date", model: said("Your employment starts on 15 March 2027."), expect: { state: "rejected", ket: { n: 4, status: "needs_fact", question: true }, quoteAbsentFromOutput: "15 March 2027" } },
 ];
@@ -1415,6 +1415,80 @@ describe("G6 (remaining): common positive wording, without letting negative, con
     caught(tamper(BASE.replace(REST, "You will not have any off-days."), { rest_day: said("You will not have any off-days.") }, (t) => { for (const k of ketIn(t, 6)) for (const p of k.parts ?? []) if (p.part === "rest day") p.status = "compliant"; }), /KET item 6/);
     const OT = "Overtime between 6 pm and 10 pm will be paid at 1.5 times the hourly basic rate.";
     caught(tamper(add(BASE, OT), { daily_hours: said(OT) }, (t) => { for (const k of ketIn(t, 6)) for (const p of k.parts ?? []) if (p.part === "daily working hours") p.status = "compliant"; }), /KET item 6/);
+  });
+});
+
+// ------------------------------------------------------------------ Vague terms (W5, W9, M2; the G5 row's vague-term cases)
+// "normal office hours", "at times to be agreed", a start date "to be confirmed": the item is mentioned but not
+// specified. possibly_stated (vague): the KET item needs_fact with its own question, the clause kept as the candidate,
+// whatever the model answered. Never compliant, never "missing". No hours or date are assumed.
+const VAGUE_INVENTED = said("Zqx invented clause text, never in the contract.");
+const vagueAnswers = (clause, fragment) => ({ "the clause quoted": said(clause), "a fragment": said(fragment), "not stated": { found: false, quote: null }, "an invented quote (rejected)": VAGUE_INVENTED });
+const vagueKet = { daily_hours: (out) => ketOf(out, 6, "daily working hours"), start_date: (out) => ketOf(out, 4) };
+const vagueFollowUp = { daily_hours: "KET item 6 (daily working hours)", start_date: "KET item 4" };
+function vaguePending(out, field, clause, label) {
+  const k = vagueKet[field](out);
+  assert.equal(out.extraction_check.fields[field].state, "possibly_stated", label);
+  assert.equal(k.status, "needs_fact", label);
+  assert.match(k.reason, /without specifying it/, label);
+  assert.ok(k.question, `${label}: question`);
+  assert.ok(k.candidate_quote.includes(clause), `${label}: the exact clause is kept`);
+  assert.ok(out.follow_up_questions.some((q) => q.startsWith(vagueFollowUp[field])), `${label}: follow-up question`);
+  assert.ok(out.internal_audit.extraction_log.some((e) => e.field === field && e.event === "vague_term"), label);
+  assert.equal(out.validation.passed, true, label);
+  assert.ok(!JSON.stringify(customerView(out)).includes("Zqx"), `${label}: rejected quote shown`);
+  if (label.endsWith("(rejected)")) assert.ok(out.internal_audit.extraction_log.some((e) => e.field === field && e.rejected_quote?.startsWith("Zqx")), "rejected quote kept internally");
+  return k;
+}
+
+describe("Vague terms (W5, W9, M2): mentioned but not specified gives needs_fact, whatever the model answered", () => {
+  test("V-1 'normal office hours' and variations: KET 6 daily working hours needs_fact with a question, the clause kept", () => {
+    for (const [clause, fragment] of [["You will work normal office hours, Monday to Friday.", "normal office hours"], ["You will work usual business hours.", "usual business hours"], ["You will work flexible hours.", "You will work flexible hours"]]) {
+      const text = BASE.replace(HOURS, clause);
+      for (const [label, answer] of Object.entries(vagueAnswers(clause, fragment))) vaguePending(flow(text, { daily_hours: answer }), "daily_hours", clause, `${clause} / ${label}`);
+    }
+  });
+  test("V-2 'at times to be agreed' and variations: KET 6 daily working hours needs_fact", () => {
+    for (const [clause, fragment] of [["Normal working hours are Monday to Friday, at times to be agreed with your manager.", "at times to be agreed with your manager"], ["Your working hours will be as determined by your manager.", "as determined by your manager"], ["Working hours: to be agreed.", "Working hours: to be agreed"]]) {
+      const text = BASE.replace(HOURS, clause);
+      for (const [label, answer] of Object.entries(vagueAnswers(clause, fragment))) vaguePending(flow(text, { daily_hours: answer }), "daily_hours", clause, `${clause} / ${label}`);
+    }
+  });
+  test("V-3 start date 'to be confirmed' and variations: KET 4 needs_fact with a question, the clause kept", () => {
+    for (const [clause, fragment] of [["Your employment will start on a date to be confirmed.", "a date to be confirmed"], ["Your start date is to be confirmed.", "start date is to be confirmed"], ["Commencement date: TBC.", "Commencement date: TBC"], ["You will join us on a date to be mutually agreed.", "a date to be mutually agreed"]]) {
+      const text = BASE.replace(START, clause);
+      for (const [label, answer] of Object.entries(vagueAnswers(clause, fragment))) vaguePending(flow(text, { start_date: answer }), "start_date", clause, `${clause} / ${label}`);
+    }
+  });
+  test("V-4 fully specified terms are unchanged: explicit hours and start date compliant; a date with an alternative in the same clause is read as the date; an overtime clause 'as determined' does not affect the hours", () => {
+    const out = flow(BASE, { daily_hours: said(HOURS), start_date: said(START) });
+    assert.equal(vagueKet.daily_hours(out).status, "compliant");
+    assert.equal(vagueKet.start_date(out).status, "compliant");
+    const alt = "Your employment starts on 1 December 2026, or on another date to be agreed.";
+    assert.equal(vagueKet.start_date(flow(BASE.replace(START, alt), { start_date: said(alt) })).status, "compliant");
+    const ot = flow(add(BASE, "Overtime may be required at times as determined by your manager."), { daily_hours: said(HOURS) });
+    assert.equal(vagueKet.daily_hours(ot).status, "compliant");
+    assert.ok(!ot.internal_audit.extraction_log.some((e) => e.event === "vague_term"));
+    assert.equal(ketOf(flow(BASE.replace(START, ""), { start_date: { found: false, quote: null } }), 4).status, "risk", "a start date genuinely missing stays risk (M1)");
+  });
+  test("V-5 a specified term and, in another clause, a vague one: needs_fact for every model answer, both clauses kept", () => {
+    for (const [field, specified, vague] of [["daily_hours", HOURS, "Your working hours will be as agreed with your manager."], ["start_date", START, "The start date is to be confirmed."]]) {
+      const text = add(BASE, vague);
+      for (const [label, answer] of Object.entries({ "the specified clause quoted": said(specified), "the vague clause quoted": said(vague), "not stated": { found: false, quote: null }, "an invented quote (rejected)": VAGUE_INVENTED })) {
+        const k = vaguePending(flow(text, { [field]: answer }), field, vague, `${field} / ${label}`);
+        assert.ok(k.reason.includes(specified), `${field} / ${label}: the specified clause is kept`);
+      }
+    }
+  });
+  test("V-6 contradictory start dates plus 'to be confirmed': the G3 conflict stands (needs_fact, lawyer review)", () => {
+    const out = flow(add(add(BASE, "Your employment starts on 5 January 2027."), "The start date is to be confirmed."), { start_date: said(START) });
+    assert.equal(out.extraction_check.fields.start_date.state, "conflicting");
+    assert.equal(ketOf(out, 4).status, "needs_fact");
+    assert.equal(ketOf(out, 4).lawyer_review, true);
+  });
+  test("V-7 the output check: a vague-term result relabelled compliant is caught", () => {
+    caught(tamper(BASE.replace(START, "Your employment will start on a date to be confirmed."), { start_date: { found: false, quote: null } }, (t) => { for (const k of ketIn(t, 4)) k.status = "compliant"; }), /ket_check status does not match its items|KET item 4/); // item 4 has no parts: caught by the overall KET check (Fix D design)
+    caught(tamper(BASE.replace(HOURS, "You will work normal office hours, Monday to Friday."), { daily_hours: { found: false, quote: null } }, (t) => { for (const k of ketIn(t, 6)) for (const p of k.parts ?? []) if (p.part === "daily working hours") p.status = "compliant"; }), /KET item 6/);
   });
 });
 

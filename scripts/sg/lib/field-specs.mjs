@@ -105,12 +105,18 @@ export const FIELD_SPECS = {
   employee_name: { label: "the employee's name", must: [/\b(?:Employee:|Mr|Ms|Mrs|Mdm|Dr)\b|[A-Z][a-z]+ [A-Z][a-z]+/], examples: { pass: "Employee: Mr Daniel Koh Wei Jie (fictional)", fail: "you, the employee" } },
   employee_title: { label: "the employee's title", must: [/\b(?:Mr|Ms|Mrs|Mdm|Dr)\b/], examples: { pass: "Employee: Mr", fail: "Employee: Daniel" } },
   job_title_duties: { label: "the job title and duties", must: [/\b(?:appointed|position|job title|role|duties|responsib)/i], examples: { pass: "You are appointed as Senior Operations Manager.", fail: "You report to the Chief Operating Officer." } },
-  start_date: { label: "the start date", must: [/\b(?:start|commenc|begin|join)/i, /\b\d{1,2} [A-Z][a-z]+ \d{4}\b/], parse: parseDate, examples: { pass: "Your employment starts on 1 December 2026.", fail: "Date: 20 November 2026" } },
+  start_date: { label: "the start date", must: [/\b(?:start|commenc|begin|join)/i, /\b\d{1,2} [A-Z][a-z]+ \d{4}\b/], parse: parseDate,
+    // Vague terms (M2): the start date is mentioned but not specified. Used only where the clause part states no date.
+    vague: [/\b(?:start|commenc|begin|join)\w*\b[^.;]*\b(?:to be|will be|as) (?:mutually )?(?:confirmed|agreed|determined|advised|notified|decided)\b/i, /\b(?:start|commencement|joining) date\b[^.;]*\b(?:TBC|TBA|TBD|to be (?:confirmed|agreed|determined|advised))\b/i, /\b(?:start|commenc|begin|join)\w*\b[^.;]*\b(?:TBC|TBA|TBD)\b/], examples: { pass: "Your employment starts on 1 December 2026.", fail: "Date: 20 November 2026" } },
   fixed_term_end: { label: "the end date or duration of a fixed-term contract", must: [/\b(?:fixed[- ]term|ends on|end date|expire|until|for a period of)/i], examples: { pass: "This fixed-term contract ends on 30 November 2027.", fail: "Your employment starts on 1 December 2026." } },
   daily_hours: { label: "the daily working hours", must: [/\b\d{1,2}(?:[.:]\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)?\s*(?:to|-|until)\s*\d{1,2}(?:[.:]\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)|\b\d+(?:\.\d+)? hours (?:a|per) day\b|\b(?:[01]?\d|2[0-3]):[0-5]\d\s*(?:to|-|until|and)\s*(?:[01]?\d|2[0-3]):[0-5]\d\b|\bbetween\s+\d{1,2}(?:[.:]\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)?\s+and\s+\d{1,2}(?:[.:]\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)/i],
     // G6: "09:00 to 18:00" (24-hour, with a colon) and "between 9 am and 6 pm" are read as daily hours. A quote shorter than
     // the minimum is accepted only if it is a complete am/pm time range ("9am-6pm") in a clause part about working hours. A time range introduced by
     // "overtime" in the clause part the quote sits in is not the normal daily working hours.
+    // Vague terms (W5, W9): the hours are mentioned but not specified. Used only where the clause part states no time range.
+    // A clause about overtime is not a statement of the normal hours ("Overtime may be required at times as determined").
+    vagueExclude: /\bovertime\b/i,
+    vague: [/\b(?:normal|usual|standard|regular|ordinary) (?:office|business) hours\b/i, /\b(?:times?|hours?|schedule)\b[^.;]*\b(?:to be|as|will be) (?:mutually )?(?:agreed|determined|confirmed|advised|notified|decided|assigned)\b/i, /\bflexible (?:working )?hours\b/i],
     shortContext: /\b(?:working hours|work(?:ing)? time|hours of work|office hours|you will work|normal hours)\b/i,
     shortOk: /^\s*\d{1,2}(?:[.:]\d{2})?\s*(?:am|pm)\s*(?:-|–|to)\s*\d{1,2}(?:[.:]\d{2})?\s*(?:am|pm)\s*$/i,
     partMustNot: [[/\bovertime\b[^.;]*?\b\d{1,2}(?:[.:]\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)?\s*(?:to|-|until|and)\s*\d/i, "is about overtime hours, not the normal daily working hours"]], examples: { pass: "9.00 am to 6.00 pm", fail: "Monday to Friday" } },

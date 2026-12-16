@@ -306,6 +306,8 @@ Annual-leave wording that does not establish the entitlement (G5): a carry-forwa
 
 Common wording (G6, remaining): daily hours as "9am-6pm", "09:00 to 18:00" or "between 9 am and 6 pm"; rest days as "rest days", "off-days" or "days off"; notice "from either side"; salary in "SGD". The negative and conditional rest-day patterns cover the same wordings, an overtime time range is not the daily hours, and a "not stated" answer for these fields is checked against the whole contract (a clause that passes the rules gives needs_fact).
 
+Vague terms (W5, W9, M2): daily hours given as "normal office hours" or "at times to be agreed", or a start date "to be confirmed", are `possibly_stated`, so the KET item needs a fact (with a question and the clause kept), whatever the model answered. They are never compliant and never treated as missing; no hours or date are assumed.
+
 Values (pay day, days of leave, notice durations, CPF rate, dates) are read from the verified quote by the
 field's parser; any value the extractor supplies is discarded (and logged if it contradicts the quote).
 `evaluateKets` refuses fields that have not been through this check.

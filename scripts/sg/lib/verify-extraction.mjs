@@ -51,6 +51,12 @@ export function checkQuote(doc, name, quote) {
     const part = doc.contextOf?.(location)?.part ?? q;
     if (spec.conditional.some((re) => re.test(q) || re.test(part))) return { ok: false, conditional: true, clause: part, reasons: [`states ${spec.label} only on a condition`], location };
   }
+  // Vague terms (W5, W9, M2): the item is mentioned but not specified ("normal office hours", "times to be agreed",
+  // "a date to be confirmed"). Checked on the quote and its clause part, only where the part states no value.
+  if (!reasons.length && spec.vague) {
+    const part = doc.contextOf?.(location)?.part ?? q;
+    if (spec.vague.some((re) => re.test(q) || re.test(part)) && !spec.must.every((re) => re.test(part)) && !spec.vagueExclude?.test(part)) return { ok: false, vague: true, clause: part, reasons: [`mentions ${spec.label} without specifying it`], location };
+  }
   if (!spec.must.every((re) => re.test(q))) reasons.push(`does not state ${spec.label}`);
   for (const [re, why] of spec.mustNot ?? []) if (re.test(q)) reasons.push(why);
   if (!reasons.length && spec.partMustNot) { const part = doc.contextOf?.(location)?.part ?? q; for (const [re, why] of spec.partMustNot) if (re.test(q) || re.test(part)) reasons.push(why); }
@@ -129,6 +135,13 @@ export function verifyExtraction(doc, raw, { detector = null } = {}) {
       // G4: a general reference to legislation is neither a stated value nor "not stated": its own evidence state.
       fields[name] = { state: EVIDENCE_STATE.LAW_REFERENCE, found: false, quote, value: null, location: c.location, reasons: c.reasons, law_references: [quote] };
       log.push({ field: name, event: "law_reference", quote, note: "The clause refers to the law instead of stating the value. Not used as a stated value; its legal effect is not decided." });
+      continue;
+    }
+    if (c.vague) {
+      // Vague term: mentioned but not specified. Possibly stated, with the clause part kept as the candidate; the
+      // whole-document pass below makes the result the same whatever the model answered.
+      fields[name] = { state: EVIDENCE_STATE.POSSIBLY_STATED, found: false, quote: null, value: null, candidate: c.clause, vague: true, reasons: c.reasons };
+      log.push({ field: name, event: "vague_term", quote, clause: c.clause, note: "The quote mentions this item without specifying it. Not used as evidence of its value, nor as a statement that it is missing." });
       continue;
     }
     if (c.uncertain) {
@@ -333,6 +346,25 @@ export function verifyExtraction(doc, raw, { detector = null } = {}) {
     }
   }
 
+  // Vague terms (W5, W9, M2), read across the whole document whatever the extractor answered: the clause quoted, "not
+  // stated", a fragment or a rejected quote. Alone: possibly stated (needs_fact with a question). With a clause that
+  // specifies the item as well: also possibly stated, both kept (which applies is not decided). Conflicting, negated
+  // and law-reference results are kept.
+  for (const name of Object.keys(FIELD_SPECS)) {
+    const spec = FIELD_SPECS[name];
+    if (!spec.vague) continue;
+    const f = fields[name];
+    if ([EVIDENCE_STATE.CONFLICTING, EVIDENCE_STATE.NEGATED, EVIDENCE_STATE.LAW_REFERENCE].includes(f.state)) continue;
+    const vague = scanVague(doc, name);
+    if (f.vague && f.candidate && !vague.some((v) => v.quote === f.candidate)) vague.unshift({ quote: f.candidate });
+    if (!vague.length) continue;
+    const verified = f.state === EVIDENCE_STATE.VERIFIED;
+    const specified = verified ? [{ quote: f.quote }] : (DECISIVE[name] ? scanField(doc, name) : scanUnits(doc, name));
+    const rejected = f.state === EVIDENCE_STATE.REJECTED ? { extraction_rejected: { quote: f.offered_quote ?? null, reasons: f.reasons ?? [] } } : f.extraction_rejected ? { extraction_rejected: f.extraction_rejected } : {};
+    fields[name] = { state: EVIDENCE_STATE.POSSIBLY_STATED, found: false, quote: null, value: null, candidate: vague[0].quote, vague: true, ...(specified.length ? { also_stated: specified[0].quote } : {}), reasons: [specified.length ? `specifies ${spec.label} in one clause and, in another, mentions it without specifying it` : `mentions ${spec.label} without specifying it`], found_by: "whole_document_scan", previous_state: f.state, ...rejected };
+    log.push({ field: name, event: "vague_term", quotes: vague.map((v) => v.quote), ...(specified.length ? { also_stated: specified[0].quote } : {}), found_by: "whole_document_scan", previous_state: f.state, note: specified.length ? "The contract specifies this item in one clause and mentions it without specifying it in another. Neither is used as the value; which applies is not decided." : "The contract mentions this item without specifying it. Not used as evidence of its value, nor as a statement that it is missing." });
+  }
+
   const summary = Object.fromEntries(Object.values(EVIDENCE_STATE).map((s) => [s, Object.values(fields).filter((f) => f.state === s).length]));
   return { fields, log, summary };
 }
@@ -371,6 +403,16 @@ function contextProblem(doc, location, quote, rule) {
 const segments = (text) => String(text).split(/;|(?<=\.)\s+|,\s*(?:and|but)\s+/i).map((s) => s.trim()).filter(Boolean);
 function ownSegments(text, spec) {
   return segments(text).filter((s) => s && !spec.otherSubject.test(s) && spec.must.every((re) => re.test(s)) && spec.parse?.(s) != null);
+}
+
+/** Vague terms: clause parts (then sentences) that mention the field without specifying it. */
+function scanVague(doc, name) {
+  if (!doc.units) return [];
+  const { sentences, parts } = doc.units();
+  const read = (u) => (checkQuote(doc, name, u.text).vague ? { quote: u.text, location: { start: u.start, end: u.end } } : null);
+  const fromParts = parts.map(read).filter(Boolean);
+  const fromSentences = sentences.filter((s) => !fromParts.some((p) => p.location.start >= s.start && p.location.end <= s.end)).map(read).filter(Boolean);
+  return [...fromParts, ...fromSentences];
 }
 
 /** G5: clause parts (then sentences) whose wording does not establish the field's entitlement. */

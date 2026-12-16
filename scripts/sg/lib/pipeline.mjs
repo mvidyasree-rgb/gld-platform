@@ -53,6 +53,8 @@ const unsureReason = (f, label) => (f.state === E.CONFLICTING
   ? `The contract states "${f.quote}"${f.qualified ? ", limited to a period or condition" : ""}: a negative statement, not a statement of ${label}.${f.also_stated ? ` The contract also states "${f.also_stated}".` : ""} No legal consequence is drawn from it here.`
   : f.state === E.LAW_REFERENCE
   ? `The contract refers to the law for ${label} (${(f.law_references ?? [f.quote]).map((q) => `"${q}"`).join("; ")})${f.also_stated ? ` and also states it in another clause ("${f.also_stated}")` : " instead of stating it"}. Its legal effect is not decided here.`
+  : f.vague
+  ? `The contract mentions ${label} without specifying it ("${f.candidate}")${f.also_stated ? ` and specifies it in another clause ("${f.also_stated}")` : ""}.`
   : f.uncertain === "discretionary"
   ? `The contract states ${label} as discretionary or not fixed ("${f.candidate}")${f.also_stated ? ` and also as a fixed entitlement in another clause ("${f.also_stated}")` : ""}; the entitlement is not established by this wording.`
   : f.uncertain === "other_subject"

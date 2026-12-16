@@ -1,18 +1,18 @@
 # Prototype test results
 # Command: npm run test:sg (node --test --test-reporter=spec "scripts/sg/test/*.test.mjs")
-# Run on 2026-12-16T10:37Z, Node v24.14.0
+# Run on 2026-12-16T10:44Z, Node v24.14.0
 ▶ Contract variations: 1. Working hours
   ✔ W1 '9am-6pm'
   ✔ W2 24-hour '09:00 to 18:00'
   ✔ W3 '8 hours a day'
   ✔ W4 weekly hours only ('44 hours a week')
   ✔ W5a 'normal office hours', model quotes it
-  ⚠ W5b 'normal office hours', model says not stated # G5: risk today; the same contract must give needs_fact whatever the model answers (legal question F8)
+  ✔ W5b 'normal office hours', model says not stated
   ✔ W6 hours missing
   ✔ W7 '9.00 a.m. to 6.00 p.m.'
   ✔ W8 'between 9 am and 6 pm'
   ✔ W9a 'at times to be agreed', model quotes it
-  ⚠ W9b 'at times to be agreed', model says not stated # G5: risk today; must match W9a (legal question F8)
+  ✔ W9b 'at times to be agreed', model says not stated
   ✔ W10 '9:00am to 6:00pm'
   ✔ W11 '9 am to 6 pm'
 ✔ Contract variations: 1. Working hours
@@ -80,7 +80,7 @@
 ▶ Contract variations: 6. Missing and ambiguous information
   ✔ M1 start date genuinely missing
   ✔ M2a start date 'to be confirmed', model quotes it
-  ⚠ M2b start date 'to be confirmed', model says not stated # G5: risk today; the same contract must give needs_fact whatever the model answers (legal question F8)
+  ✔ M2b start date 'to be confirmed', model says not stated
   ✔ M3 medical benefits not mentioned, applicability unknown: follow-up question
   ✔ M4 start date quote that is not in the document
 ✔ Contract variations: 6. Missing and ambiguous information
@@ -233,6 +233,15 @@
   ✔ G6R-7 salary 'SGD 9,200': read as 9,200 when quoted; not stated gives needs_fact; another currency code is not read; contradictory amounts keep the G3 conflict
   ✔ G6R-8 the output check: an off-day negative or an overtime range relabelled compliant is caught
 ✔ G6 (remaining): common positive wording, without letting negative, conditional or partial wording through
+▶ Vague terms (W5, W9, M2): mentioned but not specified gives needs_fact, whatever the model answered
+  ✔ V-1 'normal office hours' and variations: KET 6 daily working hours needs_fact with a question, the clause kept
+  ✔ V-2 'at times to be agreed' and variations: KET 6 daily working hours needs_fact
+  ✔ V-3 start date 'to be confirmed' and variations: KET 4 needs_fact with a question, the clause kept
+  ✔ V-4 fully specified terms are unchanged: explicit hours and start date compliant; a date with an alternative in the same clause is read as the date; an overtime clause 'as determined' does not affect the hours
+  ✔ V-5 a specified term and, in another clause, a vague one: needs_fact for every model answer, both clauses kept
+  ✔ V-6 contradictory start dates plus 'to be confirmed': the G3 conflict stands (needs_fact, lawyer review)
+  ✔ V-7 the output check: a vague-term result relabelled compliant is caught
+✔ Vague terms (W5, W9, M2): mentioned but not specified gives needs_fact, whatever the model answered
 ▶ Contract variations: the case table itself
   ✔ every case has a unique id, one field, and at least one expectation
 ✔ Contract variations: the case table itself
@@ -336,64 +345,16 @@
   ✔ work-pass agent evaluators (not built in this prototype; a foreign-hire matter is blocked, see previous test) # TODO
   ✔ SHG contribution amounts (tables held as unverified in the knowledge base) # TODO
 ✔ Statuses, coverage and the release gate
-ℹ tests 267
-ℹ suites 34
-ℹ pass 259
+ℹ tests 274
+ℹ suites 35
+ℹ pass 269
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
-ℹ todo 8
-ℹ duration_ms 6865.1902
+ℹ todo 5
+ℹ duration_ms 7963.4807
 
 ✖ failing tests:
-
-test at scripts\sg\test\contract-variations.test.mjs:176:19
-⚠ W5b 'normal office hours', model says not stated # G5: risk today; the same contract must give needs_fact whatever the model answers (legal question F8)
-  AssertionError [ERR_ASSERTION]: W5b: KET item 6 (daily working hours)
-  + actual - expected
-  
-  + 'risk'
-  - 'needs_fact'
-  
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:157:30)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:176:55)
-      at Test.runInAsyncScope (node:async_hooks:228:14)
-      at Test.run (node:internal/test_runner/test:1118:25)
-      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
-      at Test.postRun (node:internal/test_runner/test:1247:19)
-      at Test.run (node:internal/test_runner/test:1175:12)
-      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
-    generatedMessage: false,
-    code: 'ERR_ASSERTION',
-    actual: 'risk',
-    expected: 'needs_fact',
-    operator: 'strictEqual',
-    diff: 'simple'
-  }
-
-test at scripts\sg\test\contract-variations.test.mjs:176:19
-⚠ W9b 'at times to be agreed', model says not stated # G5: risk today; must match W9a (legal question F8)
-  AssertionError [ERR_ASSERTION]: W9b: KET item 6 (daily working hours)
-  + actual - expected
-  
-  + 'risk'
-  - 'needs_fact'
-  
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:157:30)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:176:55)
-      at Test.runInAsyncScope (node:async_hooks:228:14)
-      at Test.run (node:internal/test_runner/test:1118:25)
-      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
-      at Test.postRun (node:internal/test_runner/test:1247:19)
-      at Test.run (node:internal/test_runner/test:1175:12)
-      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
-    generatedMessage: false,
-    code: 'ERR_ASSERTION',
-    actual: 'risk',
-    expected: 'needs_fact',
-    operator: 'strictEqual',
-    diff: 'simple'
-  }
 
 test at scripts\sg\test\contract-variations.test.mjs:176:19
 ⚠ S2v annual basic salary: value keeps the period # G7: the value is a bare number today (110400); the period is lost
@@ -476,29 +437,5 @@ test at scripts\sg\test\contract-variations.test.mjs:176:19
     actual: 'No deduction clause found; confirm no unauthorised deductions are made.',
     expected: /No deduction clause found/,
     operator: 'doesNotMatch',
-    diff: 'simple'
-  }
-
-test at scripts\sg\test\contract-variations.test.mjs:176:19
-⚠ M2b start date 'to be confirmed', model says not stated # G5: risk today; the same contract must give needs_fact whatever the model answers (legal question F8)
-  AssertionError [ERR_ASSERTION]: M2b: KET item 4
-  + actual - expected
-  
-  + 'risk'
-  - 'needs_fact'
-  
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:157:30)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:176:55)
-      at Test.runInAsyncScope (node:async_hooks:228:14)
-      at Test.run (node:internal/test_runner/test:1118:25)
-      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
-      at Test.postRun (node:internal/test_runner/test:1247:19)
-      at Test.run (node:internal/test_runner/test:1175:12)
-      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
-    generatedMessage: false,
-    code: 'ERR_ASSERTION',
-    actual: 'risk',
-    expected: 'needs_fact',
-    operator: 'strictEqual',
     diff: 'simple'
   }
