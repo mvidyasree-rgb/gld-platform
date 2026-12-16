@@ -36,6 +36,8 @@ function lawReferenceResult(f, label, n) {
 
 /** needs_fact for evidence that exists in some form but could not be verified (rejected or possibly stated). */
 function unconfirmed(f, label) {
+  if (f.uncertain === "discretionary") return { status: STATUS.NEEDS_FACT, reason: `The contract states ${label} as discretionary or not fixed ("${f.candidate}")${f.also_stated ? `, and in another clause as a fixed entitlement ("${f.also_stated}")` : ""}. The entitlement is not established by this wording, so it is not evidence of it.`, question: `The contract states ${label} as discretionary or not fixed. What ${label} entitlement does this employee have?`, candidate_quote: f.candidate };
+  if (f.uncertain === "other_subject") return { status: STATUS.NEEDS_FACT, reason: `The contract mentions ${label} only in a clause about carrying forward, encashing or forfeiting it ("${f.candidate}"). The entitlement itself is not stated, so this is not evidence of it.`, question: `The contract does not state the ${label} entitlement (it mentions only carrying forward, encashing or forfeiting it). What ${label} entitlement does this employee have?`, candidate_quote: f.candidate };
   if (f.conditional) return { status: STATUS.NEEDS_FACT, reason: `The contract states ${label} only on a condition ("${f.candidate}"). Whether the condition is met for this employee is not stated, so this is not evidence that it is provided.`, question: `The contract states ${label} only on a condition. Does it apply to this employee, and what is it?`, candidate_quote: f.candidate };
   const reason = f.state === E.REJECTED
     ? `A quote was offered for ${label} but could not be verified (${f.reasons.join("; ")}), so it is not used as evidence. Whether the document states it is not known.`

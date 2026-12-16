@@ -1,6 +1,6 @@
 # Prototype test results
 # Command: npm run test:sg (node --test --test-reporter=spec "scripts/sg/test/*.test.mjs")
-# Run on 2026-12-16T10:15Z, Node v24.14.0
+# Run on 2026-12-16T10:27Z, Node v24.14.0
 ▶ Contract variations: 1. Working hours
   ⚠ W1 '9am-6pm' # G6: rejected today as too short (7 characters); the time range is specific enough
   ⚠ W2 24-hour '09:00 to 18:00' # G6: the field rule requires am/pm
@@ -212,6 +212,17 @@
   ✔ G4-7 the output check: a law-reference item relabelled compliant, or its stated clause dropped, is caught
   ✔ G4-8 the governing-law clause and other clauses that mention the law are not notice references
 ✔ G4: a general reference to the Employment Act is not a stated notice period
+▶ G5: annual-leave wording that does not establish the entitlement
+  ✔ G5-1 a carry-forward clause alone is not the entitlement: needs_fact, the clause kept, for every model answer
+  ✔ G5-2 explicit entitlements are read as before, also next to a carry-forward clause and within the same clause (either order)
+  ✔ G5-3 explicit entitlement plus a carry-forward clause, model quotes the carry-forward clause, says not stated or gives an invented quote: never compliant on the carry-forward clause, no false conflict, the entitlement clause offered as the candidate
+  ✔ G5-4 discretionary wording: needs_fact with its own reason and question, the clause kept, for every model answer
+  ✔ G5-5 uncertain or incomplete wording: 'up to 14 days', 'a maximum of 14 days', 'to be confirmed', 'may be granted'
+  ✔ G5-6 a fixed entitlement and, in another clause, discretionary wording: needs_fact for both model choices, both clauses kept
+  ✔ G5-7 earlier safeguards prevail: a negative statement stays negated, contradictory entitlements stay conflicting (G3), a reference to a policy stays reference_only
+  ✔ G5-8 the output check: a discretionary or carry-forward result relabelled compliant is caught
+  ✔ G5-9 other leave fields are unaffected: 'Hospitalisation leave: up to 60 days a year' is still read as stated
+✔ G5: annual-leave wording that does not establish the entitlement
 ▶ Contract variations: the case table itself
   ✔ every case has a unique id, one field, and at least one expectation
 ✔ Contract variations: the case table itself
@@ -315,14 +326,14 @@
   ✔ work-pass agent evaluators (not built in this prototype; a foreign-hire matter is blocked, see previous test) # TODO
   ✔ SHG contribution amounts (tables held as unverified in the knowledge base) # TODO
 ✔ Statuses, coverage and the release gate
-ℹ tests 250
-ℹ suites 32
-ℹ pass 235
+ℹ tests 259
+ℹ suites 33
+ℹ pass 244
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 15
-ℹ duration_ms 5433.688
+ℹ duration_ms 6064.4645
 
 ✖ failing tests:
 

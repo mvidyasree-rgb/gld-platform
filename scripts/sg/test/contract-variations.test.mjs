@@ -1181,6 +1181,125 @@ describe("G4: a general reference to the Employment Act is not a stated notice p
   });
 });
 
+// ------------------------------------------------------------------ G5: annual-leave wording that does not establish the entitlement
+// A carry-forward clause is not the entitlement; discretionary or uncertain wording ("up to 14 days", "at the Company's
+// discretion", "to be confirmed") does not fix it. Either gives possibly_stated: KET item 14 and the annual-leave check
+// needs_fact with a question, never compliant, whatever the model answered. Clear entitlements are read as before.
+const AL = "annual_leave";
+const CARRY = "Unused annual leave of up to 5 days may be carried forward to the next year.";
+const DISCRETION = "Annual leave is at the Company's discretion and may be up to 14 days.";
+// KET item 14 has parts; annual leave is its "annual leave" part. Details of the field (kind, candidate) come from the
+// internal log; the customer-facing field list shows the state only.
+const g5Leave = (out) => {
+  const events = out.internal_audit.extraction_log.filter((e) => e.field === AL);
+  const kind = events.filter((e) => e.event === "uncertain_entitlement").pop()?.kind;
+  return { field: { state: out.extraction_check.fields[AL].state, uncertain: kind }, events, ket: ketOf(out, 14, "annual leave"), check: annualCheck(out) };
+};
+const g5Answers = (clause, fragment) => ({
+  "the clause quoted": said(clause), "not stated": { found: false, quote: null },
+  "an invented quote (rejected)": said("Zqx you are entitled to 21 days of annual leave."), "a fragment of the clause": said(fragment),
+});
+function g5Pending(out, label, clause) {
+  const r = g5Leave(out);
+  assert.equal(r.field.state, "possibly_stated", label);
+  assert.equal(r.ket.status, "needs_fact", label);
+  assert.equal(r.check.status, "needs_fact", label);
+  assert.ok(r.ket.question && r.check.question, `${label}: questions`);
+  if (clause) assert.ok(r.ket.candidate_quote.includes(clause), `${label}: the exact clause is kept`);
+  assert.ok(out.follow_up_questions.some((q) => q.startsWith("KET item 14")), `${label}: KET 14 asked`);
+  for (const row of out.checklist) if (row.status === "compliant") assert.ok(!row.evidence.some((e) => clause && String(e.text).includes(clause)), `${label}: ${row.item} compliant on the clause`);
+  assert.equal(out.validation.passed, true, label);
+  assert.ok(!JSON.stringify(customerView(out)).includes("Zqx"), `${label}: rejected quote shown`);
+  if (label.startsWith("an invented")) assert.ok(out.internal_audit.extraction_log.some((e) => e.field === AL && e.rejected_quote?.startsWith("Zqx")), "rejected quote kept internally");
+  return r;
+}
+
+describe("G5: annual-leave wording that does not establish the entitlement", () => {
+  test("G5-1 a carry-forward clause alone is not the entitlement: needs_fact, the clause kept, for every model answer", () => {
+    const text = BASE.replace(ANNUAL, CARRY);
+    for (const [label, answer] of Object.entries(g5Answers(CARRY, "up to 5 days may be carried forward"))) {
+      const r = g5Pending(flow(text, { [AL]: answer }), label, CARRY);
+      assert.equal(r.field.uncertain, "other_subject", label);
+      assert.match(r.ket.reason, /carrying forward/, label);
+      assert.notEqual(r.check.status, "risk", `${label}: the 5 carried-forward days are not read as the entitlement`);
+    }
+  });
+  test("G5-2 explicit entitlements are read as before, also next to a carry-forward clause and within the same clause (either order)", () => {
+    assert.equal(g5Leave(flow(BASE, { [AL]: said(ANNUAL) })).ket.status, "compliant");
+    const sep = flow(add(BASE, CARRY), { [AL]: said(ANNUAL) });
+    assert.equal(g5Leave(sep).field.state, "verified");
+    assert.equal(g5Leave(sep).check.status, "compliant");
+    for (const clause of ["You are entitled to 14 days of paid annual leave per year; up to 5 unused days of annual leave may be carried forward.", "Up to 5 unused days of annual leave may be carried forward; you are entitled to 14 days of paid annual leave per year."]) {
+      const r = g5Leave(flow(BASE.replace(ANNUAL, clause), { [AL]: said(clause) }));
+      assert.equal(r.field.state, "verified", clause);
+      assert.match(r.check.reason, /^14 days a year/, clause);
+      assert.equal(r.ket.status, "compliant", clause);
+      assert.equal(r.check.status, "compliant", clause);
+    }
+    const headed = "Annual leave: 14 days per calendar year.";
+    assert.equal(g5Leave(flow(BASE.replace(ANNUAL, headed), { [AL]: said(headed) })).check.status, "compliant");
+  });
+  test("G5-3 explicit entitlement plus a carry-forward clause, model quotes the carry-forward clause, says not stated or gives an invented quote: never compliant on the carry-forward clause, no false conflict, the entitlement clause offered as the candidate", () => {
+    const text = add(BASE, CARRY);
+    for (const [label, answer] of Object.entries({ "carry-forward quoted": said(CARRY), "not stated": { found: false, quote: null }, "an invented quote": said("Zqx 21 days.") })) {
+      const out = flow(text, { [AL]: answer });
+      const r = g5Leave(out);
+      assert.equal(r.field.state, "possibly_stated", label);
+      assert.ok(!/^5 days/.test(r.check.reason), label);
+      assert.ok(r.ket.candidate_quote.includes(ANNUAL), `${label}: candidate is the entitlement clause`);
+      assert.equal(r.events.some((e) => e.event === "conflicting"), false, `${label}: no false conflict`);
+      assert.equal(r.ket.status, "needs_fact", label);
+      assert.equal(r.check.status, "needs_fact", label);
+      assert.equal(out.validation.passed, true, label);
+    }
+  });
+  test("G5-4 discretionary wording: needs_fact with its own reason and question, the clause kept, for every model answer", () => {
+    for (const [clause, fragment] of [[DISCRETION, "may be up to 14 days"], ["Annual leave may be granted at the sole discretion of the Company.", "sole discretion of the Company"]]) {
+      const text = BASE.replace(ANNUAL, clause);
+      for (const [label, answer] of Object.entries(g5Answers(clause, fragment))) {
+        const r = g5Pending(flow(text, { [AL]: answer }), `${clause} / ${label}`, clause);
+        assert.equal(r.field.uncertain, "discretionary");
+        assert.match(r.ket.reason, /discretionary or not fixed/);
+      }
+    }
+  });
+  test("G5-5 uncertain or incomplete wording: 'up to 14 days', 'a maximum of 14 days', 'to be confirmed', 'may be granted'", () => {
+    for (const [clause, fragment] of [["You may be granted up to 14 days of annual leave.", "up to 14 days of annual leave"], ["Annual leave is a maximum of 14 days per year.", "a maximum of 14 days per year"], ["Annual leave: to be confirmed.", "to be confirmed"], ["Annual leave may be granted by your manager.", "may be granted by your manager"]]) {
+      const text = BASE.replace(ANNUAL, clause);
+      for (const [label, answer] of Object.entries(g5Answers(clause, fragment))) g5Pending(flow(text, { [AL]: answer }), `${clause} / ${label}`, clause);
+    }
+  });
+  test("G5-6 a fixed entitlement and, in another clause, discretionary wording: needs_fact for both model choices, both clauses kept", () => {
+    const text = add(BASE, DISCRETION);
+    for (const quoted of [ANNUAL, DISCRETION]) {
+      const r = g5Pending(flow(text, { [AL]: said(quoted) }), quoted, DISCRETION);
+      assert.ok(r.events.some((e) => e.event === "uncertain_entitlement" && e.also_stated?.includes(ANNUAL)), "the fixed entitlement is kept");
+      assert.match(r.ket.reason, /fixed entitlement/);
+    }
+  });
+  test("G5-7 earlier safeguards prevail: a negative statement stays negated, contradictory entitlements stay conflicting (G3), a reference to a policy stays reference_only", () => {
+    const neg = flow(add(BASE.replace(ANNUAL, "You are not entitled to paid annual leave."), DISCRETION), { [AL]: said("You are not entitled to paid annual leave.") });
+    assert.equal(g5Leave(neg).field.state, "negated");
+    assert.notEqual(g5Leave(neg).ket.status, "compliant");
+    const conf = flow(add(add(BASE, "You are entitled to 21 days of paid annual leave per calendar year."), DISCRETION), { [AL]: said(ANNUAL) });
+    assert.equal(g5Leave(conf).field.state, "conflicting");
+    assert.equal(g5Leave(conf).ket.lawyer_review, true);
+    const ref = "Annual leave is granted in accordance with the Company's leave policy.";
+    assert.equal(g5Leave(flow(BASE.replace(ANNUAL, ref), { [AL]: said(ref) })).field.state, "reference_only");
+  });
+  test("G5-8 the output check: a discretionary or carry-forward result relabelled compliant is caught", () => {
+    caught(tamper(BASE.replace(ANNUAL, DISCRETION), { [AL]: said(DISCRETION) }, (t) => { for (const k of ketIn(t, 14)) k.status = "compliant"; }), /KET item 14/);
+    caught(tamper(BASE.replace(ANNUAL, CARRY), { [AL]: said(CARRY) }, (t) => { checkIn(t, "check-annual-leave").status = "compliant"; }), /check-annual-leave/);
+  });
+  test("G5-9 other leave fields are unaffected: 'Hospitalisation leave: up to 60 days a year' is still read as stated", () => {
+    const H = "Hospitalisation leave: up to 60 days a year, inclusive of outpatient sick leave.";
+    const out = flow(BASE.replace("Medical leave is granted in accordance with the Company's policy.", `Outpatient sick leave: 14 days a year after 3 months' service. ${H}`), { [AL]: said(ANNUAL), hospitalisation_leave: said(H) });
+    assert.equal(out.extraction_check.fields.hospitalisation_leave.state, "verified");
+    assert.equal(out.extraction_check.fields[AL].state, "verified");
+    assert.ok(!out.internal_audit.extraction_log.some((e) => e.event === "uncertain_entitlement"), "no uncertain wording read");
+  });
+});
+
 describe("Contract variations: the case table itself", () => {
   test("every case has a unique id, one field, and at least one expectation", () => {
     assert.equal(new Set(CASES.map((c) => c.id)).size, CASES.length);

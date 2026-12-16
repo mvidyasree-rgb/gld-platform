@@ -302,6 +302,8 @@ Rejected quotes (Fix E): a quote the intake check rejected may be invented text.
 
 Negative and conditional wording (G6, first part): for the rest day, medical benefits and probation, headed and "will not" negative wordings are recognised, and a negative clause found by reading the whole contract counts whatever the model answered. A rest day stated only on a condition ("If a rest day is granted, …") is `possibly_stated`, so the KET rest-day part needs a fact; it is never compliant.
 
+Annual-leave wording that does not establish the entitlement (G5): a carry-forward, encashment or forfeiture clause, or discretionary or not-fixed wording ("at the Company's discretion", "up to 14 days", "to be confirmed"), is `possibly_stated`, so KET item 14 (annual leave) and the annual-leave check need a fact, whatever the model answered. It is never compliant, and no entitlement is assumed.
+
 Values (pay day, days of leave, notice durations, CPF rate, dates) are read from the verified quote by the
 field's parser; any value the extractor supplies is discarded (and logged if it contradicts the quote).
 `evaluateKets` refuses fields that have not been through this check.

@@ -54,7 +54,22 @@ export function checkQuote(doc, name, quote) {
   for (const [re, why] of spec.mustNot ?? []) if (re.test(q)) reasons.push(why);
   if (!reasons.length && spec.context) { const why = contextProblem(doc, location, q, spec.context); if (why) reasons.push(why); }
   if (reasons.length) return { ok: false, reasons, location, ...(spec.context && location ? { context: doc.contextOf(location) } : {}) };
-  const value = spec.parse ? spec.parse(q) : null;
+  // G5: wording that does not establish the entitlement (annual leave). Discretionary or uncertain wording first (outside
+  // segments about another subject, so "up to 5 days may be carried forward" is not read as discretionary); then
+  // a clause about another subject (carrying forward, encashing, forfeiting) with no segment that states the
+  // entitlement. A quote that also has such a segment is read from that segment only.
+  let valueText = q;
+  if (spec.uncertain || spec.otherSubject) {
+    const part = doc.contextOf?.(location)?.part ?? q;
+    const notOther = (t) => (spec.otherSubject ? segments(t).filter((x) => !spec.otherSubject.test(x)).join(" ") : t);
+    if (spec.uncertain?.some((re) => re.test(notOther(q)) || re.test(notOther(part)))) return { ok: false, uncertain: "discretionary", clause: part, reasons: [`states ${spec.label} as discretionary or not fixed`], location };
+    if (spec.otherSubject && (spec.otherSubject.test(q) || spec.otherSubject.test(part))) {
+      const own = ownSegments(q, spec);
+      if (!own.length) return { ok: false, uncertain: "other_subject", clause: part, reasons: [`is about carrying forward, encashing or forfeiting ${spec.label}, not the entitlement`], location };
+      valueText = own.join(" ");
+    }
+  }
+  const value = spec.parse ? spec.parse(valueText) : null;
   // G4: the clause refers to the law instead of stating the value (no value can be read from it).
   if (spec.lawReference && (value === null || value === undefined) && spec.lawReference.some((re) => re.test(q))) return { ok: false, law_reference: true, reasons: [`refers to the law instead of stating ${spec.label}`], location };
   const reference_only = !!spec.leave && value === null && LEAVE_REFERENCE.test(q);
@@ -112,6 +127,14 @@ export function verifyExtraction(doc, raw, { detector = null } = {}) {
       // G4: a general reference to legislation is neither a stated value nor "not stated": its own evidence state.
       fields[name] = { state: EVIDENCE_STATE.LAW_REFERENCE, found: false, quote, value: null, location: c.location, reasons: c.reasons, law_references: [quote] };
       log.push({ field: name, event: "law_reference", quote, note: "The clause refers to the law instead of stating the value. Not used as a stated value; its legal effect is not decided." });
+      continue;
+    }
+    if (c.uncertain) {
+      // G5: discretionary or uncertain wording, or a clause about another subject (carrying forward): not evidence of
+      // the entitlement. Possibly stated, with the clause part as the candidate; the whole-document pass below makes
+      // the result the same whatever the model answered.
+      fields[name] = { state: EVIDENCE_STATE.POSSIBLY_STATED, found: false, quote: null, value: null, candidate: c.clause, uncertain: c.uncertain, reasons: c.reasons };
+      log.push({ field: name, event: "uncertain_entitlement", kind: c.uncertain, quote, clause: c.clause, note: "The quote does not establish the entitlement (discretionary or not fixed, or about another subject). Not used as evidence of it." });
       continue;
     }
     if (c.conditional) {
@@ -257,6 +280,45 @@ export function verifyExtraction(doc, raw, { detector = null } = {}) {
     log.push({ field: name, event: "law_reference", quotes: refQuotes, ...(explicit.length ? { statements } : {}), found_by: "whole_document_scan", previous_state: f.state, note: explicit.length ? "The contract states this item and also refers to the law for it. Neither is used as the value; whether they agree is not decided." : "The contract refers to the law instead of stating this item. Not used as a stated value; its legal effect is not decided." });
   }
 
+  // G5: annual-leave wording that does not establish the entitlement, read across the whole document whatever the
+  // extractor answered. Discretionary or uncertain wording makes the item possibly stated (needs_fact), also when the
+  // contract states a fixed entitlement in another clause (which applies is not decided). A clause about another
+  // subject (carrying forward) alone makes the item possibly stated; with a fixed entitlement elsewhere it is ignored.
+  // Conflicting, negated and law-reference results are kept (their safeguards prevail).
+  for (const name of Object.keys(FIELD_SPECS)) {
+    const spec = FIELD_SPECS[name];
+    if (!spec.uncertain && !spec.otherSubject) continue;
+    const f = fields[name];
+    if ([EVIDENCE_STATE.CONFLICTING, EVIDENCE_STATE.NEGATED, EVIDENCE_STATE.LAW_REFERENCE].includes(f.state)) continue;
+    const found = scanUncertain(doc, name);
+    const discretionary = found.filter((u) => u.kind === "discretionary");
+    const other = found.filter((u) => u.kind === "other_subject");
+    if (f.uncertain && f.candidate && !found.some((u) => u.quote === f.candidate)) (f.uncertain === "discretionary" ? discretionary : other).push({ kind: f.uncertain, quote: f.candidate });
+    if (!discretionary.length && !other.length) continue;
+    const verified = f.state === EVIDENCE_STATE.VERIFIED || f.state === EVIDENCE_STATE.REFERENCE_ONLY;
+    const explicit = verified ? [{ quote: f.quote }] : (DECISIVE[name] ? scanField(doc, name) : []);
+    const rejected = f.state === EVIDENCE_STATE.REJECTED ? { extraction_rejected: { quote: f.offered_quote ?? null, reasons: f.reasons ?? [] } } : f.extraction_rejected ? { extraction_rejected: f.extraction_rejected } : {};
+    const base = { state: EVIDENCE_STATE.POSSIBLY_STATED, found: false, quote: null, value: null, found_by: "whole_document_scan", previous_state: f.state, ...rejected };
+    if (discretionary.length) {
+      const d = discretionary[0];
+      fields[name] = { ...base, candidate: d.quote, uncertain: "discretionary", ...(explicit.length ? { also_stated: explicit[0].quote } : {}), reasons: [explicit.length ? `states ${spec.label} as a fixed entitlement and, in another clause, as discretionary or not fixed` : `states ${spec.label} as discretionary or not fixed`] };
+      log.push({ field: name, event: "uncertain_entitlement", kind: "discretionary", quotes: discretionary.map((u) => u.quote), ...(explicit.length ? { also_stated: explicit[0].quote } : {}), found_by: "whole_document_scan", previous_state: f.state, note: "The contract states this item as discretionary or not fixed. Not used as evidence of the entitlement; which clause applies, if any, is not decided." });
+    } else if (verified) {
+      continue; // a carry-forward clause next to a fixed entitlement does not affect it
+    } else if (explicit.length) {
+      // The model quoted a clause about another subject, or said not stated, or its quote was rejected, while the
+      // contract states the entitlement elsewhere: possibly stated with that clause as the candidate (as for any field
+      // whose clause the extraction missed); the other-subject clause is not used.
+      if (f.state === EVIDENCE_STATE.POSSIBLY_STATED && !f.uncertain) continue;
+      fields[name] = { ...base, candidate: explicit[0].quote, reasons: ["the entitlement is stated in another clause than the one the extraction gave"] };
+      log.push({ field: name, event: "possibly_stated", candidate: explicit[0].quote, ignored: other.map((u) => u.quote), found_by: "whole_document_scan", previous_state: f.state, note: "The contract may state this item in a clause the extraction did not give. Clauses about carrying forward, encashing or forfeiting are not used as the entitlement." });
+    } else {
+      const o = other[0];
+      fields[name] = { ...base, candidate: o.quote, uncertain: "other_subject", reasons: [`mentions ${spec.label} only about carrying forward, encashing or forfeiting it; the entitlement is not stated`] };
+      log.push({ field: name, event: "uncertain_entitlement", kind: "other_subject", quotes: other.map((u) => u.quote), found_by: "whole_document_scan", previous_state: f.state, note: "The contract mentions this item only in a clause about another subject. Not used as evidence of the entitlement." });
+    }
+  }
+
   const summary = Object.fromEntries(Object.values(EVIDENCE_STATE).map((s) => [s, Object.values(fields).filter((f) => f.state === s).length]));
   return { fields, log, summary };
 }
@@ -291,6 +353,22 @@ function contextProblem(doc, location, quote, rule) {
  * are joined by a semicolon). Each candidate passes the same rules as an extracted quote, including context (G2) and
  * negation (G1), plus the field's require/exclude wording for the same employment context.
  */
+/** G5: segments of a clause (split at ";", sentence ends and ", and"/", but") that are not about another subject and state the field. */
+const segments = (text) => String(text).split(/;|(?<=\.)\s+|,\s*(?:and|but)\s+/i).map((s) => s.trim()).filter(Boolean);
+function ownSegments(text, spec) {
+  return segments(text).filter((s) => s && !spec.otherSubject.test(s) && spec.must.every((re) => re.test(s)) && spec.parse?.(s) != null);
+}
+
+/** G5: clause parts (then sentences) whose wording does not establish the field's entitlement. */
+function scanUncertain(doc, name) {
+  if (!doc.units) return [];
+  const { sentences, parts } = doc.units();
+  const read = (u) => { const c = checkQuote(doc, name, u.text); return c.uncertain ? { kind: c.uncertain, quote: u.text, location: { start: u.start, end: u.end } } : null; };
+  const fromParts = parts.map(read).filter(Boolean);
+  const fromSentences = sentences.filter((s) => !fromParts.some((p) => p.location.start >= s.start && p.location.end <= s.end)).map(read).filter(Boolean);
+  return [...fromParts, ...fromSentences];
+}
+
 /** G4: clause parts (then sentences) that refer to the law instead of stating the field's value. */
 function scanLawReferences(doc, name) {
   if (!doc.units) return [];
