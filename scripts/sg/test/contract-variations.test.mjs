@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 import { loadKb } from "../lib/kb.mjs";
 import { normalise, makeDocument, extractEmploymentContract } from "../lib/extract.mjs";
 import { verifyExtraction, checkQuote } from "../lib/verify-extraction.mjs";
-import { validateResults } from "../lib/pipeline.mjs";
+import { validateResults, validateOutput } from "../lib/pipeline.mjs";
 import { FIELD_SPECS } from "../lib/field-specs.mjs";
 import { runHiringFlow } from "../lib/pipeline.mjs";
 import { DOCS, scenarioFor, COMPLETE } from "../llm-eval/documents.mjs";
@@ -776,6 +776,106 @@ describe("Fix C: KET item questions reach follow_up_questions", () => {
     assert.equal(followUps(out).filter((q) => q.startsWith("KET item")).length, 0);
     assert.equal(confirmations(out).filter((c) => c.item.includes("KET item")).length, 0);
     expectNoDuplicates(out);
+  });
+});
+
+// ------------------------------------------------------------------ Fix D: consistency of the final output
+// validateOutput re-checks a finished output: conflict evidence, KET statuses, quotes in reasons and the derived lists.
+// Each tampering below must be caught; legitimate outputs must pass.
+const TWO_MONTHS_D = "Either party may terminate this employment by giving two (2) months' notice.";
+const NOTICE_CONFLICT = add(BASE, TWO_MONTHS_D);
+const REST_BOTH = add(BASE, "No rest day is provided.");
+function tamper(text, inj, fn) {
+  const out = flow(text, inj);
+  const t = JSON.parse(JSON.stringify(out)); // as stored or sent: plain JSON, no shared objects
+  fn(t);
+  return validateOutput(makeDocument(text), t, kb);
+}
+const caught = (failures, re) => assert.ok(failures.some((m) => re.test(m)), `expected a failure matching ${re}; got ${JSON.stringify(failures)}`);
+const ketIn = (t, n) => [t.ket_check.items.find((i) => i.n === n), t.checklist.find((r) => r.item.endsWith("check-kets")).evidence.find((e) => e.type === "ket_items").items.find((i) => i.n === n)];
+const checkIn = (t, id) => t.checklist.find((r) => r.item === "employment_terms/" + id);
+const NOTICE_INJ = { notice_after_confirmation: said(NOTICE) };
+
+describe("Fix D: the output check catches inconsistent or tampered results", () => {
+  test("D-0 legitimate outputs pass: complete contract, conflicts (C1, C2, C6), stated and negated (C3, C4), rejected and negated quotes, missing items", () => {
+    const cases = [
+      [BASE, {}], [NOTICE_CONFLICT, NOTICE_INJ], [NOTICE_CONFLICT, { notice_after_confirmation: { found: false, quote: null } }],
+      [add(add(BASE, "You are not entitled to paid annual leave during probation."), "You are entitled to 18 days of paid annual leave per calendar year."), { annual_leave: said("You are not entitled to paid annual leave during probation.") }],
+      [add(add(BASE, "The sign-on bonus will be paid by the 5th of the following month."), "Notwithstanding clause 4, salary will be paid by the 7th of the following month."), { pay_day: said("The sign-on bonus will be paid by the 5th of the following month.") }],
+      [REST_BOTH, { rest_day: said(REST) }], [REST_BOTH, { rest_day: said("No rest day is provided.") }],
+      [add(BASE.replace(DEDUCTION, "Monthly deductions: none."), "S$300 will be deducted from your salary each month for staff accommodation."), { fixed_deductions: said("Monthly deductions: none.") }],
+      [BASE.replace(REST, "No rest day is provided."), { rest_day: said("No rest day is provided.") }],
+      [BASE, { probation: said("Your probation period is twelve (12) months.") }],
+      [BASE.replace("You are covered by the Company's group insurance and medical benefits.", ""), {}],
+    ];
+    for (const [text, inj] of cases) {
+      const out = flow(text, inj);
+      assert.equal(out.validation.passed, true, JSON.stringify(out.validation.failures));
+      assert.deepEqual(validateOutput(makeDocument(text), out, kb), []);
+    }
+    for (const d of DOCS) { const out = runHiringFlow(kb, scenarioFor(d)); assert.deepEqual(validateOutput(makeDocument(scenarioFor(d).contract_text), out, kb), [], d.id); }
+  });
+  test("D-1 a conflicting clause removed from the decisive check's evidence is caught", () => {
+    caught(tamper(NOTICE_CONFLICT, NOTICE_INJ, (t) => { const r = checkIn(t, "check-probation-notice"); r.evidence = r.evidence.filter((e) => !String(e.text).includes("two (2) months")); }), /conflicting clause missing from the evidence/);
+  });
+  test("D-2 a KET item with conflicting evidence relabelled compliant is caught (in both copies, and in one copy only)", () => {
+    caught(tamper(NOTICE_CONFLICT, NOTICE_INJ, (t) => { for (const k of ketIn(t, 17)) k.status = "compliant"; }), /KET item 17: compliant on conflicting or negative evidence/);
+    caught(tamper(NOTICE_CONFLICT, NOTICE_INJ, (t) => { ketIn(t, 17)[1].status = "compliant"; }), /KET items in ket_check and in check-kets differ/);
+  });
+  test("D-2b a KET part with negated evidence relabelled compliant is caught (stated-and-negated rest day; plain negative rest day)", () => {
+    caught(tamper(REST_BOTH, { rest_day: said(REST) }, (t) => { for (const k of ketIn(t, 6)) { k.parts.find((p) => p.part === "rest day").status = "compliant"; k.status = "compliant"; } }), /KET item 6 \(rest day\): compliant on conflicting or negative evidence/);
+    const neg = BASE.replace(REST, "No rest day is provided.");
+    caught(tamper(neg, { rest_day: said("No rest day is provided.") }, (t) => { for (const k of ketIn(t, 6)) { const p = k.parts.find((x) => x.part === "rest day"); p.status = "compliant"; delete p.negated; } }), /KET item 6 \(rest day\): compliant on a negative statement/);
+  });
+  test("D-2c a stated-and-negated KET item made not_applicable is caught (review C4)", () => {
+    const text = add(BASE.replace(DEDUCTION, "Monthly deductions: none."), "S$300 will be deducted from your salary each month for staff accommodation.");
+    caught(tamper(text, { fixed_deductions: said("Monthly deductions: none.") }, (t) => { for (const k of ketIn(t, 10)) { k.status = "not_applicable"; delete k.conflicts; } }), /KET item 10: the contract contradicts itself on fixed_deductions but the item is not_applicable/);
+  });
+  test("D-3 lawyer review removed from a needs_fact conflict is caught (decisive check; KET item)", () => {
+    caught(tamper(NOTICE_CONFLICT, NOTICE_INJ, (t) => { checkIn(t, "check-probation-notice").lawyer_review = false; }), /check-probation-notice: contradiction on notice_after_confirmation without lawyer review/);
+    caught(tamper(NOTICE_CONFLICT, NOTICE_INJ, (t) => { for (const k of ketIn(t, 17)) k.lawyer_review = false; }), /KET item 17: conflict without lawyer review/);
+  });
+  test("D-4 a conflict check changed to compliant (evidence kept) is caught", () => {
+    const f = tamper(NOTICE_CONFLICT, NOTICE_INJ, (t) => { checkIn(t, "check-probation-notice").status = "compliant"; });
+    caught(f, /check-probation-notice: the contract contradicts itself on notice_after_confirmation but the check is compliant/);
+    caught(f, /compliant on a clause the contract contradicts/);
+  });
+  test("D-4b a conflict check changed to compliant with its field link removed is still caught", () => {
+    caught(tamper(NOTICE_CONFLICT, NOTICE_INJ, (t) => { const r = checkIn(t, "check-probation-notice"); r.status = "compliant"; delete r.about_field; }), /check-probation-notice: compliant on a clause the contract contradicts \(notice_after_confirmation\)/);
+  });
+  test("D-5 conflict evidence reduced to a single clause is caught (KET item; decisive check)", () => {
+    caught(tamper(NOTICE_CONFLICT, NOTICE_INJ, (t) => { for (const k of ketIn(t, 17)) k.conflicts.splice(1); }), /KET item 17: conflict evidence reduced to fewer than two clauses/);
+    caught(tamper(NOTICE_CONFLICT, NOTICE_INJ, (t) => { const r = checkIn(t, "check-probation-notice"); r.evidence = r.evidence.slice(0, 1); }), /conflicting clause missing from the evidence/);
+  });
+  test("D-6 a fabricated quote inside a reason, a KET reason, a question or a follow-up question is caught", () => {
+    const fake = 'The contract states "Either party may terminate this employment without any notice."';
+    caught(tamper(NOTICE_CONFLICT, NOTICE_INJ, (t) => { checkIn(t, "check-probation-notice").reason = fake; }), /check-probation-notice: quoted text not found in the document/);
+    caught(tamper(NOTICE_CONFLICT, NOTICE_INJ, (t) => { for (const k of ketIn(t, 17)) k.reason = fake; }), /KET item 17: quoted text not found in the document/);
+    caught(tamper(NOTICE_CONFLICT, NOTICE_INJ, (t) => { checkIn(t, "check-probation-notice").question = fake; }), /quoted text not found in the document/);
+    caught(tamper(NOTICE_CONFLICT, NOTICE_INJ, (t) => { t.follow_up_questions.push(fake); }), /follow_up_questions: quoted text not found in the document/);
+  });
+  test("D-7 the derived lists and statuses must agree with the results", () => {
+    const T = (fn) => tamper(NOTICE_CONFLICT, NOTICE_INJ, fn);
+    caught(T((t) => { t.follow_up_questions = t.follow_up_questions.filter((q) => !q.startsWith("KET item 17")); }), /follow_up_questions do not match the results/);
+    caught(T((t) => { t.follow_up_questions.push("Is the employee happy?"); }), /follow_up_questions do not match the results/);
+    caught(T((t) => { t.confirmation_needed = t.confirmation_needed.filter((c) => !c.item.includes("KET item 17")); }), /confirmation_needed does not match the results/);
+    caught(T((t) => { t.confirmation_needed.find((c) => c.item.includes("KET item 17")).lawyer_review = false; }), /confirmation_needed does not match the results/);
+    caught(T((t) => { t.lawyer_review = t.lawyer_review.filter((x) => !x.item.endsWith("check-probation-notice")); }), /lawyer_review list does not match the results/);
+    caught(T((t) => { t.ket_check.status = "compliant"; }), /ket_check status does not match its items/);
+    caught(T((t) => { const k = checkIn(t, "check-kets"); k.status = "compliant"; }), /check-kets is less severe than its KET items/);
+    caught(T((t) => { delete checkIn(t, "check-kets").pending_items; }), /check-kets pending items do not match the KET items/);
+    caught(T((t) => { checkIn(t, "check-kets").lawyer_review = false; }), /check-kets lost the lawyer review/);
+    caught(T((t) => { for (const k of ketIn(t, 14)) k.status = "risk"; }), /KET item 14: status does not match its parts/);
+    caught(T((t) => { t.release.status = "released"; }), /release says all items are determined/);
+  });
+  test("D-8 the pipeline itself blocks release when its own results are inconsistent (validator wired in before release)", () => {
+    const out = flow(NOTICE_CONFLICT, NOTICE_INJ);
+    assert.equal(out.validation.passed, true);
+    assert.notEqual(out.release.status, "blocked");
+    // The same validator, given the pipeline's own reference, rejects a tampered result set.
+    const t = structuredClone(out);
+    checkIn(t, "check-probation-notice").status = "compliant";
+    assert.ok(validateOutput(makeDocument(NOTICE_CONFLICT), t, kb).length > 0);
   });
 });
 

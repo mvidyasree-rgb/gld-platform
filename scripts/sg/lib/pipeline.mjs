@@ -282,6 +282,170 @@ export function validateResults(doc, results, cpf) {
   return validation;
 }
 
+// ------------------------------------------------------------------ derived lists (shared by the pipeline and the checks)
+
+/**
+ * Follow-up questions: each check's question and each KET item's own question (Fix C), labelled with its item. One
+ * question per contract field: where a KET item already asks about a field, a check waiting on the same field does
+ * not ask again (both stay in confirmation_needed). Exact duplicates are dropped (case and spacing ignored).
+ */
+export function buildFollowUps(results) {
+  const ketAsked = new Set(results.flatMap((r) => (r.pending_items ?? []).filter((p) => p.question && p.field).map((p) => p.field)));
+  const seen = new Set();
+  return results.flatMap((r) => [r.about_field && ketAsked.has(r.about_field) ? null : r.question, ...(r.questions ?? [])]).filter((q) => {
+    if (!q) return false;
+    const key = q.toLowerCase().replace(/\s+/g, " ").trim();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/** What needs confirmation, one entry per item: checks waiting for a fact or not confirmed, and KET items or parts. */
+export function buildConfirmationNeeded(results) {
+  return results.flatMap((r) => [
+    ...((r.status === STATUS.NEEDS_FACT || r.status === STATUS.UNVERIFIED) && (r.question || !r.pending_items?.length) ? [{ item: r.item, status: r.status, question: r.question ?? null, needs: r.status === STATUS.UNVERIFIED ? "lawyer_review" : r.question ? "customer" : "review", lawyer_review: !!r.lawyer_review || r.status === STATUS.UNVERIFIED }] : []),
+    ...(r.pending_items ?? []).map((p) => ({ item: `${r.item} / ${p.label}`, status: p.status, question: p.question, needs: p.needs, lawyer_review: p.lawyer_review })),
+  ]);
+}
+
+export const buildLawyerReview = (results) => results.filter((r) => r.lawyer_review || r.status === STATUS.UNVERIFIED).map((r) => ({ item: r.item, status: r.status, why: r.lawyer_review_reason ?? r.reason }));
+
+// ------------------------------------------------------------------ consistency checks (Fix D)
+
+/**
+ * The intake check's own evidence for contradictions, per field: G3 conflicts (different values in different clauses)
+ * and Fix A / G1 statements of an item together with a statement that there is none. Also the fields whose evidence is
+ * a negative statement. The checks below compare the output with this reference.
+ */
+export function referenceFromFields(fields) {
+  const conflicts = {}, negated = new Set();
+  for (const [name, f] of Object.entries(fields)) {
+    if (f.state === E.CONFLICTING) conflicts[name] = { kind: "conflicting", quotes: f.conflicts.map((c) => c.quote) };
+    if (f.state === E.NEGATED) {
+      negated.add(name);
+      if (f.also_stated) conflicts[name] = { kind: "stated_and_negated", quotes: f.statements ? f.statements.map((x) => x.quote) : [f.quote, f.also_stated] };
+    }
+  }
+  return { conflicts, negated };
+}
+
+/** The same reference read from a finished output (the intake log), for checking an output after it was produced. */
+export function referenceFromOutput(out) {
+  const conflicts = {}, negated = new Set();
+  const log = out.extraction_check.log ?? [];
+  for (const [name, f] of Object.entries(out.extraction_check.fields)) {
+    const last = (event) => log.findLast((e) => e.field === name && e.event === event);
+    if (f.state === "conflicting") { const e = last("conflicting"); if (e) conflicts[name] = { kind: "conflicting", quotes: e.conflicts.map((c) => c.quote) }; }
+    if (f.state === "negated") {
+      negated.add(name);
+      const sn = last("stated_and_negated"), ns = last("negated_and_stated");
+      if (sn) conflicts[name] = { kind: "stated_and_negated", quotes: sn.statements.map((x) => x.quote) };
+      else if (ns) conflicts[name] = { kind: "stated_and_negated", quotes: [ns.quote, ns.also_stated] };
+    }
+  }
+  return { conflicts, negated };
+}
+
+const KB_TEXT = new WeakMap();
+/** All text in the knowledge base, whitespace-normalised (cached per knowledge base). */
+export function kbTextOf(kb) {
+  if (!KB_TEXT.has(kb)) { const parts = []; const walk = (v) => { if (typeof v === "string") parts.push(norm(v)); else if (v && typeof v === "object") for (const x of Object.values(v)) walk(x); }; walk(kb); KB_TEXT.set(kb, parts.join("\n")); }
+  return KB_TEXT.get(kb);
+}
+
+const norm = (t) => String(t ?? "").replace(/\s+/g, " ").trim();
+/** The same clause: equal, or one contains the other and is at least 60% of its length (a clause heading may be attached). */
+const sameClause = (a, b) => { const x = norm(a), y = norm(b); if (x === y) return true; const [s, l] = x.length < y.length ? [x, y] : [y, x]; return s.length >= 0.6 * l.length && l.includes(s); };
+const QUOTED = /"([^"]{12,})"/g;
+const quotedIn = (text) => [...String(text ?? "").matchAll(QUOTED)].map((m) => m[1]);
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Consistency of a result set (Fix D). out: { reference, ket_check, checklist, follow_up_questions, confirmation_needed,
+ * lawyer_review, release?, validation? }. Returns failure messages; an empty list means consistent. Checks evidence and
+ * consistency only: no legal rule is applied here.
+ */
+export function validateConsistency(doc, out) {
+  const fail = [];
+  const results = out.checklist;
+  const { conflicts: ref, negated } = out.reference;
+  const kets = results.find((r) => r.item === "employment_terms/check-kets");
+  const ketItems = kets?.evidence.find((e) => e.type === "ket_items")?.items ?? [];
+
+  // KET items and parts: contradicted or negative evidence is never compliant; a conflict keeps every clause, needs a
+  // fact and keeps lawyer review.
+  for (const i of ketItems) {
+    for (const e of i.parts ? i.parts.map((p) => ({ ...p, n: i.n })) : [i]) {
+      const where = `KET item ${i.n}${e.part ? ` (${e.part})` : ""}`;
+      if ((e.conflicts?.length || e.negated) && e.status === STATUS.COMPLIANT) fail.push(`${where}: compliant on conflicting or negative evidence`);
+      if (e.conflicts) {
+        if (e.conflicts.length < 2) fail.push(`${where}: conflict evidence reduced to fewer than two clauses`);
+        if (e.status !== STATUS.NEEDS_FACT) fail.push(`${where}: conflict not needs_fact`);
+        if (e.lawyer_review !== true) fail.push(`${where}: conflict without lawyer review`);
+      }
+      const r = e.field && ref[e.field];
+      if (r && e.status !== STATUS.NOT_APPLICABLE || r && e.conflicts) {
+        if (e.status !== STATUS.NEEDS_FACT) fail.push(`${where}: the contract contradicts itself on ${e.field} but the item is ${e.status}`);
+        if (e.lawyer_review !== true) fail.push(`${where}: contradiction on ${e.field} without lawyer review`);
+        for (const q of r.quotes) if (!(e.conflicts ?? []).some((c) => sameClause(c.quote, q))) fail.push(`${where}: conflicting clause missing from the item`);
+      }
+      if (r && e.status === STATUS.NOT_APPLICABLE) fail.push(`${where}: the contract contradicts itself on ${e.field} but the item is not_applicable`);
+      if (e.field && negated.has(e.field) && e.status === STATUS.COMPLIANT) fail.push(`${where}: compliant on a negative statement`);
+    }
+    if (i.parts && i.status !== worst(i.parts.map((p) => p.status))) fail.push(`KET item ${i.n}: status does not match its parts`);
+  }
+
+  // Checks: a check on a contradicted field keeps every clause, needs a fact and keeps lawyer review; no compliant
+  // check rests on a contradicted clause or on a negative statement.
+  const refQuotes = Object.entries(ref).flatMap(([field, r]) => r.quotes.map((q) => ({ field, q })));
+  for (const r of results) {
+    const quotes = r.evidence.filter((e) => e.type === "quote").map((e) => e.text);
+    const c = r.about_field && ref[r.about_field];
+    if (c) {
+      if (r.status !== STATUS.NEEDS_FACT) fail.push(`${r.item}: the contract contradicts itself on ${r.about_field} but the check is ${r.status}`);
+      if (r.lawyer_review !== true) fail.push(`${r.item}: contradiction on ${r.about_field} without lawyer review`);
+      for (const q of c.quotes) if (!quotes.some((t) => sameClause(t, q))) fail.push(`${r.item}: conflicting clause missing from the evidence`);
+    }
+    if (r.about_field && negated.has(r.about_field) && r.status === STATUS.COMPLIANT) fail.push(`${r.item}: compliant on a negative statement`);
+    if (r.status === STATUS.COMPLIANT) for (const { field, q } of refQuotes) if (quotes.some((t) => sameClause(t, q))) { fail.push(`${r.item}: compliant on a clause the contract contradicts (${field})`); break; }
+  }
+
+  // Quotes inside reasons, questions and actions are in the document word for word. Quoted labels taken from the
+  // knowledge base (an age band such as "above 55 to 60") are allowed when the knowledge base text is given.
+  const texts = [
+    ...results.flatMap((r) => [r.reason, r.lawyer_review_reason, r.question, r.action, ...(r.questions ?? [])].map((t) => [r.item, t])),
+    ...ketItems.flatMap((i) => [i, ...(i.parts ?? [])].flatMap((e) => [e.reason, e.question].map((t) => [`KET item ${i.n}`, t]))),
+    ...(out.follow_up_questions ?? []).map((t) => ["follow_up_questions", t]),
+  ];
+  for (const [where, t] of texts) for (const q of quotedIn(t)) if (!doc.contains(q) && !(out.kbText && out.kbText.includes(norm(q)))) fail.push(`${where}: quoted text not found in the document`);
+
+  // KET status, check-kets and the derived lists agree with the results.
+  if (kets && out.ket_check) {
+    if (!same(out.ket_check.items, ketItems)) fail.push("KET items in ket_check and in check-kets differ");
+    if (out.ket_check.status !== worst(ketItems.map((i) => i.status))) fail.push("ket_check status does not match its items");
+    if (worst([kets.status, out.ket_check.status]) !== kets.status) fail.push("check-kets is less severe than its KET items");
+    const pending = pendingKetItems(ketItems);
+    if (!same(kets.pending_items ?? [], pending)) fail.push("check-kets pending items do not match the KET items");
+    const lr = ketItems.some((i) => i.status === STATUS.UNVERIFIED || i.lawyer_review || i.parts?.some((p) => p.status === STATUS.UNVERIFIED || p.lawyer_review));
+    if (lr && kets.lawyer_review !== true) fail.push("check-kets lost the lawyer review its KET items need");
+  }
+  if (out.follow_up_questions && !same(out.follow_up_questions, buildFollowUps(results))) fail.push("follow_up_questions do not match the results");
+  if (out.confirmation_needed && !same(out.confirmation_needed, buildConfirmationNeeded(results))) fail.push("confirmation_needed does not match the results");
+  if (out.lawyer_review && !same(out.lawyer_review, buildLawyerReview(results))) fail.push("lawyer_review list does not match the results");
+  if (out.release) {
+    const pendingCount = results.filter((r) => r.status === STATUS.NEEDS_FACT || r.status === STATUS.UNVERIFIED).length;
+    if (out.release.status === "released" && pendingCount) fail.push("release says all items are determined, but items are waiting for facts or review");
+    if (out.validation?.failures?.length && out.release.status !== "blocked") fail.push("validation failed but the answer is released");
+  }
+  return [...new Set(fail)];
+}
+
+/** Checks a finished output (e.g. one read back from storage): the result checks and the consistency checks. */
+export function validateOutput(doc, out, kb = null) {
+  return [...validateResults(doc, out.checklist, out.calculations.cpf), ...validateConsistency(doc, { ...out, reference: referenceFromOutput(out), kbText: kb ? kbTextOf(kb) : null })];
+}
+
 /** options.extract: replaces the stand-in extractor (used by tests and the model evaluation to supply LLM-style output). */
 export function runHiringFlow(kb, scenario, options = {}) {
   const doc = makeDocument(scenario.contract_text);
@@ -352,23 +516,12 @@ export function runHiringFlow(kb, scenario, options = {}) {
 
   // ------------------------------------------------------------------ release gate
   const count = (s) => results.filter((r) => r.status === s).length;
-  // Follow-up questions: each check's question and each KET item's own question (Fix C), labelled with its item. One
-  // question per contract field: where a KET item already asks about a field, a check waiting on the same field does
-  // not ask again (both stay in confirmation_needed). Exact duplicates are dropped (case and spacing ignored).
-  const ketAsked = new Set(results.flatMap((r) => (r.pending_items ?? []).filter((p) => p.question && p.field).map((p) => p.field)));
-  const seen = new Set();
-  const questions = results.flatMap((r) => [r.about_field && ketAsked.has(r.about_field) ? null : r.question, ...(r.questions ?? [])]).filter((q) => {
-    if (!q) return false;
-    const key = q.toLowerCase().replace(/\s+/g, " ").trim();
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-  // What needs confirmation, one entry per item: checks waiting for a fact or not confirmed, and KET items or parts.
-  const confirmationNeeded = results.flatMap((r) => [
-    ...((r.status === STATUS.NEEDS_FACT || r.status === STATUS.UNVERIFIED) && (r.question || !r.pending_items?.length) ? [{ item: r.item, status: r.status, question: r.question ?? null, needs: r.status === STATUS.UNVERIFIED ? "lawyer_review" : r.question ? "customer" : "review", lawyer_review: !!r.lawyer_review || r.status === STATUS.UNVERIFIED }] : []),
-    ...(r.pending_items ?? []).map((p) => ({ item: `${r.item} / ${p.label}`, status: p.status, question: p.question, needs: p.needs, lawyer_review: p.lawyer_review })),
-  ]);
+  const questions = buildFollowUps(results);
+  const confirmationNeeded = buildConfirmationNeeded(results);
+  const lawyerReview = buildLawyerReview(results);
+  // Consistency (Fix D): the derived lists, KET statuses and conflict evidence must agree with the results and with
+  // the intake check's own evidence. Any failure blocks release like any other validation failure.
+  validation.push(...validateConsistency(doc, { reference: referenceFromFields(fields), kbText: kbTextOf(kb), ket_check: ctx.kets, checklist: results, follow_up_questions: questions, confirmation_needed: confirmationNeeded, lawyer_review: lawyerReview }));
   let release;
   if (validation.length) release = { status: "blocked", message: "Validation failed: no answer is released. The failures are logged.", reasons: validation };
   else if (cpf.status !== CPF_STATUS.OK && cpf.status !== CPF_STATUS.NOT_APPLICABLE) release = { status: "incomplete", message: "The CPF calculation was refused, so no CPF figures are shown anywhere in the answer. Confidence is set to low.", reasons: [cpf.reason ?? cpf.missing?.join("; ") ?? cpf.problems?.join("; ")] };
@@ -399,6 +552,6 @@ export function runHiringFlow(kb, scenario, options = {}) {
     release,
     follow_up_questions: questions,
     confirmation_needed: confirmationNeeded,
-    lawyer_review: results.filter((r) => r.lawyer_review || r.status === STATUS.UNVERIFIED).map((r) => ({ item: r.item, status: r.status, why: r.lawyer_review_reason ?? r.reason })),
+    lawyer_review: lawyerReview,
   };
 }

@@ -1,6 +1,6 @@
 # Prototype test results
 # Command: npm run test:sg (node --test --test-reporter=spec "scripts/sg/test/*.test.mjs")
-# Run on 2026-12-16T09:40Z, Node v24.14.0
+# Run on 2026-12-16T09:48Z, Node v24.14.0
 ▶ Contract variations: 1. Working hours
   ⚠ W1 '9am-6pm' # G6: rejected today as too short (7 characters); the time range is specific enough
   ⚠ W2 24-hour '09:00 to 18:00' # G6: the field rule requires am/pm
@@ -162,6 +162,20 @@
   ✔ C-6 statuses, lawyer review and release are unchanged by the questions: same results as the KET evaluator gives, same release rule
   ✔ C-7 the complete contract: no KET question when every KET item is stated
 ✔ Fix C: KET item questions reach follow_up_questions
+▶ Fix D: the output check catches inconsistent or tampered results
+  ✔ D-0 legitimate outputs pass: complete contract, conflicts (C1, C2, C6), stated and negated (C3, C4), rejected and negated quotes, missing items
+  ✔ D-1 a conflicting clause removed from the decisive check's evidence is caught
+  ✔ D-2 a KET item with conflicting evidence relabelled compliant is caught (in both copies, and in one copy only)
+  ✔ D-2b a KET part with negated evidence relabelled compliant is caught (stated-and-negated rest day; plain negative rest day)
+  ✔ D-2c a stated-and-negated KET item made not_applicable is caught (review C4)
+  ✔ D-3 lawyer review removed from a needs_fact conflict is caught (decisive check; KET item)
+  ✔ D-4 a conflict check changed to compliant (evidence kept) is caught
+  ✔ D-4b a conflict check changed to compliant with its field link removed is still caught
+  ✔ D-5 conflict evidence reduced to a single clause is caught (KET item; decisive check)
+  ✔ D-6 a fabricated quote inside a reason, a KET reason, a question or a follow-up question is caught
+  ✔ D-7 the derived lists and statuses must agree with the results
+  ✔ D-8 the pipeline itself blocks release when its own results are inconsistent (validator wired in before release)
+✔ Fix D: the output check catches inconsistent or tampered results
 ▶ Contract variations: the case table itself
   ✔ every case has a unique id, one field, and at least one expectation
 ✔ Contract variations: the case table itself
@@ -265,14 +279,14 @@
   ✔ work-pass agent evaluators (not built in this prototype; a foreign-hire matter is blocked, see previous test) # TODO
   ✔ SHG contribution amounts (tables held as unverified in the knowledge base) # TODO
 ✔ Statuses, coverage and the release gate
-ℹ tests 210
-ℹ suites 27
-ℹ pass 194
+ℹ tests 222
+ℹ suites 28
+ℹ pass 206
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 16
-ℹ duration_ms 3106.0963
+ℹ duration_ms 3671.2906
 
 ✖ failing tests:
 

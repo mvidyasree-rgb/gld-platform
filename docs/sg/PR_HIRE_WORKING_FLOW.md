@@ -295,6 +295,8 @@ never says whether a requirement is met.
 
 Follow-up questions (Fix C): every KET item or part waiting for a fact asks its own question, labelled with its item, once per contract field; unverified KET items are listed for lawyer review without a question. `confirmation_needed` in the output lists every item waiting for confirmation, with its status, its question and whether it needs the customer or lawyer review.
 
+Output consistency (Fix D): before release, the output is checked against the intake check's evidence and against itself: contradicted fields keep needs_fact, lawyer review and every clause on the KET item and the decisive check; nothing is compliant on conflicting or negative evidence; quotes inside reasons and questions are in the document; KET statuses, check-kets, follow-up questions, confirmation_needed, the lawyer-review list and the release status agree with the results. Any failure blocks release. `validateOutput(doc, out, kb)` runs the same checks on a stored output.
+
 Values (pay day, days of leave, notice durations, CPF rate, dates) are read from the verified quote by the
 field's parser; any value the extractor supplies is discarded (and logged if it contradicts the quote).
 `evaluateKets` refuses fields that have not been through this check.
