@@ -43,7 +43,8 @@ export function checkQuote(doc, name, quote) {
   }
   if (!spec.must.every((re) => re.test(q))) reasons.push(`does not state ${spec.label}`);
   for (const [re, why] of spec.mustNot ?? []) if (re.test(q)) reasons.push(why);
-  if (reasons.length) return { ok: false, reasons, location };
+  if (!reasons.length && spec.context) { const why = contextProblem(doc, location, q, spec.context); if (why) reasons.push(why); }
+  if (reasons.length) return { ok: false, reasons, location, ...(spec.context && location ? { context: doc.contextOf(location) } : {}) };
   const value = spec.parse ? spec.parse(q) : null;
   const reference_only = !!spec.leave && value === null && LEAVE_REFERENCE.test(q);
   return { ok: true, reasons: [], location, value, reference_only };
@@ -98,7 +99,8 @@ export function verifyExtraction(doc, raw, { detector = null } = {}) {
     }
     if (!c.ok) {
       fields[name] = { state: EVIDENCE_STATE.REJECTED, found: false, quote: null, value: null, offered_quote: quote, reasons: c.reasons };
-      log.push({ field: name, event: "rejected", reasons: c.reasons, quote });
+      // The original quote, the reasons and (for context rules) the sentence it was judged in are kept in the log.
+      log.push({ field: name, event: "rejected", reasons: c.reasons, quote, ...(c.context ? { context: c.context.sentence } : {}) });
       continue;
     }
     // A supplied value is never used. It is logged when it contradicts the value read from the quote (numbers
@@ -115,6 +117,30 @@ export function verifyExtraction(doc, raw, { detector = null } = {}) {
 
   const summary = Object.fromEntries(Object.values(EVIDENCE_STATE).map((s) => [s, Object.values(fields).filter((f) => f.state === s).length]));
   return { fields, log, summary };
+}
+
+/**
+ * Context check (G2): which clause a quote comes from. Levels, narrowest first: the quote itself plus the rest of its
+ * clause part (to the semicolon or sentence end), then the sentence and then the paragraph up to the end of that part.
+ * Text after the quote's part is not used: a later "after confirmation" does not govern an earlier probation clause.
+ * At each level the nearest marker before (or inside) the quote decides; markers of both kinds inside the quote's own
+ * part make it ambiguous. With no marker at any level, requireRight decides (pay date: must say salary).
+ */
+function contextProblem(doc, location, quote, rule) {
+  const ctx = doc.contextOf?.(location);
+  if (!ctx) return null;
+  const own = rule.markers(ctx.part);
+  if (own.right.length && own.wrong.length) return rule.ambiguous;
+  const levels = [ctx.part, ctx.sentence, ...(ctx.paragraphs > 1 ? [ctx.paragraph] : [])];
+  for (const level of levels) {
+    const cut = level.indexOf(ctx.part);
+    const upTo = cut >= 0 ? level.slice(0, cut + ctx.part.length) : level;
+    const m = rule.markers(upTo);
+    const lastRight = Math.max(-1, ...m.right), lastWrong = Math.max(-1, ...m.wrong);
+    if (lastRight < 0 && lastWrong < 0) continue;
+    return lastWrong > lastRight ? rule.wrong : null;
+  }
+  return rule.requireRight ? rule.none : null;
 }
 
 /** A negative statement: in the document word for word, never evidence of the item, no value read. */

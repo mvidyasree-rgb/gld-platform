@@ -15,10 +15,50 @@ export const normalise = (text) => String(text ?? "")
   .replace(/\s+/g, " ")
   .trim();
 
+// Context of a quote (G2). Sentences end at . ! ? followed by a capital, digit or opening mark (not after common
+// abbreviations such as "Pte." or "Mr."); a clause part also ends at a semicolon; paragraphs are separated by a blank
+// line in the original text. Line breaks inside a clause do not matter: normalise() has already joined them.
+const SENTENCE_END = /(?<!\b(?:Mr|Ms|Mrs|Mdm|Dr|Pte|No|Co|Inc|St|cl|para|e\.g|i\.e))[.!?]["')]?\s+(?=["'(]?[A-Z0-9])/g;
+const PART_END = /;\s+/g;
+
+/** Paragraph start offsets in the normalised text, from blank lines in the original. Falls back to one paragraph. */
+function paragraphStarts(text, norm) {
+  const paras = String(text ?? "").split(/\n[ \t]*\n/).map(normalise).filter(Boolean);
+  if (paras.length < 2 || paras.join(" ") !== norm) return [0];
+  const starts = [];
+  let at = 0;
+  for (const p of paras) { starts.push(at); at += p.length + 1; }
+  return starts;
+}
+
 export function makeDocument(text) {
   const norm = normalise(text);
+  const paraStarts = paragraphStarts(text, norm);
+  const cutsOf = (re) => [...norm.matchAll(re)].map((m) => m.index + m[0].length);
+  const sentenceCuts = [...new Set([0, ...paraStarts, ...cutsOf(SENTENCE_END)])].sort((a, b) => a - b);
+  const partCuts = [...new Set([...sentenceCuts, ...cutsOf(PART_END)])].sort((a, b) => a - b);
+  // The unit (between two cuts) containing [start, end); a quote spanning several units gets all of them.
+  const unit = (cuts, start, end) => {
+    const from = Math.max(...cuts.filter((c) => c <= start));
+    const nexts = cuts.filter((c) => c >= Math.max(end, start + 1));
+    return norm.slice(from, nexts.length ? Math.min(...nexts) : norm.length).trim();
+  };
   return {
     text: norm,
+    /**
+     * Surrounding text of a located quote: { part, sentence, paragraph, paragraphs }. part ends at a semicolon or a
+     * sentence end; paragraph includes the previous paragraph when that one ends with ":" (a lead-in to a list);
+     * paragraphs is the number of paragraphs found (1 when the text had no blank lines).
+     */
+    contextOf(location) {
+      if (!location) return null;
+      const { start, end } = location;
+      const pi = paraStarts.filter((p) => p <= start).length - 1;
+      const pStart = paraStarts[pi], pEnd = pi + 1 < paraStarts.length ? paraStarts[pi + 1] : norm.length;
+      let paragraph = norm.slice(pStart, Math.max(pEnd, end)).trim();
+      if (pi > 0) { const prev = norm.slice(paraStarts[pi - 1], pStart).trim(); if (prev.endsWith(":")) paragraph = `${prev} ${paragraph}`; }
+      return { part: unit(partCuts, start, end), sentence: unit(sentenceCuts, start, end), paragraph, paragraphs: paraStarts.length };
+    },
     /** First match of re; returns { quote, groups } or null. */
     find(re) { const m = norm.match(re); return m ? { quote: m[0], groups: m.slice(1) } : null; },
     /** Where a quote sits in the normalised document: { start, end, count }, or null if it is not there word for word. */

@@ -74,9 +74,27 @@ const NEGATION_QUALIFIER = /\b(?:during|until|before|for the first|while|in the 
 /** The negation has an exception ("no deductions other than ..."): it is not read either way (rejected, needs_fact). */
 const NEGATION_EXCEPTION = /\b(?:other than|except|excepting|save for|apart from|unless|besides|but for)\b/i;
 
+// Context rules (G2). Some fields can only be read from the right clause: notice during probation is not the notice
+// after confirmation, and the date a bonus or a claim is paid is not the salary pay date. The check looks at the
+// quote's own clause part, then the sentence, then the paragraph (with a lead-in ending in ":"), and the nearest
+// marker before the quote decides. These are wording rules only; they decide which clause a quote comes from.
+const CONFIRMATION = /\b(?:after|upon|on|following) (?:the |your )?(?:successful )?(?:completion of |end of )?(?:the |your )?probation(?:ary)?(?: period)?\b|\bconfirm(?:ed|ation)\b|\bconfirmed in (?:your |the )?(?:employment|position|appointment)\b/gi;
+const PROBATION = /\bprobation(?:ary)?\b/gi;
+const SALARY = /\b(?:salar(?:y|ies)|wages?|remuneration|monthly pay)\b/gi;
+const OTHER_PAYMENT = /\b(?:bonus(?:es)?|reimburse(?:d|ment|ments)?|expenses?|claims?|commissions?|incentives?)\b/gi;
+const matchesOf = (re, text) => [...text.matchAll(re)].map((m) => ({ start: m.index, end: m.index + m[0].length }));
+/** Markers in a text: { right: [positions], wrong: [positions] }; a "probation" inside "after probation" is not wrong. */
+const NOTICE_MARKERS = (text) => {
+  const conf = matchesOf(CONFIRMATION, text);
+  const prob = matchesOf(PROBATION, text).filter((p) => !conf.some((c) => p.start >= c.start && p.end <= c.end));
+  return { right: conf.map((c) => c.start), wrong: prob.map((p) => p.start) };
+};
+const PAY_MARKERS = (text) => ({ right: matchesOf(SALARY, text).map((m) => m.start), wrong: matchesOf(OTHER_PAYMENT, text).map((m) => m.start) });
+
 /**
  * Field rules. must: every pattern must match the quote. mustNot: none may match (reason given).
  * min: minimum quote length in characters (default 10). parse: reads the value from the verified quote only.
+ * context: which clause the quote must come from (G2), checked on the surrounding clause part, sentence and paragraph.
  * negative: patterns for a statement that the item is absent or excluded (state "negated", never evidence of the item).
  * leave: a quote that names the leave but states no number of days and refers to a policy is "reference_only".
  * examples: one passing and one failing quote, used by the regression tests (R18).
@@ -102,7 +120,7 @@ export const FIELD_SPECS = {
     negative: [/\bno (?:fixed |monthly )?deductions?\b/i, /\bdeductions?\s*:\s*(?:none|nil|not applicable)\b/i, /\bno (?:amount|sum)s? (?:will|shall) be deducted\b/i],
     examples: { negated: "Monthly deductions: none.", pass: "A fixed deduction of S$200 for accommodation will be made each month.", fail: "The Company may deduct from your salary any loss or damage to Company property caused by you." },
   },
-  pay_day: { label: "the pay date", must: [/\b(?:paid|payment|pay ?day)\b/i], parse: (t) => { const m = t.match(/\bby the (\d{1,2})(?:st|nd|rd|th) (?:day )?of the following month\b/i); return m ? Number(m[1]) : null; }, examples: { pass: "Salary will be paid by the 10th of the following month.", fail: "The salary period is the calendar month." } },
+  pay_day: { label: "the pay date", must: [/\b(?:paid|payment|pay ?day)\b/i], context: { markers: PAY_MARKERS, wrong: "is about the payment of a bonus, claim, reimbursement or commission, not the salary pay date", ambiguous: "the clause names both salary and another payment, so the salary pay date cannot be told apart", none: "the clause does not say it is about salary or wages", requireRight: true }, parse: (t) => { const m = t.match(/\bby the (\d{1,2})(?:st|nd|rd|th) (?:day )?of the following month\b/i); return m ? Number(m[1]) : null; }, examples: { pass: "Salary will be paid by the 10th of the following month.", fail: "The salary period is the calendar month." } },
   payslip: { label: "payslips", must: [/\bpay ?slips?\b/i], parse: (t) => ({ itemised: /\bitemi[sz]ed\b/i.test(t) }), negative: [/\bno pay ?slips?\b/i, /\bpay ?slips? (?:will|shall) not be (?:issued|provided|given)\b/i], examples: { negated: "No payslips will be issued.", pass: "You will receive an itemised payslip each month.", fail: "Salary will be paid by the 10th of the following month." } },
   overtime_excluded: { label: "the exclusion from overtime pay", must: [/\bovertime\b/i, /\b(?:not entitled|no overtime|not eligible|excluded|not be paid)\b/i], examples: { pass: "As a managerial employee, you are not entitled to overtime pay.", fail: "Overtime is paid at 1.5 times the hourly basic rate." } },
   other_salary_components: { label: "other salary components (bonus, incentive)", must: [/\b(?:bonus|incentive|commission|annual wage supplement|AWS|variable pay)\b/i], examples: { pass: "You may be eligible for a discretionary annual performance bonus.", fail: "Your basic salary is S$9,200 per month" } },
@@ -114,7 +132,7 @@ export const FIELD_SPECS = {
   hospitalisation_leave: { label: "hospitalisation leave", must: [/\bhospitali[sz]ation\b/i], leave: true, parse: leaveDays, negative: [/\bnot (?:be )?entitled to (?:any )?(?:paid )?hospitali[sz]ation leave\b/i, /\bno (?:paid )?hospitali[sz]ation leave\b/i], examples: { negated: "No hospitalisation leave is provided.", pass: "Hospitalisation leave: up to 60 days a year, inclusive of outpatient sick leave.", fail: "You are entitled to 14 days of paid annual leave per calendar year." } },
   medical_benefits: { label: "medical benefits", must: [/\b(?:medical|insurance|dental|health)\b/i], mustNot: [[/\b(?:medical|sick|hospitali[sz]ation) leave\b/i, "is about leave, not medical benefits"]], negative: [/\bno (?:group )?(?:medical|insurance|dental|health)(?: \w+)? (?:benefits?|cover(?:age)?|insurance)\b/i, /\bnot (?:be )?(?:covered by|eligible for|entitled to) (?:any )?(?:the Company's )?(?:group )?(?:medical|insurance|dental|health)\b/i], examples: { negated: "No medical benefits are provided.", pass: "You are covered by the Company's group insurance and medical benefits.", fail: "Medical leave is granted in accordance with the Company's policy." } },
   probation: { label: "the probation period", must: [/\bprobation/i], parse: firstDuration, negative: [/\bno probation(?:ary)?(?: period)?\b/i, /\bnot (?:be )?subject to (?:any |a )?probation/i], examples: { negated: "There is no probation period.", pass: "Your probation period is three (3) months.", fail: "After confirmation, you may resign by giving one (1) month's written notice" } },
-  notice_after_confirmation: { label: "the notice period after confirmation", must: [/\bnotice\b/i], parse: parseNotice, negative: [/\bno notice (?:period )?(?:is |shall be |will be )?(?:required|payable|needed|given)\b/i], examples: { negated: "After confirmation, no notice is required from either party.", pass: "After confirmation, you may resign by giving one (1) month's written notice, and the Company may terminate your employment by giving two (2) weeks' notice or salary in lieu.", fail: "Your probation period is three (3) months." } },
+  notice_after_confirmation: { label: "the notice period after confirmation", must: [/\bnotice\b/i], context: { markers: NOTICE_MARKERS, wrong: "is about the probation period, not the notice after confirmation", ambiguous: "the clause covers both the probation period and the period after confirmation, so it cannot be told which the notice applies to", none: null, requireRight: false }, parse: parseNotice, negative: [/\bno notice (?:period )?(?:is |shall be |will be )?(?:required|payable|needed|given)\b/i], examples: { negated: "After confirmation, no notice is required from either party.", pass: "After confirmation, you may resign by giving one (1) month's written notice, and the Company may terminate your employment by giving two (2) weeks' notice or salary in lieu.", fail: "Your probation period is three (3) months." } },
   deduction_clause: { label: "a deduction clause", must: [/\bdeduct/i], examples: { pass: "The Company may deduct from your salary any loss or damage to Company property caused by you.", fail: "Salary will be paid by the 10th of the following month." } },
   nric_clause: { label: "collection of the NRIC", must: [/\b(?:NRIC|identity card|FIN)\b/], examples: { pass: "You consent to the Company collecting a copy of your NRIC.", fail: "You consent to the Company collecting your personal data." } },
   retention_clause: { label: "retention of personal data", must: [/\b(?:retain|retaining|retention|keep|keeping)\b/i], examples: { pass: "retaining it, together with your other personal data, indefinitely.", fail: "You consent to the Company collecting a copy of your NRIC." } },

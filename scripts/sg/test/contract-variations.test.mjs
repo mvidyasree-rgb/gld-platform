@@ -69,7 +69,7 @@ const CASES = [
   { id: "N6", title: "employee 1 week, Company 1 month (certainly different)", replace: [[NOTICE, "After confirmation, you may resign by giving one week's notice, and the Company may terminate your employment by giving one month's notice."]], field: "notice_after_confirmation", model: said("After confirmation, you may resign by giving one week's notice, and the Company may terminate your employment by giving one month's notice."), expect: { state: "verified", ket: { n: 17, status: "compliant" }, check: { id: "employment_terms/check-probation-notice", status: "risk" } } },
   { id: "N7", title: "'from either side' wording", replace: [[NOTICE, "After confirmation, one month's written notice is required from either side."]], field: "notice_after_confirmation", model: said("After confirmation, one month's written notice is required from either side."), expect: { state: "verified", value: { employee: { n: 1, unit: "month" }, company: { n: 1, unit: "month" } }, ket: { n: 17, status: "compliant" }, check: { id: "employment_terms/check-probation-notice", status: "compliant" } }, todo: "G6: 'either side' not recognised, so the periods are not read (needs_fact today)" },
   { id: "N8a", title: "contract silent on notice after confirmation", replace: [[NOTICE, ""]], field: "notice_after_confirmation", model: notStated, expect: { state: "not_stated", ket: { n: 17, status: "risk" }, check: { id: "employment_terms/check-probation-notice", status: "risk" } } }, // legal question F11 on the check's label
-  { id: "N8b", title: "silent, model quotes the probation notice instead", replace: [[NOTICE, ""]], field: "notice_after_confirmation", model: said("During probation, either party may terminate this employment by giving one (1) day's notice."), expect: { state: "rejected", ket: { n: 17, status: "needs_fact" }, check: { id: "employment_terms/check-probation-notice", status: "needs_fact" } }, todo: "G2: accepted today as the notice after confirmation (compliant); a probation clause must not be used for this field" },
+  { id: "N8b", title: "silent, model quotes the probation notice instead", replace: [[NOTICE, ""]], field: "notice_after_confirmation", model: said("During probation, either party may terminate this employment by giving one (1) day's notice."), expect: { state: "rejected", ket: { n: 17, status: "needs_fact" }, check: { id: "employment_terms/check-probation-notice", status: "needs_fact" } } }, // fixed by G2 (was todo: accepted today as the notice after confirmation (compliant); a probation clause must not be used for this field)
   { id: "N9a", title: "contradictory clauses, model quotes clause 11", replace: [[LAW, `${bothParties("two (2) months'").replace("After confirmation, either", "Either")} ${LAW}`]], field: "notice_after_confirmation", model: said(NOTICE), expect: { ket: { n: 17, status: "compliant" }, check: { id: "employment_terms/check-probation-notice", status: "needs_fact" } }, todo: "G3: risk today; two clauses give different notice, so needs_fact whichever is quoted (legal question F13)" },
   { id: "N9b", title: "contradictory clauses, model quotes the later clause", replace: [[LAW, `${bothParties("two (2) months'").replace("After confirmation, either", "Either")} ${LAW}`]], field: "notice_after_confirmation", model: said("Either party may terminate this employment by giving two (2) months' notice."), expect: { ket: { n: 17, status: "compliant" }, check: { id: "employment_terms/check-probation-notice", status: "needs_fact" } }, todo: "G3: compliant today; must match N9a (legal question F13)" },
   { id: "N10", title: "'as provided in the Employment Act'", replace: [[NOTICE, "After confirmation, notice of termination shall be as provided in the Employment Act."]], field: "notice_after_confirmation", model: said("After confirmation, notice of termination shall be as provided in the Employment Act."), expect: { ket: { n: 17, status: "unverified" }, check: { id: "employment_terms/check-probation-notice", status: "needs_fact" } }, todo: "G4: KET item 17 compliant today; a reference to the law is read like a policy reference (legal question F9)" },
@@ -267,6 +267,104 @@ describe("G1: negative statements", () => {
     const r = out.checklist.find((x) => x.item === "employment_terms/check-annual-leave");
     assert.equal(r.status, "needs_fact");
     assert.equal(ketOf(out, 14, "annual leave").status, "unverified");
+  });
+});
+
+// ------------------------------------------------------------------ G2: clause context (each new behaviour)
+// These use the original contract text (line breaks and blank lines kept), so clauses wrapped across lines and
+// paragraph boundaries are exercised; the cases above use the normalised text (no paragraph boundaries).
+const RAW = COMPLETE;
+const CLAUSE11 = /11\. Probation and notice\n[\s\S]*?\n\n(?=12\.)/;
+const withClause11 = (body) => { assert.ok(CLAUSE11.test(RAW)); return RAW.replace(CLAUSE11, `11. Probation and notice\n${body}\n\n`); };
+const noticeCheck = (out) => out.checklist.find((x) => x.item === "employment_terms/check-probation-notice");
+const payCheck = (out) => out.checklist.find((x) => x.item === "employment_terms/check-payslips-and-pay-timing");
+const NOTICE_FIELD = "notice_after_confirmation";
+const expectRejected = (out, field, reason) => {
+  const f = out.extraction_check.fields[field];
+  assert.equal(f.state, "rejected");
+  assert.ok(f.reasons.some((r) => reason.test(r)), f.reasons.join("; "));
+  const entry = out.extraction_check.log.find((e) => e.field === field && e.event === "rejected");
+  assert.ok(entry?.quote && entry.reasons.length && entry.context, "log keeps the original quote, the reason and the clause");
+};
+
+describe("G2: clause context", () => {
+  test("G2-1 a fragment of the probation sentence (wrapped across lines) is rejected for notice after confirmation: needs_fact, logged with its clause", () => {
+    const fragment = "either party may terminate this employment by giving one (1) day's notice.";
+    const out = flow(RAW, { [NOTICE_FIELD]: said(fragment) });
+    expectRejected(out, NOTICE_FIELD, /probation period/);
+    assert.match(out.extraction_check.log.find((e) => e.field === NOTICE_FIELD && e.event === "rejected").context, /^During probation/);
+    assert.equal(ketOf(out, 17).status, "needs_fact");
+    assert.equal(noticeCheck(out).status, "needs_fact");
+    assert.ok(!JSON.stringify([out.checklist, out.ket_check]).includes(fragment), "the rejected quote is not used as evidence in the results");
+  });
+  test("G2-2 a lead-in in the previous paragraph ('During probation:') governs the next paragraph; the 'after confirmation' paragraph is accepted", () => {
+    const text = withClause11("During probation:\n\nEither party may terminate this employment by giving one week's notice.\n\nAfter confirmation, either party may terminate this employment by giving one month's notice.");
+    const bad = flow(text, { [NOTICE_FIELD]: said("Either party may terminate this employment by giving one week's notice.") });
+    expectRejected(bad, NOTICE_FIELD, /probation period/);
+    assert.equal(noticeCheck(bad).status, "needs_fact");
+    const good = flow(text, { [NOTICE_FIELD]: said("After confirmation, either party may terminate this employment by giving one month's notice.") });
+    assert.equal(good.extraction_check.fields[NOTICE_FIELD].state, "verified");
+    assert.equal(noticeCheck(good).status, "compliant");
+  });
+  test("G2-3 semicolons: the probation part is rejected; the 'after confirmation' part of the same sentence is accepted", () => {
+    const text = withClause11("During probation, either party may terminate this employment by giving one week's notice; after confirmation, either party may terminate this employment by giving one month's notice.");
+    expectRejected(flow(text, { [NOTICE_FIELD]: said("either party may terminate this employment by giving one week's notice;") }), NOTICE_FIELD, /probation period/);
+    const good = flow(text, { [NOTICE_FIELD]: said("after confirmation, either party may terminate this employment by giving one month's notice.") });
+    assert.equal(good.extraction_check.fields[NOTICE_FIELD].state, "verified");
+    assert.deepEqual(good.extraction_check.fields[NOTICE_FIELD].state && noticeCheck(good).status, "compliant");
+  });
+  test("G2-4 a later 'after confirmation' does not govern an earlier probation clause in the same sentence", () => {
+    const text = withClause11("Either party may terminate this employment by giving one week's notice during probation, and one month's notice after confirmation.");
+    expectRejected(flow(text, { [NOTICE_FIELD]: said("Either party may terminate this employment by giving one week's notice during probation") }), NOTICE_FIELD, /both the probation period and the period after confirmation/);
+  });
+  test("G2-5 a paragraph about probation governs a notice sentence that does not say when it applies", () => {
+    const text = withClause11("Your probation period is three (3) months. Either party may terminate this employment by giving one week's notice.");
+    const out = flow(text, { [NOTICE_FIELD]: said("Either party may terminate this employment by giving one week's notice.") });
+    expectRejected(out, NOTICE_FIELD, /probation period/);
+    assert.equal(ketOf(out, 17).status, "needs_fact");
+  });
+  test("G2-6 'after the successful completion of your probation' is the period after confirmation, not probation", () => {
+    const q = "After the successful completion of your probation, either party may terminate this employment by giving one month's notice.";
+    const out = flow(withClause11(`Your probation period is three (3) months. ${q}`), { [NOTICE_FIELD]: said(q) });
+    assert.equal(out.extraction_check.fields[NOTICE_FIELD].state, "verified");
+    assert.equal(noticeCheck(out).status, "compliant");
+  });
+  test("G2-7 a bonus payment date is not the salary pay date: rejected, pay check needs_fact (never compliant or risk)", () => {
+    const q = "The sign-on bonus will be paid by the 5th of the following month.";
+    const out = flow(`${RAW}\n\n${q}`, { pay_day: said(q) });
+    expectRejected(out, "pay_day", /bonus, claim, reimbursement or commission/);
+    assert.equal(payCheck(out).status, "needs_fact");
+  });
+  test("G2-8 a reimbursement date is not the salary pay date", () => {
+    const q = "Approved expense claims will be reimbursed and paid by the 7th of the following month.";
+    expectRejected(flow(`${RAW}\n\n${q}`, { pay_day: said(q) }), "pay_day", /bonus, claim, reimbursement or commission/);
+  });
+  test("G2-9 salary and bonus dates in one sentence, separated by a semicolon: the salary part is read, the bonus part rejected", () => {
+    const sentence = "Salary will be paid by the 7th of the following month; bonuses will be paid by the 20th of the following month.";
+    const text = RAW.replace(/Salary will be paid by the 10th of the following\s+month\./, sentence);
+    assert.notEqual(text, RAW);
+    const good = flow(text, { pay_day: said("Salary will be paid by the 7th of the following month;") });
+    assert.equal(good.extraction_check.fields.pay_day.state, "verified");
+    assert.match(payCheck(good).reason, /day 7/);
+    expectRejected(flow(text, { pay_day: said("bonuses will be paid by the 20th of the following month.") }), "pay_day", /bonus/);
+  });
+  test("G2-10 a payment sentence inside the bonus paragraph is governed by that paragraph", () => {
+    const text = RAW.replace("at the Company's sole discretion.", "at the Company's sole discretion. Payment will be made by the 10th of the following month.");
+    assert.notEqual(text, RAW);
+    expectRejected(flow(text, { pay_day: said("Payment will be made by the 10th of the following month.") }), "pay_day", /bonus, claim, reimbursement or commission/);
+  });
+  test("G2-11 a payment date that names neither salary nor anything else is not taken as the salary pay date", () => {
+    const q = "Payment will be made by the 7th of the following month.";
+    expectRejected(flow(BASE.replace(PAY, q), { pay_day: said(q) }), "pay_day", /does not say it is about salary/);
+  });
+  test("G2-12 the existing notice and pay-date clauses are still accepted, in the original and the normalised text", () => {
+    for (const text of [RAW, BASE]) {
+      const out = flow(text, { [NOTICE_FIELD]: said(NOTICE), pay_day: said(PAY) });
+      assert.equal(out.extraction_check.fields[NOTICE_FIELD].state, "verified");
+      assert.equal(out.extraction_check.fields.pay_day.state, "verified");
+      assert.equal(noticeCheck(out).status, "risk");
+      assert.equal(payCheck(out).status, "risk");
+    }
   });
 });
 

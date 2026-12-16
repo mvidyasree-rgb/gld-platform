@@ -1,6 +1,6 @@
 # Prototype test results
 # Command: npm run test:sg (node --test --test-reporter=spec "scripts/sg/test/*.test.mjs")
-# Run on 2026-12-16T09:02Z, Node v24.14.0
+# Run on 2026-12-16T09:09Z, Node v24.14.0
 ▶ Contract variations: 1. Working hours
   ⚠ W1 '9am-6pm' # G6: rejected today as too short (7 characters); the time range is specific enough
   ⚠ W2 24-hour '09:00 to 18:00' # G6: the field rule requires am/pm
@@ -25,7 +25,7 @@
   ✔ N6 employee 1 week, Company 1 month (certainly different)
   ⚠ N7 'from either side' wording # G6: 'either side' not recognised, so the periods are not read (needs_fact today)
   ✔ N8a contract silent on notice after confirmation
-  ⚠ N8b silent, model quotes the probation notice instead # G2: accepted today as the notice after confirmation (compliant); a probation clause must not be used for this field
+  ✔ N8b silent, model quotes the probation notice instead
   ⚠ N9a contradictory clauses, model quotes clause 11 # G3: risk today; two clauses give different notice, so needs_fact whichever is quoted (legal question F13)
   ⚠ N9b contradictory clauses, model quotes the later clause # G3: compliant today; must match N9a (legal question F13)
   ⚠ N10 'as provided in the Employment Act' # G4: KET item 17 compliant today; a reference to the law is read like a policy reference (legal question F9)
@@ -97,6 +97,20 @@
   ✔ G1-10 a model that answers 'not found' and quotes the negative clause is recorded as negated
   ✔ G1-11 a negative annual-leave clause is needs_fact in the annual-leave check, never 'not stated' (risk)
 ✔ G1: negative statements
+▶ G2: clause context
+  ✔ G2-1 a fragment of the probation sentence (wrapped across lines) is rejected for notice after confirmation: needs_fact, logged with its clause
+  ✔ G2-2 a lead-in in the previous paragraph ('During probation:') governs the next paragraph; the 'after confirmation' paragraph is accepted
+  ✔ G2-3 semicolons: the probation part is rejected; the 'after confirmation' part of the same sentence is accepted
+  ✔ G2-4 a later 'after confirmation' does not govern an earlier probation clause in the same sentence
+  ✔ G2-5 a paragraph about probation governs a notice sentence that does not say when it applies
+  ✔ G2-6 'after the successful completion of your probation' is the period after confirmation, not probation
+  ✔ G2-7 a bonus payment date is not the salary pay date: rejected, pay check needs_fact (never compliant or risk)
+  ✔ G2-8 a reimbursement date is not the salary pay date
+  ✔ G2-9 salary and bonus dates in one sentence, separated by a semicolon: the salary part is read, the bonus part rejected
+  ✔ G2-10 a payment sentence inside the bonus paragraph is governed by that paragraph
+  ✔ G2-11 a payment date that names neither salary nor anything else is not taken as the salary pay date
+  ✔ G2-12 the existing notice and pay-date clauses are still accepted, in the original and the normalised text
+✔ G2: clause context
 ▶ Contract variations: the case table itself
   ✔ every case has a unique id, one field, and at least one expectation
 ✔ Contract variations: the case table itself
@@ -200,14 +214,14 @@
   ✔ work-pass agent evaluators (not built in this prototype; a foreign-hire matter is blocked, see previous test) # TODO
   ✔ SHG contribution amounts (tables held as unverified in the knowledge base) # TODO
 ✔ Statuses, coverage and the release gate
-ℹ tests 155
-ℹ suites 22
-ℹ pass 134
+ℹ tests 167
+ℹ suites 23
+ℹ pass 147
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
-ℹ todo 21
-ℹ duration_ms 898.6143
+ℹ todo 20
+ℹ duration_ms 920.4219
 
 ✖ failing tests:
 
@@ -365,30 +379,6 @@ test at scripts\sg\test\contract-variations.test.mjs:175:19
     actual: null,
     expected: { employee: { n: 1, unit: 'month' }, company: { n: 1, unit: 'month' } },
     operator: 'deepStrictEqual',
-    diff: 'simple'
-  }
-
-test at scripts\sg\test\contract-variations.test.mjs:175:19
-⚠ N8b silent, model quotes the probation notice instead # G2: accepted today as the notice after confirmation (compliant); a probation clause must not be used for this field
-  AssertionError [ERR_ASSERTION]: N8b: evidence state
-  + actual - expected
-  
-  + 'verified'
-  - 'rejected'
-  
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:151:23)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:175:55)
-      at Test.runInAsyncScope (node:async_hooks:228:14)
-      at Test.run (node:internal/test_runner/test:1118:25)
-      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
-      at Test.postRun (node:internal/test_runner/test:1247:19)
-      at Test.run (node:internal/test_runner/test:1175:12)
-      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
-    generatedMessage: false,
-    code: 'ERR_ASSERTION',
-    actual: 'verified',
-    expected: 'rejected',
-    operator: 'strictEqual',
     diff: 'simple'
   }
 
