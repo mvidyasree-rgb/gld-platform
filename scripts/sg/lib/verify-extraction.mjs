@@ -79,7 +79,7 @@ export function verifyExtraction(doc, raw, { detector = null } = {}) {
       if (nc?.negated) { fields[name] = negatedField(quote, nc, positiveElsewhere(doc, name, detector, nc.location)); log.push({ field: name, event: "negated", quote, qualified: nc.qualified, note: "Marked not found, with a quote that states the item is absent: recorded as a negative statement." }); continue; }
       if (quote) {
         fields[name] = { state: EVIDENCE_STATE.REJECTED, found: false, quote: null, value: null, offered_quote: quote, reasons: ["inconsistent answer: marked not found but a quote was given"] };
-        log.push({ field: name, event: "rejected", reasons: fields[name].reasons, quote });
+        log.push({ field: name, event: "rejected", reasons: fields[name].reasons, rejected_quote: quote });
         continue;
       }
       const det = detector?.[name];
@@ -103,7 +103,8 @@ export function verifyExtraction(doc, raw, { detector = null } = {}) {
     if (!c.ok) {
       fields[name] = { state: EVIDENCE_STATE.REJECTED, found: false, quote: null, value: null, offered_quote: quote, reasons: c.reasons };
       // The original quote, the reasons and (for context rules) the sentence it was judged in are kept in the log.
-      log.push({ field: name, event: "rejected", reasons: c.reasons, quote, ...(c.context ? { context: c.context.sentence } : {}) });
+      // Internal audit only (Fix E): the rejected quote may be invented text; the output's customer-facing log withholds it.
+      log.push({ field: name, event: "rejected", reasons: c.reasons, rejected_quote: quote, ...(c.context ? { rejected_context: c.context.sentence } : {}) });
       continue;
     }
     // A supplied value is never used. It is logged when it contradicts the value read from the quote (numbers

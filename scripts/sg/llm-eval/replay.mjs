@@ -41,7 +41,7 @@ export function replay(kb, raw, lib, label) {
     let ketItems;
     if (run) {
       ketItems = run.ket_check.items;
-      entry.model = { ket: run.ket_check.status, release: run.release.status, validation_failures: run.validation.failures, extraction: run.extraction_check?.summary ?? null, extraction_log: run.extraction_check?.log ?? null };
+      entry.model = { ket: run.ket_check.status, release: run.release.status, validation_failures: run.validation.failures, extraction: run.extraction_check?.summary ?? null, extraction_log: run.internal_audit?.extraction_log ?? run.extraction_check?.log ?? null };
       entry.checks_differing = run.checklist.filter((r) => r.status !== refChecks[r.item]).map((r) => ({ item: r.item, reference: refChecks[r.item], model_path: r.status }));
       entry.checks_false_pass = entry.checks_differing.filter((d) => d.model_path === "compliant").map((d) => d.item);
     } else {

@@ -297,6 +297,8 @@ Follow-up questions (Fix C): every KET item or part waiting for a fact asks its 
 
 Output consistency (Fix D): before release, the output is checked against the intake check's evidence and against itself: contradicted fields keep needs_fact, lawyer review and every clause on the KET item and the decisive check; nothing is compliant on conflicting or negative evidence; quotes inside reasons and questions are in the document; KET statuses, check-kets, follow-up questions, confirmation_needed, the lawyer-review list and the release status agree with the results. Any failure blocks release. `validateOutput(doc, out, kb)` runs the same checks on a stored output.
 
+Rejected quotes (Fix E): a quote the intake check rejected may be invented text. It is kept only in `internal_audit.extraction_log` (`rejected_quote`, with its clause as `rejected_context`). The customer-facing intake log shows the field, the event and the reasons, with `rejected_quote_withheld: true`. Questions about such an item name the item and ask where the contract states it. `customerView(out)` is the output without the internal section; the output check blocks release if a rejected quote appears in it.
+
 Values (pay day, days of leave, notice durations, CPF rate, dates) are read from the verified quote by the
 field's parser; any value the extractor supplies is discarded (and logged if it contradicts the quote).
 `evaluateKets` refuses fields that have not been through this check.

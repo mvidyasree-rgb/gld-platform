@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 import { loadKb } from "../lib/kb.mjs";
 import { normalise, makeDocument, extractEmploymentContract } from "../lib/extract.mjs";
 import { verifyExtraction, checkQuote } from "../lib/verify-extraction.mjs";
-import { validateResults, validateOutput } from "../lib/pipeline.mjs";
+import { validateResults, validateOutput, customerView } from "../lib/pipeline.mjs";
 import { FIELD_SPECS } from "../lib/field-specs.mjs";
 import { runHiringFlow } from "../lib/pipeline.mjs";
 import { DOCS, scenarioFor, COMPLETE } from "../llm-eval/documents.mjs";
@@ -284,8 +284,9 @@ const expectRejected = (out, field, reason) => {
   const f = out.extraction_check.fields[field];
   assert.equal(f.state, "rejected");
   assert.ok(f.reasons.some((r) => reason.test(r)), f.reasons.join("; "));
-  const entry = out.extraction_check.log.find((e) => e.field === field && e.event === "rejected");
-  assert.ok(entry?.quote && entry.reasons.length && entry.context, "log keeps the original quote, the reason and the clause");
+  // Fix E: the rejected quote and its clause are kept in the internal audit log (withheld from the customer-facing log).
+  const entry = out.internal_audit.extraction_log.find((e) => e.field === field && e.event === "rejected");
+  assert.ok(entry?.rejected_quote && entry.reasons.length && entry.rejected_context, "log keeps the original quote, the reason and the clause");
 };
 
 describe("G2: clause context", () => {
@@ -293,7 +294,7 @@ describe("G2: clause context", () => {
     const fragment = "either party may terminate this employment by giving one (1) day's notice.";
     const out = flow(RAW, { [NOTICE_FIELD]: said(fragment) });
     expectRejected(out, NOTICE_FIELD, /probation period/);
-    assert.match(out.extraction_check.log.find((e) => e.field === NOTICE_FIELD && e.event === "rejected").context, /^During probation/);
+    assert.match(out.internal_audit.extraction_log.find((e) => e.field === NOTICE_FIELD && e.event === "rejected").rejected_context, /^During probation/);
     assert.equal(ketOf(out, 17).status, "needs_fact");
     assert.equal(noticeCheck(out).status, "needs_fact");
     assert.ok(!JSON.stringify([out.checklist, out.ket_check]).includes(fragment), "the rejected quote is not used as evidence in the results");
@@ -628,7 +629,7 @@ describe("Fix B: conflicts are found whatever the model selected", () => {
       if (label.startsWith("rejected")) {
         assert.equal(fld.previous_state, "rejected");
         assert.ok(!conflictQuotes(fld).some((q) => q.includes("21 days")), "a rejected quote is never kept as a conflict");
-        assert.equal(fld.rejected_quote, answer.quote);
+        assert.equal(out.internal_audit.extraction_log.findLast((e) => e.field === "annual_leave" && e.event === "conflicting").rejected_quote, answer.quote); // internal audit (Fix E)
       }
     });
   }
@@ -876,6 +877,93 @@ describe("Fix D: the output check catches inconsistent or tampered results", () 
     const t = structuredClone(out);
     checkIn(t, "check-probation-notice").status = "compliant";
     assert.ok(validateOutput(makeDocument(NOTICE_CONFLICT), t, kb).length > 0);
+  });
+});
+
+// ------------------------------------------------------------------ Fix E: rejected quotes stay internal
+// A quote the intake check rejected may be text the model invented. It is kept in internal_audit.extraction_log
+// (rejected_quote) and appears nowhere in the customer-facing output.
+const shown = (out, text) => JSON.stringify(customerView(out)).includes(text);
+const internalRejected = (out, field) => out.internal_audit.extraction_log.filter((e) => e.field === field && e.rejected_quote);
+
+describe("Fix E: rejected quotes are withheld from customer-facing output", () => {
+  test("E-1 an invented quote for every extraction field: not in any customer-facing field, kept in the internal audit log, output check passes", () => {
+    for (const name of Object.keys(FIELD_SPECS)) {
+      const fake = `Zqx invented clause about ${name.replace(/_/g, " ")} for 99 days and S$9,999.`;
+      const out = flow(BASE, { [name]: said(fake) });
+      assert.equal(out.extraction_check.fields[name].state, "rejected", name);
+      assert.ok(!shown(out, "Zqx invented"), `${name}: rejected text shown to the customer`);
+      for (const section of ["ket_check", "checklist", "follow_up_questions", "confirmation_needed", "lawyer_review", "release", "extraction_check"]) assert.ok(!JSON.stringify(out[section]).includes("Zqx"), `${name}: ${section}`);
+      assert.equal(internalRejected(out, name)[0]?.rejected_quote, fake, `${name}: kept in the internal audit`);
+      const entry = out.extraction_check.log.find((e) => e.field === name && e.event === "rejected");
+      assert.equal(entry.rejected_quote_withheld, true, name);
+      assert.ok(entry.reasons.length, `${name}: the reasons stay visible`);
+      assert.equal(out.validation.passed, true, name);
+      assert.deepEqual(validateOutput(makeDocument(BASE), out, kb), [], name);
+    }
+  });
+  test("E-2 a real clause offered for the wrong item (bonus date for the salary pay date; probation notice for notice after confirmation): withheld from the customer log, kept internally with its clause", () => {
+    const bonus = "The sign-on bonus will be paid by the 5th of the following month.";
+    const pn = "During probation, either party may terminate this employment by giving one (1) day's notice.";
+    for (const [text, field, quote] of [[add(BASE, bonus), "pay_day", bonus], [BASE, "notice_after_confirmation", pn]]) {
+      const out = flow(text, { [field]: said(quote) });
+      assert.ok(!out.extraction_check.log.some((e) => e.field === field && (e.quote === quote || e.rejected_quote || e.rejected_context)), field);
+      const internal = internalRejected(out, field)[0];
+      assert.equal(internal.rejected_quote, quote);
+      assert.ok(internal.rejected_context);
+      assert.equal(out.validation.passed, true);
+    }
+  });
+  test("E-3 valid quotes are still shown: with one field rejected, the verified clauses of other items stay in the KET items, the checks and the customer log", () => {
+    const out = flow(BASE, { probation: said("Your probation period is twelve (12) months.") });
+    assert.ok(!shown(out, "twelve (12) months"));
+    assert.ok(REST.includes(ketOf(out, 6, "rest day").quote), "verified rest-day quote still shown");
+    assert.ok(annualCheck(out).evidence.some((e) => e.text === ANNUAL));
+    assert.ok(noticeCheck(out).evidence.some((e) => e.type === "quote"));
+    const conflict = flow(add(BASE, "Either party may terminate this employment by giving two (2) months' notice."), { notice_after_confirmation: said(NOTICE) });
+    assert.ok(conflict.extraction_check.log.find((e) => e.event === "conflicting").conflicts.some((c) => c.quote.includes("two (2) months")), "verified conflict clauses stay visible");
+  });
+  test("E-4 follow-up questions stay useful without the rejected text: they name the item and ask where the contract states it", () => {
+    const out = flow(BASE, { probation: said("Your probation period is twelve (12) months."), pay_day: said("Salary will be paid by the 1st of each month.") });
+    assert.ok(out.follow_up_questions.includes("KET item 16 (probation period): Please confirm where the contract states probation period."));
+    assert.ok(out.follow_up_questions.includes("When is salary paid each month?"));
+    for (const q of out.follow_up_questions) assert.ok(!/twelve \(12\)|by the 1st of each month/.test(q), q);
+    const c = out.confirmation_needed.find((x) => x.item.includes("KET item 16"));
+    assert.equal(c.needs, "customer");
+  });
+  test("E-5 a conflict found behind an invented quote (review C1): the clauses are shown, the invented quote is not", () => {
+    const fake = "You are entitled to 21 days of paid annual leave per year.";
+    const out = flow(add(add(BASE, "You are not entitled to paid annual leave during probation."), "You are entitled to 18 days of paid annual leave per calendar year."), { annual_leave: said(fake) });
+    assert.ok(!shown(out, fake));
+    const entry = out.extraction_check.log.findLast((e) => e.field === "annual_leave" && e.event === "conflicting");
+    assert.equal(entry.rejected_quote_withheld, true);
+    assert.equal(entry.conflicts.length, 2);
+    assert.equal(out.internal_audit.extraction_log.findLast((e) => e.field === "annual_leave" && e.event === "conflicting").rejected_quote, fake);
+    assert.equal(out.validation.passed, true);
+  });
+  test("E-6 the internal audit log is the intake check's log, unchanged", () => {
+    const inj = { probation: said("Your probation period is twelve (12) months."), notice_after_confirmation: said("During probation, either party may terminate this employment by giving one (1) day's notice.") };
+    const out = flow(BASE, inj);
+    const doc = makeDocument(BASE);
+    const direct = verifyExtraction(doc, { ...extractEmploymentContract(doc), ...inj }, { detector: extractEmploymentContract(doc) }).log;
+    assert.deepEqual(out.internal_audit.extraction_log, JSON.parse(JSON.stringify(direct)));
+    assert.equal(out.internal_audit.audience, "internal");
+    assert.ok(!("internal_audit" in customerView(out)));
+  });
+  test("E-7 the output check rejects a rejected quote planted in any customer-facing field", () => {
+    const fake = "Your probation period is twelve (12) months.";
+    const inj = { probation: said(fake) };
+    const T = (fn) => tamper(BASE, inj, fn);
+    const re = /shows a rejected quote \(probation\) that is not in the document/;
+    caught(T((t) => { for (const k of ketIn(t, 16)) k.reason += " " + fake; }), re);
+    caught(T((t) => { checkIn(t, "check-probation-notice").reason = fake; }), re);
+    caught(T((t) => { checkIn(t, "check-probation-notice").action = "Change: " + fake; }), re);
+    caught(T((t) => { t.follow_up_questions[0] = "Is this right: " + fake; }), re);
+    caught(T((t) => { t.confirmation_needed[0].question = fake; }), re);
+    caught(T((t) => { t.lawyer_review[0].why = fake; }), re);
+    caught(T((t) => { const e = t.extraction_check.log.find((x) => x.field === "probation" && x.event === "rejected"); e.rejected_quote = fake; }), /extraction_check.log: shows the rejected quote for probation|shows a rejected quote \(probation\)/);
+    const pn = "During probation, either party may terminate this employment by giving one (1) day's notice.";
+    caught(tamper(BASE, { notice_after_confirmation: said(pn) }, (t) => { const e = t.extraction_check.log.find((x) => x.field === "notice_after_confirmation" && x.event === "rejected"); e.quote = pn; }), /extraction_check.log: shows the rejected quote for notice_after_confirmation/);
   });
 });
 

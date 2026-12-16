@@ -1,6 +1,6 @@
 # Prototype test results
 # Command: npm run test:sg (node --test --test-reporter=spec "scripts/sg/test/*.test.mjs")
-# Run on 2026-12-16T09:48Z, Node v24.14.0
+# Run on 2026-12-16T09:55Z, Node v24.14.0
 ▶ Contract variations: 1. Working hours
   ⚠ W1 '9am-6pm' # G6: rejected today as too short (7 characters); the time range is specific enough
   ⚠ W2 24-hour '09:00 to 18:00' # G6: the field rule requires am/pm
@@ -176,6 +176,15 @@
   ✔ D-7 the derived lists and statuses must agree with the results
   ✔ D-8 the pipeline itself blocks release when its own results are inconsistent (validator wired in before release)
 ✔ Fix D: the output check catches inconsistent or tampered results
+▶ Fix E: rejected quotes are withheld from customer-facing output
+  ✔ E-1 an invented quote for every extraction field: not in any customer-facing field, kept in the internal audit log, output check passes
+  ✔ E-2 a real clause offered for the wrong item (bonus date for the salary pay date; probation notice for notice after confirmation): withheld from the customer log, kept internally with its clause
+  ✔ E-3 valid quotes are still shown: with one field rejected, the verified clauses of other items stay in the KET items, the checks and the customer log
+  ✔ E-4 follow-up questions stay useful without the rejected text: they name the item and ask where the contract states it
+  ✔ E-5 a conflict found behind an invented quote (review C1): the clauses are shown, the invented quote is not
+  ✔ E-6 the internal audit log is the intake check's log, unchanged
+  ✔ E-7 the output check rejects a rejected quote planted in any customer-facing field
+✔ Fix E: rejected quotes are withheld from customer-facing output
 ▶ Contract variations: the case table itself
   ✔ every case has a unique id, one field, and at least one expectation
 ✔ Contract variations: the case table itself
@@ -279,14 +288,14 @@
   ✔ work-pass agent evaluators (not built in this prototype; a foreign-hire matter is blocked, see previous test) # TODO
   ✔ SHG contribution amounts (tables held as unverified in the knowledge base) # TODO
 ✔ Statuses, coverage and the release gate
-ℹ tests 222
-ℹ suites 28
-ℹ pass 206
+ℹ tests 229
+ℹ suites 29
+ℹ pass 213
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 16
-ℹ duration_ms 3671.2906
+ℹ duration_ms 4304.1683
 
 ✖ failing tests:
 

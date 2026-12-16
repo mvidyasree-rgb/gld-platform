@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-16T09:40:25.791Z",
+  "generated_at": "2026-12-16T09:55:29.117Z",
   "scenario": "Singapore employer hires a Singapore PR (fictional parties)",
   "routing": {
     "engaged": [
@@ -132,6 +132,11 @@
         "cpf_payroll/sdl-levy"
       ]
     }
+  },
+  "internal_audit": {
+    "audience": "internal",
+    "note": "Internal audit only: not for customers. Holds the full intake log, including quotes the intake check rejected (labelled rejected_quote), which may be text the model invented.",
+    "extraction_log": []
   },
   "extraction_check": {
     "summary": {

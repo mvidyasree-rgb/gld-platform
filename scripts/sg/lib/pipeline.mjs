@@ -319,21 +319,24 @@ export const buildLawyerReview = (results) => results.filter((r) => r.lawyer_rev
  * a negative statement. The checks below compare the output with this reference.
  */
 export function referenceFromFields(fields) {
-  const conflicts = {}, negated = new Set();
+  const conflicts = {}, negated = new Set(), rejected = [];
   for (const [name, f] of Object.entries(fields)) {
+    if (f.state === E.REJECTED && f.offered_quote) rejected.push({ field: name, quote: f.offered_quote });
+    if (f.extraction_rejected?.quote) rejected.push({ field: name, quote: f.extraction_rejected.quote });
     if (f.state === E.CONFLICTING) conflicts[name] = { kind: "conflicting", quotes: f.conflicts.map((c) => c.quote) };
     if (f.state === E.NEGATED) {
       negated.add(name);
       if (f.also_stated) conflicts[name] = { kind: "stated_and_negated", quotes: f.statements ? f.statements.map((x) => x.quote) : [f.quote, f.also_stated] };
     }
   }
-  return { conflicts, negated };
+  return { conflicts, negated, rejected };
 }
 
 /** The same reference read from a finished output (the intake log), for checking an output after it was produced. */
 export function referenceFromOutput(out) {
   const conflicts = {}, negated = new Set();
   const log = out.extraction_check.log ?? [];
+  const rejected = (out.internal_audit?.extraction_log ?? []).filter((e) => e.rejected_quote).map((e) => ({ field: e.field, quote: e.rejected_quote }));
   for (const [name, f] of Object.entries(out.extraction_check.fields)) {
     const last = (event) => log.findLast((e) => e.field === name && e.event === event);
     if (f.state === "conflicting") { const e = last("conflicting"); if (e) conflicts[name] = { kind: "conflicting", quotes: e.conflicts.map((c) => c.quote) }; }
@@ -344,7 +347,7 @@ export function referenceFromOutput(out) {
       else if (ns) conflicts[name] = { kind: "stated_and_negated", quotes: [ns.quote, ns.also_stated] };
     }
   }
-  return { conflicts, negated };
+  return { conflicts, negated, rejected };
 }
 
 const KB_TEXT = new WeakMap();
@@ -438,12 +441,39 @@ export function validateConsistency(doc, out) {
     if (out.release.status === "released" && pendingCount) fail.push("release says all items are determined, but items are waiting for facts or review");
     if (out.validation?.failures?.length && out.release.status !== "blocked") fail.push("validation failed but the answer is released");
   }
+  // Rejected quotes (Fix E). Text the intake check rejected and that is not in the document (invented) appears nowhere
+  // in the customer-facing output. Text that is in the document but was offered for the wrong item may still appear
+  // as verified evidence for another item, never attributed to the item it was rejected for (the customer log).
+  for (const { field, quote } of out.reference.rejected ?? []) {
+    const q = norm(quote);
+    if (!q) continue;
+    if (!doc.contains(quote) && q.length >= 12) {
+      const sections = { ket_check: out.ket_check, checklist: results, follow_up_questions: out.follow_up_questions, confirmation_needed: out.confirmation_needed, lawyer_review: out.lawyer_review, extraction_log: out.extraction_log, release: out.release };
+      for (const [name, v] of Object.entries(sections)) if (v && norm(JSON.stringify(v).replace(/\\"/g, '"')).includes(q)) fail.push(`${name}: shows a rejected quote (${field}) that is not in the document`);
+    }
+    for (const e of out.extraction_log ?? []) if (e.field === field && (e.rejected_quote || e.rejected_context || ((e.event === "rejected" || e.event === "conflicting") && e.quote && sameClause(e.quote, quote)))) { fail.push(`extraction_check.log: shows the rejected quote for ${field}`); break; }
+  }
   return [...new Set(fail)];
+}
+
+/** The intake log as shown to customers: rejected quotes and their clause withheld (kept in internal_audit). */
+export function customerSafeLog(log) {
+  return log.map((e) => {
+    if (!e.rejected_quote && !e.rejected_context) return e;
+    const { rejected_quote, rejected_context, ...rest } = e;
+    return { ...rest, rejected_quote_withheld: true };
+  });
+}
+
+/** The output without its internal sections: what a customer may be shown. */
+export function customerView(out) {
+  const { internal_audit, ...view } = out;
+  return view;
 }
 
 /** Checks a finished output (e.g. one read back from storage): the result checks and the consistency checks. */
 export function validateOutput(doc, out, kb = null) {
-  return [...validateResults(doc, out.checklist, out.calculations.cpf), ...validateConsistency(doc, { ...out, reference: referenceFromOutput(out), kbText: kb ? kbTextOf(kb) : null })];
+  return [...validateResults(doc, out.checklist, out.calculations.cpf), ...validateConsistency(doc, { ...out, extraction_log: out.extraction_check?.log, reference: referenceFromOutput(out), kbText: kb ? kbTextOf(kb) : null })];
 }
 
 /** options.extract: replaces the stand-in extractor (used by tests and the model evaluation to supply LLM-style output). */
@@ -516,12 +546,15 @@ export function runHiringFlow(kb, scenario, options = {}) {
 
   // ------------------------------------------------------------------ release gate
   const count = (s) => results.filter((r) => r.status === s).length;
+  // Customer-facing intake log (Fix E): rejected quotes (possibly invented text) and their clause are withheld; the
+  // full log, with every rejected quote, stays in internal_audit.
+  const customerLog = customerSafeLog(extraction.log);
   const questions = buildFollowUps(results);
   const confirmationNeeded = buildConfirmationNeeded(results);
   const lawyerReview = buildLawyerReview(results);
   // Consistency (Fix D): the derived lists, KET statuses and conflict evidence must agree with the results and with
   // the intake check's own evidence. Any failure blocks release like any other validation failure.
-  validation.push(...validateConsistency(doc, { reference: referenceFromFields(fields), kbText: kbTextOf(kb), ket_check: ctx.kets, checklist: results, follow_up_questions: questions, confirmation_needed: confirmationNeeded, lawyer_review: lawyerReview }));
+  validation.push(...validateConsistency(doc, { reference: referenceFromFields(fields), kbText: kbTextOf(kb), extraction_log: customerLog, ket_check: ctx.kets, checklist: results, follow_up_questions: questions, confirmation_needed: confirmationNeeded, lawyer_review: lawyerReview }));
   let release;
   if (validation.length) release = { status: "blocked", message: "Validation failed: no answer is released. The failures are logged.", reasons: validation };
   else if (cpf.status !== CPF_STATUS.OK && cpf.status !== CPF_STATUS.NOT_APPLICABLE) release = { status: "incomplete", message: "The CPF calculation was refused, so no CPF figures are shown anywhere in the answer. Confidence is set to low.", reasons: [cpf.reason ?? cpf.missing?.join("; ") ?? cpf.problems?.join("; ")] };
@@ -538,7 +571,8 @@ export function runHiringFlow(kb, scenario, options = {}) {
       cpf: showCpf ? cpf : { status: cpf.status, reason: cpf.reason ?? null, missing: cpf.missing ?? null, problems: cpf.problems ?? null, note: "No CPF figures are produced when the calculation is refused." },
       sdl: showCpf ? { month: payrollMonth, total_wages: totalWages, ...sdlResult } : null,
     },
-    extraction_check: { summary: extraction.summary, log: extraction.log, fields: Object.fromEntries(Object.entries(fields).map(([k, f]) => [k, { state: f.state, ...(f.reasons ? { reasons: f.reasons } : {}) }])) },
+    internal_audit: { audience: "internal", note: "Internal audit only: not for customers. Holds the full intake log, including quotes the intake check rejected (labelled rejected_quote), which may be text the model invented.", extraction_log: extraction.log },
+    extraction_check: { summary: extraction.summary, log: customerLog, fields: Object.fromEntries(Object.entries(fields).map(([k, f]) => [k, { state: f.state, ...(f.reasons ? { reasons: f.reasons } : {}) }])) },
     ket_check: ctx.kets,
     checklist: results,
     coverage: {

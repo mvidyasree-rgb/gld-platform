@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-16T09:14:17.203Z",
+  "generated_at": "2026-12-16T09:55:29.806Z",
   "source": "qwen3-4b-instruct-2507-q4-K-M-raw.json",
   "before": [
     {
@@ -441,7 +441,7 @@
             "reasons": [
               "not found word for word in the document"
             ],
-            "quote": "Harbourline Analytics P- Ltd. (fictional), Singapore"
+            "rejected_quote": "Harbourline Analytics P- Ltd. (fictional), Singapore"
           },
           {
             "field": "daily_hours",
@@ -603,7 +603,7 @@
             "reasons": [
               "not found word for word in the document"
             ],
-            "quote": "Harbourline Analytics Pte. Ltd. (fictioning)"
+            "rejected_quote": "Harbourline Analytics Pte. Ltd. (fictioning)"
           },
           {
             "field": "daily_hours",
