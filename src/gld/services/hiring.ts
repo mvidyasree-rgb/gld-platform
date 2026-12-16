@@ -120,6 +120,14 @@ export function singaporeScopeMessage(reason: SingaporeScopeReason): string {
 }
 
 /** Singapore questions: employee, then Citizen or PR (and, for a PR, since when), then the employee questions. */
+/** Singapore MVP: CPF wording for a PR hire (CPF Board, checked 2026-12-16). No rate or amount is worked out. */
+function singaporePrCpf(a: Record<string, string>): string {
+  if (!sgPr(val(a, "sg_residency"))) return "";
+  const since = val(a, "pr_start_month");
+  return " For a PR in the first or second year of PR status, CPF Board's lower graduated rates apply, unless you and the employee jointly apply to CPF Board to contribute at higher rates (full rates for you, and graduated or full rates for the employee). The full rates above apply from the third year of PR status."
+    + (since ? ` You said they became a PR in ${since}: check with CPF Board's rules which year of PR status applies.` : " Ask when they became a PR so you can check which year of PR status applies.");
+}
+
 function singaporeQuestions(a: Record<string, string>): FollowUpQuestion[] {
   const qs: FollowUpQuestion[] = [];
   const q = (id: string, required: boolean, question: string, why: string, options?: readonly string[]) => {
@@ -334,7 +342,7 @@ export function hiringChecklist(country: string | null, a: Record<string, string
     if (kind === "employee") {
       if (abroad(entity)) out.push(item("Engaging entity", law.employeeAbroad, "risk"));
       else if (viaEor(entity)) out.push(item("Engaging entity", "With an Employer of Record, the EOR is the legal employer: the employment contract is between the EOR and the employee, and your service agreement with the EOR should cover who bears each cost and liability.", "check"));
-      out.push(...law.employee.map((p) => item(p.topic, p.detail, p.status ?? "required", p.basis)));
+      out.push(...law.employee.map((p) => item(p.topic, country === "Singapore" && p.topic === "CPF contributions" ? p.detail + singaporePrCpf(a) : p.detail, p.status ?? "required", p.basis)));
     } else {
       if (abroad(entity)) out.push(item("Engaging entity", `You can usually engage a genuine independent contractor in ${where} directly from your company abroad, without a local entity. Check how the fees are treated for tax in your company's own country, and keep the engagement genuinely independent.`, "ok"));
       else if (viaPlatform(entity)) out.push(item("Engaging entity", "With a contractor management platform or agency, check who the contractor's contract is with and who carries the misclassification risk.", "check"));

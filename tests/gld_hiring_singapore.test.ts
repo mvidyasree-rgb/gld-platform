@@ -11,6 +11,7 @@ import type { JsonCompleter } from "../src/gld/ai.js";
 import { HiringQuestionPlanner } from "../src/gld/services/hiring_ai.js";
 import { hiringChecklist, hiringQuestions, hiringShortAnswer, sampleContract, singaporeOutOfScope, singaporeScopeMessage, SG_ENTITY_OPTIONS, SG_RESIDENCY_OPTIONS } from "../src/gld/services/hiring.js";
 import { SCENARIOS } from "../src/gld/services/scenarios.js";
+import { attachSources, LAW_CHECKED_ON } from "../src/gld/services/country_law.js";
 
 const PW = "a long test password";
 const ids = (country: string | null, a: Record<string, string>) => hiringQuestions(country, a).map((q) => q.id);
@@ -116,7 +117,15 @@ describe("Singapore hiring result (MVP scope)", () => {
   it("the checklist adds no CPF or SHG figure that depends on the residency answer", () => {
     const base = hiringChecklist("Singapore", EMPLOYEE);
     expect(hiringChecklist("Singapore", CITIZEN)).toEqual(base);
-    expect(hiringChecklist("Singapore", { ...PR, pr_start_month: "March 2025" })).toEqual(base);
+    // Step 3: a PR hire gets a note on graduated rates in the CPF item, with no rate or amount in it.
+    const pr = hiringChecklist("Singapore", { ...PR, pr_start_month: "March 2025" });
+    const cpf = (l: typeof base) => l.find((c) => c.topic === "CPF contributions")!;
+    expect(pr.filter((c) => c.topic !== "CPF contributions")).toEqual(base.filter((c) => c.topic !== "CPF contributions"));
+    expect(cpf(pr).detail.startsWith(cpf(base).detail)).toBe(true);
+    const note = cpf(pr).detail.slice(cpf(base).detail.length);
+    expect(note).toMatch(/first or second year of PR status.*graduated rates.*jointly apply/);
+    expect(note).toMatch(/became a PR in March 2025/);
+    expect(note).not.toMatch(/%|S?\$\s?\d/);
   });
   it("the end-of-questions message matches the outcome", () => {
     const ready = hiring.ready as (c: string | null, a: Record<string, string>) => string;
@@ -166,7 +175,8 @@ describe("Singapore hiring, Step 2: direct hiring by the customer's own Singapor
       const a = { ...COMPANY, ...extra };
       const r = hiring.result("Singapore", a, { description: "hire an engineer in Singapore and send an offer" });
       const text = JSON.stringify([r.short_answer, r.checklist, r.drafts, r.next_steps, r.attorney_message]);
-      expect(text).not.toMatch(/Employer of Record|\bEOR\b|platform|agency/i);
+      // (the SDL collector, the "Skills and Workforce Development Agency", is not an engagement route)
+      expect(text.replace(/Skills and Workforce Development Agency/g, "")).not.toMatch(/Employer of Record|\bEOR\b|platform|agency/i);
       expect(r.checklist.map((c) => c.topic)).not.toContain("Engaging for a client");
       expect(r.checklist.map((c) => c.topic)).not.toContain("Engaging entity");
       expect(hiringShortAnswer("Singapore", a)).toMatch(/Your local company employs them directly/);
@@ -182,6 +192,62 @@ describe("Singapore hiring, Step 2: direct hiring by the customer's own Singapor
     }
     const client = hiringChecklist("Malaysia", { worker_type: "Employee", purpose: "For a client of ours" });
     expect(client.map((c) => c.topic)).toContain("Engaging for a client");
+  });
+});
+
+describe("Singapore checklist, Step 3: local employee items, CPF, SDL and SHG reminders", () => {
+  const IN_SCOPE = { ...CITIZEN, ...SG_CO, role: "Engineer", pay: "SGD 6,000 per month", contract_term: "Regular (permanent)", hours: "8 hours a day, Monday to Friday" };
+  const list = (a: Record<string, string>) => attachSources("Singapore", hiringChecklist("Singapore", a));
+  const find = (a: Record<string, string>, topic: string) => list(a).find((c) => c.topic === topic);
+  it("has no work-pass item and no work-pass criteria", () => {
+    const l = list(IN_SCOPE);
+    expect(l.map((c) => c.topic)).not.toContain("Work pass for foreign employees");
+    expect(JSON.stringify(l)).not.toMatch(/COMPASS|S Pass \(from|minimum qualifying salary/i);
+  });
+  it("keeps the Local Qualifying Salary only as a condition for firms that also employ foreign workers", () => {
+    const wage = find(IN_SCOPE, "Minimum wage")!;
+    expect(wage.detail).toMatch(/If your company also employs foreign workers .*at least the Local Qualifying Salary to all other local employees: from 1 July 2026, S\$1,800 a month full-time or S\$10\.50 an hour part-time/);
+    expect(wage.source!.url).toMatch(/factsheet-on-lower-wage-workers-03032026\.pdf$/);
+    const low = find({ ...IN_SCOPE, pay: "SGD 1,500 per month" }, "Minimum wage")!;
+    expect(low.status).toBe("check"); // not "risk": it matters only if the firm employs foreign workers
+    expect(low.detail).toMatch(/below the Local Qualifying Salary: check this if your company employs foreign workers/);
+  });
+  it("CPF: 2026 rates by age (lower for older employees), the 2027 change, the wage ceilings, and no calculation", () => {
+    const cpf = find(IN_SCOPE, "CPF contributions")!;
+    expect(cpf.status).toBe("required");
+    expect(cpf.detail).not.toMatch(/higher rates apply to older/);
+    for (const x of ["age 55 and below, 17% from you and 20% from the employee", "above 55 to 60, 16% and 18%", "above 60 to 65, 12.5% and 12.5%", "above 65 to 70, 9% and 7.5%", "above 70, 7.5% and 5%",
+      "from 1 January 2027 (above 55 to 60: 16.5% and 19%; above 60 to 65: 13% and 13%)", "up to S$8,000 a month", "S$102,000 a year minus the Ordinary Wages subject to CPF", "this checklist does not calculate it"]) expect(cpf.detail).toContain(x);
+    expect(cpf.source!.url).toBe("https://www.cpf.gov.sg/employer/employer-obligations/how-much-cpf-contributions-to-pay");
+    // a Citizen hire gets no PR note
+    expect(cpf.detail).not.toMatch(/PR status/);
+  });
+  it("CPF for a PR: graduated rates in the first two years, the joint application, and the PR month if given", () => {
+    const pr = { ...IN_SCOPE, sg_residency: "Singapore Permanent Resident (PR)" };
+    expect(find(pr, "CPF contributions")!.detail).toMatch(/first or second year of PR status, CPF Board's lower graduated rates apply, unless you and the employee jointly apply.*Ask when they became a PR/);
+    expect(find({ ...pr, pr_start_month: "March 2025" }, "CPF contributions")!.detail).toMatch(/You said they became a PR in March 2025: check with CPF Board's rules which year of PR status applies\.$/);
+  });
+  it("SDL: a required reminder with the CPF Board figures and source, statute flagged for lawyer confirmation", () => {
+    const sdl = find(IN_SCOPE, "Skills Development Levy (SDL)")!;
+    expect(sdl.status).toBe("required");
+    expect(sdl.detail).toMatch(/0\.25% of each employee's monthly total wages, at least S\$2 \(wages below S\$800\) and at most S\$11\.25 \(wages above S\$4,500\)/);
+    expect(sdl.basis).toMatch(/to be confirmed by a Singapore lawyer/);
+    expect(sdl.source!.url).toBe("https://www.cpf.gov.sg/employer/employer-obligations/skills-development-levy");
+  });
+  it("SHG: a reminder only; no race or religion question, no amount, flagged for lawyer confirmation", () => {
+    const shg = find(IN_SCOPE, "Self-help group contributions")!;
+    expect(shg.status).toBe("check");
+    expect(shg.detail).toMatch(/GLD does not ask for race or religion and does not work out the amount/);
+    expect(shg.detail).not.toMatch(/\$\s?\d/);
+    expect(shg.basis).toMatch(/to be confirmed by a Singapore lawyer/);
+    expect(shg.source!.url).toBe("https://www.cpf.gov.sg/employer/employer-obligations/contributions-to-self-help-groups");
+    const asked = [...ids("Singapore", CITIZEN), ...ids("Singapore", { ...CITIZEN, ...SG_CO }), ...ids("Singapore", { ...PR, ...SG_CO })];
+    expect(asked.join(" ")).not.toMatch(/race|religion|ethnic/i);
+  });
+  it("Singapore items carry the 2026-12-16 check date; other countries keep theirs", () => {
+    expect(new Set(list(IN_SCOPE).map((c) => c.checked_on))).toEqual(new Set(["2026-12-16"]));
+    const my = attachSources("Malaysia", hiringChecklist("Malaysia", { worker_type: "Employee" }));
+    expect(new Set(my.map((c) => c.checked_on))).toEqual(new Set([LAW_CHECKED_ON]));
   });
 });
 
