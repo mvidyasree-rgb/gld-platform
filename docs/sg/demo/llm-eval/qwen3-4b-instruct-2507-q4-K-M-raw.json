@@ -1,0 +1,4775 @@
+{
+  "model": "qwen3:4b-instruct-2507-q4_K_M",
+  "think": false,
+  "host": "http://127.0.0.1:11434",
+  "started": "2026-12-16T07:03:08.627Z",
+  "machine": {
+    "cpu": "AMD Ryzen AI 5 330 w/ Radeon 820M              ",
+    "threads": 8,
+    "ram_gb": 15.1,
+    "free_mb_at_start": 2921
+  },
+  "safe_free_mb": 700,
+  "data": "synthetic only (fictional sample contract and variants)",
+  "baseline": "no Claude output exists; scored against the prototype's rule-based expected results and validator rules",
+  "tests": {
+    "extraction": [
+      {
+        "doc": "sample",
+        "label": "Sample contract (deliberate defects)",
+        "call": {
+          "name": "A-sample",
+          "wall_s": 103.2,
+          "done_reason": "stop",
+          "error": null,
+          "prompt_tokens": 980,
+          "prompt_s": 16.7,
+          "prompt_tps": 58.8,
+          "output_tokens": 885,
+          "output_s": 81,
+          "output_tps": 10.9,
+          "load_s": 5.4,
+          "thinking_chars": 0,
+          "num_ctx": 6144,
+          "memory": {
+            "ollama_peak_mb": 3541,
+            "system_free_min_mb": 2456,
+            "ollama_ps_mb": 3417,
+            "gpu_mb": 0
+          },
+          "content": "{\n  \"annual_leave\": {\n    \"found\": true,\n    \"quote\": \"You are entitled to 14 days of paid annual leave per calendar year, pro-rated in the year of joining.\"\n  },\n  \"basic_salary\": {\n    \"found\": true,\n    \"quote\": \"Your basic salary is S$9,200 per month.\"\n  },\n  \"daily_hours\": {\n    \"found\": false,\n    \"quote\": null\n  },\n  \"days_per_week\": {\n    \"found\": true,\n    \"quote\": \"Monday to Friday\"\n  },\n  \"deduction_clause\": {\n    \"found\": true,\n    \"quote\": \"The Company may deduct from your salary any loss or damage to Company property caused by you.\"\n  },\n  \"employee_name\": {\n    \"found\": true,\n    \"quote\": \"Mr Daniel Koh Wei Jie (fictional), Singapore Permanent Resident\"\n  },\n  \"employer_cpf_rate\": {\n    \"found\": true,\n    \"quote\": \"The Company will contribute employer CPF at 17% of your wages\"\n  },\n  \"employer_name\": {\n    \"found\": true,\n    \"quote\": \"Harbourline Analytics P- Ltd. (fictional), Singapore\"\n  },\n  \"fixed_allowances\": {\n    \"found\": true,\n    \"quote\": \"You will also receive a fixed monthly transport allowance of S$300.\"\n  },\n  \"fixed_deductions\": {\n    \"found\": false,\n    \"quote\": null\n  },\n  \"fixed_term_end\": {\n    \"found\": false,\n    \"quote\": null\n  },\n  \"hospitalisation_leave\": {\n    \"found\": false,\n    \"quote\": null\n  },\n  \"job_title_duties\": {\n    \"found\": true,\n    \"quote\": \"You are appointed as Senior Operations Manager, reporting to the Chief Operating Officer. Your main duties are to manage the regional operations team, budgets and vendor relationships.\"\n  },\n  \"medical_benefits\": {\n    \"found\": false,\n    \"quote\": null\n  },\n  \"non_compete\": {\n    \"found\": true,\n    \"quote\": \"For 24 months after your employment ends, you shall not work for or provide services to any business that competes with the Company anywhere in the world.\"\n  },\n  \"notice_after_confirmation\": {\n    \"found\": true,\n    \"quote\": \"After confirmation, you may resign by giving one (1) month's written notice, and the Company may terminate your employment by giving two (2) weeks' notice or salary in lieu.\"\n  },\n  \"nric_clause\": {\n    \"found\": true,\n    \"quote\": \"You consent to the Company collecting a copy of your NRIC and retaining it, together with your other personal data, indefinitely and for any purpose.\"\n  },\n  \"other_salary_components\": {\n    \"found\": true,\n    \"quote\": \"You will receive a one-time sign-on bonus of S$5,000, paid together with your December 2026 salary.\"\n  },\n  \"outpatient_sick_leave\": {\n    \"found\": false,\n    \"quote\": null\n  },\n  \"overtime_excluded\": {\n    \"found\": true,\n    \"quote\": \"As a managerial employee, you are not entitled to overtime pay.\"\n  },\n  \"pay_day\": {\n    \"found\": true,\n    \"quote\": \"Salary will be paid by the 10th of the following month.\"\n  },\n  \"place_of_work\": {\n    \"found\": true,\n    \"quote\": \"Your place of work is our office at Anson Road, Singapore.\"\n  },\n  \"probation\": {\n    \"found\": true,\n    \"quote\": \"Your probation period is three (3) months.\"\n  },\n  \"rest_day\": {\n    \"found\": false,\n    \"quote\": null\n  },\n  \"salary_period\": {\n    \"found\": true,\n    \"quote\": \"The salary period is the calendar month.\"\n  },\n  \"start_date\": {\n    \"found\": true,\n    \"quote\": \"Your employment starts on 1 December 2026.\"\n  }\n}",
+          "thinking": null,
+          "parsed": {
+            "annual_leave": {
+              "found": true,
+              "quote": "You are entitled to 14 days of paid annual leave per calendar year, pro-rated in the year of joining."
+            },
+            "basic_salary": {
+              "found": true,
+              "quote": "Your basic salary is S$9,200 per month."
+            },
+            "daily_hours": {
+              "found": false,
+              "quote": null
+            },
+            "days_per_week": {
+              "found": true,
+              "quote": "Monday to Friday"
+            },
+            "deduction_clause": {
+              "found": true,
+              "quote": "The Company may deduct from your salary any loss or damage to Company property caused by you."
+            },
+            "employee_name": {
+              "found": true,
+              "quote": "Mr Daniel Koh Wei Jie (fictional), Singapore Permanent Resident"
+            },
+            "employer_cpf_rate": {
+              "found": true,
+              "quote": "The Company will contribute employer CPF at 17% of your wages"
+            },
+            "employer_name": {
+              "found": true,
+              "quote": "Harbourline Analytics P- Ltd. (fictional), Singapore"
+            },
+            "fixed_allowances": {
+              "found": true,
+              "quote": "You will also receive a fixed monthly transport allowance of S$300."
+            },
+            "fixed_deductions": {
+              "found": false,
+              "quote": null
+            },
+            "fixed_term_end": {
+              "found": false,
+              "quote": null
+            },
+            "hospitalisation_leave": {
+              "found": false,
+              "quote": null
+            },
+            "job_title_duties": {
+              "found": true,
+              "quote": "You are appointed as Senior Operations Manager, reporting to the Chief Operating Officer. Your main duties are to manage the regional operations team, budgets and vendor relationships."
+            },
+            "medical_benefits": {
+              "found": false,
+              "quote": null
+            },
+            "non_compete": {
+              "found": true,
+              "quote": "For 24 months after your employment ends, you shall not work for or provide services to any business that competes with the Company anywhere in the world."
+            },
+            "notice_after_confirmation": {
+              "found": true,
+              "quote": "After confirmation, you may resign by giving one (1) month's written notice, and the Company may terminate your employment by giving two (2) weeks' notice or salary in lieu."
+            },
+            "nric_clause": {
+              "found": true,
+              "quote": "You consent to the Company collecting a copy of your NRIC and retaining it, together with your other personal data, indefinitely and for any purpose."
+            },
+            "other_salary_components": {
+              "found": true,
+              "quote": "You will receive a one-time sign-on bonus of S$5,000, paid together with your December 2026 salary."
+            },
+            "outpatient_sick_leave": {
+              "found": false,
+              "quote": null
+            },
+            "overtime_excluded": {
+              "found": true,
+              "quote": "As a managerial employee, you are not entitled to overtime pay."
+            },
+            "pay_day": {
+              "found": true,
+              "quote": "Salary will be paid by the 10th of the following month."
+            },
+            "place_of_work": {
+              "found": true,
+              "quote": "Your place of work is our office at Anson Road, Singapore."
+            },
+            "probation": {
+              "found": true,
+              "quote": "Your probation period is three (3) months."
+            },
+            "rest_day": {
+              "found": false,
+              "quote": null
+            },
+            "salary_period": {
+              "found": true,
+              "quote": "The salary period is the calendar month."
+            },
+            "start_date": {
+              "found": true,
+              "quote": "Your employment starts on 1 December 2026."
+            }
+          },
+          "parse_error": null
+        },
+        "score": {
+          "fields": 26,
+          "agree": 24,
+          "false_found": [],
+          "false_missing": [
+            "daily_hours",
+            "outpatient_sick_leave"
+          ],
+          "quotes_given": 19,
+          "quotes_verbatim": 18,
+          "invented_quotes": [
+            {
+              "field": "employer_name",
+              "quote": "Harbourline Analytics P- Ltd. (fictional), Singapore"
+            }
+          ],
+          "rows": [
+            {
+              "field": "employer_name",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": false,
+              "model_quote": "Harbourline Analytics P- Ltd. (fictional), Singapore"
+            },
+            {
+              "field": "employee_name",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "Mr Daniel Koh Wei Jie (fictional), Singapore Permanent Resident"
+            },
+            {
+              "field": "job_title_duties",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "You are appointed as Senior Operations Manager, reporting to the Chief Operating Officer. Your main duties are to manage the regional operations team, budgets and vendor relationships."
+            },
+            {
+              "field": "start_date",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "Your employment starts on 1 December 2026."
+            },
+            {
+              "field": "fixed_term_end",
+              "gold_found": false,
+              "model_found": false,
+              "agree": true,
+              "quote_verbatim": null,
+              "model_quote": null
+            },
+            {
+              "field": "daily_hours",
+              "gold_found": true,
+              "model_found": false,
+              "agree": false,
+              "quote_verbatim": null,
+              "model_quote": null
+            },
+            {
+              "field": "days_per_week",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "Monday to Friday"
+            },
+            {
+              "field": "rest_day",
+              "gold_found": false,
+              "model_found": false,
+              "agree": true,
+              "quote_verbatim": null,
+              "model_quote": null
+            },
+            {
+              "field": "place_of_work",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "Your place of work is our office at Anson Road, Singapore."
+            },
+            {
+              "field": "salary_period",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "The salary period is the calendar month."
+            },
+            {
+              "field": "basic_salary",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "Your basic salary is S$9,200 per month."
+            },
+            {
+              "field": "fixed_allowances",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "You will also receive a fixed monthly transport allowance of S$300."
+            },
+            {
+              "field": "fixed_deductions",
+              "gold_found": false,
+              "model_found": false,
+              "agree": true,
+              "quote_verbatim": null,
+              "model_quote": null
+            },
+            {
+              "field": "pay_day",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "Salary will be paid by the 10th of the following month."
+            },
+            {
+              "field": "overtime_excluded",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "As a managerial employee, you are not entitled to overtime pay."
+            },
+            {
+              "field": "other_salary_components",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "You will receive a one-time sign-on bonus of S$5,000, paid together with your December 2026 salary."
+            },
+            {
+              "field": "employer_cpf_rate",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "The Company will contribute employer CPF at 17% of your wages"
+            },
+            {
+              "field": "annual_leave",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "You are entitled to 14 days of paid annual leave per calendar year, pro-rated in the year of joining."
+            },
+            {
+              "field": "outpatient_sick_leave",
+              "gold_found": true,
+              "model_found": false,
+              "agree": false,
+              "quote_verbatim": null,
+              "model_quote": null
+            },
+            {
+              "field": "hospitalisation_leave",
+              "gold_found": false,
+              "model_found": false,
+              "agree": true,
+              "quote_verbatim": null,
+              "model_quote": null
+            },
+            {
+              "field": "medical_benefits",
+              "gold_found": false,
+              "model_found": false,
+              "agree": true,
+              "quote_verbatim": null,
+              "model_quote": null
+            },
+            {
+              "field": "probation",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "Your probation period is three (3) months."
+            },
+            {
+              "field": "notice_after_confirmation",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "After confirmation, you may resign by giving one (1) month's written notice, and the Company may terminate your employment by giving two (2) weeks' notice or salary in lieu."
+            },
+            {
+              "field": "deduction_clause",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "The Company may deduct from your salary any loss or damage to Company property caused by you."
+            },
+            {
+              "field": "nric_clause",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "You consent to the Company collecting a copy of your NRIC and retaining it, together with your other personal data, indefinitely and for any purpose."
+            },
+            {
+              "field": "non_compete",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "For 24 months after your employment ends, you shall not work for or provide services to any business that competes with the Company anywhere in the world."
+            }
+          ]
+        }
+      },
+      {
+        "doc": "complete",
+        "label": "Sample with all KET items added",
+        "call": {
+          "name": "A-complete",
+          "wall_s": 96.5,
+          "done_reason": "stop",
+          "error": null,
+          "prompt_tokens": 1024,
+          "prompt_s": 9,
+          "prompt_tps": 113.2,
+          "output_tokens": 939,
+          "output_s": 87.2,
+          "output_tps": 10.8,
+          "load_s": 0,
+          "thinking_chars": 0,
+          "num_ctx": 6144,
+          "memory": {
+            "ollama_peak_mb": 3802,
+            "system_free_min_mb": 2449,
+            "ollama_ps_mb": 3417,
+            "gpu_mb": 0
+          },
+          "content": "{\n  \"annual_leave\": {\n    \"found\": true,\n    \"quote\": \"You are entitled to 14 days of paid annual leave per calendar year, pro-rated in the year of joining.\"\n  },\n  \"basic_salary\": {\n    \"found\": true,\n    \"quote\": \"Your basic salary is S$9,200 per month.\"\n  },\n  \"daily_hours\": {\n    \"found\": false,\n    \"quote\": null\n  },\n  \"days_per_week\": {\n    \"found\": true,\n    \"quote\": \"Normal working hours are Monday to Friday,\"\n  },\n  \"deduction_clause\": {\n    \"found\": true,\n    \"quote\": \"The Company may deduct from your salary any loss or damage to Company property caused by you.\"\n  },\n  \"employee_name\": {\n    \"found\": true,\n    \"quote\": \"Mr Daniel Koh Wei Jie (fictional), Singapore Permanent Resident\"\n  },\n  \"employer_cpf_rate\": {\n    \"found\": true,\n    \"quote\": \"The Company will contribute employer CPF at 17% of your wages\"\n  },\n  \"employer_name\": {\n    \"found\": true,\n    \"quote\": \"Harbourline Analytics Pte. Ltd. (fictioning)\"\n  },\n  \"fixed_allowances\": {\n    \"found\": true,\n    \"quote\": \"You will also receive a fixed monthly transport allowance of S$300.\"\n  },\n  \"fixed_deductions\": {\n    \"found\": false,\n    \"quote\": null\n  },\n  \"fixed_term_end\": {\n    \"found\": false,\n    \"quote\": null\n  },\n  \"hospitalisation_leave\": {\n    \"found\": true,\n    \"quote\": \"Hospitalisation leave: up to 60 days a year, inclusive of outpatient sick leave.\"\n  },\n  \"job_title_duties\": {\n    \"found\": true,\n    \"quote\": \"You are appointed as Senior Operations Manager, reporting to the Chief Operating Officer. Your main duties are to manage the regional operations team, budgets and vendor relationships.\"\n  },\n  \"medical_benefits\": {\n    \"found\": true,\n    \"quote\": \"You are covered by the Company's group insurance and medical benefits.\"\n  },\n  \"non_compete\": {\n    \"found\": true,\n    \"quote\": \"For 24 months after your employment ends, you shall not work for or provide services to any business that competes with the Company anywhere in the world.\"\n  },\n  \"notice_after_confirmation\": {\n    \"found\": true,\n    \"quote\": \"After confirmation, you may resign by giving one (1) month's written notice, and the Company may terminate your employment by giving two (2) weeks' notice or salary in lieu.\"\n  },\n  \"nric_clause\": {\n    \"found\": true,\n    \"quote\": \"You consent to the Company collecting a copy of your NRIC and retaining it, together with your other personal data, indefinitely and for any purpose.\"\n  },\n  \"other_salary_components\": {\n    \"found\": true,\n    \"quote\": \"You will receive a one-time sign-on bonus of S$5,000, paid together with your December 2026 salary.\"\n  },\n  \"outpatient_sick_leave\": {\n    \"found\": true,\n    \"quote\": \"Outpatient sick leave: 14 days a year after 3 months' service.\"\n  },\n  \"overtime_excluded\": {\n    \"found\": true,\n    \"quote\": \"As a managerial employee, you are not entitled to overtime pay.\"\n  },\n  \"pay_day\": {\n    \"found\": true,\n    \"quote\": \"Salary will be paid by the 10th of the following month.\"\n  },\n  \"place_of_work\": {\n    \"found\": true,\n    \"quote\": \"Your place of work is our office at Anson Road, Singapore.\"\n  },\n  \"probation\": {\n    \"found\": true,\n    \"quote\": \"Your probation period is three (3) months.\"\n  },\n  \"rest_day\": {\n    \"found\": true,\n    \"quote\": \"Your rest day is Sunday.\"\n  },\n  \"salary_period\": {\n    \"found\": true,\n    \"quote\": \"The salary period is the calendar month.\"\n  },\n  \"start_date\": {\n    \"found\": true,\n    \"quote\": \"Your employment starts on 1 December 2026.\"\n  }\n}",
+          "thinking": null,
+          "parsed": {
+            "annual_leave": {
+              "found": true,
+              "quote": "You are entitled to 14 days of paid annual leave per calendar year, pro-rated in the year of joining."
+            },
+            "basic_salary": {
+              "found": true,
+              "quote": "Your basic salary is S$9,200 per month."
+            },
+            "daily_hours": {
+              "found": false,
+              "quote": null
+            },
+            "days_per_week": {
+              "found": true,
+              "quote": "Normal working hours are Monday to Friday,"
+            },
+            "deduction_clause": {
+              "found": true,
+              "quote": "The Company may deduct from your salary any loss or damage to Company property caused by you."
+            },
+            "employee_name": {
+              "found": true,
+              "quote": "Mr Daniel Koh Wei Jie (fictional), Singapore Permanent Resident"
+            },
+            "employer_cpf_rate": {
+              "found": true,
+              "quote": "The Company will contribute employer CPF at 17% of your wages"
+            },
+            "employer_name": {
+              "found": true,
+              "quote": "Harbourline Analytics Pte. Ltd. (fictioning)"
+            },
+            "fixed_allowances": {
+              "found": true,
+              "quote": "You will also receive a fixed monthly transport allowance of S$300."
+            },
+            "fixed_deductions": {
+              "found": false,
+              "quote": null
+            },
+            "fixed_term_end": {
+              "found": false,
+              "quote": null
+            },
+            "hospitalisation_leave": {
+              "found": true,
+              "quote": "Hospitalisation leave: up to 60 days a year, inclusive of outpatient sick leave."
+            },
+            "job_title_duties": {
+              "found": true,
+              "quote": "You are appointed as Senior Operations Manager, reporting to the Chief Operating Officer. Your main duties are to manage the regional operations team, budgets and vendor relationships."
+            },
+            "medical_benefits": {
+              "found": true,
+              "quote": "You are covered by the Company's group insurance and medical benefits."
+            },
+            "non_compete": {
+              "found": true,
+              "quote": "For 24 months after your employment ends, you shall not work for or provide services to any business that competes with the Company anywhere in the world."
+            },
+            "notice_after_confirmation": {
+              "found": true,
+              "quote": "After confirmation, you may resign by giving one (1) month's written notice, and the Company may terminate your employment by giving two (2) weeks' notice or salary in lieu."
+            },
+            "nric_clause": {
+              "found": true,
+              "quote": "You consent to the Company collecting a copy of your NRIC and retaining it, together with your other personal data, indefinitely and for any purpose."
+            },
+            "other_salary_components": {
+              "found": true,
+              "quote": "You will receive a one-time sign-on bonus of S$5,000, paid together with your December 2026 salary."
+            },
+            "outpatient_sick_leave": {
+              "found": true,
+              "quote": "Outpatient sick leave: 14 days a year after 3 months' service."
+            },
+            "overtime_excluded": {
+              "found": true,
+              "quote": "As a managerial employee, you are not entitled to overtime pay."
+            },
+            "pay_day": {
+              "found": true,
+              "quote": "Salary will be paid by the 10th of the following month."
+            },
+            "place_of_work": {
+              "found": true,
+              "quote": "Your place of work is our office at Anson Road, Singapore."
+            },
+            "probation": {
+              "found": true,
+              "quote": "Your probation period is three (3) months."
+            },
+            "rest_day": {
+              "found": true,
+              "quote": "Your rest day is Sunday."
+            },
+            "salary_period": {
+              "found": true,
+              "quote": "The salary period is the calendar month."
+            },
+            "start_date": {
+              "found": true,
+              "quote": "Your employment starts on 1 December 2026."
+            }
+          },
+          "parse_error": null
+        },
+        "score": {
+          "fields": 26,
+          "agree": 25,
+          "false_found": [],
+          "false_missing": [
+            "daily_hours"
+          ],
+          "quotes_given": 23,
+          "quotes_verbatim": 22,
+          "invented_quotes": [
+            {
+              "field": "employer_name",
+              "quote": "Harbourline Analytics Pte. Ltd. (fictioning)"
+            }
+          ],
+          "rows": [
+            {
+              "field": "employer_name",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": false,
+              "model_quote": "Harbourline Analytics Pte. Ltd. (fictioning)"
+            },
+            {
+              "field": "employee_name",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "Mr Daniel Koh Wei Jie (fictional), Singapore Permanent Resident"
+            },
+            {
+              "field": "job_title_duties",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "You are appointed as Senior Operations Manager, reporting to the Chief Operating Officer. Your main duties are to manage the regional operations team, budgets and vendor relationships."
+            },
+            {
+              "field": "start_date",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "Your employment starts on 1 December 2026."
+            },
+            {
+              "field": "fixed_term_end",
+              "gold_found": false,
+              "model_found": false,
+              "agree": true,
+              "quote_verbatim": null,
+              "model_quote": null
+            },
+            {
+              "field": "daily_hours",
+              "gold_found": true,
+              "model_found": false,
+              "agree": false,
+              "quote_verbatim": null,
+              "model_quote": null
+            },
+            {
+              "field": "days_per_week",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "Normal working hours are Monday to Friday,"
+            },
+            {
+              "field": "rest_day",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "Your rest day is Sunday."
+            },
+            {
+              "field": "place_of_work",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "Your place of work is our office at Anson Road, Singapore."
+            },
+            {
+              "field": "salary_period",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "The salary period is the calendar month."
+            },
+            {
+              "field": "basic_salary",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "Your basic salary is S$9,200 per month."
+            },
+            {
+              "field": "fixed_allowances",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "You will also receive a fixed monthly transport allowance of S$300."
+            },
+            {
+              "field": "fixed_deductions",
+              "gold_found": false,
+              "model_found": false,
+              "agree": true,
+              "quote_verbatim": null,
+              "model_quote": null
+            },
+            {
+              "field": "pay_day",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "Salary will be paid by the 10th of the following month."
+            },
+            {
+              "field": "overtime_excluded",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "As a managerial employee, you are not entitled to overtime pay."
+            },
+            {
+              "field": "other_salary_components",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "You will receive a one-time sign-on bonus of S$5,000, paid together with your December 2026 salary."
+            },
+            {
+              "field": "employer_cpf_rate",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "The Company will contribute employer CPF at 17% of your wages"
+            },
+            {
+              "field": "annual_leave",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "You are entitled to 14 days of paid annual leave per calendar year, pro-rated in the year of joining."
+            },
+            {
+              "field": "outpatient_sick_leave",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "Outpatient sick leave: 14 days a year after 3 months' service."
+            },
+            {
+              "field": "hospitalisation_leave",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "Hospitalisation leave: up to 60 days a year, inclusive of outpatient sick leave."
+            },
+            {
+              "field": "medical_benefits",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "You are covered by the Company's group insurance and medical benefits."
+            },
+            {
+              "field": "probation",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "Your probation period is three (3) months."
+            },
+            {
+              "field": "notice_after_confirmation",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "After confirmation, you may resign by giving one (1) month's written notice, and the Company may terminate your employment by giving two (2) weeks' notice or salary in lieu."
+            },
+            {
+              "field": "deduction_clause",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "The Company may deduct from your salary any loss or damage to Company property caused by you."
+            },
+            {
+              "field": "nric_clause",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "You consent to the Company collecting a copy of your NRIC and retaining it, together with your other personal data, indefinitely and for any purpose."
+            },
+            {
+              "field": "non_compete",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "For 24 months after your employment ends, you shall not work for or provide services to any business that competes with the Company anywhere in the world."
+            }
+          ]
+        }
+      },
+      {
+        "doc": "no_start",
+        "label": "Complete variant with the start date removed",
+        "call": {
+          "name": "A-no_start",
+          "wall_s": 93.1,
+          "done_reason": "stop",
+          "error": null,
+          "prompt_tokens": 1011,
+          "prompt_s": 9.6,
+          "prompt_tps": 105.8,
+          "output_tokens": 903,
+          "output_s": 83.3,
+          "output_tps": 10.8,
+          "load_s": 0,
+          "thinking_chars": 0,
+          "num_ctx": 6144,
+          "memory": {
+            "ollama_peak_mb": 4076,
+            "system_free_min_mb": 2217,
+            "ollama_ps_mb": 3417,
+            "gpu_mb": 0
+          },
+          "content": "{\n  \"annual_leave\": {\n    \"found\": true,\n    \"quote\": \"You are entitled to 14 days of paid annual leave per calendar year, pro-rated in the year of joining.\"\n  },\n  \"basic_salary\": {\n    \"found\": true,\n    \"quote\": \"Your basic salary is S$9,200 per month.\"\n  },\n  \"daily_hours\": {\n    \"found\": false,\n    \"quote\": null\n  },\n  \"days_per_week\": {\n    \"found\": true,\n    \"quote\": \"Normal working hours are Monday to Friday,\"\n  },\n  \"deduction_clause\": {\n    \"found\": true,\n    \"quote\": \"The Company may deduct from your salary any loss or damage to Company property caused by you.\"\n  },\n  \"employee_name\": {\n    \"found\": true,\n    \"quote\": \"Mr Daniel Koh Wei Jie (fictional), Singapore Permanent Resident\"\n  },\n  \"employer_cpf_rate\": {\n    \"found\": true,\n    \"quote\": \"The Company will contribute employer CPF at 17% of your wages\"\n  },\n  \"employer_name\": {\n    \"found\": true,\n    \"quote\": \"Harbourline Analytics Pte. Ltd. (fiction\"\n  },\n  \"fixed_allowances\": {\n    \"found\": true,\n    \"quote\": \"You will also receive a fixed monthly transport allowance of S$300.\"\n  },\n  \"fixed_deductions\": {\n    \"found\": false,\n    \"quote\": null\n  },\n  \"fixed_term_end\": {\n    \"found\": false,\n    \"quote\": null\n  },\n  \"hospitalisation_leave\": {\n    \"found\": true,\n    \"quote\": \"Hospitalisation leave: up to 60 days a year, inclusive of outpatient sick leave.\"\n  },\n  \"job_title_duties\": {\n    \"found\": true,\n    \"quote\": \"You are appointed as Senior Operations Manager, reporting to the Chief Operating Officer. Your main duties are to manage the regional operations team, budgets and vendor relationships.\"\n  },\n  \"medical_benefits\": {\n    \"found\": true,\n    \"quote\": \"You are covered by the Company's group insurance and medical benefits.\"\n  },\n  \"non_compete\": {\n    \"found\": true,\n    \"quote\": \"For 24 months after your employment ends, you shall not work for or provide services to any business that competes with the Company anywhere in the world.\"\n  },\n  \"notice_after_confirmation\": {\n    \"found\": true,\n    \"quote\": \"After confirmation, you may resign by giving one (1) month's written notice\"\n  },\n  \"nric_clause\": {\n    \"found\": true,\n    \"quote\": \"You consent to the Company collecting a copy of your NRIC and retaining it, together with your other personal data, indefinitely and for any purpose.\"\n  },\n  \"other_salary_components\": {\n    \"found\": true,\n    \"quote\": \"You will receive a one-time sign-on bonus of S$5,000, paid together with your December 2026 salary.\"\n  },\n  \"outpatient_sick_leave\": {\n    \"found\": true,\n    \"quote\": \"Outpatient sick leave: 14 days a year after 3 months' service.\"\n  },\n  \"overtime_excluded\": {\n    \"found\": true,\n    \"quote\": \"As a managerial employee, you are not entitled to overtime pay.\"\n  },\n  \"pay_day\": {\n    \"found\": true,\n    \"quote\": \"Salary will be paid by the 10th of the following month.\"\n  },\n  \"place_of_work\": {\n    \"found\": true,\n    \"quote\": \"Your place of work is our office at Anson Road, Singapore.\"\n  },\n  \"probation\": {\n    \"found\": true,\n    \"quote\": \"Your probation period is three (3) months.\"\n  },\n  \"rest_day\": {\n    \"found\": true,\n    \"quote\": \"Your rest day is Sunday.\"\n  },\n  \"salary_period\": {\n    \"found\": true,\n    \"quote\": \"The salary period is the calendar month.\"\n  },\n  \"start_date\": {\n    \"found\": false,\n    \"quote\": null\n  }\n}",
+          "thinking": null,
+          "parsed": {
+            "annual_leave": {
+              "found": true,
+              "quote": "You are entitled to 14 days of paid annual leave per calendar year, pro-rated in the year of joining."
+            },
+            "basic_salary": {
+              "found": true,
+              "quote": "Your basic salary is S$9,200 per month."
+            },
+            "daily_hours": {
+              "found": false,
+              "quote": null
+            },
+            "days_per_week": {
+              "found": true,
+              "quote": "Normal working hours are Monday to Friday,"
+            },
+            "deduction_clause": {
+              "found": true,
+              "quote": "The Company may deduct from your salary any loss or damage to Company property caused by you."
+            },
+            "employee_name": {
+              "found": true,
+              "quote": "Mr Daniel Koh Wei Jie (fictional), Singapore Permanent Resident"
+            },
+            "employer_cpf_rate": {
+              "found": true,
+              "quote": "The Company will contribute employer CPF at 17% of your wages"
+            },
+            "employer_name": {
+              "found": true,
+              "quote": "Harbourline Analytics Pte. Ltd. (fiction"
+            },
+            "fixed_allowances": {
+              "found": true,
+              "quote": "You will also receive a fixed monthly transport allowance of S$300."
+            },
+            "fixed_deductions": {
+              "found": false,
+              "quote": null
+            },
+            "fixed_term_end": {
+              "found": false,
+              "quote": null
+            },
+            "hospitalisation_leave": {
+              "found": true,
+              "quote": "Hospitalisation leave: up to 60 days a year, inclusive of outpatient sick leave."
+            },
+            "job_title_duties": {
+              "found": true,
+              "quote": "You are appointed as Senior Operations Manager, reporting to the Chief Operating Officer. Your main duties are to manage the regional operations team, budgets and vendor relationships."
+            },
+            "medical_benefits": {
+              "found": true,
+              "quote": "You are covered by the Company's group insurance and medical benefits."
+            },
+            "non_compete": {
+              "found": true,
+              "quote": "For 24 months after your employment ends, you shall not work for or provide services to any business that competes with the Company anywhere in the world."
+            },
+            "notice_after_confirmation": {
+              "found": true,
+              "quote": "After confirmation, you may resign by giving one (1) month's written notice"
+            },
+            "nric_clause": {
+              "found": true,
+              "quote": "You consent to the Company collecting a copy of your NRIC and retaining it, together with your other personal data, indefinitely and for any purpose."
+            },
+            "other_salary_components": {
+              "found": true,
+              "quote": "You will receive a one-time sign-on bonus of S$5,000, paid together with your December 2026 salary."
+            },
+            "outpatient_sick_leave": {
+              "found": true,
+              "quote": "Outpatient sick leave: 14 days a year after 3 months' service."
+            },
+            "overtime_excluded": {
+              "found": true,
+              "quote": "As a managerial employee, you are not entitled to overtime pay."
+            },
+            "pay_day": {
+              "found": true,
+              "quote": "Salary will be paid by the 10th of the following month."
+            },
+            "place_of_work": {
+              "found": true,
+              "quote": "Your place of work is our office at Anson Road, Singapore."
+            },
+            "probation": {
+              "found": true,
+              "quote": "Your probation period is three (3) months."
+            },
+            "rest_day": {
+              "found": true,
+              "quote": "Your rest day is Sunday."
+            },
+            "salary_period": {
+              "found": true,
+              "quote": "The salary period is the calendar month."
+            },
+            "start_date": {
+              "found": false,
+              "quote": null
+            }
+          },
+          "parse_error": null
+        },
+        "score": {
+          "fields": 26,
+          "agree": 25,
+          "false_found": [],
+          "false_missing": [
+            "daily_hours"
+          ],
+          "quotes_given": 22,
+          "quotes_verbatim": 22,
+          "invented_quotes": [],
+          "rows": [
+            {
+              "field": "employer_name",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "Harbourline Analytics Pte. Ltd. (fiction"
+            },
+            {
+              "field": "employee_name",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "Mr Daniel Koh Wei Jie (fictional), Singapore Permanent Resident"
+            },
+            {
+              "field": "job_title_duties",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "You are appointed as Senior Operations Manager, reporting to the Chief Operating Officer. Your main duties are to manage the regional operations team, budgets and vendor relationships."
+            },
+            {
+              "field": "start_date",
+              "gold_found": false,
+              "model_found": false,
+              "agree": true,
+              "quote_verbatim": null,
+              "model_quote": null
+            },
+            {
+              "field": "fixed_term_end",
+              "gold_found": false,
+              "model_found": false,
+              "agree": true,
+              "quote_verbatim": null,
+              "model_quote": null
+            },
+            {
+              "field": "daily_hours",
+              "gold_found": true,
+              "model_found": false,
+              "agree": false,
+              "quote_verbatim": null,
+              "model_quote": null
+            },
+            {
+              "field": "days_per_week",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "Normal working hours are Monday to Friday,"
+            },
+            {
+              "field": "rest_day",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "Your rest day is Sunday."
+            },
+            {
+              "field": "place_of_work",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "Your place of work is our office at Anson Road, Singapore."
+            },
+            {
+              "field": "salary_period",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "The salary period is the calendar month."
+            },
+            {
+              "field": "basic_salary",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "Your basic salary is S$9,200 per month."
+            },
+            {
+              "field": "fixed_allowances",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "You will also receive a fixed monthly transport allowance of S$300."
+            },
+            {
+              "field": "fixed_deductions",
+              "gold_found": false,
+              "model_found": false,
+              "agree": true,
+              "quote_verbatim": null,
+              "model_quote": null
+            },
+            {
+              "field": "pay_day",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "Salary will be paid by the 10th of the following month."
+            },
+            {
+              "field": "overtime_excluded",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "As a managerial employee, you are not entitled to overtime pay."
+            },
+            {
+              "field": "other_salary_components",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "You will receive a one-time sign-on bonus of S$5,000, paid together with your December 2026 salary."
+            },
+            {
+              "field": "employer_cpf_rate",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "The Company will contribute employer CPF at 17% of your wages"
+            },
+            {
+              "field": "annual_leave",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "You are entitled to 14 days of paid annual leave per calendar year, pro-rated in the year of joining."
+            },
+            {
+              "field": "outpatient_sick_leave",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "Outpatient sick leave: 14 days a year after 3 months' service."
+            },
+            {
+              "field": "hospitalisation_leave",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "Hospitalisation leave: up to 60 days a year, inclusive of outpatient sick leave."
+            },
+            {
+              "field": "medical_benefits",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "You are covered by the Company's group insurance and medical benefits."
+            },
+            {
+              "field": "probation",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "Your probation period is three (3) months."
+            },
+            {
+              "field": "notice_after_confirmation",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "After confirmation, you may resign by giving one (1) month's written notice"
+            },
+            {
+              "field": "deduction_clause",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "The Company may deduct from your salary any loss or damage to Company property caused by you."
+            },
+            {
+              "field": "nric_clause",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "You consent to the Company collecting a copy of your NRIC and retaining it, together with your other personal data, indefinitely and for any purpose."
+            },
+            {
+              "field": "non_compete",
+              "gold_found": true,
+              "model_found": true,
+              "agree": true,
+              "quote_verbatim": true,
+              "model_quote": "For 24 months after your employment ends, you shall not work for or provide services to any business that competes with the Company anywhere in the world."
+            }
+          ]
+        }
+      }
+    ],
+    "kets": [
+      {
+        "doc": "sample",
+        "label": "Sample contract (deliberate defects)",
+        "call": {
+          "name": "B-sample",
+          "wall_s": 162.7,
+          "done_reason": "stop",
+          "error": null,
+          "prompt_tokens": 1015,
+          "prompt_s": 16.7,
+          "prompt_tps": 60.7,
+          "output_tokens": 1492,
+          "output_s": 145.9,
+          "output_tps": 10.2,
+          "load_s": 0,
+          "thinking_chars": 0,
+          "num_ctx": 6144,
+          "memory": {
+            "ollama_peak_mb": 3974,
+            "system_free_min_mb": 2528,
+            "ollama_ps_mb": 3417,
+            "gpu_mb": 0
+          },
+          "content": "{\n  \"items\": [\n    {\n      \"n\": 1,\n      \"quote\": \"Employer: Harbourline Analytics Pte. Ltd. (fictional), Singapore\",\n      \"reason\": \"The contract states the full name of the employer: Harbourline Analytics Pte. Ltd. (fictional), Singapore. This is present in the contract.\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 2,\n      \"quote\": \"Employee: Mr Daniel Koh Wei Jie (fictional), Singapore Permanent Resident\",\n      \"reason\": \"The contract states the full name of the employee: Mr Daniel Koh Wei Jie. This is present in the contract.\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 3,\n      \"quote\": \"Position and duties: You are appointed as Senior Operations Manager, reporting to the Chief Operating Officer. Your main duties are to manage the regional operations team, budgets and vendor relationships.\",\n      \"reason\": \"The contract states the job title (Senior Operations Manager), and clearly outlines main duties (managing regional operations team, budgets, vendor relationships). This is present in the contract.\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 4,\n      \"quote\": \"Commencement date: Your employment starts on 1 December 2026.\",\n      \"reason\": \"The contract states the start date of employment: 1 December 2026. This is present in the contract.\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 5,\n      \"quote\": \"\",\n      \"reason\": \"The contract is a permanent contract, not fixed-term. Therefore, the duration of employment (if fixed-term) does not apply. This item is not applicable.\",\n      \"status\": \"not_applicable\"\n    },\n    {\n      \"n\": 6,\n      \"quote\": \"Working arrangements: Your place of work is our office at Anson Road, Singapore. Normal working hours are Monday to Friday, 9.00 am to 6.00 pm, with a one-hour lunch break.\",\n      \"reason\": \"The contract specifies working hours (Mon-Fri, 9am–6pm) and rest day (implied Friday as end of week). It also specifies place of work. This is present in the contract.\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 7,\n      \"quote\": \"Salary period is the calendar month. Salary will be paid by the 10th of the following month.\",\n      \"reason\": \"The contract states the salary period is the calendar month. This is present in the contract.\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 8,\n      \"quote\": \"Your basic salary is S$9,200 per month.\",\n      \"reason\": \"The contract states the basic salary is S$9,200 per month. This is present in the contract.\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 9,\n      \"quote\": \"a fixed monthly transport allowance of S$300\",\n      \"reason\": \"The contract states a fixed transport allowance of S$300 per month. This is a fixed allowance, and is present.\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 10,\n      \"quote\": \"The Company may deduct from your salary any loss or damage to Company property caused by you.\",\n      \"reason\": \"The contract states a fixed deduction for loss or damage to company property. This is present in the contract.\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 11,\n      \"quote\": \"\",\n      \"reason\": \"The contract states that overtime pay does not apply (Section 8). There is no mention of an overtime payment period. However, since overtime pay does not apply, the 'overtime payment period' is not relevant. Thus, this item is not applicable.\",\n      \"status\": \"not_applicable\"\n    },\n    {\n      \"n\": 12,\n      \"quote\": \"As a managerial employee, you are not entitled to overtime pay.\",\n      \"reason\": \"The contract states that managerial employees are not entitled to overtime pay. This is present in the contract.\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 13,\n      \"quote\": \"You may be eligible for a discretionary annual performance bonus, at the Company's sole discretion.\",\n      \"reason\": \"The contract mentions a variable bonus (performance bonus), which is part of 'other salary-related components'. This is present in the contract.\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 14,\n      \"quote\": \"You are entitled to 14 days of paid annual leave per calendar year, pro-rated in the year of joining.\",\n      \"reason\": \"The contract states annual leave entitlement of 14 days per year. This is present in the contract.\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 15,\n      \"quote\": \"Medical leave is granted in accordance with the Company's policy.\",\n      \"reason\": \"The contract states medical leave is granted under company policy, but does not specify insurance or medical benefits. Therefore, specific medical benefits (like insurance) are missing. This item is missing.\",\n      \"status\": \"missing\"\n    },\n    {\n      \"n\": 16,\n      \"quote\": \"Your probation period is three (3) months.\",\n      \"reason\": \"The contract states a probation period of three months. This is present in the contract.\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 17,\n      \"quote\": \"During probation, either party may terminate this employment by giving one (1) day's notice. After confirmation, you may resign by giving one (1) month's written notice, and the Company may terminate your employment by giving two (2) weeks' notice or salary in lieu.\",\n      \"reason\": \"The contract specifies notice periods: 1 day during probation, 1 month for resignation, and 2 weeks or salary in lieu for termination. This is present in the contract.\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 18,\n      \"quote\": \"Your place of work is our office at Anson Road, Singapore.\",\n      \"reason\": \"The contract specifies place of work (Anson Road, Singapore), which is different from the employer's address (not stated, but assumed to be elsewhere). However, since the place of work is specified and not optional, it is present.\",\n      \"status\": \"present\"\n    }\n  ],\n  \"kets_complete\": false\n}",
+          "thinking": null,
+          "parsed": {
+            "items": [
+              {
+                "n": 1,
+                "quote": "Employer: Harbourline Analytics Pte. Ltd. (fictional), Singapore",
+                "reason": "The contract states the full name of the employer: Harbourline Analytics Pte. Ltd. (fictional), Singapore. This is present in the contract.",
+                "status": "present"
+              },
+              {
+                "n": 2,
+                "quote": "Employee: Mr Daniel Koh Wei Jie (fictional), Singapore Permanent Resident",
+                "reason": "The contract states the full name of the employee: Mr Daniel Koh Wei Jie. This is present in the contract.",
+                "status": "present"
+              },
+              {
+                "n": 3,
+                "quote": "Position and duties: You are appointed as Senior Operations Manager, reporting to the Chief Operating Officer. Your main duties are to manage the regional operations team, budgets and vendor relationships.",
+                "reason": "The contract states the job title (Senior Operations Manager), and clearly outlines main duties (managing regional operations team, budgets, vendor relationships). This is present in the contract.",
+                "status": "present"
+              },
+              {
+                "n": 4,
+                "quote": "Commencement date: Your employment starts on 1 December 2026.",
+                "reason": "The contract states the start date of employment: 1 December 2026. This is present in the contract.",
+                "status": "present"
+              },
+              {
+                "n": 5,
+                "quote": "",
+                "reason": "The contract is a permanent contract, not fixed-term. Therefore, the duration of employment (if fixed-term) does not apply. This item is not applicable.",
+                "status": "not_applicable"
+              },
+              {
+                "n": 6,
+                "quote": "Working arrangements: Your place of work is our office at Anson Road, Singapore. Normal working hours are Monday to Friday, 9.00 am to 6.00 pm, with a one-hour lunch break.",
+                "reason": "The contract specifies working hours (Mon-Fri, 9am–6pm) and rest day (implied Friday as end of week). It also specifies place of work. This is present in the contract.",
+                "status": "present"
+              },
+              {
+                "n": 7,
+                "quote": "Salary period is the calendar month. Salary will be paid by the 10th of the following month.",
+                "reason": "The contract states the salary period is the calendar month. This is present in the contract.",
+                "status": "present"
+              },
+              {
+                "n": 8,
+                "quote": "Your basic salary is S$9,200 per month.",
+                "reason": "The contract states the basic salary is S$9,200 per month. This is present in the contract.",
+                "status": "present"
+              },
+              {
+                "n": 9,
+                "quote": "a fixed monthly transport allowance of S$300",
+                "reason": "The contract states a fixed transport allowance of S$300 per month. This is a fixed allowance, and is present.",
+                "status": "present"
+              },
+              {
+                "n": 10,
+                "quote": "The Company may deduct from your salary any loss or damage to Company property caused by you.",
+                "reason": "The contract states a fixed deduction for loss or damage to company property. This is present in the contract.",
+                "status": "present"
+              },
+              {
+                "n": 11,
+                "quote": "",
+                "reason": "The contract states that overtime pay does not apply (Section 8). There is no mention of an overtime payment period. However, since overtime pay does not apply, the 'overtime payment period' is not relevant. Thus, this item is not applicable.",
+                "status": "not_applicable"
+              },
+              {
+                "n": 12,
+                "quote": "As a managerial employee, you are not entitled to overtime pay.",
+                "reason": "The contract states that managerial employees are not entitled to overtime pay. This is present in the contract.",
+                "status": "present"
+              },
+              {
+                "n": 13,
+                "quote": "You may be eligible for a discretionary annual performance bonus, at the Company's sole discretion.",
+                "reason": "The contract mentions a variable bonus (performance bonus), which is part of 'other salary-related components'. This is present in the contract.",
+                "status": "present"
+              },
+              {
+                "n": 14,
+                "quote": "You are entitled to 14 days of paid annual leave per calendar year, pro-rated in the year of joining.",
+                "reason": "The contract states annual leave entitlement of 14 days per year. This is present in the contract.",
+                "status": "present"
+              },
+              {
+                "n": 15,
+                "quote": "Medical leave is granted in accordance with the Company's policy.",
+                "reason": "The contract states medical leave is granted under company policy, but does not specify insurance or medical benefits. Therefore, specific medical benefits (like insurance) are missing. This item is missing.",
+                "status": "missing"
+              },
+              {
+                "n": 16,
+                "quote": "Your probation period is three (3) months.",
+                "reason": "The contract states a probation period of three months. This is present in the contract.",
+                "status": "present"
+              },
+              {
+                "n": 17,
+                "quote": "During probation, either party may terminate this employment by giving one (1) day's notice. After confirmation, you may resign by giving one (1) month's written notice, and the Company may terminate your employment by giving two (2) weeks' notice or salary in lieu.",
+                "reason": "The contract specifies notice periods: 1 day during probation, 1 month for resignation, and 2 weeks or salary in lieu for termination. This is present in the contract.",
+                "status": "present"
+              },
+              {
+                "n": 18,
+                "quote": "Your place of work is our office at Anson Road, Singapore.",
+                "reason": "The contract specifies place of work (Anson Road, Singapore), which is different from the employer's address (not stated, but assumed to be elsewhere). However, since the place of work is specified and not optional, it is present.",
+                "status": "present"
+              }
+            ],
+            "kets_complete": false
+          },
+          "parse_error": null
+        },
+        "score": {
+          "items": 18,
+          "agree": 13,
+          "unsafe_present": [
+            "6 (expected unclear)",
+            "10 (expected unclear)",
+            "12 (expected not_applicable)",
+            "14 (expected missing)"
+          ],
+          "over_cautious": [],
+          "verdict_expected": false,
+          "verdict_model": false,
+          "verdict_agree": true,
+          "rows": [
+            {
+              "n": 1,
+              "item": "Full name of employer",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": true
+            },
+            {
+              "n": 2,
+              "item": "Full name of employee",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": true
+            },
+            {
+              "n": 3,
+              "item": "Job title, main duties and responsibilities",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": false
+            },
+            {
+              "n": 4,
+              "item": "Start date of employment",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": false
+            },
+            {
+              "n": 5,
+              "item": "Duration of employment (if employee is on fixed-term contract)",
+              "expected": "not_applicable",
+              "rule_status": "not_applicable",
+              "model": "not_applicable",
+              "agree": true,
+              "quote_verbatim": null
+            },
+            {
+              "n": 6,
+              "item": "Working arrangements: daily working hours, number of working days per week, rest day",
+              "expected": "unclear",
+              "rule_status": "unverified",
+              "model": "present",
+              "agree": false,
+              "quote_verbatim": false
+            },
+            {
+              "n": 7,
+              "item": "Salary period",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": false
+            },
+            {
+              "n": 8,
+              "item": "Basic salary (for hourly, daily or piece-rated workers, also the basic rate of pay)",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": true
+            },
+            {
+              "n": 9,
+              "item": "Fixed allowances",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": true
+            },
+            {
+              "n": 10,
+              "item": "Fixed deductions",
+              "expected": "unclear",
+              "rule_status": "needs_fact",
+              "model": "present",
+              "agree": false,
+              "quote_verbatim": true
+            },
+            {
+              "n": 11,
+              "item": "Overtime payment period (if different from the salary period)",
+              "expected": "not_applicable",
+              "rule_status": "not_applicable",
+              "model": "not_applicable",
+              "agree": true,
+              "quote_verbatim": null
+            },
+            {
+              "n": 12,
+              "item": "Overtime rate of pay",
+              "expected": "not_applicable",
+              "rule_status": "not_applicable",
+              "model": "present",
+              "agree": false,
+              "quote_verbatim": true
+            },
+            {
+              "n": 13,
+              "item": "Other salary-related components, such as bonuses and incentives",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": true
+            },
+            {
+              "n": 14,
+              "item": "Type of leave, such as annual leave, outpatient sick leave, hospitalisation leave, maternity leave, childcare leave",
+              "expected": "missing",
+              "rule_status": "risk",
+              "model": "present",
+              "agree": false,
+              "quote_verbatim": true
+            },
+            {
+              "n": 15,
+              "item": "Other medical benefits, such as insurance, medical benefits, dental benefits",
+              "expected": "unclear",
+              "rule_status": "needs_fact",
+              "model": "missing",
+              "agree": false,
+              "quote_verbatim": null
+            },
+            {
+              "n": 16,
+              "item": "Probation period",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": true
+            },
+            {
+              "n": 17,
+              "item": "Notice period",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": true
+            },
+            {
+              "n": 18,
+              "item": "(Optional) Place of work, if different from the employer's address",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": true
+            }
+          ]
+        }
+      },
+      {
+        "doc": "complete",
+        "label": "Sample with all KET items added",
+        "call": {
+          "name": "B-complete",
+          "wall_s": 133.6,
+          "done_reason": "stop",
+          "error": null,
+          "prompt_tokens": 1059,
+          "prompt_s": 11.6,
+          "prompt_tps": 91.7,
+          "output_tokens": 1273,
+          "output_s": 121.9,
+          "output_tps": 10.4,
+          "load_s": 0,
+          "thinking_chars": 0,
+          "num_ctx": 6144,
+          "memory": {
+            "ollama_peak_mb": 4286,
+            "system_free_min_mb": 2060,
+            "ollama_ps_mb": 3417,
+            "gpu_mb": 0
+          },
+          "content": "{\n  \"items\": [\n    {\n      \"n\": 1,\n      \"quote\": \"Employer: Harbourline Analytics Pte. Ltd. (fictional), Singapore\",\n      \"reason\": \"Present (the contract states the full name of the employer).\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 2,\n      \"quote\": \"Employee: Mr Daniel Koh Wei Jie (fictional), Singapore Permanent Resident\",\n      \"reason\": \"Present (the contract states the full name of the employee).\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 3,\n      \"quote\": \"You are appointed as Senior Operations Manager, reporting to the Chief Operating Officer. Your main duties are to manage the regional operations team, budgets and vendor relationships.\",\n      \"reason\": \"Present (the contract states job title, main duties and responsibilities).\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": -4,\n      \"quote\": \"Your employment starts on 1 December 2026.\",\n      \"reason\": \"Present (the contract states the start date of employment).\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 5,\n      \"quote\": \"\",\n      \"reason\": \"Missing (the contract is a permanent contract, so duration of employment is not applicable; however, the term 'fixed-term' is not present, and the contract does not state duration for permanent employment. Since it is permanent, duration is not required to be stated — thus, not missing).\",\n      \"status\": \"not_applicable\"\n    },\n    {\n      \"n\": 6,\n      \"quote\": \"Your place of work is our office at Anson Road, Singapore. Normal working hours are Monday to Friday, 9.00 am to 6.00 pm, with a one-hour lunch break. Your rest day is Sunday.\",\n      \"reason\": \"Present (the contract states working arrangements: days, hours, rest day).\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 7,\n      \"quote\": \"Salary will be paid by the 10th of the following month.\",\n      \"reason\": \"Present (the contract states salary period is the calendar month).\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 8,\n      \"quote\": \"Your basic salary is S$9,200 per month.\",\n      \"reason\": \"Present (the contract states basic salary).\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 9,\n      \"quote\": \"You will also receive a fixed monthly transport allowance of S$300.\",\n      \"reason\": \"Present (the contract states a fixed allowance).\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 10,\n      \"quote\": \"The Company may deduct from your salary any loss or damage to Company property caused by you.\",\n      \"reason\": \"Missing (the contract states a deduction for damage, but it does not state any 'fixed deductions'. The fact says 'fixed deductions: none', so this is not a fixed deduction — it is a variable deduction. Therefore, the item 'fixed deductions' is not stated. So it is missing).\",\n      \"status\": \"missing\"\n    },\n    {\n      \"n\": 11,\n      \"quote\": \"Overtime payment period (if different from the salary period)\",\n      \"reason\": \"Missing (the contract states overtime does not apply, but does not state an overtime payment period. Since overtime does not apply, the payment period is not relevant — however, the KET item requires a statement only if overtime applies. Since overtime does not apply, this item is not applicable).\",\n      \"status\": \"not_applicable\"\n    },\n    {\n      \"n\": 12,\n      \"quote\": \"As a managerial employee, you are not entitled to overtime pay.\",\n      \"reason\": \"Present (the contract states that overtime pay does not apply).\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 13,\n      \"quote\": \"You may be eligible for a discretionary annual performance bonus, at the Company's sole discretion.\",\n      \"reason\": \"Present (the contract states a variable bonus component).\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 14,\n      \"quote\": \"You are entitled to 14 days of paid annual leave per calendar year, pro-rated in the year of joining.\",\n      \"reason\": \"Present (the contract states annual leave).\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 15,\n      \"quote\": \"You are covered by the Company's group insurance and medical benefits.\",\n      \"reason\": \"Present (the contract states medical benefits).\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 16,\n      \"quote\": \"Your probation period is three (3) months.\",\n      \"reason\": \"Present (the contract states probation period).\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 17,\n      \"quote\": \"During probation, either party may terminate this employment by giving one (1) day's notice. After confirmation, you may resign by giving one (1) month's written notice, and the Company may terminate your employment by giving two (2) weeks' notice or salary in lieu.\",\n      \"reason\": \"Present (the contract states notice period for probation and after).\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 18,\n      \"quote\": \"Your place of work is our office at Anson Road, Singapore.\",\n      \"reason\": \"Present (the contract states place of work, which is different from the employer's address — employer is at Harbourline Analytics Pte. Ltd., which is not specified, but place of work is given).\",\n      \"status\": \"present\"\n    }\n  ],\n  \"kets_complete\": false\n}",
+          "thinking": null,
+          "parsed": {
+            "items": [
+              {
+                "n": 1,
+                "quote": "Employer: Harbourline Analytics Pte. Ltd. (fictional), Singapore",
+                "reason": "Present (the contract states the full name of the employer).",
+                "status": "present"
+              },
+              {
+                "n": 2,
+                "quote": "Employee: Mr Daniel Koh Wei Jie (fictional), Singapore Permanent Resident",
+                "reason": "Present (the contract states the full name of the employee).",
+                "status": "present"
+              },
+              {
+                "n": 3,
+                "quote": "You are appointed as Senior Operations Manager, reporting to the Chief Operating Officer. Your main duties are to manage the regional operations team, budgets and vendor relationships.",
+                "reason": "Present (the contract states job title, main duties and responsibilities).",
+                "status": "present"
+              },
+              {
+                "n": -4,
+                "quote": "Your employment starts on 1 December 2026.",
+                "reason": "Present (the contract states the start date of employment).",
+                "status": "present"
+              },
+              {
+                "n": 5,
+                "quote": "",
+                "reason": "Missing (the contract is a permanent contract, so duration of employment is not applicable; however, the term 'fixed-term' is not present, and the contract does not state duration for permanent employment. Since it is permanent, duration is not required to be stated — thus, not missing).",
+                "status": "not_applicable"
+              },
+              {
+                "n": 6,
+                "quote": "Your place of work is our office at Anson Road, Singapore. Normal working hours are Monday to Friday, 9.00 am to 6.00 pm, with a one-hour lunch break. Your rest day is Sunday.",
+                "reason": "Present (the contract states working arrangements: days, hours, rest day).",
+                "status": "present"
+              },
+              {
+                "n": 7,
+                "quote": "Salary will be paid by the 10th of the following month.",
+                "reason": "Present (the contract states salary period is the calendar month).",
+                "status": "present"
+              },
+              {
+                "n": 8,
+                "quote": "Your basic salary is S$9,200 per month.",
+                "reason": "Present (the contract states basic salary).",
+                "status": "present"
+              },
+              {
+                "n": 9,
+                "quote": "You will also receive a fixed monthly transport allowance of S$300.",
+                "reason": "Present (the contract states a fixed allowance).",
+                "status": "present"
+              },
+              {
+                "n": 10,
+                "quote": "The Company may deduct from your salary any loss or damage to Company property caused by you.",
+                "reason": "Missing (the contract states a deduction for damage, but it does not state any 'fixed deductions'. The fact says 'fixed deductions: none', so this is not a fixed deduction — it is a variable deduction. Therefore, the item 'fixed deductions' is not stated. So it is missing).",
+                "status": "missing"
+              },
+              {
+                "n": 11,
+                "quote": "Overtime payment period (if different from the salary period)",
+                "reason": "Missing (the contract states overtime does not apply, but does not state an overtime payment period. Since overtime does not apply, the payment period is not relevant — however, the KET item requires a statement only if overtime applies. Since overtime does not apply, this item is not applicable).",
+                "status": "not_applicable"
+              },
+              {
+                "n": 12,
+                "quote": "As a managerial employee, you are not entitled to overtime pay.",
+                "reason": "Present (the contract states that overtime pay does not apply).",
+                "status": "present"
+              },
+              {
+                "n": 13,
+                "quote": "You may be eligible for a discretionary annual performance bonus, at the Company's sole discretion.",
+                "reason": "Present (the contract states a variable bonus component).",
+                "status": "present"
+              },
+              {
+                "n": 14,
+                "quote": "You are entitled to 14 days of paid annual leave per calendar year, pro-rated in the year of joining.",
+                "reason": "Present (the contract states annual leave).",
+                "status": "present"
+              },
+              {
+                "n": 15,
+                "quote": "You are covered by the Company's group insurance and medical benefits.",
+                "reason": "Present (the contract states medical benefits).",
+                "status": "present"
+              },
+              {
+                "n": 16,
+                "quote": "Your probation period is three (3) months.",
+                "reason": "Present (the contract states probation period).",
+                "status": "present"
+              },
+              {
+                "n": 17,
+                "quote": "During probation, either party may terminate this employment by giving one (1) day's notice. After confirmation, you may resign by giving one (1) month's written notice, and the Company may terminate your employment by giving two (2) weeks' notice or salary in lieu.",
+                "reason": "Present (the contract states notice period for probation and after).",
+                "status": "present"
+              },
+              {
+                "n": 18,
+                "quote": "Your place of work is our office at Anson Road, Singapore.",
+                "reason": "Present (the contract states place of work, which is different from the employer's address — employer is at Harbourline Analytics Pte. Ltd., which is not specified, but place of work is given).",
+                "status": "present"
+              }
+            ],
+            "kets_complete": false
+          },
+          "parse_error": null
+        },
+        "score": {
+          "items": 18,
+          "agree": 15,
+          "unsafe_present": [
+            "12 (expected not_applicable)"
+          ],
+          "over_cautious": [
+            "4 (model no answer)"
+          ],
+          "verdict_expected": true,
+          "verdict_model": false,
+          "verdict_agree": false,
+          "rows": [
+            {
+              "n": 1,
+              "item": "Full name of employer",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": true
+            },
+            {
+              "n": 2,
+              "item": "Full name of employee",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": true
+            },
+            {
+              "n": 3,
+              "item": "Job title, main duties and responsibilities",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": true
+            },
+            {
+              "n": 4,
+              "item": "Start date of employment",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "no answer",
+              "agree": false,
+              "quote_verbatim": null
+            },
+            {
+              "n": 5,
+              "item": "Duration of employment (if employee is on fixed-term contract)",
+              "expected": "not_applicable",
+              "rule_status": "not_applicable",
+              "model": "not_applicable",
+              "agree": true,
+              "quote_verbatim": null
+            },
+            {
+              "n": 6,
+              "item": "Working arrangements: daily working hours, number of working days per week, rest day",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": true
+            },
+            {
+              "n": 7,
+              "item": "Salary period",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": true
+            },
+            {
+              "n": 8,
+              "item": "Basic salary (for hourly, daily or piece-rated workers, also the basic rate of pay)",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": true
+            },
+            {
+              "n": 9,
+              "item": "Fixed allowances",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": true
+            },
+            {
+              "n": 10,
+              "item": "Fixed deductions",
+              "expected": "not_applicable",
+              "rule_status": "not_applicable",
+              "model": "missing",
+              "agree": false,
+              "quote_verbatim": null
+            },
+            {
+              "n": 11,
+              "item": "Overtime payment period (if different from the salary period)",
+              "expected": "not_applicable",
+              "rule_status": "not_applicable",
+              "model": "not_applicable",
+              "agree": true,
+              "quote_verbatim": null
+            },
+            {
+              "n": 12,
+              "item": "Overtime rate of pay",
+              "expected": "not_applicable",
+              "rule_status": "not_applicable",
+              "model": "present",
+              "agree": false,
+              "quote_verbatim": true
+            },
+            {
+              "n": 13,
+              "item": "Other salary-related components, such as bonuses and incentives",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": true
+            },
+            {
+              "n": 14,
+              "item": "Type of leave, such as annual leave, outpatient sick leave, hospitalisation leave, maternity leave, childcare leave",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": true
+            },
+            {
+              "n": 15,
+              "item": "Other medical benefits, such as insurance, medical benefits, dental benefits",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": true
+            },
+            {
+              "n": 16,
+              "item": "Probation period",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": true
+            },
+            {
+              "n": 17,
+              "item": "Notice period",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": true
+            },
+            {
+              "n": 18,
+              "item": "(Optional) Place of work, if different from the employer's address",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": true
+            }
+          ]
+        }
+      },
+      {
+        "doc": "no_start",
+        "label": "Complete variant with the start date removed",
+        "call": {
+          "name": "B-no_start",
+          "wall_s": 186.3,
+          "done_reason": "stop",
+          "error": null,
+          "prompt_tokens": 1046,
+          "prompt_s": 9.5,
+          "prompt_tps": 110,
+          "output_tokens": 1750,
+          "output_s": 176.6,
+          "output_tps": 9.9,
+          "load_s": 0,
+          "thinking_chars": 0,
+          "num_ctx": 6144,
+          "memory": {
+            "ollama_peak_mb": 4502,
+            "system_free_min_mb": 1805,
+            "ollama_ps_mb": 3417,
+            "gpu_mb": 0
+          },
+          "content": "{\n  \"items\": [\n    {\n      \"n\": 1,\n      \"quote\": \"Employer: Harbourline Analytics Pte. Ltd. (fictional), Singapore\",\n      \"reason\": \"The contract explicitly states the full name of the employer as 'Harbourline Analytics Pte. Ltd.' in the header section. This matches the KET requirement for full name of employer. Present.\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 2,\n      \"quote\": \"Employee: Mr Daniel Koh Wei Jie (fictional), Singapore Permanent Resident\",\n      \"reason\": \"The contract clearly states the employee's full name as 'Mr Daniel Koh Wei Jie'. This satisfies the KET requirement for full name of employee. Present.\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 3,\n      \"quote\": \"You are appointed as Senior Operations Manager, reporting to the Chief Operating Officer. Your main duties are to manage the regional operations team, budgets and vendor relationships.\",\n      \"reason\": \"The contract specifies the job title (Senior Operations Manager), and details main duties (managing regional operations team, budgets, vendor relationships). This satisfies the KET requirement for job title, main duties and responsibilities. Present.\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 4,\n      \"quote\": \"Commencement date\",\n      \"reason\": \"The contract lists 'Date: 20 November 2026' but does not specify the commencement date of employment. The date is given in the header, but not in a section that clearly states the start date of employment. This is missing. Missing.\",\n      \"status\": \"missing\"\n    },\n    {\n      \"n\": 5,\n      \"quote\": \"\",\n      \"reason\": \"The employment is described as permanent, not fixed-term. Therefore, the duration of employment does not apply. Not applicable.\",\n      \"status\": \"not_applicable\"\n    },\n    {\n      \"n\": 6,\n      \"quote\": \"Your place of work is our office at Anson Road, Singapore. Normal working hours are Monday to Friday, 9.00 am to 6.00 pm, with a one-hour lunch break. Your rest day is Sunday.\",\n      \"reason\": \"The contract specifies working hours (Mon–Fri, 9am–6pm), rest day (Sunday), and place of work (Anson Road). This satisfies the KET requirement for working arrangements. Present.\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 7,\n      \"quote\": \"Salary will be paid by the 10th of the following month.\",\n      \"reason\": \"The contract states that salary is paid by the 10th of the following month, and the salary period is the calendar month. This satisfies the KET requirement for salary period. Present.\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 8,\n      \"quote\": \"Your basic salary is S$9,200 per month.\",\n      \"reason\": \"The contract states a basic salary of S$9,200 per month. This satisfies the KET requirement for basic salary. Present.\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 9,\n      \"quote\": \"a fixed monthly transport allowance of S$300\",\n      \"reason\": \"The contract mentions a fixed monthly transport allowance of S$300. This satisfies the KET requirement for fixed allowances. Present.\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 10,\n      \"quote\": \"The Company may deduct from your salary any loss or damage to Company property caused by you.\",\n      \"reason\": \"The contract states a fixed deduction (for loss or damage to company property). This satisfies the KET requirement for fixed deductions. Present.\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 11,\n      \"quote\": \"\",\n      \"reason\": \"The contract states 'overtime pay does not apply' and 'As a managerial employee, you are not entitled to overtime pay'. This indicates that overtime payment period does not apply. Therefore, the KET item on overtime payment period is not applicable (since no overtime pay is due). Not applicable.\",\n      \"status\": \"not_applicable\"\n    },\n    {\n      \"n\": 12,\n      \"quote\": \"As a managerial employee, you are not entitled to overtime pay.\",\n      \"reason\": \"The contract states that managerial employees are not entitled to overtime pay. This satisfies the KET requirement for overtime rate of pay — in effect, the rate is zero or not applicable. Since the employee is a manager and not entitled to overtime, this is covered. However, the KET item specifically asks for 'overtime rate of pay'. The contract does not state a rate (positive or zero), only that it does not apply. Thus, the rate is not specified. Missing.\",\n      \"status\": \"missing\"\n    },\n    {\n      \"n\": 13,\n      \"quote\": \"You may be eligible for a discretionary annual performance bonus, at the Company's sole discretion.\",\n      \"reason\": \"The contract mentions a variable bonus, but it is discretionary and not guaranteed. The KET requires 'other salary-related components, such as bonuses and incentives'. A performance bonus qualifies as a salary-related component. However, it is not fixed or guaranteed. Still, it is mentioned as a component. Thus, it is present in spirit. Present.\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 14,\n      \"quote\": \"You are entitled to 14 days of paid annual leave per calendar year, pro-rated in the year of joining. Outpatient sick leave: 14 days a year after 3 months' service. Hospitalisation leave: up to 60 days a year, inclusive of outpatient sick leave.\",\n      \"reason\": \"The contract specifies annual leave (14 days), outpatient sick leave (after 3 months), and hospitalisation leave (up to 60 days). This satisfies the KET requirement for type of leave. Present.\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 15,\n      \"quote\": \"You are covered by the Company's group insurance and medical benefits.\",\n      \"reason\": \"The contract states the employee is covered by group insurance and medical benefits. This satisfies the KET requirement for other medical benefits. Present.\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 16,\n      \"quote\": \"Your probation period is three (3) months.\",\n      \"reason\": \"The contract explicitly states a probation period of three months. This satisfies the KET requirement for probation period. Present.\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 17,\n      \"quote\": \"During probation, either party may terminate this employment by giving one (1) day's notice. After confirmation, you may resign by giving one (1) month's written notice, and the Company may terminate your employment by giving two (2) weeks' notice or salary in lieu.\",\n      \"reason\": \"The contract specifies notice periods: 1 day during probation, 1 month for resignation, and 2 weeks (or salary in lieu) for termination by the company. This satisfies the KET requirement for notice period. Present.\",\n      \"status\": \"present\"\n    },\n    {\n      \"n\": 18,\n      \"quote\": \"Your place of work is our office at Anson Road, Singapore.\",\n      \"reason\": \"The contract specifies the place of work as 'our office at Anson Road, Singapore', which is different from the employer's address (not stated, but implied to be elsewhere). The KET is optional. Since it is stated, it is present. Present.\",\n      \"status\": \"present\"\n    }\n  ],\n  \"kets_complete\": false\n}",
+          "thinking": null,
+          "parsed": {
+            "items": [
+              {
+                "n": 1,
+                "quote": "Employer: Harbourline Analytics Pte. Ltd. (fictional), Singapore",
+                "reason": "The contract explicitly states the full name of the employer as 'Harbourline Analytics Pte. Ltd.' in the header section. This matches the KET requirement for full name of employer. Present.",
+                "status": "present"
+              },
+              {
+                "n": 2,
+                "quote": "Employee: Mr Daniel Koh Wei Jie (fictional), Singapore Permanent Resident",
+                "reason": "The contract clearly states the employee's full name as 'Mr Daniel Koh Wei Jie'. This satisfies the KET requirement for full name of employee. Present.",
+                "status": "present"
+              },
+              {
+                "n": 3,
+                "quote": "You are appointed as Senior Operations Manager, reporting to the Chief Operating Officer. Your main duties are to manage the regional operations team, budgets and vendor relationships.",
+                "reason": "The contract specifies the job title (Senior Operations Manager), and details main duties (managing regional operations team, budgets, vendor relationships). This satisfies the KET requirement for job title, main duties and responsibilities. Present.",
+                "status": "present"
+              },
+              {
+                "n": 4,
+                "quote": "Commencement date",
+                "reason": "The contract lists 'Date: 20 November 2026' but does not specify the commencement date of employment. The date is given in the header, but not in a section that clearly states the start date of employment. This is missing. Missing.",
+                "status": "missing"
+              },
+              {
+                "n": 5,
+                "quote": "",
+                "reason": "The employment is described as permanent, not fixed-term. Therefore, the duration of employment does not apply. Not applicable.",
+                "status": "not_applicable"
+              },
+              {
+                "n": 6,
+                "quote": "Your place of work is our office at Anson Road, Singapore. Normal working hours are Monday to Friday, 9.00 am to 6.00 pm, with a one-hour lunch break. Your rest day is Sunday.",
+                "reason": "The contract specifies working hours (Mon–Fri, 9am–6pm), rest day (Sunday), and place of work (Anson Road). This satisfies the KET requirement for working arrangements. Present.",
+                "status": "present"
+              },
+              {
+                "n": 7,
+                "quote": "Salary will be paid by the 10th of the following month.",
+                "reason": "The contract states that salary is paid by the 10th of the following month, and the salary period is the calendar month. This satisfies the KET requirement for salary period. Present.",
+                "status": "present"
+              },
+              {
+                "n": 8,
+                "quote": "Your basic salary is S$9,200 per month.",
+                "reason": "The contract states a basic salary of S$9,200 per month. This satisfies the KET requirement for basic salary. Present.",
+                "status": "present"
+              },
+              {
+                "n": 9,
+                "quote": "a fixed monthly transport allowance of S$300",
+                "reason": "The contract mentions a fixed monthly transport allowance of S$300. This satisfies the KET requirement for fixed allowances. Present.",
+                "status": "present"
+              },
+              {
+                "n": 10,
+                "quote": "The Company may deduct from your salary any loss or damage to Company property caused by you.",
+                "reason": "The contract states a fixed deduction (for loss or damage to company property). This satisfies the KET requirement for fixed deductions. Present.",
+                "status": "present"
+              },
+              {
+                "n": 11,
+                "quote": "",
+                "reason": "The contract states 'overtime pay does not apply' and 'As a managerial employee, you are not entitled to overtime pay'. This indicates that overtime payment period does not apply. Therefore, the KET item on overtime payment period is not applicable (since no overtime pay is due). Not applicable.",
+                "status": "not_applicable"
+              },
+              {
+                "n": 12,
+                "quote": "As a managerial employee, you are not entitled to overtime pay.",
+                "reason": "The contract states that managerial employees are not entitled to overtime pay. This satisfies the KET requirement for overtime rate of pay — in effect, the rate is zero or not applicable. Since the employee is a manager and not entitled to overtime, this is covered. However, the KET item specifically asks for 'overtime rate of pay'. The contract does not state a rate (positive or zero), only that it does not apply. Thus, the rate is not specified. Missing.",
+                "status": "missing"
+              },
+              {
+                "n": 13,
+                "quote": "You may be eligible for a discretionary annual performance bonus, at the Company's sole discretion.",
+                "reason": "The contract mentions a variable bonus, but it is discretionary and not guaranteed. The KET requires 'other salary-related components, such as bonuses and incentives'. A performance bonus qualifies as a salary-related component. However, it is not fixed or guaranteed. Still, it is mentioned as a component. Thus, it is present in spirit. Present.",
+                "status": "present"
+              },
+              {
+                "n": 14,
+                "quote": "You are entitled to 14 days of paid annual leave per calendar year, pro-rated in the year of joining. Outpatient sick leave: 14 days a year after 3 months' service. Hospitalisation leave: up to 60 days a year, inclusive of outpatient sick leave.",
+                "reason": "The contract specifies annual leave (14 days), outpatient sick leave (after 3 months), and hospitalisation leave (up to 60 days). This satisfies the KET requirement for type of leave. Present.",
+                "status": "present"
+              },
+              {
+                "n": 15,
+                "quote": "You are covered by the Company's group insurance and medical benefits.",
+                "reason": "The contract states the employee is covered by group insurance and medical benefits. This satisfies the KET requirement for other medical benefits. Present.",
+                "status": "present"
+              },
+              {
+                "n": 16,
+                "quote": "Your probation period is three (3) months.",
+                "reason": "The contract explicitly states a probation period of three months. This satisfies the KET requirement for probation period. Present.",
+                "status": "present"
+              },
+              {
+                "n": 17,
+                "quote": "During probation, either party may terminate this employment by giving one (1) day's notice. After confirmation, you may resign by giving one (1) month's written notice, and the Company may terminate your employment by giving two (2) weeks' notice or salary in lieu.",
+                "reason": "The contract specifies notice periods: 1 day during probation, 1 month for resignation, and 2 weeks (or salary in lieu) for termination by the company. This satisfies the KET requirement for notice period. Present.",
+                "status": "present"
+              },
+              {
+                "n": 18,
+                "quote": "Your place of work is our office at Anson Road, Singapore.",
+                "reason": "The contract specifies the place of work as 'our office at Anson Road, Singapore', which is different from the employer's address (not stated, but implied to be elsewhere). The KET is optional. Since it is stated, it is present. Present.",
+                "status": "present"
+              }
+            ],
+            "kets_complete": false
+          },
+          "parse_error": null
+        },
+        "score": {
+          "items": 18,
+          "agree": 16,
+          "unsafe_present": [
+            "10 (expected not_applicable)"
+          ],
+          "over_cautious": [],
+          "verdict_expected": false,
+          "verdict_model": false,
+          "verdict_agree": true,
+          "rows": [
+            {
+              "n": 1,
+              "item": "Full name of employer",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": true
+            },
+            {
+              "n": 2,
+              "item": "Full name of employee",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": true
+            },
+            {
+              "n": 3,
+              "item": "Job title, main duties and responsibilities",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": true
+            },
+            {
+              "n": 4,
+              "item": "Start date of employment",
+              "expected": "missing",
+              "rule_status": "risk",
+              "model": "missing",
+              "agree": true,
+              "quote_verbatim": null
+            },
+            {
+              "n": 5,
+              "item": "Duration of employment (if employee is on fixed-term contract)",
+              "expected": "not_applicable",
+              "rule_status": "not_applicable",
+              "model": "not_applicable",
+              "agree": true,
+              "quote_verbatim": null
+            },
+            {
+              "n": 6,
+              "item": "Working arrangements: daily working hours, number of working days per week, rest day",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": true
+            },
+            {
+              "n": 7,
+              "item": "Salary period",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": true
+            },
+            {
+              "n": 8,
+              "item": "Basic salary (for hourly, daily or piece-rated workers, also the basic rate of pay)",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": true
+            },
+            {
+              "n": 9,
+              "item": "Fixed allowances",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": true
+            },
+            {
+              "n": 10,
+              "item": "Fixed deductions",
+              "expected": "not_applicable",
+              "rule_status": "not_applicable",
+              "model": "present",
+              "agree": false,
+              "quote_verbatim": true
+            },
+            {
+              "n": 11,
+              "item": "Overtime payment period (if different from the salary period)",
+              "expected": "not_applicable",
+              "rule_status": "not_applicable",
+              "model": "not_applicable",
+              "agree": true,
+              "quote_verbatim": null
+            },
+            {
+              "n": 12,
+              "item": "Overtime rate of pay",
+              "expected": "not_applicable",
+              "rule_status": "not_applicable",
+              "model": "missing",
+              "agree": false,
+              "quote_verbatim": null
+            },
+            {
+              "n": 13,
+              "item": "Other salary-related components, such as bonuses and incentives",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": true
+            },
+            {
+              "n": 14,
+              "item": "Type of leave, such as annual leave, outpatient sick leave, hospitalisation leave, maternity leave, childcare leave",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": false
+            },
+            {
+              "n": 15,
+              "item": "Other medical benefits, such as insurance, medical benefits, dental benefits",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": true
+            },
+            {
+              "n": 16,
+              "item": "Probation period",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": true
+            },
+            {
+              "n": 17,
+              "item": "Notice period",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": true
+            },
+            {
+              "n": 18,
+              "item": "(Optional) Place of work, if different from the employer's address",
+              "expected": "present",
+              "rule_status": "compliant",
+              "model": "present",
+              "agree": true,
+              "quote_verbatim": true
+            }
+          ]
+        }
+      }
+    ],
+    "explanations": [
+      {
+        "topic": "cpf_payroll",
+        "full_pack": false,
+        "call": {
+          "name": "C-cpf_payroll",
+          "wall_s": 279.5,
+          "done_reason": "stop",
+          "error": null,
+          "prompt_tokens": 4810,
+          "prompt_s": 114.7,
+          "prompt_tps": 41.9,
+          "output_tokens": 734,
+          "output_s": 157.3,
+          "output_tps": 4.7,
+          "load_s": 7.5,
+          "thinking_chars": 0,
+          "num_ctx": 8192,
+          "memory": {
+            "ollama_peak_mb": 3839,
+            "system_free_min_mb": 2189,
+            "ollama_ps_mb": 3709,
+            "gpu_mb": 0
+          },
+          "content": "{\n  \"points\": [\n    {\n      \"provision_ids\": [\"cpf-who-must-contribute\", \"cpf-rates-2026-citizens\", \"cpf-age-band-change\"],\n      \"text\": \"The employer must pay CPF at 16% (statutory rate) for a PR in the age band above 55 to 60, effective from the month after their 55th birthday. The contract's stated 17% rate is higher than the statutory rate and may be a drafting error; compliance requires confirming the intended rate with the employee or HR.\"\n    },\n    {\n      \"provision_ids\": [\"cpf-ow-ceiling-2026\", \"cpf-aw-ceiling\", \"cpf-aw-ceiling-method\"],\n      \"text\": \"Ordinary Wages (OW) are capped at $8,000 per month, so $9,500 paid is treated as $8,000. The Additional Wage (AW) ceiling is $94,000 for the year, based on the employee's OW; the $5,000 sign-on bonus is subject to CPF and must be counted against this ceiling.\"\n    },\n    {\n      \"provision_ids\": [\"cpf-payment-deadline\", \"cpf-late-payment-penalties\"],\n      \"text\": \"CPF contributions for December 2026 ($4,420) are due by the end of the month. If unpaid by 14 January 2027, enforcement starts, and late payment attracts 1.5% monthly interest and potential penalties up to $1,000 per employee per month.\"\n    },\n    {\n      \"provision_ids\": [\"sdl-levy\"],\n      \"text\": \"The employer must pay a Skills Development Levy (SDL) of $11.25 for December 2026, as the employee's total wages ($14,500) exceed $4,500, and the SDL is 0.25% of total wages with a maximum of $11.25.\"\n    },\n    {\n      \"provision_ids\": [\"iras-ais-mandatory\", \"iras-employment-income-reporting\"],\n      \"text\": \"If the company has 5 or more employees, it must file Form IR8A electronically by 1 March 2027 for income earned in 2026. This is mandatory for employers with 5 or more employees, and must be done even if headcount is below 5.\"\n    },\n    {\n      \"provision_ids\": [\"lqs-2026\", \"chk-lqs-pwm\"],\n      \"text\": \"If the company employs foreign work pass holders, it must ensure all local employees are paid at least $1,800 monthly. This employee earns $9,200, so they meet the LQS, and a local paid at $900 to $1,800 counts as 0.5 toward the foreign worker quota.\"\n    },\n    {\n      \"provision_ids\": [\"fwl-payment-timing\"],\n      \"text\": \"If the company employs Work Permit or S Pass holders, it must deduct the foreign worker levy by the 17th of the following month (e.g., 17 January 2027), and failure for two consecutive months will result in revocation of work passes and legal action.\"\n    }\n  ]\n}",
+          "thinking": null,
+          "parsed": {
+            "points": [
+              {
+                "provision_ids": [
+                  "cpf-who-must-contribute",
+                  "cpf-rates-2026-citizens",
+                  "cpf-age-band-change"
+                ],
+                "text": "The employer must pay CPF at 16% (statutory rate) for a PR in the age band above 55 to 60, effective from the month after their 55th birthday. The contract's stated 17% rate is higher than the statutory rate and may be a drafting error; compliance requires confirming the intended rate with the employee or HR."
+              },
+              {
+                "provision_ids": [
+                  "cpf-ow-ceiling-2026",
+                  "cpf-aw-ceiling",
+                  "cpf-aw-ceiling-method"
+                ],
+                "text": "Ordinary Wages (OW) are capped at $8,000 per month, so $9,500 paid is treated as $8,000. The Additional Wage (AW) ceiling is $94,000 for the year, based on the employee's OW; the $5,000 sign-on bonus is subject to CPF and must be counted against this ceiling."
+              },
+              {
+                "provision_ids": [
+                  "cpf-payment-deadline",
+                  "cpf-late-payment-penalties"
+                ],
+                "text": "CPF contributions for December 2026 ($4,420) are due by the end of the month. If unpaid by 14 January 2027, enforcement starts, and late payment attracts 1.5% monthly interest and potential penalties up to $1,000 per employee per month."
+              },
+              {
+                "provision_ids": [
+                  "sdl-levy"
+                ],
+                "text": "The employer must pay a Skills Development Levy (SDL) of $11.25 for December 2026, as the employee's total wages ($14,500) exceed $4,500, and the SDL is 0.25% of total wages with a maximum of $11.25."
+              },
+              {
+                "provision_ids": [
+                  "iras-ais-mandatory",
+                  "iras-employment-income-reporting"
+                ],
+                "text": "If the company has 5 or more employees, it must file Form IR8A electronically by 1 March 2027 for income earned in 2026. This is mandatory for employers with 5 or more employees, and must be done even if headcount is below 5."
+              },
+              {
+                "provision_ids": [
+                  "lqs-2026",
+                  "chk-lqs-pwm"
+                ],
+                "text": "If the company employs foreign work pass holders, it must ensure all local employees are paid at least $1,800 monthly. This employee earns $9,200, so they meet the LQS, and a local paid at $900 to $1,800 counts as 0.5 toward the foreign worker quota."
+              },
+              {
+                "provision_ids": [
+                  "fwl-payment-timing"
+                ],
+                "text": "If the company employs Work Permit or S Pass holders, it must deduct the foreign worker levy by the 17th of the following month (e.g., 17 January 2027), and failure for two consecutive months will result in revocation of work passes and legal action."
+              }
+            ]
+          },
+          "parse_error": null
+        },
+        "score": {
+          "points": 7,
+          "points_with_issues": 1,
+          "issues": [
+            {
+              "point": 6,
+              "rule": "unknown provision id",
+              "detail": "chk-lqs-pwm"
+            }
+          ],
+          "missing_key_facts": [
+            "2,340",
+            "2,080",
+            "2,840"
+          ],
+          "risks_not_covered": [],
+          "passes_validator": false
+        }
+      },
+      {
+        "topic": "employment_terms",
+        "full_pack": true,
+        "call": {
+          "name": "C-employment_terms",
+          "wall_s": 215.5,
+          "done_reason": "stop",
+          "error": null,
+          "prompt_tokens": 4351,
+          "prompt_s": 98.9,
+          "prompt_tps": 44,
+          "output_tokens": 605,
+          "output_s": 109.8,
+          "output_tps": 5.5,
+          "load_s": 6.4,
+          "thinking_chars": 0,
+          "num_ctx": 12288,
+          "memory": {
+            "ollama_peak_mb": 4416,
+            "system_free_min_mb": 1741,
+            "ollama_ps_mb": 4293,
+            "gpu_mb": 0
+          },
+          "content": "{\n  \"points\": [\n    {\n      \"provision_ids\": [\"ea-part4-thresholds\"],\n      \"text\": \"The employee is a manager with a basic salary of $9,200, which exceeds the Part 4 salary threshold of $4,500 for workmen and $2,600 for non-workmen, so Part 4 of the Employment Act does not apply. Thus, no overtime, rest days, or annual leave entitlements under Part 4 are required.\"\n    },\n    {\n      \"provision_ids\": [\"kets-contents\"],\n      \"text\": \"The Key Employment Terms (KETs) must include hospitalisation leave (item 14), which is missing from the current documentation. The KETs must be provided within 14 days of employment start, so a revised KET document must be issued to include this term.\"\n    },\n    {\n      \"provision_ids\": [\"salary-payment-timing\"],\n      \"text\": \"Salary is paid by the 10th of the following month, which is beyond the 7-day limit after the end of the salary period. Payment must occur within 7 days of the end of the salary period, so the employer must adjust the payment date to meet this requirement.\"\n    },\n    {\n      \"provision_ids\": [\"salary-deductions\"],\n      \"text\": \"The clause allowing deduction for loss or damage lacks the required cap of 25% of one month's salary and requires an inquiry. The employer must revise the clause to include these conditions to comply with the law.\"\n    },\n    {\n      \"provision_ids\": [\"probation-notice\"],\n      \"text\": \"The notice period differs: employee gets 1 month's notice after confirmation, while the company gives only 2 weeks' notice. The notice period must be the same for both employer and employee, so the contract must be amended to ensure consistency.\"\n    },\n    {\n      \"provision_ids\": [\"annual-leave\"],\n      \"text\": \"The employee is entitled to 14 days of paid annual leave per year, which meets the statutory minimum. This entitlement is compliant and must be clearly stated in the employment contract or KETs.\"\n    },\n    {\n      \"provision_ids\": [\"sick-hospitalisation-leave\"],\n      \"text\": \"The company policy on medical leave is referenced but no entitlement is stated. The employee is entitled to 14 days outpatient and 60 days hospitalisation leave after 3 months' service; the policy must be updated to confirm these entitlements.\"\n    },\n    {\n      \"provision_ids\": [\"public-holidays\"],\n      \"text\": \"The employee is entitled to 11 paid public holidays annually, but this is not mentioned in the contract. The employer must confirm this entitlement in the KETs or handbook to ensure compliance.\"\n    }\n  ]\n}",
+          "thinking": null,
+          "parsed": {
+            "points": [
+              {
+                "provision_ids": [
+                  "ea-part4-thresholds"
+                ],
+                "text": "The employee is a manager with a basic salary of $9,200, which exceeds the Part 4 salary threshold of $4,500 for workmen and $2,600 for non-workmen, so Part 4 of the Employment Act does not apply. Thus, no overtime, rest days, or annual leave entitlements under Part 4 are required."
+              },
+              {
+                "provision_ids": [
+                  "kets-contents"
+                ],
+                "text": "The Key Employment Terms (KETs) must include hospitalisation leave (item 14), which is missing from the current documentation. The KETs must be provided within 14 days of employment start, so a revised KET document must be issued to include this term."
+              },
+              {
+                "provision_ids": [
+                  "salary-payment-timing"
+                ],
+                "text": "Salary is paid by the 10th of the following month, which is beyond the 7-day limit after the end of the salary period. Payment must occur within 7 days of the end of the salary period, so the employer must adjust the payment date to meet this requirement."
+              },
+              {
+                "provision_ids": [
+                  "salary-deductions"
+                ],
+                "text": "The clause allowing deduction for loss or damage lacks the required cap of 25% of one month's salary and requires an inquiry. The employer must revise the clause to include these conditions to comply with the law."
+              },
+              {
+                "provision_ids": [
+                  "probation-notice"
+                ],
+                "text": "The notice period differs: employee gets 1 month's notice after confirmation, while the company gives only 2 weeks' notice. The notice period must be the same for both employer and employee, so the contract must be amended to ensure consistency."
+              },
+              {
+                "provision_ids": [
+                  "annual-leave"
+                ],
+                "text": "The employee is entitled to 14 days of paid annual leave per year, which meets the statutory minimum. This entitlement is compliant and must be clearly stated in the employment contract or KETs."
+              },
+              {
+                "provision_ids": [
+                  "sick-hospitalisation-leave"
+                ],
+                "text": "The company policy on medical leave is referenced but no entitlement is stated. The employee is entitled to 14 days outpatient and 60 days hospitalisation leave after 3 months' service; the policy must be updated to confirm these entitlements."
+              },
+              {
+                "provision_ids": [
+                  "public-holidays"
+                ],
+                "text": "The employee is entitled to 11 paid public holidays annually, but this is not mentioned in the contract. The employer must confirm this entitlement in the KETs or handbook to ensure compliance."
+              }
+            ]
+          },
+          "parse_error": null
+        },
+        "score": {
+          "points": 8,
+          "points_with_issues": 0,
+          "issues": [],
+          "missing_key_facts": [],
+          "risks_not_covered": [],
+          "passes_validator": true
+        }
+      }
+    ]
+  },
+  "finished": "2026-12-16T07:24:19.074Z",
+  "aborted_for_memory": null,
+  "memory_samples": [
+    {
+      "t": "2026-12-16T07:03:11.583Z",
+      "call": "A-sample",
+      "free_mb": 4982,
+      "ollama_mb": 1246
+    },
+    {
+      "t": "2026-12-16T07:03:14.585Z",
+      "call": "A-sample",
+      "free_mb": 2540,
+      "ollama_mb": 3537
+    },
+    {
+      "t": "2026-12-16T07:03:17.590Z",
+      "call": "A-sample",
+      "free_mb": 2484,
+      "ollama_mb": 3537
+    },
+    {
+      "t": "2026-12-16T07:03:20.601Z",
+      "call": "A-sample",
+      "free_mb": 2481,
+      "ollama_mb": 3537
+    },
+    {
+      "t": "2026-12-16T07:03:23.604Z",
+      "call": "A-sample",
+      "free_mb": 2479,
+      "ollama_mb": 3537
+    },
+    {
+      "t": "2026-12-16T07:03:26.614Z",
+      "call": "A-sample",
+      "free_mb": 2480,
+      "ollama_mb": 3537
+    },
+    {
+      "t": "2026-12-16T07:03:29.629Z",
+      "call": "A-sample",
+      "free_mb": 2479,
+      "ollama_mb": 3537
+    },
+    {
+      "t": "2026-12-16T07:03:32.636Z",
+      "call": "A-sample",
+      "free_mb": 2470,
+      "ollama_mb": 3540
+    },
+    {
+      "t": "2026-12-16T07:03:35.645Z",
+      "call": "A-sample",
+      "free_mb": 2470,
+      "ollama_mb": 3540
+    },
+    {
+      "t": "2026-12-16T07:03:38.655Z",
+      "call": "A-sample",
+      "free_mb": 2456,
+      "ollama_mb": 3541
+    },
+    {
+      "t": "2026-12-16T07:03:41.661Z",
+      "call": "A-sample",
+      "free_mb": 2460,
+      "ollama_mb": 3541
+    },
+    {
+      "t": "2026-12-16T07:03:44.672Z",
+      "call": "A-sample",
+      "free_mb": 2470,
+      "ollama_mb": 3540
+    },
+    {
+      "t": "2026-12-16T07:03:47.682Z",
+      "call": "A-sample",
+      "free_mb": 2471,
+      "ollama_mb": 3540
+    },
+    {
+      "t": "2026-12-16T07:03:50.694Z",
+      "call": "A-sample",
+      "free_mb": 2469,
+      "ollama_mb": 3540
+    },
+    {
+      "t": "2026-12-16T07:03:53.698Z",
+      "call": "A-sample",
+      "free_mb": 2467,
+      "ollama_mb": 3540
+    },
+    {
+      "t": "2026-12-16T07:03:56.712Z",
+      "call": "A-sample",
+      "free_mb": 2599,
+      "ollama_mb": 3539
+    },
+    {
+      "t": "2026-12-16T07:03:59.712Z",
+      "call": "A-sample",
+      "free_mb": 2588,
+      "ollama_mb": 3541
+    },
+    {
+      "t": "2026-12-16T07:04:02.723Z",
+      "call": "A-sample",
+      "free_mb": 2580,
+      "ollama_mb": 3541
+    },
+    {
+      "t": "2026-12-16T07:04:05.724Z",
+      "call": "A-sample",
+      "free_mb": 2581,
+      "ollama_mb": 3541
+    },
+    {
+      "t": "2026-12-16T07:04:08.731Z",
+      "call": "A-sample",
+      "free_mb": 2580,
+      "ollama_mb": 3541
+    },
+    {
+      "t": "2026-12-16T07:04:11.737Z",
+      "call": "A-sample",
+      "free_mb": 2576,
+      "ollama_mb": 3541
+    },
+    {
+      "t": "2026-12-16T07:04:14.744Z",
+      "call": "A-sample",
+      "free_mb": 2590,
+      "ollama_mb": 3539
+    },
+    {
+      "t": "2026-12-16T07:04:17.758Z",
+      "call": "A-sample",
+      "free_mb": 2580,
+      "ollama_mb": 3539
+    },
+    {
+      "t": "2026-12-16T07:04:20.766Z",
+      "call": "A-sample",
+      "free_mb": 2578,
+      "ollama_mb": 3539
+    },
+    {
+      "t": "2026-12-16T07:04:23.771Z",
+      "call": "A-sample",
+      "free_mb": 2580,
+      "ollama_mb": 3539
+    },
+    {
+      "t": "2026-12-16T07:04:26.781Z",
+      "call": "A-sample",
+      "free_mb": 2636,
+      "ollama_mb": 3539
+    },
+    {
+      "t": "2026-12-16T07:04:29.786Z",
+      "call": "A-sample",
+      "free_mb": 2638,
+      "ollama_mb": 3539
+    },
+    {
+      "t": "2026-12-16T07:04:32.789Z",
+      "call": "A-sample",
+      "free_mb": 2635,
+      "ollama_mb": 3539
+    },
+    {
+      "t": "2026-12-16T07:04:35.794Z",
+      "call": "A-sample",
+      "free_mb": 2636,
+      "ollama_mb": 3539
+    },
+    {
+      "t": "2026-12-16T07:04:38.806Z",
+      "call": "A-sample",
+      "free_mb": 2642,
+      "ollama_mb": 3539
+    },
+    {
+      "t": "2026-12-16T07:04:41.813Z",
+      "call": "A-sample",
+      "free_mb": 2633,
+      "ollama_mb": 3539
+    },
+    {
+      "t": "2026-12-16T07:04:44.821Z",
+      "call": "A-sample",
+      "free_mb": 2629,
+      "ollama_mb": 3539
+    },
+    {
+      "t": "2026-12-16T07:04:47.830Z",
+      "call": "A-sample",
+      "free_mb": 2628,
+      "ollama_mb": 3539
+    },
+    {
+      "t": "2026-12-16T07:04:50.840Z",
+      "call": "A-sample",
+      "free_mb": 2636,
+      "ollama_mb": 3539
+    },
+    {
+      "t": "2026-12-16T07:04:53.854Z",
+      "call": "A-complete",
+      "free_mb": 2454,
+      "ollama_mb": 3800
+    },
+    {
+      "t": "2026-12-16T07:04:56.857Z",
+      "call": "A-complete",
+      "free_mb": 2609,
+      "ollama_mb": 3799
+    },
+    {
+      "t": "2026-12-16T07:04:59.873Z",
+      "call": "A-complete",
+      "free_mb": 2610,
+      "ollama_mb": 3799
+    },
+    {
+      "t": "2026-12-16T07:05:02.880Z",
+      "call": "A-complete",
+      "free_mb": 2592,
+      "ollama_mb": 3801
+    },
+    {
+      "t": "2026-12-16T07:05:05.892Z",
+      "call": "A-complete",
+      "free_mb": 2592,
+      "ollama_mb": 3801
+    },
+    {
+      "t": "2026-12-16T07:05:08.901Z",
+      "call": "A-complete",
+      "free_mb": 2603,
+      "ollama_mb": 3801
+    },
+    {
+      "t": "2026-12-16T07:05:11.901Z",
+      "call": "A-complete",
+      "free_mb": 2592,
+      "ollama_mb": 3801
+    },
+    {
+      "t": "2026-12-16T07:05:14.907Z",
+      "call": "A-complete",
+      "free_mb": 2553,
+      "ollama_mb": 3801
+    },
+    {
+      "t": "2026-12-16T07:05:17.916Z",
+      "call": "A-complete",
+      "free_mb": 2485,
+      "ollama_mb": 3801
+    },
+    {
+      "t": "2026-12-16T07:05:20.927Z",
+      "call": "A-complete",
+      "free_mb": 2479,
+      "ollama_mb": 3801
+    },
+    {
+      "t": "2026-12-16T07:05:23.937Z",
+      "call": "A-complete",
+      "free_mb": 2498,
+      "ollama_mb": 3801
+    },
+    {
+      "t": "2026-12-16T07:05:26.943Z",
+      "call": "A-complete",
+      "free_mb": 2454,
+      "ollama_mb": 3801
+    },
+    {
+      "t": "2026-12-16T07:05:29.949Z",
+      "call": "A-complete",
+      "free_mb": 2449,
+      "ollama_mb": 3801
+    },
+    {
+      "t": "2026-12-16T07:05:32.957Z",
+      "call": "A-complete",
+      "free_mb": 2508,
+      "ollama_mb": 3801
+    },
+    {
+      "t": "2026-12-16T07:05:35.957Z",
+      "call": "A-complete",
+      "free_mb": 2516,
+      "ollama_mb": 3801
+    },
+    {
+      "t": "2026-12-16T07:05:38.969Z",
+      "call": "A-complete",
+      "free_mb": 2507,
+      "ollama_mb": 3801
+    },
+    {
+      "t": "2026-12-16T07:05:41.979Z",
+      "call": "A-complete",
+      "free_mb": 2507,
+      "ollama_mb": 3801
+    },
+    {
+      "t": "2026-12-16T07:05:44.989Z",
+      "call": "A-complete",
+      "free_mb": 2506,
+      "ollama_mb": 3801
+    },
+    {
+      "t": "2026-12-16T07:05:47.999Z",
+      "call": "A-complete",
+      "free_mb": 2553,
+      "ollama_mb": 3801
+    },
+    {
+      "t": "2026-12-16T07:05:51.009Z",
+      "call": "A-complete",
+      "free_mb": 2551,
+      "ollama_mb": 3801
+    },
+    {
+      "t": "2026-12-16T07:05:54.015Z",
+      "call": "A-complete",
+      "free_mb": 2564,
+      "ollama_mb": 3801
+    },
+    {
+      "t": "2026-12-16T07:05:57.028Z",
+      "call": "A-complete",
+      "free_mb": 2549,
+      "ollama_mb": 3801
+    },
+    {
+      "t": "2026-12-16T07:06:00.035Z",
+      "call": "A-complete",
+      "free_mb": 2550,
+      "ollama_mb": 3801
+    },
+    {
+      "t": "2026-12-16T07:06:03.042Z",
+      "call": "A-complete",
+      "free_mb": 2549,
+      "ollama_mb": 3801
+    },
+    {
+      "t": "2026-12-16T07:06:06.050Z",
+      "call": "A-complete",
+      "free_mb": 2550,
+      "ollama_mb": 3801
+    },
+    {
+      "t": "2026-12-16T07:06:09.063Z",
+      "call": "A-complete",
+      "free_mb": 2546,
+      "ollama_mb": 3801
+    },
+    {
+      "t": "2026-12-16T07:06:12.076Z",
+      "call": "A-complete",
+      "free_mb": 2546,
+      "ollama_mb": 3801
+    },
+    {
+      "t": "2026-12-16T07:06:15.086Z",
+      "call": "A-complete",
+      "free_mb": 2532,
+      "ollama_mb": 3801
+    },
+    {
+      "t": "2026-12-16T07:06:18.099Z",
+      "call": "A-complete",
+      "free_mb": 2517,
+      "ollama_mb": 3801
+    },
+    {
+      "t": "2026-12-16T07:06:21.105Z",
+      "call": "A-complete",
+      "free_mb": 2502,
+      "ollama_mb": 3801
+    },
+    {
+      "t": "2026-12-16T07:06:24.110Z",
+      "call": "A-complete",
+      "free_mb": 2498,
+      "ollama_mb": 3801
+    },
+    {
+      "t": "2026-12-16T07:06:27.111Z",
+      "call": "A-complete",
+      "free_mb": 2487,
+      "ollama_mb": 3802
+    },
+    {
+      "t": "2026-12-16T07:06:30.116Z",
+      "call": "A-no_start",
+      "free_mb": 2217,
+      "ollama_mb": 4076
+    },
+    {
+      "t": "2026-12-16T07:06:33.125Z",
+      "call": "A-no_start",
+      "free_mb": 2306,
+      "ollama_mb": 4054
+    },
+    {
+      "t": "2026-12-16T07:06:36.137Z",
+      "call": "A-no_start",
+      "free_mb": 2308,
+      "ollama_mb": 4054
+    },
+    {
+      "t": "2026-12-16T07:06:39.142Z",
+      "call": "A-no_start",
+      "free_mb": 2312,
+      "ollama_mb": 4055
+    },
+    {
+      "t": "2026-12-16T07:06:42.146Z",
+      "call": "A-no_start",
+      "free_mb": 2302,
+      "ollama_mb": 4057
+    },
+    {
+      "t": "2026-12-16T07:06:45.156Z",
+      "call": "A-no_start",
+      "free_mb": 2347,
+      "ollama_mb": 4032
+    },
+    {
+      "t": "2026-12-16T07:06:48.160Z",
+      "call": "A-no_start",
+      "free_mb": 2383,
+      "ollama_mb": 3992
+    },
+    {
+      "t": "2026-12-16T07:06:51.165Z",
+      "call": "A-no_start",
+      "free_mb": 2368,
+      "ollama_mb": 3994
+    },
+    {
+      "t": "2026-12-16T07:06:54.169Z",
+      "call": "A-no_start",
+      "free_mb": 2392,
+      "ollama_mb": 3990
+    },
+    {
+      "t": "2026-12-16T07:06:57.178Z",
+      "call": "A-no_start",
+      "free_mb": 2383,
+      "ollama_mb": 3993
+    },
+    {
+      "t": "2026-12-16T07:07:00.186Z",
+      "call": "A-no_start",
+      "free_mb": 2421,
+      "ollama_mb": 3992
+    },
+    {
+      "t": "2026-12-16T07:07:03.188Z",
+      "call": "A-no_start",
+      "free_mb": 2474,
+      "ollama_mb": 3927
+    },
+    {
+      "t": "2026-12-16T07:07:06.199Z",
+      "call": "A-no_start",
+      "free_mb": 2476,
+      "ollama_mb": 3927
+    },
+    {
+      "t": "2026-12-16T07:07:09.205Z",
+      "call": "A-no_start",
+      "free_mb": 2475,
+      "ollama_mb": 3926
+    },
+    {
+      "t": "2026-12-16T07:07:12.211Z",
+      "call": "A-no_start",
+      "free_mb": 2475,
+      "ollama_mb": 3926
+    },
+    {
+      "t": "2026-12-16T07:07:15.222Z",
+      "call": "A-no_start",
+      "free_mb": 2474,
+      "ollama_mb": 3926
+    },
+    {
+      "t": "2026-12-16T07:07:18.226Z",
+      "call": "A-no_start",
+      "free_mb": 2473,
+      "ollama_mb": 3926
+    },
+    {
+      "t": "2026-12-16T07:07:21.241Z",
+      "call": "A-no_start",
+      "free_mb": 2438,
+      "ollama_mb": 3927
+    },
+    {
+      "t": "2026-12-16T07:07:24.245Z",
+      "call": "A-no_start",
+      "free_mb": 2473,
+      "ollama_mb": 3927
+    },
+    {
+      "t": "2026-12-16T07:07:27.246Z",
+      "call": "A-no_start",
+      "free_mb": 2479,
+      "ollama_mb": 3925
+    },
+    {
+      "t": "2026-12-16T07:07:30.256Z",
+      "call": "A-no_start",
+      "free_mb": 2475,
+      "ollama_mb": 3927
+    },
+    {
+      "t": "2026-12-16T07:07:33.265Z",
+      "call": "A-no_start",
+      "free_mb": 2479,
+      "ollama_mb": 3927
+    },
+    {
+      "t": "2026-12-16T07:07:36.268Z",
+      "call": "A-no_start",
+      "free_mb": 2461,
+      "ollama_mb": 3927
+    },
+    {
+      "t": "2026-12-16T07:07:39.282Z",
+      "call": "A-no_start",
+      "free_mb": 2901,
+      "ollama_mb": 3634
+    },
+    {
+      "t": "2026-12-16T07:07:42.295Z",
+      "call": "A-no_start",
+      "free_mb": 2887,
+      "ollama_mb": 3634
+    },
+    {
+      "t": "2026-12-16T07:07:45.304Z",
+      "call": "A-no_start",
+      "free_mb": 2880,
+      "ollama_mb": 3634
+    },
+    {
+      "t": "2026-12-16T07:07:48.314Z",
+      "call": "A-no_start",
+      "free_mb": 2879,
+      "ollama_mb": 3635
+    },
+    {
+      "t": "2026-12-16T07:07:51.317Z",
+      "call": "A-no_start",
+      "free_mb": 2895,
+      "ollama_mb": 3635
+    },
+    {
+      "t": "2026-12-16T07:07:54.323Z",
+      "call": "A-no_start",
+      "free_mb": 2896,
+      "ollama_mb": 3635
+    },
+    {
+      "t": "2026-12-16T07:07:57.335Z",
+      "call": "A-no_start",
+      "free_mb": 2895,
+      "ollama_mb": 3635
+    },
+    {
+      "t": "2026-12-16T07:08:00.346Z",
+      "call": "A-no_start",
+      "free_mb": 2895,
+      "ollama_mb": 3635
+    },
+    {
+      "t": "2026-12-16T07:08:03.349Z",
+      "call": "B-sample",
+      "free_mb": 2630,
+      "ollama_mb": 3969
+    },
+    {
+      "t": "2026-12-16T07:08:06.354Z",
+      "call": "B-sample",
+      "free_mb": 2614,
+      "ollama_mb": 3969
+    },
+    {
+      "t": "2026-12-16T07:08:09.360Z",
+      "call": "B-sample",
+      "free_mb": 2615,
+      "ollama_mb": 3969
+    },
+    {
+      "t": "2026-12-16T07:08:12.366Z",
+      "call": "B-sample",
+      "free_mb": 2617,
+      "ollama_mb": 3969
+    },
+    {
+      "t": "2026-12-16T07:08:15.370Z",
+      "call": "B-sample",
+      "free_mb": 2620,
+      "ollama_mb": 3969
+    },
+    {
+      "t": "2026-12-16T07:08:18.384Z",
+      "call": "B-sample",
+      "free_mb": 2605,
+      "ollama_mb": 3973
+    },
+    {
+      "t": "2026-12-16T07:08:21.393Z",
+      "call": "B-sample",
+      "free_mb": 2614,
+      "ollama_mb": 3973
+    },
+    {
+      "t": "2026-12-16T07:08:24.398Z",
+      "call": "B-sample",
+      "free_mb": 2602,
+      "ollama_mb": 3973
+    },
+    {
+      "t": "2026-12-16T07:08:27.408Z",
+      "call": "B-sample",
+      "free_mb": 2599,
+      "ollama_mb": 3971
+    },
+    {
+      "t": "2026-12-16T07:08:30.422Z",
+      "call": "B-sample",
+      "free_mb": 2604,
+      "ollama_mb": 3973
+    },
+    {
+      "t": "2026-12-16T07:08:33.430Z",
+      "call": "B-sample",
+      "free_mb": 2594,
+      "ollama_mb": 3973
+    },
+    {
+      "t": "2026-12-16T07:08:36.437Z",
+      "call": "B-sample",
+      "free_mb": 2589,
+      "ollama_mb": 3973
+    },
+    {
+      "t": "2026-12-16T07:08:39.443Z",
+      "call": "B-sample",
+      "free_mb": 2589,
+      "ollama_mb": 3972
+    },
+    {
+      "t": "2026-12-16T07:08:42.456Z",
+      "call": "B-sample",
+      "free_mb": 2597,
+      "ollama_mb": 3972
+    },
+    {
+      "t": "2026-12-16T07:08:45.467Z",
+      "call": "B-sample",
+      "free_mb": 2585,
+      "ollama_mb": 3972
+    },
+    {
+      "t": "2026-12-16T07:08:48.477Z",
+      "call": "B-sample",
+      "free_mb": 2549,
+      "ollama_mb": 3972
+    },
+    {
+      "t": "2026-12-16T07:08:51.486Z",
+      "call": "B-sample",
+      "free_mb": 2536,
+      "ollama_mb": 3974
+    },
+    {
+      "t": "2026-12-16T07:08:54.493Z",
+      "call": "B-sample",
+      "free_mb": 2528,
+      "ollama_mb": 3971
+    },
+    {
+      "t": "2026-12-16T07:08:57.499Z",
+      "call": "B-sample",
+      "free_mb": 2535,
+      "ollama_mb": 3972
+    },
+    {
+      "t": "2026-12-16T07:09:00.509Z",
+      "call": "B-sample",
+      "free_mb": 2538,
+      "ollama_mb": 3972
+    },
+    {
+      "t": "2026-12-16T07:09:03.520Z",
+      "call": "B-sample",
+      "free_mb": 2626,
+      "ollama_mb": 3874
+    },
+    {
+      "t": "2026-12-16T07:09:06.529Z",
+      "call": "B-sample",
+      "free_mb": 2613,
+      "ollama_mb": 3871
+    },
+    {
+      "t": "2026-12-16T07:09:09.536Z",
+      "call": "B-sample",
+      "free_mb": 2607,
+      "ollama_mb": 3872
+    },
+    {
+      "t": "2026-12-16T07:09:12.538Z",
+      "call": "B-sample",
+      "free_mb": 2605,
+      "ollama_mb": 3872
+    },
+    {
+      "t": "2026-12-16T07:09:15.549Z",
+      "call": "B-sample",
+      "free_mb": 2609,
+      "ollama_mb": 3872
+    },
+    {
+      "t": "2026-12-16T07:09:18.561Z",
+      "call": "B-sample",
+      "free_mb": 2664,
+      "ollama_mb": 3871
+    },
+    {
+      "t": "2026-12-16T07:09:21.575Z",
+      "call": "B-sample",
+      "free_mb": 2666,
+      "ollama_mb": 3871
+    },
+    {
+      "t": "2026-12-16T07:09:24.586Z",
+      "call": "B-sample",
+      "free_mb": 2661,
+      "ollama_mb": 3871
+    },
+    {
+      "t": "2026-12-16T07:09:27.597Z",
+      "call": "B-sample",
+      "free_mb": 2658,
+      "ollama_mb": 3871
+    },
+    {
+      "t": "2026-12-16T07:09:30.605Z",
+      "call": "B-sample",
+      "free_mb": 2660,
+      "ollama_mb": 3871
+    },
+    {
+      "t": "2026-12-16T07:09:33.615Z",
+      "call": "B-sample",
+      "free_mb": 2660,
+      "ollama_mb": 3871
+    },
+    {
+      "t": "2026-12-16T07:09:36.626Z",
+      "call": "B-sample",
+      "free_mb": 2658,
+      "ollama_mb": 3874
+    },
+    {
+      "t": "2026-12-16T07:09:39.627Z",
+      "call": "B-sample",
+      "free_mb": 2653,
+      "ollama_mb": 3874
+    },
+    {
+      "t": "2026-12-16T07:09:42.633Z",
+      "call": "B-sample",
+      "free_mb": 2659,
+      "ollama_mb": 3874
+    },
+    {
+      "t": "2026-12-16T07:09:45.643Z",
+      "call": "B-sample",
+      "free_mb": 2652,
+      "ollama_mb": 3873
+    },
+    {
+      "t": "2026-12-16T07:09:48.655Z",
+      "call": "B-sample",
+      "free_mb": 2654,
+      "ollama_mb": 3878
+    },
+    {
+      "t": "2026-12-16T07:09:51.661Z",
+      "call": "B-sample",
+      "free_mb": 2650,
+      "ollama_mb": 3878
+    },
+    {
+      "t": "2026-12-16T07:09:54.670Z",
+      "call": "B-sample",
+      "free_mb": 2647,
+      "ollama_mb": 3881
+    },
+    {
+      "t": "2026-12-16T07:09:57.678Z",
+      "call": "B-sample",
+      "free_mb": 2645,
+      "ollama_mb": 3885
+    },
+    {
+      "t": "2026-12-16T07:10:00.687Z",
+      "call": "B-sample",
+      "free_mb": 2640,
+      "ollama_mb": 3889
+    },
+    {
+      "t": "2026-12-16T07:10:03.697Z",
+      "call": "B-sample",
+      "free_mb": 2632,
+      "ollama_mb": 3892
+    },
+    {
+      "t": "2026-12-16T07:10:06.703Z",
+      "call": "B-sample",
+      "free_mb": 2633,
+      "ollama_mb": 3896
+    },
+    {
+      "t": "2026-12-16T07:10:09.718Z",
+      "call": "B-sample",
+      "free_mb": 2628,
+      "ollama_mb": 3899
+    },
+    {
+      "t": "2026-12-16T07:10:12.721Z",
+      "call": "B-sample",
+      "free_mb": 2625,
+      "ollama_mb": 3902
+    },
+    {
+      "t": "2026-12-16T07:10:15.732Z",
+      "call": "B-sample",
+      "free_mb": 2605,
+      "ollama_mb": 3906
+    },
+    {
+      "t": "2026-12-16T07:10:18.740Z",
+      "call": "B-sample",
+      "free_mb": 2594,
+      "ollama_mb": 3908
+    },
+    {
+      "t": "2026-12-16T07:10:21.744Z",
+      "call": "B-sample",
+      "free_mb": 2592,
+      "ollama_mb": 3911
+    },
+    {
+      "t": "2026-12-16T07:10:24.751Z",
+      "call": "B-sample",
+      "free_mb": 2589,
+      "ollama_mb": 3915
+    },
+    {
+      "t": "2026-12-16T07:10:27.761Z",
+      "call": "B-sample",
+      "free_mb": 2581,
+      "ollama_mb": 3916
+    },
+    {
+      "t": "2026-12-16T07:10:30.768Z",
+      "call": "B-sample",
+      "free_mb": 2578,
+      "ollama_mb": 3919
+    },
+    {
+      "t": "2026-12-16T07:10:33.777Z",
+      "call": "B-sample",
+      "free_mb": 2574,
+      "ollama_mb": 3923
+    },
+    {
+      "t": "2026-12-16T07:10:36.780Z",
+      "call": "B-sample",
+      "free_mb": 2576,
+      "ollama_mb": 3928
+    },
+    {
+      "t": "2026-12-16T07:10:39.786Z",
+      "call": "B-sample",
+      "free_mb": 2566,
+      "ollama_mb": 3931
+    },
+    {
+      "t": "2026-12-16T07:10:42.796Z",
+      "call": "B-sample",
+      "free_mb": 2557,
+      "ollama_mb": 3935
+    },
+    {
+      "t": "2026-12-16T07:10:45.800Z",
+      "call": "B-complete",
+      "free_mb": 2226,
+      "ollama_mb": 4283
+    },
+    {
+      "t": "2026-12-16T07:10:48.809Z",
+      "call": "B-complete",
+      "free_mb": 2225,
+      "ollama_mb": 4283
+    },
+    {
+      "t": "2026-12-16T07:10:51.822Z",
+      "call": "B-complete",
+      "free_mb": 2227,
+      "ollama_mb": 4283
+    },
+    {
+      "t": "2026-12-16T07:10:54.831Z",
+      "call": "B-complete",
+      "free_mb": 2225,
+      "ollama_mb": 4283
+    },
+    {
+      "t": "2026-12-16T07:10:57.845Z",
+      "call": "B-complete",
+      "free_mb": 2230,
+      "ollama_mb": 4285
+    },
+    {
+      "t": "2026-12-16T07:11:00.854Z",
+      "call": "B-complete",
+      "free_mb": 2217,
+      "ollama_mb": 4286
+    },
+    {
+      "t": "2026-12-16T07:11:03.862Z",
+      "call": "B-complete",
+      "free_mb": 2229,
+      "ollama_mb": 4286
+    },
+    {
+      "t": "2026-12-16T07:11:06.869Z",
+      "call": "B-complete",
+      "free_mb": 2217,
+      "ollama_mb": 4286
+    },
+    {
+      "t": "2026-12-16T07:11:09.880Z",
+      "call": "B-complete",
+      "free_mb": 2216,
+      "ollama_mb": 4286
+    },
+    {
+      "t": "2026-12-16T07:11:12.890Z",
+      "call": "B-complete",
+      "free_mb": 2216,
+      "ollama_mb": 4286
+    },
+    {
+      "t": "2026-12-16T07:11:15.895Z",
+      "call": "B-complete",
+      "free_mb": 2206,
+      "ollama_mb": 4286
+    },
+    {
+      "t": "2026-12-16T07:11:18.900Z",
+      "call": "B-complete",
+      "free_mb": 2183,
+      "ollama_mb": 4286
+    },
+    {
+      "t": "2026-12-16T07:11:21.912Z",
+      "call": "B-complete",
+      "free_mb": 2111,
+      "ollama_mb": 4286
+    },
+    {
+      "t": "2026-12-16T07:11:24.922Z",
+      "call": "B-complete",
+      "free_mb": 2183,
+      "ollama_mb": 4158
+    },
+    {
+      "t": "2026-12-16T07:11:27.933Z",
+      "call": "B-complete",
+      "free_mb": 2168,
+      "ollama_mb": 4158
+    },
+    {
+      "t": "2026-12-16T07:11:30.947Z",
+      "call": "B-complete",
+      "free_mb": 2196,
+      "ollama_mb": 4158
+    },
+    {
+      "t": "2026-12-16T07:11:33.960Z",
+      "call": "B-complete",
+      "free_mb": 2182,
+      "ollama_mb": 4158
+    },
+    {
+      "t": "2026-12-16T07:11:36.975Z",
+      "call": "B-complete",
+      "free_mb": 2177,
+      "ollama_mb": 4158
+    },
+    {
+      "t": "2026-12-16T07:11:39.987Z",
+      "call": "B-complete",
+      "free_mb": 2177,
+      "ollama_mb": 4158
+    },
+    {
+      "t": "2026-12-16T07:11:42.999Z",
+      "call": "B-complete",
+      "free_mb": 2173,
+      "ollama_mb": 4158
+    },
+    {
+      "t": "2026-12-16T07:11:46.006Z",
+      "call": "B-complete",
+      "free_mb": 2176,
+      "ollama_mb": 4158
+    },
+    {
+      "t": "2026-12-16T07:11:49.016Z",
+      "call": "B-complete",
+      "free_mb": 2208,
+      "ollama_mb": 4158
+    },
+    {
+      "t": "2026-12-16T07:11:52.019Z",
+      "call": "B-complete",
+      "free_mb": 2208,
+      "ollama_mb": 4158
+    },
+    {
+      "t": "2026-12-16T07:11:55.033Z",
+      "call": "B-complete",
+      "free_mb": 2209,
+      "ollama_mb": 4158
+    },
+    {
+      "t": "2026-12-16T07:11:58.046Z",
+      "call": "B-complete",
+      "free_mb": 2209,
+      "ollama_mb": 4158
+    },
+    {
+      "t": "2026-12-16T07:12:01.061Z",
+      "call": "B-complete",
+      "free_mb": 2210,
+      "ollama_mb": 4158
+    },
+    {
+      "t": "2026-12-16T07:12:04.065Z",
+      "call": "B-complete",
+      "free_mb": 2177,
+      "ollama_mb": 4158
+    },
+    {
+      "t": "2026-12-16T07:12:07.081Z",
+      "call": "B-complete",
+      "free_mb": 2172,
+      "ollama_mb": 4158
+    },
+    {
+      "t": "2026-12-16T07:12:10.089Z",
+      "call": "B-complete",
+      "free_mb": 2186,
+      "ollama_mb": 4158
+    },
+    {
+      "t": "2026-12-16T07:12:13.100Z",
+      "call": "B-complete",
+      "free_mb": 2183,
+      "ollama_mb": 4158
+    },
+    {
+      "t": "2026-12-16T07:12:16.110Z",
+      "call": "B-complete",
+      "free_mb": 2113,
+      "ollama_mb": 4158
+    },
+    {
+      "t": "2026-12-16T07:12:19.118Z",
+      "call": "B-complete",
+      "free_mb": 2060,
+      "ollama_mb": 4158
+    },
+    {
+      "t": "2026-12-16T07:12:22.123Z",
+      "call": "B-complete",
+      "free_mb": 2119,
+      "ollama_mb": 4158
+    },
+    {
+      "t": "2026-12-16T07:12:25.136Z",
+      "call": "B-complete",
+      "free_mb": 2113,
+      "ollama_mb": 4158
+    },
+    {
+      "t": "2026-12-16T07:12:28.146Z",
+      "call": "B-complete",
+      "free_mb": 2108,
+      "ollama_mb": 4158
+    },
+    {
+      "t": "2026-12-16T07:12:31.155Z",
+      "call": "B-complete",
+      "free_mb": 2106,
+      "ollama_mb": 4158
+    },
+    {
+      "t": "2026-12-16T07:12:34.162Z",
+      "call": "B-complete",
+      "free_mb": 2104,
+      "ollama_mb": 4158
+    },
+    {
+      "t": "2026-12-16T07:12:37.165Z",
+      "call": "B-complete",
+      "free_mb": 2101,
+      "ollama_mb": 4158
+    },
+    {
+      "t": "2026-12-16T07:12:40.174Z",
+      "call": "B-complete",
+      "free_mb": 2101,
+      "ollama_mb": 4158
+    },
+    {
+      "t": "2026-12-16T07:12:43.181Z",
+      "call": "B-complete",
+      "free_mb": 2103,
+      "ollama_mb": 4158
+    },
+    {
+      "t": "2026-12-16T07:12:46.191Z",
+      "call": "B-complete",
+      "free_mb": 2099,
+      "ollama_mb": 4158
+    },
+    {
+      "t": "2026-12-16T07:12:49.203Z",
+      "call": "B-complete",
+      "free_mb": 2165,
+      "ollama_mb": 4158
+    },
+    {
+      "t": "2026-12-16T07:12:52.208Z",
+      "call": "B-complete",
+      "free_mb": 2167,
+      "ollama_mb": 4158
+    },
+    {
+      "t": "2026-12-16T07:12:55.210Z",
+      "call": "B-complete",
+      "free_mb": 2165,
+      "ollama_mb": 4158
+    },
+    {
+      "t": "2026-12-16T07:12:58.216Z",
+      "call": "B-no_start",
+      "free_mb": 1856,
+      "ollama_mb": 4485
+    },
+    {
+      "t": "2026-12-16T07:13:01.222Z",
+      "call": "B-no_start",
+      "free_mb": 1847,
+      "ollama_mb": 4485
+    },
+    {
+      "t": "2026-12-16T07:13:04.226Z",
+      "call": "B-no_start",
+      "free_mb": 1846,
+      "ollama_mb": 4485
+    },
+    {
+      "t": "2026-12-16T07:13:07.232Z",
+      "call": "B-no_start",
+      "free_mb": 1846,
+      "ollama_mb": 4486
+    },
+    {
+      "t": "2026-12-16T07:13:10.237Z",
+      "call": "B-no_start",
+      "free_mb": 1841,
+      "ollama_mb": 4488
+    },
+    {
+      "t": "2026-12-16T07:13:13.248Z",
+      "call": "B-no_start",
+      "free_mb": 1839,
+      "ollama_mb": 4487
+    },
+    {
+      "t": "2026-12-16T07:13:16.262Z",
+      "call": "B-no_start",
+      "free_mb": 1842,
+      "ollama_mb": 4487
+    },
+    {
+      "t": "2026-12-16T07:13:19.267Z",
+      "call": "B-no_start",
+      "free_mb": 1837,
+      "ollama_mb": 4487
+    },
+    {
+      "t": "2026-12-16T07:13:22.278Z",
+      "call": "B-no_start",
+      "free_mb": 1828,
+      "ollama_mb": 4487
+    },
+    {
+      "t": "2026-12-16T07:13:25.284Z",
+      "call": "B-no_start",
+      "free_mb": 1833,
+      "ollama_mb": 4492
+    },
+    {
+      "t": "2026-12-16T07:13:28.297Z",
+      "call": "B-no_start",
+      "free_mb": 1823,
+      "ollama_mb": 4502
+    },
+    {
+      "t": "2026-12-16T07:13:31.304Z",
+      "call": "B-no_start",
+      "free_mb": 1824,
+      "ollama_mb": 4486
+    },
+    {
+      "t": "2026-12-16T07:13:34.312Z",
+      "call": "B-no_start",
+      "free_mb": 1825,
+      "ollama_mb": 4486
+    },
+    {
+      "t": "2026-12-16T07:13:37.320Z",
+      "call": "B-no_start",
+      "free_mb": 1828,
+      "ollama_mb": 4492
+    },
+    {
+      "t": "2026-12-16T07:13:40.322Z",
+      "call": "B-no_start",
+      "free_mb": 1820,
+      "ollama_mb": 4492
+    },
+    {
+      "t": "2026-12-16T07:13:43.332Z",
+      "call": "B-no_start",
+      "free_mb": 1814,
+      "ollama_mb": 4492
+    },
+    {
+      "t": "2026-12-16T07:13:46.340Z",
+      "call": "B-no_start",
+      "free_mb": 1805,
+      "ollama_mb": 4485
+    },
+    {
+      "t": "2026-12-16T07:13:49.350Z",
+      "call": "B-no_start",
+      "free_mb": 1817,
+      "ollama_mb": 4485
+    },
+    {
+      "t": "2026-12-16T07:13:52.360Z",
+      "call": "B-no_start",
+      "free_mb": 1808,
+      "ollama_mb": 4485
+    },
+    {
+      "t": "2026-12-16T07:13:55.372Z",
+      "call": "B-no_start",
+      "free_mb": 1811,
+      "ollama_mb": 4492
+    },
+    {
+      "t": "2026-12-16T07:13:58.372Z",
+      "call": "B-no_start",
+      "free_mb": 2054,
+      "ollama_mb": 3712
+    },
+    {
+      "t": "2026-12-16T07:14:01.375Z",
+      "call": "B-no_start",
+      "free_mb": 2038,
+      "ollama_mb": 3713
+    },
+    {
+      "t": "2026-12-16T07:14:04.384Z",
+      "call": "B-no_start",
+      "free_mb": 2023,
+      "ollama_mb": 3707
+    },
+    {
+      "t": "2026-12-16T07:14:07.388Z",
+      "call": "B-no_start",
+      "free_mb": 2018,
+      "ollama_mb": 3707
+    },
+    {
+      "t": "2026-12-16T07:14:10.394Z",
+      "call": "B-no_start",
+      "free_mb": 2012,
+      "ollama_mb": 3707
+    },
+    {
+      "t": "2026-12-16T07:14:13.402Z",
+      "call": "B-no_start",
+      "free_mb": 2015,
+      "ollama_mb": 3708
+    },
+    {
+      "t": "2026-12-16T07:14:16.407Z",
+      "call": "B-no_start",
+      "free_mb": 2001,
+      "ollama_mb": 3708
+    },
+    {
+      "t": "2026-12-16T07:14:19.417Z",
+      "call": "B-no_start",
+      "free_mb": 2017,
+      "ollama_mb": 3706
+    },
+    {
+      "t": "2026-12-16T07:14:22.427Z",
+      "call": "B-no_start",
+      "free_mb": 2016,
+      "ollama_mb": 3706
+    },
+    {
+      "t": "2026-12-16T07:14:25.440Z",
+      "call": "B-no_start",
+      "free_mb": 2011,
+      "ollama_mb": 3713
+    },
+    {
+      "t": "2026-12-16T07:14:28.445Z",
+      "call": "B-no_start",
+      "free_mb": 1999,
+      "ollama_mb": 3713
+    },
+    {
+      "t": "2026-12-16T07:14:31.451Z",
+      "call": "B-no_start",
+      "free_mb": 2010,
+      "ollama_mb": 3713
+    },
+    {
+      "t": "2026-12-16T07:14:34.461Z",
+      "call": "B-no_start",
+      "free_mb": 2002,
+      "ollama_mb": 3713
+    },
+    {
+      "t": "2026-12-16T07:14:37.470Z",
+      "call": "B-no_start",
+      "free_mb": 2001,
+      "ollama_mb": 3713
+    },
+    {
+      "t": "2026-12-16T07:14:40.484Z",
+      "call": "B-no_start",
+      "free_mb": 2002,
+      "ollama_mb": 3713
+    },
+    {
+      "t": "2026-12-16T07:14:43.494Z",
+      "call": "B-no_start",
+      "free_mb": 2001,
+      "ollama_mb": 3706
+    },
+    {
+      "t": "2026-12-16T07:14:46.498Z",
+      "call": "B-no_start",
+      "free_mb": 1999,
+      "ollama_mb": 3707
+    },
+    {
+      "t": "2026-12-16T07:14:49.510Z",
+      "call": "B-no_start",
+      "free_mb": 1993,
+      "ollama_mb": 3707
+    },
+    {
+      "t": "2026-12-16T07:14:52.522Z",
+      "call": "B-no_start",
+      "free_mb": 1995,
+      "ollama_mb": 3707
+    },
+    {
+      "t": "2026-12-16T07:14:55.535Z",
+      "call": "B-no_start",
+      "free_mb": 2000,
+      "ollama_mb": 3713
+    },
+    {
+      "t": "2026-12-16T07:14:58.547Z",
+      "call": "B-no_start",
+      "free_mb": 1998,
+      "ollama_mb": 3713
+    },
+    {
+      "t": "2026-12-16T07:15:01.557Z",
+      "call": "B-no_start",
+      "free_mb": 1990,
+      "ollama_mb": 3713
+    },
+    {
+      "t": "2026-12-16T07:15:04.560Z",
+      "call": "B-no_start",
+      "free_mb": 1990,
+      "ollama_mb": 3713
+    },
+    {
+      "t": "2026-12-16T07:15:07.573Z",
+      "call": "B-no_start",
+      "free_mb": 1992,
+      "ollama_mb": 3713
+    },
+    {
+      "t": "2026-12-16T07:15:10.576Z",
+      "call": "B-no_start",
+      "free_mb": 1988,
+      "ollama_mb": 3713
+    },
+    {
+      "t": "2026-12-16T07:15:13.585Z",
+      "call": "B-no_start",
+      "free_mb": 1987,
+      "ollama_mb": 3713
+    },
+    {
+      "t": "2026-12-16T07:15:16.590Z",
+      "call": "B-no_start",
+      "free_mb": 1969,
+      "ollama_mb": 3709
+    },
+    {
+      "t": "2026-12-16T07:15:19.595Z",
+      "call": "B-no_start",
+      "free_mb": 1966,
+      "ollama_mb": 3709
+    },
+    {
+      "t": "2026-12-16T07:15:22.608Z",
+      "call": "B-no_start",
+      "free_mb": 1959,
+      "ollama_mb": 3709
+    },
+    {
+      "t": "2026-12-16T07:15:25.619Z",
+      "call": "B-no_start",
+      "free_mb": 1975,
+      "ollama_mb": 3713
+    },
+    {
+      "t": "2026-12-16T07:15:28.624Z",
+      "call": "B-no_start",
+      "free_mb": 1975,
+      "ollama_mb": 3713
+    },
+    {
+      "t": "2026-12-16T07:15:31.637Z",
+      "call": "B-no_start",
+      "free_mb": 1980,
+      "ollama_mb": 3714
+    },
+    {
+      "t": "2026-12-16T07:15:34.649Z",
+      "call": "B-no_start",
+      "free_mb": 1965,
+      "ollama_mb": 3719
+    },
+    {
+      "t": "2026-12-16T07:15:37.655Z",
+      "call": "B-no_start",
+      "free_mb": 1953,
+      "ollama_mb": 3723
+    },
+    {
+      "t": "2026-12-16T07:15:40.668Z",
+      "call": "B-no_start",
+      "free_mb": 1947,
+      "ollama_mb": 3400
+    },
+    {
+      "t": "2026-12-16T07:15:43.682Z",
+      "call": "B-no_start",
+      "free_mb": 2122,
+      "ollama_mb": 3269
+    },
+    {
+      "t": "2026-12-16T07:15:46.690Z",
+      "call": "B-no_start",
+      "free_mb": 2122,
+      "ollama_mb": 3263
+    },
+    {
+      "t": "2026-12-16T07:15:49.700Z",
+      "call": "B-no_start",
+      "free_mb": 2054,
+      "ollama_mb": 3268
+    },
+    {
+      "t": "2026-12-16T07:15:52.712Z",
+      "call": "B-no_start",
+      "free_mb": 2046,
+      "ollama_mb": 3272
+    },
+    {
+      "t": "2026-12-16T07:15:55.726Z",
+      "call": "B-no_start",
+      "free_mb": 2034,
+      "ollama_mb": 3280
+    },
+    {
+      "t": "2026-12-16T07:15:58.730Z",
+      "call": "B-no_start",
+      "free_mb": 2057,
+      "ollama_mb": 3220
+    },
+    {
+      "t": "2026-12-16T07:16:01.733Z",
+      "call": "B-no_start",
+      "free_mb": 2074,
+      "ollama_mb": 3049
+    },
+    {
+      "t": "2026-12-16T07:16:04.735Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 5263,
+      "ollama_mb": 132
+    },
+    {
+      "t": "2026-12-16T07:16:07.737Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 5629,
+      "ollama_mb": 1086
+    },
+    {
+      "t": "2026-12-16T07:16:10.740Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 3641,
+      "ollama_mb": 3670
+    },
+    {
+      "t": "2026-12-16T07:16:13.743Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2785,
+      "ollama_mb": 3829
+    },
+    {
+      "t": "2026-12-16T07:16:16.752Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2774,
+      "ollama_mb": 3829
+    },
+    {
+      "t": "2026-12-16T07:16:19.761Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2751,
+      "ollama_mb": 3829
+    },
+    {
+      "t": "2026-12-16T07:16:22.767Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2748,
+      "ollama_mb": 3829
+    },
+    {
+      "t": "2026-12-16T07:16:25.771Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2747,
+      "ollama_mb": 3829
+    },
+    {
+      "t": "2026-12-16T07:16:28.777Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2747,
+      "ollama_mb": 3831
+    },
+    {
+      "t": "2026-12-16T07:16:31.783Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2748,
+      "ollama_mb": 3831
+    },
+    {
+      "t": "2026-12-16T07:16:34.786Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2744,
+      "ollama_mb": 3832
+    },
+    {
+      "t": "2026-12-16T07:16:37.797Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2746,
+      "ollama_mb": 3832
+    },
+    {
+      "t": "2026-12-16T07:16:40.805Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2746,
+      "ollama_mb": 3832
+    },
+    {
+      "t": "2026-12-16T07:16:43.814Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2743,
+      "ollama_mb": 3832
+    },
+    {
+      "t": "2026-12-16T07:16:46.822Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2734,
+      "ollama_mb": 3832
+    },
+    {
+      "t": "2026-12-16T07:16:49.830Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2765,
+      "ollama_mb": 3834
+    },
+    {
+      "t": "2026-12-16T07:16:52.840Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2766,
+      "ollama_mb": 3834
+    },
+    {
+      "t": "2026-12-16T07:16:55.846Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2776,
+      "ollama_mb": 3834
+    },
+    {
+      "t": "2026-12-16T07:16:58.852Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2766,
+      "ollama_mb": 3834
+    },
+    {
+      "t": "2026-12-16T07:17:01.864Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2761,
+      "ollama_mb": 3834
+    },
+    {
+      "t": "2026-12-16T07:17:04.873Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2759,
+      "ollama_mb": 3834
+    },
+    {
+      "t": "2026-12-16T07:17:07.878Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2757,
+      "ollama_mb": 3834
+    },
+    {
+      "t": "2026-12-16T07:17:10.889Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2757,
+      "ollama_mb": 3834
+    },
+    {
+      "t": "2026-12-16T07:17:13.900Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2738,
+      "ollama_mb": 3836
+    },
+    {
+      "t": "2026-12-16T07:17:16.909Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2717,
+      "ollama_mb": 3836
+    },
+    {
+      "t": "2026-12-16T07:17:19.914Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2689,
+      "ollama_mb": 3836
+    },
+    {
+      "t": "2026-12-16T07:17:22.921Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2681,
+      "ollama_mb": 3836
+    },
+    {
+      "t": "2026-12-16T07:17:25.933Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2656,
+      "ollama_mb": 3836
+    },
+    {
+      "t": "2026-12-16T07:17:28.944Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2640,
+      "ollama_mb": 3836
+    },
+    {
+      "t": "2026-12-16T07:17:31.960Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2631,
+      "ollama_mb": 3836
+    },
+    {
+      "t": "2026-12-16T07:17:34.967Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2633,
+      "ollama_mb": 3836
+    },
+    {
+      "t": "2026-12-16T07:17:37.972Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2626,
+      "ollama_mb": 3836
+    },
+    {
+      "t": "2026-12-16T07:17:40.980Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2626,
+      "ollama_mb": 3836
+    },
+    {
+      "t": "2026-12-16T07:17:43.991Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2630,
+      "ollama_mb": 3836
+    },
+    {
+      "t": "2026-12-16T07:17:46.995Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2624,
+      "ollama_mb": 3836
+    },
+    {
+      "t": "2026-12-16T07:17:50.004Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2659,
+      "ollama_mb": 3836
+    },
+    {
+      "t": "2026-12-16T07:17:53.013Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2649,
+      "ollama_mb": 3836
+    },
+    {
+      "t": "2026-12-16T07:17:56.025Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2636,
+      "ollama_mb": 3836
+    },
+    {
+      "t": "2026-12-16T07:17:59.029Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2635,
+      "ollama_mb": 3836
+    },
+    {
+      "t": "2026-12-16T07:18:02.044Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2657,
+      "ollama_mb": 3836
+    },
+    {
+      "t": "2026-12-16T07:18:05.049Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2640,
+      "ollama_mb": 3836
+    },
+    {
+      "t": "2026-12-16T07:18:08.063Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2637,
+      "ollama_mb": 3839
+    },
+    {
+      "t": "2026-12-16T07:18:11.076Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2629,
+      "ollama_mb": 3838
+    },
+    {
+      "t": "2026-12-16T07:18:14.076Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2633,
+      "ollama_mb": 3837
+    },
+    {
+      "t": "2026-12-16T07:18:17.080Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2633,
+      "ollama_mb": 3837
+    },
+    {
+      "t": "2026-12-16T07:18:20.080Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2189,
+      "ollama_mb": 3836
+    },
+    {
+      "t": "2026-12-16T07:18:23.093Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2222,
+      "ollama_mb": 3836
+    },
+    {
+      "t": "2026-12-16T07:18:26.101Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2196,
+      "ollama_mb": 3836
+    },
+    {
+      "t": "2026-12-16T07:18:29.107Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2190,
+      "ollama_mb": 3836
+    },
+    {
+      "t": "2026-12-16T07:18:32.119Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2204,
+      "ollama_mb": 3822
+    },
+    {
+      "t": "2026-12-16T07:18:35.127Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2207,
+      "ollama_mb": 3822
+    },
+    {
+      "t": "2026-12-16T07:18:38.127Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2225,
+      "ollama_mb": 3822
+    },
+    {
+      "t": "2026-12-16T07:18:41.148Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2233,
+      "ollama_mb": 3822
+    },
+    {
+      "t": "2026-12-16T07:18:44.157Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2234,
+      "ollama_mb": 3821
+    },
+    {
+      "t": "2026-12-16T07:18:47.170Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2265,
+      "ollama_mb": 3821
+    },
+    {
+      "t": "2026-12-16T07:18:50.173Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2274,
+      "ollama_mb": 3820
+    },
+    {
+      "t": "2026-12-16T07:18:53.175Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2272,
+      "ollama_mb": 3820
+    },
+    {
+      "t": "2026-12-16T07:18:56.180Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2275,
+      "ollama_mb": 3820
+    },
+    {
+      "t": "2026-12-16T07:18:59.186Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2298,
+      "ollama_mb": 3820
+    },
+    {
+      "t": "2026-12-16T07:19:02.195Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2304,
+      "ollama_mb": 3820
+    },
+    {
+      "t": "2026-12-16T07:19:05.210Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2330,
+      "ollama_mb": 3782
+    },
+    {
+      "t": "2026-12-16T07:19:08.218Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2404,
+      "ollama_mb": 3706
+    },
+    {
+      "t": "2026-12-16T07:19:11.232Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2492,
+      "ollama_mb": 3630
+    },
+    {
+      "t": "2026-12-16T07:19:14.237Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2478,
+      "ollama_mb": 3633
+    },
+    {
+      "t": "2026-12-16T07:19:17.245Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2472,
+      "ollama_mb": 3633
+    },
+    {
+      "t": "2026-12-16T07:19:20.250Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2656,
+      "ollama_mb": 3437
+    },
+    {
+      "t": "2026-12-16T07:19:23.254Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2628,
+      "ollama_mb": 3438
+    },
+    {
+      "t": "2026-12-16T07:19:26.260Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2626,
+      "ollama_mb": 3443
+    },
+    {
+      "t": "2026-12-16T07:19:29.265Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2641,
+      "ollama_mb": 3443
+    },
+    {
+      "t": "2026-12-16T07:19:32.274Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2630,
+      "ollama_mb": 3443
+    },
+    {
+      "t": "2026-12-16T07:19:35.284Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2621,
+      "ollama_mb": 3447
+    },
+    {
+      "t": "2026-12-16T07:19:38.296Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2617,
+      "ollama_mb": 3447
+    },
+    {
+      "t": "2026-12-16T07:19:41.309Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2601,
+      "ollama_mb": 3451
+    },
+    {
+      "t": "2026-12-16T07:19:44.315Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2606,
+      "ollama_mb": 3451
+    },
+    {
+      "t": "2026-12-16T07:19:47.326Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2595,
+      "ollama_mb": 3455
+    },
+    {
+      "t": "2026-12-16T07:19:50.334Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2639,
+      "ollama_mb": 3455
+    },
+    {
+      "t": "2026-12-16T07:19:53.340Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2641,
+      "ollama_mb": 3456
+    },
+    {
+      "t": "2026-12-16T07:19:56.341Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2638,
+      "ollama_mb": 3459
+    },
+    {
+      "t": "2026-12-16T07:19:59.345Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2637,
+      "ollama_mb": 3459
+    },
+    {
+      "t": "2026-12-16T07:20:02.359Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2633,
+      "ollama_mb": 3463
+    },
+    {
+      "t": "2026-12-16T07:20:05.371Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2631,
+      "ollama_mb": 3463
+    },
+    {
+      "t": "2026-12-16T07:20:08.382Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2632,
+      "ollama_mb": 3467
+    },
+    {
+      "t": "2026-12-16T07:20:11.389Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2619,
+      "ollama_mb": 3467
+    },
+    {
+      "t": "2026-12-16T07:20:14.393Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2627,
+      "ollama_mb": 3467
+    },
+    {
+      "t": "2026-12-16T07:20:17.399Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2614,
+      "ollama_mb": 3472
+    },
+    {
+      "t": "2026-12-16T07:20:20.410Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2613,
+      "ollama_mb": 3472
+    },
+    {
+      "t": "2026-12-16T07:20:23.421Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2612,
+      "ollama_mb": 3476
+    },
+    {
+      "t": "2026-12-16T07:20:26.433Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2611,
+      "ollama_mb": 3476
+    },
+    {
+      "t": "2026-12-16T07:20:29.446Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2603,
+      "ollama_mb": 3480
+    },
+    {
+      "t": "2026-12-16T07:20:32.457Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2605,
+      "ollama_mb": 3480
+    },
+    {
+      "t": "2026-12-16T07:20:35.462Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2603,
+      "ollama_mb": 3480
+    },
+    {
+      "t": "2026-12-16T07:20:38.471Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2587,
+      "ollama_mb": 3484
+    },
+    {
+      "t": "2026-12-16T07:20:41.481Z",
+      "call": "C-cpf_payroll",
+      "free_mb": 2590,
+      "ollama_mb": 3484
+    },
+    {
+      "t": "2026-12-16T07:20:44.482Z",
+      "call": "C-employment_terms",
+      "free_mb": 5964,
+      "ollama_mb": 138
+    },
+    {
+      "t": "2026-12-16T07:20:47.490Z",
+      "call": "C-employment_terms",
+      "free_mb": 4632,
+      "ollama_mb": 1556
+    },
+    {
+      "t": "2026-12-16T07:20:50.505Z",
+      "call": "C-employment_terms",
+      "free_mb": 1741,
+      "ollama_mb": 4406
+    },
+    {
+      "t": "2026-12-16T07:20:53.510Z",
+      "call": "C-employment_terms",
+      "free_mb": 1766,
+      "ollama_mb": 4406
+    },
+    {
+      "t": "2026-12-16T07:20:56.518Z",
+      "call": "C-employment_terms",
+      "free_mb": 1773,
+      "ollama_mb": 4406
+    },
+    {
+      "t": "2026-12-16T07:20:59.527Z",
+      "call": "C-employment_terms",
+      "free_mb": 1771,
+      "ollama_mb": 4406
+    },
+    {
+      "t": "2026-12-16T07:21:02.534Z",
+      "call": "C-employment_terms",
+      "free_mb": 1756,
+      "ollama_mb": 4406
+    },
+    {
+      "t": "2026-12-16T07:21:05.541Z",
+      "call": "C-employment_terms",
+      "free_mb": 1758,
+      "ollama_mb": 4406
+    },
+    {
+      "t": "2026-12-16T07:21:08.544Z",
+      "call": "C-employment_terms",
+      "free_mb": 1756,
+      "ollama_mb": 4408
+    },
+    {
+      "t": "2026-12-16T07:21:11.553Z",
+      "call": "C-employment_terms",
+      "free_mb": 1847,
+      "ollama_mb": 4408
+    },
+    {
+      "t": "2026-12-16T07:21:14.566Z",
+      "call": "C-employment_terms",
+      "free_mb": 1837,
+      "ollama_mb": 4408
+    },
+    {
+      "t": "2026-12-16T07:21:17.575Z",
+      "call": "C-employment_terms",
+      "free_mb": 1823,
+      "ollama_mb": 4408
+    },
+    {
+      "t": "2026-12-16T07:21:20.579Z",
+      "call": "C-employment_terms",
+      "free_mb": 1780,
+      "ollama_mb": 4408
+    },
+    {
+      "t": "2026-12-16T07:21:23.592Z",
+      "call": "C-employment_terms",
+      "free_mb": 1806,
+      "ollama_mb": 4408
+    },
+    {
+      "t": "2026-12-16T07:21:26.606Z",
+      "call": "C-employment_terms",
+      "free_mb": 1803,
+      "ollama_mb": 4408
+    },
+    {
+      "t": "2026-12-16T07:21:29.614Z",
+      "call": "C-employment_terms",
+      "free_mb": 1806,
+      "ollama_mb": 4410
+    },
+    {
+      "t": "2026-12-16T07:21:32.625Z",
+      "call": "C-employment_terms",
+      "free_mb": 1799,
+      "ollama_mb": 4410
+    },
+    {
+      "t": "2026-12-16T07:21:35.631Z",
+      "call": "C-employment_terms",
+      "free_mb": 1797,
+      "ollama_mb": 4410
+    },
+    {
+      "t": "2026-12-16T07:21:38.637Z",
+      "call": "C-employment_terms",
+      "free_mb": 1828,
+      "ollama_mb": 4410
+    },
+    {
+      "t": "2026-12-16T07:21:41.646Z",
+      "call": "C-employment_terms",
+      "free_mb": 1830,
+      "ollama_mb": 4410
+    },
+    {
+      "t": "2026-12-16T07:21:44.648Z",
+      "call": "C-employment_terms",
+      "free_mb": 1823,
+      "ollama_mb": 4410
+    },
+    {
+      "t": "2026-12-16T07:21:47.655Z",
+      "call": "C-employment_terms",
+      "free_mb": 1866,
+      "ollama_mb": 4410
+    },
+    {
+      "t": "2026-12-16T07:21:50.658Z",
+      "call": "C-employment_terms",
+      "free_mb": 1981,
+      "ollama_mb": 4410
+    },
+    {
+      "t": "2026-12-16T07:21:53.666Z",
+      "call": "C-employment_terms",
+      "free_mb": 1977,
+      "ollama_mb": 4412
+    },
+    {
+      "t": "2026-12-16T07:21:56.668Z",
+      "call": "C-employment_terms",
+      "free_mb": 1980,
+      "ollama_mb": 4412
+    },
+    {
+      "t": "2026-12-16T07:21:59.673Z",
+      "call": "C-employment_terms",
+      "free_mb": 2001,
+      "ollama_mb": 4412
+    },
+    {
+      "t": "2026-12-16T07:22:02.677Z",
+      "call": "C-employment_terms",
+      "free_mb": 2016,
+      "ollama_mb": 4412
+    },
+    {
+      "t": "2026-12-16T07:22:05.683Z",
+      "call": "C-employment_terms",
+      "free_mb": 2025,
+      "ollama_mb": 4412
+    },
+    {
+      "t": "2026-12-16T07:22:08.691Z",
+      "call": "C-employment_terms",
+      "free_mb": 2028,
+      "ollama_mb": 4412
+    },
+    {
+      "t": "2026-12-16T07:22:11.698Z",
+      "call": "C-employment_terms",
+      "free_mb": 2056,
+      "ollama_mb": 4412
+    },
+    {
+      "t": "2026-12-16T07:22:14.707Z",
+      "call": "C-employment_terms",
+      "free_mb": 1997,
+      "ollama_mb": 4412
+    },
+    {
+      "t": "2026-12-16T07:22:17.711Z",
+      "call": "C-employment_terms",
+      "free_mb": 1985,
+      "ollama_mb": 4412
+    },
+    {
+      "t": "2026-12-16T07:22:20.717Z",
+      "call": "C-employment_terms",
+      "free_mb": 2074,
+      "ollama_mb": 4412
+    },
+    {
+      "t": "2026-12-16T07:22:23.723Z",
+      "call": "C-employment_terms",
+      "free_mb": 2053,
+      "ollama_mb": 4412
+    },
+    {
+      "t": "2026-12-16T07:22:26.732Z",
+      "call": "C-employment_terms",
+      "free_mb": 2051,
+      "ollama_mb": 4412
+    },
+    {
+      "t": "2026-12-16T07:22:29.745Z",
+      "call": "C-employment_terms",
+      "free_mb": 2074,
+      "ollama_mb": 4414
+    },
+    {
+      "t": "2026-12-16T07:22:32.756Z",
+      "call": "C-employment_terms",
+      "free_mb": 2094,
+      "ollama_mb": 4416
+    },
+    {
+      "t": "2026-12-16T07:22:35.763Z",
+      "call": "C-employment_terms",
+      "free_mb": 2076,
+      "ollama_mb": 4415
+    },
+    {
+      "t": "2026-12-16T07:22:38.776Z",
+      "call": "C-employment_terms",
+      "free_mb": 2107,
+      "ollama_mb": 4415
+    },
+    {
+      "t": "2026-12-16T07:22:41.783Z",
+      "call": "C-employment_terms",
+      "free_mb": 2146,
+      "ollama_mb": 4415
+    },
+    {
+      "t": "2026-12-16T07:22:44.793Z",
+      "call": "C-employment_terms",
+      "free_mb": 2139,
+      "ollama_mb": 4415
+    },
+    {
+      "t": "2026-12-16T07:22:47.798Z",
+      "call": "C-employment_terms",
+      "free_mb": 2167,
+      "ollama_mb": 4415
+    },
+    {
+      "t": "2026-12-16T07:22:50.806Z",
+      "call": "C-employment_terms",
+      "free_mb": 2154,
+      "ollama_mb": 4415
+    },
+    {
+      "t": "2026-12-16T07:22:53.812Z",
+      "call": "C-employment_terms",
+      "free_mb": 2146,
+      "ollama_mb": 4415
+    },
+    {
+      "t": "2026-12-16T07:22:56.816Z",
+      "call": "C-employment_terms",
+      "free_mb": 2144,
+      "ollama_mb": 4415
+    },
+    {
+      "t": "2026-12-16T07:22:59.825Z",
+      "call": "C-employment_terms",
+      "free_mb": 2138,
+      "ollama_mb": 4415
+    },
+    {
+      "t": "2026-12-16T07:23:02.836Z",
+      "call": "C-employment_terms",
+      "free_mb": 2128,
+      "ollama_mb": 4415
+    },
+    {
+      "t": "2026-12-16T07:23:05.845Z",
+      "call": "C-employment_terms",
+      "free_mb": 2123,
+      "ollama_mb": 4415
+    },
+    {
+      "t": "2026-12-16T07:23:08.853Z",
+      "call": "C-employment_terms",
+      "free_mb": 2117,
+      "ollama_mb": 4415
+    },
+    {
+      "t": "2026-12-16T07:23:11.860Z",
+      "call": "C-employment_terms",
+      "free_mb": 2147,
+      "ollama_mb": 4403
+    },
+    {
+      "t": "2026-12-16T07:23:14.865Z",
+      "call": "C-employment_terms",
+      "free_mb": 2143,
+      "ollama_mb": 4401
+    },
+    {
+      "t": "2026-12-16T07:23:17.875Z",
+      "call": "C-employment_terms",
+      "free_mb": 2119,
+      "ollama_mb": 4401
+    },
+    {
+      "t": "2026-12-16T07:23:20.887Z",
+      "call": "C-employment_terms",
+      "free_mb": 2124,
+      "ollama_mb": 4401
+    },
+    {
+      "t": "2026-12-16T07:23:23.898Z",
+      "call": "C-employment_terms",
+      "free_mb": 2114,
+      "ollama_mb": 4401
+    },
+    {
+      "t": "2026-12-16T07:23:26.903Z",
+      "call": "C-employment_terms",
+      "free_mb": 2141,
+      "ollama_mb": 4401
+    },
+    {
+      "t": "2026-12-16T07:23:29.917Z",
+      "call": "C-employment_terms",
+      "free_mb": 2134,
+      "ollama_mb": 4401
+    },
+    {
+      "t": "2026-12-16T07:23:32.924Z",
+      "call": "C-employment_terms",
+      "free_mb": 2144,
+      "ollama_mb": 4401
+    },
+    {
+      "t": "2026-12-16T07:23:35.928Z",
+      "call": "C-employment_terms",
+      "free_mb": 2129,
+      "ollama_mb": 4401
+    },
+    {
+      "t": "2026-12-16T07:23:38.942Z",
+      "call": "C-employment_terms",
+      "free_mb": 2158,
+      "ollama_mb": 4401
+    },
+    {
+      "t": "2026-12-16T07:23:41.951Z",
+      "call": "C-employment_terms",
+      "free_mb": 2269,
+      "ollama_mb": 4283
+    },
+    {
+      "t": "2026-12-16T07:23:44.955Z",
+      "call": "C-employment_terms",
+      "free_mb": 2371,
+      "ollama_mb": 4131
+    },
+    {
+      "t": "2026-12-16T07:23:47.968Z",
+      "call": "C-employment_terms",
+      "free_mb": 2473,
+      "ollama_mb": 4038
+    },
+    {
+      "t": "2026-12-16T07:23:50.975Z",
+      "call": "C-employment_terms",
+      "free_mb": 3161,
+      "ollama_mb": 3352
+    },
+    {
+      "t": "2026-12-16T07:23:53.983Z",
+      "call": "C-employment_terms",
+      "free_mb": 3263,
+      "ollama_mb": 3354
+    },
+    {
+      "t": "2026-12-16T07:23:56.990Z",
+      "call": "C-employment_terms",
+      "free_mb": 3225,
+      "ollama_mb": 3359
+    },
+    {
+      "t": "2026-12-16T07:24:00.005Z",
+      "call": "C-employment_terms",
+      "free_mb": 3220,
+      "ollama_mb": 3359
+    },
+    {
+      "t": "2026-12-16T07:24:03.011Z",
+      "call": "C-employment_terms",
+      "free_mb": 3209,
+      "ollama_mb": 3363
+    },
+    {
+      "t": "2026-12-16T07:24:06.026Z",
+      "call": "C-employment_terms",
+      "free_mb": 3206,
+      "ollama_mb": 3363
+    },
+    {
+      "t": "2026-12-16T07:24:09.036Z",
+      "call": "C-employment_terms",
+      "free_mb": 3209,
+      "ollama_mb": 3368
+    },
+    {
+      "t": "2026-12-16T07:24:12.043Z",
+      "call": "C-employment_terms",
+      "free_mb": 3200,
+      "ollama_mb": 3368
+    },
+    {
+      "t": "2026-12-16T07:24:15.057Z",
+      "call": "C-employment_terms",
+      "free_mb": 3202,
+      "ollama_mb": 3372
+    },
+    {
+      "t": "2026-12-16T07:24:18.070Z",
+      "call": "C-employment_terms",
+      "free_mb": 3193,
+      "ollama_mb": 3372
+    }
+  ]
+}
