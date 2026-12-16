@@ -1,6 +1,5 @@
 {
   "topic": "cpf_payroll",
-  "verified_on": "2026-12-15",
   "provisions": [
     {
       "id": "cpf-who-must-contribute",
@@ -11,7 +10,39 @@
       "effective_from": null,
       "applies_to": "Employers of Singapore Citizen and PR employees working in Singapore",
       "exceptions": "Students who meet exemption criteria, foreigners, and employees of certain United Nations organisations in Singapore are exempt. No contributions are due if total wages are $50 or less in the month.",
-      "keywords": ["cpf", "central provident fund", "citizen", "permanent resident", "pr", "contract of service", "part-time", "$50"]
+      "keywords": [
+        "cpf",
+        "central provident fund",
+        "citizen",
+        "permanent resident",
+        "pr",
+        "contract of service",
+        "part-time",
+        "$50"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "cpf-foreigners-excluded",
@@ -22,7 +53,38 @@
       "effective_from": null,
       "applies_to": "Employers of foreign employees",
       "exceptions": "Once a foreign employee obtains PR status, CPF becomes payable at PR rates.",
-      "keywords": ["foreigner", "foreign employee", "employment pass", "s pass", "work permit", "srs", "cpf exempt"]
+      "keywords": [
+        "foreigner",
+        "foreign employee",
+        "employment pass",
+        "s pass",
+        "work permit",
+        "srs",
+        "cpf exempt"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "cpf-rates-2026-citizens",
@@ -33,7 +95,41 @@
       "effective_from": "2026-01-01",
       "applies_to": "Private-sector and non-pensionable employers of Singapore Citizens and PRs from their 3rd year of PR",
       "exceptions": "Lower wage bands are covered by the next provision. Graduated rates apply to PRs in their first 2 years.",
-      "keywords": ["contribution rate", "37%", "34%", "25%", "16.5%", "12.5%", "employer share", "employee share", "age band", "senior worker"]
+      "keywords": [
+        "contribution rate",
+        "37%",
+        "34%",
+        "25%",
+        "16.5%",
+        "12.5%",
+        "employer share",
+        "employee share",
+        "age band",
+        "senior worker"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "cpf-rates-2026-senior-increase",
@@ -44,18 +140,78 @@
       "effective_from": "2026-01-01",
       "applies_to": "Employers of Citizen and PR employees aged above 55 to 65",
       "exceptions": null,
-      "keywords": ["senior worker", "55 to 60", "60 to 65", "rate increase", "retirement account", "2026"]
+      "keywords": [
+        "senior worker",
+        "55 to 60",
+        "60 to 65",
+        "rate increase",
+        "retirement account",
+        "2026"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "cpf-low-wage-bands",
-      "title": "Low-wage bands: $50 or less, >$50 to $500, >$500 to $750",
-      "rule": "Wages of $50 or less: no contribution. Above $50 to $500: employer-only contribution (17% of total wages for age 55 and below; 16%, 12.5%, 9% and 7.5% for the older bands), with no employee share. Above $500 to $750: the employer rate on total wages plus a phased-in employee share (for age 55 and below, 0.6 x (total wages - $500)). The full rates apply above $750.",
-      "basis": "CPF Board, CPF Contribution Rate Table from 1 January 2026, Table 1",
+      "title": "Low-wage bands: $50 or less, above $50 to $500, above $500 to $750",
+      "rule": "Total wages of $50 or less: no contribution. Above $50 to $500: employer-only contribution at the employer rate for the age band. Above $500 to $750: employer rate on total wages plus a phased-in employee share of a factor x (total wages - $500); the factor depends on the age band, scheme and year (for example 0.6 for age 55 and below; 0.54 for above 55 to 60 in 2026 and 0.57 in 2027). All factors are stored in cpf_rate_tables.json.",
+      "basis": "CPF Board, CPF Contribution Rate Tables from 1 January 2026 and 2027, Tables 1 to 5",
       "url": "https://www.cpf.gov.sg/content/dam/web/employer/employer-obligations/documents/CPFcontributionratesfrom1Jan2026.pdf",
       "effective_from": "2026-01-01",
-      "applies_to": "Employers of low-wage Citizen and PR employees",
-      "exceptions": "Phase-in factors for age bands above 55: 0.54 (above 55 to 60), 0.375 (above 60 to 65), 0.225 (above 65 to 70), 0.15 (above 70).",
-      "keywords": ["$50", "$500", "$750", "low wage", "phase-in", "no employee share", "total wages"]
+      "applies_to": "Singapore Citizen and PR employees",
+      "exceptions": null,
+      "keywords": [
+        "low wage",
+        "phased-in"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-16",
+          "method": "official page or PDF downloaded and its text read directly on 2026-12-16; key wording quoted in source_quote"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer.",
+      "rate_table_ref": "cpf_rate_tables.json",
+      "additional_sources": [
+        "https://www.cpf.gov.sg/content/dam/web/employer/employer-obligations/documents/jan2027cpfcontributionrates.pdf"
+      ]
     },
     {
       "id": "cpf-rounding",
@@ -66,18 +222,77 @@
       "effective_from": "2026-01-01",
       "applies_to": "All CPF-contributing employers",
       "exceptions": null,
-      "keywords": ["rounding", "nearest dollar", "round down", "employee share", "computation"]
+      "keywords": [
+        "rounding",
+        "nearest dollar",
+        "round down",
+        "employee share",
+        "computation"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "cpf-pr-graduated-rates",
-      "title": "Graduated rates for PRs in their 1st and 2nd year",
-      "rule": "In the 1st and 2nd year of PR status, lower graduated rates (G/G) apply by default. For age 55 and below with wages above $750: 1st year 9% total (employee 5%, employer 4%); 2nd year 24% total (employee 15%, employer 9%). Full rates apply from the 3rd year. The employer and employee can jointly apply to CPF Board to pay full employer and graduated employee rates (F/G), or full rates for both (F/F).",
-      "basis": "CPF Board, CPF Contribution Rate Table from 1 January 2026, Tables 2 to 5",
-      "url": "https://www.cpf.gov.sg/content/dam/web/employer/employer-obligations/documents/CPFcontributionratesfrom1Jan2026.pdf",
+      "title": "Graduated rates for PRs in their 1st and 2nd year (all age bands)",
+      "rule": "In the 1st and 2nd year of PR status, graduated rates (G/G, Tables 2 and 3) apply by default. The employer and employee may jointly apply to CPF Board for full employer and graduated employee rates (F/G, Tables 4 and 5) or full rates for both (Table 1). Rates for every age band and wage band are stored in cpf_rate_tables.json. CPF Board states there are no changes to the graduated rates from 1 January 2027.",
+      "basis": "CPF Board, CPF Contribution Rate Tables from 1 January 2026 and from 1 January 2027, Tables 2 to 5; CPF Board announcement on contribution changes from 1 January 2027, para (d)",
+      "url": "https://www.cpf.gov.sg/content/dam/web/employer/employer-obligations/documents/jan2027cpfcontributionrates.pdf",
       "effective_from": "2026-01-01",
-      "applies_to": "Employers of Singapore PRs in their first 2 years of PR status",
-      "exceptions": "Higher rates apply only after CPF Board approves a joint employer-employee application. CPF Board notes there have been no changes to the graduated rates since 1 Jan 2016.",
-      "keywords": ["permanent resident", "pr", "graduated", "first year", "second year", "g/g", "f/g", "joint application"]
+      "applies_to": "Singapore PR employees in their 1st or 2nd year of PR status",
+      "exceptions": "F/G or F/F rates only after CPF Board approves a joint application",
+      "keywords": [
+        "PR",
+        "graduated",
+        "G/G",
+        "F/G"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-16",
+          "method": "official page or PDF downloaded and its text read directly on 2026-12-16; key wording quoted in source_quote"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer.",
+      "source_quote": "There are no changes to the graduated contribution rates for first and second year Singapore Permanent Residents.",
+      "rate_table_ref": "cpf_rate_tables.json (scheme gg_year1, gg_year2, fg_year1, fg_year2)"
     },
     {
       "id": "cpf-ow-ceiling-2026",
@@ -88,29 +303,119 @@
       "effective_from": "2026-01-01",
       "applies_to": "All CPF-contributing employers",
       "exceptions": null,
-      "keywords": ["ordinary wage", "ow ceiling", "$8,000", "salary ceiling", "monthly cap", "$2,960"]
+      "keywords": [
+        "ordinary wage",
+        "ow ceiling",
+        "$8,000",
+        "salary ceiling",
+        "monthly cap",
+        "$2,960"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "cpf-aw-ceiling",
-      "title": "Additional Wage ceiling: $102,000 minus OW subject to CPF",
-      "rule": "The AW ceiling caps the Additional Wages (for example bonuses) that attract CPF in a calendar year. It is $102,000 minus the total OW subject to CPF for the year, applied per employee and per employer. An employee earning at least $8,000 OW every month in 2026 has an AW ceiling of $6,000. The annual salary ceiling stays at $102,000.",
-      "basis": "CPF Board guidance on the AW ceiling; CPF news release on 2026 changes",
-      "url": "https://www.cpf.gov.sg/service/article/what-is-the-additional-wage-aw-ceiling",
+      "title": "Additional Wage ceiling: $102,000 minus OW subject to CPF, per employer per year",
+      "rule": "The AW ceiling caps the Additional Wages that attract CPF in a calendar year. It is $102,000 minus the total Ordinary Wages subject to CPF for the year, and is applied per employee, per employer, per calendar year. Only OW paid by this employer counts: for an employee who joined in June earning above the OW ceiling, CPF Board's example uses $102,000 - ($8,000 x 7). The applicable year is the year in which the AW is due and payable.",
+      "basis": "CPF Board, What constitutes wages for CPF contributions (Additional Wage ceiling); CPF Board, Examples for computation of Additional Wage (AW) Ceiling, page 1 and example 5",
+      "url": "https://www.cpf.gov.sg/employer/employer-obligations/what-constitutes-wages-for-cpf-contributions",
       "effective_from": null,
-      "applies_to": "All CPF-contributing employers paying bonuses or other AW",
-      "exceptions": "The AW ceiling that applies depends on the year the AW is due and payable.",
-      "keywords": ["additional wage", "aw ceiling", "bonus", "$102,000", "annual salary ceiling", "13th month", "aws"]
+      "applies_to": "Singapore Citizen and PR employees",
+      "exceptions": null,
+      "keywords": [
+        "AW ceiling",
+        "bonus",
+        "102,000"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-16",
+          "method": "official page or PDF downloaded and its text read directly on 2026-12-16; key wording quoted in source_quote"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer.",
+      "source_quote": "It is applied on a per employee, per employer, per calendar year basis. The AW ceiling is computed as follows: $102,000 - Total Ordinary Wage subject to CPF for the year",
+      "additional_sources": [
+        "https://www.cpf.gov.sg/service/sfc/servlet.shepherd/document/download/069IW00000jyH92YAE"
+      ]
     },
     {
       "id": "cpf-ow-aw-definitions",
-      "title": "What counts as OW, AW and non-wages",
-      "rule": "Ordinary Wages are wages due for employment in the month and payable by the 14th of the following month, such as monthly salary. All other wages are Additional Wages, such as an annual performance bonus. Payments that are not wages include termination compensation not given for work done (for example retrenchment benefit), reimbursements of official expenses up to the amount spent, and benefits in kind.",
-      "basis": "CPF Board guidance on what constitutes wages",
+      "title": "What counts as OW and AW",
+      "rule": "Ordinary Wages must meet both conditions: they are given for the employee's employment in that month, and they are payable by the 14th of the following month (for example monthly salary). Wages that are not Ordinary Wages are Additional Wages (for example an annual performance bonus). CPF Board lists allowances (for example transport allowance) and bonuses as wages. Payments that are not wages include reimbursements of official expenses and benefits in kind.",
+      "basis": "CPF Board, What constitutes wages for CPF contributions",
       "url": "https://www.cpf.gov.sg/employer/employer-obligations/what-constitutes-wages-for-cpf-contributions",
       "effective_from": null,
-      "applies_to": "All CPF-contributing employers",
+      "applies_to": "Singapore Citizen and PR employees",
       "exceptions": null,
-      "keywords": ["ordinary wages", "additional wages", "bonus", "reimbursement", "retrenchment benefit", "benefit in kind", "allowance"]
+      "keywords": [
+        "OW",
+        "AW",
+        "allowance",
+        "bonus"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-16",
+          "method": "official page or PDF downloaded and its text read directly on 2026-12-16; key wording quoted in source_quote"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer.",
+      "source_quote": "For wages to be classified as Ordinary Wages for the month, they must meet both of the following conditions: They are given to an employee for their employment in that month, and They are payable by the 14th of the following month."
     },
     {
       "id": "cpf-payment-deadline",
@@ -121,7 +426,36 @@
       "effective_from": null,
       "applies_to": "All CPF-contributing employers",
       "exceptions": null,
-      "keywords": ["due date", "14th", "payment deadline", "late payment", "cpf submission"]
+      "keywords": [
+        "due date",
+        "14th",
+        "payment deadline",
+        "late payment",
+        "cpf submission"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "cpf-late-payment-penalties",
@@ -132,7 +466,38 @@
       "effective_from": null,
       "applies_to": "Employers who pay CPF late or underpay",
       "exceptions": "Employers who paid on time in at least 2 of the past 3 months get a reminder instead of enforcement for one missed payment.",
-      "keywords": ["late payment interest", "1.5%", "composition", "prosecution", "director liability", "fine", "underpayment"]
+      "keywords": [
+        "late payment interest",
+        "1.5%",
+        "composition",
+        "prosecution",
+        "director liability",
+        "fine",
+        "underpayment"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "sdl-levy",
@@ -143,7 +508,38 @@
       "effective_from": null,
       "applies_to": "All employers, for local and foreign employees working in Singapore",
       "exceptions": "Employers with only foreign employees pay SDL directly to the Skills and Workforce Development Agency. In CPF EZPay, SDL for foreign employees must be entered manually.",
-      "keywords": ["sdl", "skills development levy", "0.25%", "$2", "$11.25", "foreign employees", "levy"]
+      "keywords": [
+        "sdl",
+        "skills development levy",
+        "0.25%",
+        "$2",
+        "$11.25",
+        "foreign employees",
+        "levy"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "shg-contributions",
@@ -154,7 +550,41 @@
       "effective_from": null,
       "applies_to": "Employers of employees in the covered communities",
       "exceptions": "Employees who do not wish to contribute, or want to contribute a different amount, must contact the relevant Self-Help Group. The employer does not decide the opt-out. A Muslim employee of Indian race contributes to both MBMF and SINDA.",
-      "keywords": ["self-help group", "shg", "cdac", "ecf", "mbmf", "sinda", "opt out", "deduction", "race", "muslim"]
+      "keywords": [
+        "self-help group",
+        "shg",
+        "cdac",
+        "ecf",
+        "mbmf",
+        "sinda",
+        "opt out",
+        "deduction",
+        "race",
+        "muslim"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "iras-employment-income-reporting",
@@ -165,7 +595,39 @@
       "effective_from": null,
       "applies_to": "All employers in Singapore",
       "exceptions": "Non-AIS employers must send Appendix 8B and the matching IR8A to IRAS for Citizen and PR employees who left or were posted overseas and had taxable stock option or share plan gains.",
-      "keywords": ["ir8a", "appendix 8a", "appendix 8b", "1 march", "employment income", "iras", "tax filing", "benefits in kind"]
+      "keywords": [
+        "ir8a",
+        "appendix 8a",
+        "appendix 8b",
+        "1 march",
+        "employment income",
+        "iras",
+        "tax filing",
+        "benefits in kind"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "yes",
+          "citation": "s. 68(2)",
+          "cited_from": "official guidance page that quotes it; not read on Singapore Statutes Online (HTTP 403 to automated access)"
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "iras-ais-mandatory",
@@ -176,7 +638,37 @@
       "effective_from": null,
       "applies_to": "Employers with 5 or more employees, or previously registered or notified",
       "exceptions": "Employers with fewer than 5 employees that are not registered or notified may join voluntarily.",
-      "keywords": ["auto-inclusion scheme", "ais", "5 employees", "five or more employees", "electronic submission", "iras"]
+      "keywords": [
+        "auto-inclusion scheme",
+        "ais",
+        "5 employees",
+        "five or more employees",
+        "electronic submission",
+        "iras"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "yes",
+          "citation": "s. 68(2)",
+          "cited_from": "official guidance page that quotes it; not read on Singapore Statutes Online (HTTP 403 to automated access)"
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "iras-ais-penalties",
@@ -187,7 +679,37 @@
       "effective_from": null,
       "applies_to": "AIS employers and their directors or partners",
       "exceptions": null,
-      "keywords": ["ais penalty", "late filing", "$5,000", "section 94", "director", "incorrect return"]
+      "keywords": [
+        "ais penalty",
+        "late filing",
+        "$5,000",
+        "section 94",
+        "director",
+        "incorrect return"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "yes",
+          "citation": "s. 94(1)",
+          "cited_from": "official guidance page that quotes it; not read on Singapore Statutes Online (HTTP 403 to automated access)"
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "iras-ir21-tax-clearance",
@@ -198,7 +720,39 @@
       "effective_from": null,
       "applies_to": "Employers of foreign and PR employees, including all work pass holders",
       "exceptions": "Tax clearance is not needed in some cases, which IRAS's Tax Clearance Calculator identifies. Singapore Citizens are not covered.",
-      "keywords": ["ir21", "tax clearance", "withhold", "foreign employee", "resignation", "cessation", "overseas posting", "leaving singapore"]
+      "keywords": [
+        "ir21",
+        "tax clearance",
+        "withhold",
+        "foreign employee",
+        "resignation",
+        "cessation",
+        "overseas posting",
+        "leaving singapore"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "iras-ir21-penalties-payment",
@@ -209,7 +763,36 @@
       "effective_from": null,
       "applies_to": "Employers filing IR21",
       "exceptions": null,
-      "keywords": ["directive to pay tax", "release monies", "10 days", "ir21 penalty", "$5,000"]
+      "keywords": [
+        "directive to pay tax",
+        "release monies",
+        "10 days",
+        "ir21 penalty",
+        "$5,000"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "wica-compulsory-insurance",
@@ -220,7 +803,38 @@
       "effective_from": null,
       "applies_to": "Employers of manual workers and lower-paid non-manual employees",
       "exceptions": "Insurance is optional for non-manual employees earning above $2,600, but the employer must still pay compensation for valid claims.",
-      "keywords": ["work injury compensation", "wica", "wic insurance", "manual worker", "$2,600", "designated insurer", "insurance"]
+      "keywords": [
+        "work injury compensation",
+        "wica",
+        "wic insurance",
+        "manual worker",
+        "$2,600",
+        "designated insurer",
+        "insurance"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "wica-penalty",
@@ -231,7 +845,35 @@
       "effective_from": null,
       "applies_to": "Employers required to insure",
       "exceptions": null,
-      "keywords": ["wica offence", "$10,000", "uninsured", "penalty"]
+      "keywords": [
+        "wica offence",
+        "$10,000",
+        "uninsured",
+        "penalty"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "fwl-payment-timing",
@@ -242,7 +884,38 @@
       "effective_from": null,
       "applies_to": "Employers of Work Permit and S Pass holders",
       "exceptions": "Employers whose GIRO application is not yet approved may pay by PayNow QR. Levy rates and quotas are covered by another knowledge pack.",
-      "keywords": ["foreign worker levy", "fwl", "giro", "17th", "levy payment", "work permit", "s pass"]
+      "keywords": [
+        "foreign worker levy",
+        "fwl",
+        "giro",
+        "17th",
+        "levy payment",
+        "work permit",
+        "s pass"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "lqs-2026",
@@ -253,7 +926,38 @@
       "effective_from": "2026-07-01",
       "applies_to": "Firms employing foreign work pass holders, for their Citizen and PR employees",
       "exceptions": "Locals earning below $900 a month are not counted toward quota. For full-time work over 44 hours a week, the LQS rises with each overtime hour (see MOM's LQS wage schedule).",
-      "keywords": ["local qualifying salary", "lqs", "$1,800", "$10.50", "foreign worker quota", "local workforce", "part-time"]
+      "keywords": [
+        "local qualifying salary",
+        "lqs",
+        "$1,800",
+        "$10.50",
+        "foreign worker quota",
+        "local workforce",
+        "part-time"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "pwm-general",
@@ -264,100 +968,425 @@
       "effective_from": null,
       "applies_to": "Employers of local workers in the PWM sectors and occupations",
       "exceptions": "PWM does not cover foreign employees directly.",
-      "keywords": ["progressive wage model", "pwm", "cleaning", "security", "landscape", "lift and escalator", "retail", "food services", "waste management", "administrators", "drivers", "occupational progressive wages"]
+      "keywords": [
+        "progressive wage model",
+        "pwm",
+        "cleaning",
+        "security",
+        "landscape",
+        "lift and escalator",
+        "retail",
+        "food services",
+        "waste management",
+        "administrators",
+        "drivers",
+        "occupational progressive wages"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
+    },
+    {
+      "id": "cpf-age-band-change",
+      "title": "New age-band rates apply from the month after the birthday",
+      "rule": "When an employee reaches 55, 60, 65 or 70, the new contribution rates apply from the first day of the month after the month of that birthday. The month of the birthday itself is still at the old rate.",
+      "basis": "CPF Board, How much CPF contributions to pay (Step 2: age group); CPF Board AW ceiling examples, example 10 (employee who turned 55 in June: June at the old rate, July at the new rate)",
+      "source_quote": "New contribution rates apply from the first day of the month after the employee's 55th, 60th, 65th or 70th birthday.",
+      "url": "https://www.cpf.gov.sg/employer/employer-obligations/how-much-cpf-contributions-to-pay",
+      "source_last_updated": "2026-10-19",
+      "effective_from": null,
+      "applies_to": "Singapore Citizen and PR employees",
+      "exceptions": null,
+      "keywords": [
+        "age",
+        "birthday",
+        "age group",
+        "rate change"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-16",
+          "method": "official page or PDF downloaded and its text read directly on 2026-12-16; key wording quoted in source_quote"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
+    },
+    {
+      "id": "cpf-pr-year-determination",
+      "title": "How to count the 1st, 2nd and 3rd year of PR status",
+      "rule": "The first year of PR status begins on the day of PR conversion. The second year begins on the first day of the month after the first anniversary of conversion. The third year begins on the first day of the month after the second anniversary.",
+      "basis": "CPF Board, How much CPF contributions to pay (Determine the year of SPR status)",
+      "source_quote": "The first year begins on the day of SPR conversion The second year begins on the first day of the month after the first anniversary of SPR conversion The third year begins on the first day of the month after the second anniversary of SPR conversion",
+      "url": "https://www.cpf.gov.sg/employer/employer-obligations/how-much-cpf-contributions-to-pay",
+      "source_last_updated": "2026-10-19",
+      "effective_from": null,
+      "applies_to": "Singapore PR employees",
+      "exceptions": null,
+      "keywords": [
+        "PR",
+        "SPR",
+        "first year",
+        "second year",
+        "graduated"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-16",
+          "method": "official page or PDF downloaded and its text read directly on 2026-12-16; key wording quoted in source_quote"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
+    },
+    {
+      "id": "cpf-rates-2027",
+      "title": "CPF contribution rates from 1 January 2027 (Citizens and 3rd-year+ PRs)",
+      "rule": "From 1 January 2027 (wages earned from that date), rates for monthly wages above $750 are: age 55 and below 37% (employer 17%, employee 20%); above 55 to 60, 35.5% (employer 16.5%, employee 19%); above 60 to 65, 26% (employer 13%, employee 13%); above 65 to 70, 16.5% (employer 9%, employee 7.5%); above 70, 12.5% (employer 7.5%, employee 5%). Phased-in rates for wages above $500 to $750 rise proportionally for ages above 55 to 65. The OW ceiling stays at $8,000.",
+      "basis": "CPF Board, CPF Contribution Rate Table from 1 January 2027, Table 1; CPF Board announcement 'CPF Contribution Changes from 1 January 2027' (last updated 9 Jun 2026)",
+      "source_quote": "there will be an increase to the CPF contribution rates from 1 January 2027 for employees aged above 55 to 65. The changes apply to wages earned from 1 January 2027",
+      "url": "https://www.cpf.gov.sg/employer/infohub/news/cpf-related-announcements/new-contribution-rates",
+      "source_last_updated": "2026-06-09",
+      "effective_from": "2027-01-01",
+      "applies_to": "Singapore Citizen and 3rd-year+ PR employees, private sector / non-pensionable",
+      "exceptions": null,
+      "keywords": [
+        "2027",
+        "rates",
+        "senior"
+      ],
+      "rate_table_ref": "cpf_rate_tables.json (year 2027, scheme full)",
+      "additional_sources": [
+        "https://www.cpf.gov.sg/content/dam/web/employer/employer-obligations/documents/jan2027cpfcontributionrates.pdf"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-16",
+          "method": "official page or PDF downloaded and its text read directly on 2026-12-16; key wording quoted in source_quote"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
+    },
+    {
+      "id": "cpf-aw-ceiling-method",
+      "title": "Applying the AW ceiling during the year: estimate at each AW payment, recalculate at the end",
+      "rule": "At every AW payment, the employer estimates the AW ceiling using the current year's estimated monthly OW, and pays any shortfall or applies for a refund of any excess. In the last month of employment or in December (whichever is earlier), the employer recalculates the AW ceiling on the actual OW subject to CPF and pays any shortfall with that month's contributions, or applies for a refund of any excess. AW is counted against the ceiling in the order paid; a shortfall on AW paid earlier is charged at the contribution rate that applied when that AW was paid.",
+      "basis": "CPF Board, Examples for computation of Additional Wage (AW) Ceiling, page 1 (Steps 1 and 2) and example 11",
+      "source_quote": "Step 1: At every AW payment, employers should estimate the AW ceiling by using the current year's estimated monthly OW. ... Step 2: In the last month of employment or end of the year in December (whichever is earlier), employers should re-calculate the AW ceiling based on the actual OW subject to CPF paid up till the last month of employment or in December",
+      "url": "https://www.cpf.gov.sg/service/sfc/servlet.shepherd/document/download/069IW00000jyH92YAE",
+      "effective_from": null,
+      "applies_to": "Employers paying Additional Wages",
+      "exceptions": null,
+      "keywords": [
+        "AW ceiling",
+        "shortfall",
+        "refund",
+        "estimate"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-16",
+          "method": "official page or PDF downloaded and its text read directly on 2026-12-16; key wording quoted in source_quote"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     }
   ],
   "checklist": [
     {
       "id": "chk-cpf-eligibility",
       "check": "Confirm each employee's citizenship or PR status (and PR start date) and apply CPF only to Citizens and PRs earning more than $50 a month. Foreign employees must not be on CPF.",
-      "provision_ids": ["cpf-who-must-contribute", "cpf-foreigners-excluded", "cpf-pr-graduated-rates"],
+      "provision_ids": [
+        "cpf-who-must-contribute",
+        "cpf-foreigners-excluded",
+        "cpf-pr-graduated-rates"
+      ],
       "severity": "required",
-      "detect": ["cpf", "citizen", "permanent resident", "pr", "nric", "residency status"]
+      "detect": [
+        "cpf",
+        "citizen",
+        "permanent resident",
+        "pr",
+        "nric",
+        "residency status"
+      ]
     },
     {
       "id": "chk-cpf-rate-age",
-      "check": "Check the CPF rate used matches the employee's age band and the 2026 table (e.g. 17%/20% for age 55 and below; 16%/18% for above 55 to 60; 12.5%/12.5% for above 60 to 65), including the low-wage bands up to $750.",
-      "provision_ids": ["cpf-rates-2026-citizens", "cpf-rates-2026-senior-increase", "cpf-low-wage-bands"],
+      "check": "Check the CPF rate used matches the employee's age band for the wage month (new band from the first day of the month after the 55th, 60th, 65th or 70th birthday) and the table for that year (2026 or 2027), including the low-wage bands up to $750.",
+      "provision_ids": [
+        "cpf-rates-2026-citizens",
+        "cpf-rates-2027",
+        "cpf-age-band-change",
+        "cpf-low-wage-bands"
+      ],
       "severity": "required",
-      "detect": ["employer cpf", "employee cpf", "cpf contribution", "17%", "20%", "contribution rate"]
+      "detect": [
+        "employer cpf",
+        "employee cpf",
+        "cpf contribution",
+        "17%",
+        "20%",
+        "contribution rate"
+      ]
     },
     {
       "id": "chk-pr-graduated",
-      "check": "For PRs in their 1st or 2nd year, check whether graduated (G/G) rates apply or whether a joint F/G or F/F application has been approved by CPF Board.",
-      "provision_ids": ["cpf-pr-graduated-rates"],
+      "check": "For PRs in their 1st or 2nd year (counted from the first day of the month after each anniversary), check whether graduated (G/G) rates apply or a joint F/G or F/F application has been approved by CPF Board.",
+      "provision_ids": [
+        "cpf-pr-graduated-rates",
+        "cpf-pr-year-determination"
+      ],
       "severity": "required",
-      "detect": ["graduated", "first year pr", "second year pr", "g/g", "f/g", "joint application"]
+      "detect": [
+        "graduated",
+        "first year pr",
+        "second year pr",
+        "g/g",
+        "f/g",
+        "joint application"
+      ]
     },
     {
       "id": "chk-ow-aw-ceilings",
-      "check": "Check that Ordinary Wages are capped at $8,000 a month for CPF in 2026, and that CPF on bonuses and other Additional Wages respects the AW ceiling ($102,000 minus OW subject to CPF for the year).",
-      "provision_ids": ["cpf-ow-ceiling-2026", "cpf-aw-ceiling", "cpf-ow-aw-definitions"],
+      "check": "Check that Ordinary Wages are capped at $8,000 a month, that the AW ceiling is estimated at each AW payment from this employer's OW for the year, and recalculated on actual OW in December or the last month of employment.",
+      "provision_ids": [
+        "cpf-ow-ceiling-2026",
+        "cpf-aw-ceiling",
+        "cpf-aw-ceiling-method",
+        "cpf-ow-aw-definitions"
+      ],
       "severity": "required",
-      "detect": ["ordinary wage", "additional wage", "ow ceiling", "aw ceiling", "bonus", "$8,000", "$102,000"]
+      "detect": [
+        "ordinary wage",
+        "additional wage",
+        "ow ceiling",
+        "aw ceiling",
+        "bonus",
+        "$8,000",
+        "$102,000"
+      ]
     },
     {
       "id": "chk-cpf-deadline",
       "check": "Confirm CPF (plus SDL and SHG funds) is paid by the 14th of the following month, and that the payroll calendar does not routinely pay later.",
-      "provision_ids": ["cpf-payment-deadline", "cpf-late-payment-penalties"],
+      "provision_ids": [
+        "cpf-payment-deadline",
+        "cpf-late-payment-penalties"
+      ],
       "severity": "required",
-      "detect": ["14th", "cpf payment date", "cpf submission", "due date", "ezpay"]
+      "detect": [
+        "14th",
+        "cpf payment date",
+        "cpf submission",
+        "due date",
+        "ezpay"
+      ]
     },
     {
       "id": "chk-employer-cpf-not-deducted",
       "check": "Check that the payslip deducts only the employee's CPF share from wages, and that the employer's share is not taken from the employee's pay.",
-      "provision_ids": ["cpf-rates-2026-citizens", "cpf-rounding"],
+      "provision_ids": [
+        "cpf-rates-2026-citizens",
+        "cpf-rounding"
+      ],
       "severity": "required",
-      "detect": ["employee cpf deduction", "employer cpf", "cpf deduction", "payslip"]
+      "detect": [
+        "employee cpf deduction",
+        "employer cpf",
+        "cpf deduction",
+        "payslip"
+      ]
     },
     {
       "id": "chk-sdl",
       "check": "Confirm SDL is paid for every employee, including foreign employees: 0.25% of total wages, minimum $2, maximum $11.25 per employee.",
-      "provision_ids": ["sdl-levy"],
+      "provision_ids": [
+        "sdl-levy"
+      ],
       "severity": "required",
-      "detect": ["sdl", "skills development levy", "0.25%"]
+      "detect": [
+        "sdl",
+        "skills development levy",
+        "0.25%"
+      ]
     },
     {
       "id": "chk-shg",
       "check": "Check that the correct Self-Help Group fund (CDAC, ECF, MBMF, SINDA) is deducted based on race or religion, and that opt-outs are supported by the employee having arranged it with the Self-Help Group.",
-      "provision_ids": ["shg-contributions"],
+      "provision_ids": [
+        "shg-contributions"
+      ],
       "severity": "recommended",
-      "detect": ["cdac", "ecf", "mbmf", "sinda", "self-help group", "shg"]
+      "detect": [
+        "cdac",
+        "ecf",
+        "mbmf",
+        "sinda",
+        "self-help group",
+        "shg"
+      ]
     },
     {
       "id": "chk-ir8a-ais",
       "check": "Check that IR8A (and Appendix 8A/8B where relevant) is prepared by 1 March. If the employer had 5 or more employees in the year, or is already in AIS, confirm electronic AIS submission.",
-      "provision_ids": ["iras-employment-income-reporting", "iras-ais-mandatory", "iras-ais-penalties"],
+      "provision_ids": [
+        "iras-employment-income-reporting",
+        "iras-ais-mandatory",
+        "iras-ais-penalties"
+      ],
       "severity": "required",
-      "detect": ["ir8a", "auto-inclusion scheme", "ais", "appendix 8a", "appendix 8b", "1 march"]
+      "detect": [
+        "ir8a",
+        "auto-inclusion scheme",
+        "ais",
+        "appendix 8a",
+        "appendix 8b",
+        "1 march"
+      ]
     },
     {
       "id": "chk-ir21",
       "check": "For any foreign or PR employee resigning, being posted overseas, or leaving Singapore for more than 3 months, confirm IR21 is filed at least one month before and all monies due are withheld until IRAS clearance.",
-      "provision_ids": ["iras-ir21-tax-clearance", "iras-ir21-penalties-payment"],
+      "provision_ids": [
+        "iras-ir21-tax-clearance",
+        "iras-ir21-penalties-payment"
+      ],
       "severity": "required",
-      "detect": ["ir21", "tax clearance", "withhold", "final salary", "last day", "resignation"]
+      "detect": [
+        "ir21",
+        "tax clearance",
+        "withhold",
+        "final salary",
+        "last day",
+        "resignation"
+      ]
     },
     {
       "id": "chk-wica",
       "check": "Confirm a WICA policy from a MOM-designated insurer covers all manual workers and all non-manual employees earning $2,600 or less a month (basic salary test).",
-      "provision_ids": ["wica-compulsory-insurance", "wica-penalty"],
+      "provision_ids": [
+        "wica-compulsory-insurance",
+        "wica-penalty"
+      ],
       "severity": "required",
-      "detect": ["work injury compensation", "wica", "wic insurance", "designated insurer"]
+      "detect": [
+        "work injury compensation",
+        "wica",
+        "wic insurance",
+        "designated insurer"
+      ]
     },
     {
       "id": "chk-lqs-pwm",
       "check": "If the firm employs foreign work pass holders, confirm full-time locals earn at least $1,800 a month (from 1 July 2026) or $10.50 an hour part-time, and that locals in PWM sectors or occupations get PWM wages.",
-      "provision_ids": ["lqs-2026", "pwm-general"],
+      "provision_ids": [
+        "lqs-2026",
+        "pwm-general"
+      ],
       "severity": "required",
-      "detect": ["local qualifying salary", "lqs", "progressive wage", "pwm", "$1,800"]
+      "detect": [
+        "local qualifying salary",
+        "lqs",
+        "progressive wage",
+        "pwm",
+        "$1,800"
+      ]
     },
     {
       "id": "chk-fwl",
       "check": "Confirm a GIRO account is set up for the foreign worker levy and funded before the 17th of each month.",
-      "provision_ids": ["fwl-payment-timing"],
+      "provision_ids": [
+        "fwl-payment-timing"
+      ],
       "severity": "recommended",
-      "detect": ["foreign worker levy", "levy", "giro"]
+      "detect": [
+        "foreign worker levy",
+        "levy",
+        "giro"
+      ]
     }
   ],
   "deadlines": [
@@ -365,37 +1394,62 @@
       "id": "dl-cpf-monthly",
       "what": "Pay monthly CPF contributions, SDL and Self-Help Group funds to CPF Board",
       "when": "Due on the last day of the month; enforcement if unpaid by the 14th of the following month (next working day if the 14th is a weekend or public holiday)",
-      "provision_ids": ["cpf-payment-deadline", "cpf-late-payment-penalties", "sdl-levy", "shg-contributions"]
+      "provision_ids": [
+        "cpf-payment-deadline",
+        "cpf-late-payment-penalties",
+        "sdl-levy",
+        "shg-contributions"
+      ]
     },
     {
       "id": "dl-ir8a",
       "what": "Prepare IR8A and appendices; AIS employers submit electronically to IRAS, non-AIS employers give hardcopies to employees",
       "when": "By 1 March of the year after the income year (e.g. 1 Mar 2027 for 2026 income)",
-      "provision_ids": ["iras-employment-income-reporting", "iras-ais-mandatory", "iras-ais-penalties"]
+      "provision_ids": [
+        "iras-employment-income-reporting",
+        "iras-ais-mandatory",
+        "iras-ais-penalties"
+      ]
     },
     {
       "id": "dl-ir21",
       "what": "File Form IR21 for a non-citizen employee who is leaving, posted overseas, or leaving Singapore for more than 3 months",
       "when": "At least one month before the cessation or departure date",
-      "provision_ids": ["iras-ir21-tax-clearance"]
+      "provision_ids": [
+        "iras-ir21-tax-clearance"
+      ]
     },
     {
       "id": "dl-ir21-directive",
       "what": "Pay tax under an IRAS Directive to Pay Tax after IR21",
       "when": "Within 10 days of the date of the directive",
-      "provision_ids": ["iras-ir21-penalties-payment"]
+      "provision_ids": [
+        "iras-ir21-penalties-payment"
+      ]
     },
     {
       "id": "dl-fwl",
       "what": "Foreign worker levy GIRO deduction",
       "when": "17th of the following month (funds in place by 6pm one working day before)",
-      "provision_ids": ["fwl-payment-timing"]
+      "provision_ids": [
+        "fwl-payment-timing"
+      ]
     },
     {
       "id": "dl-lqs",
       "what": "New Local Qualifying Salary of $1,800 a month for full-time locals takes effect",
       "when": "From 1 July 2026",
-      "provision_ids": ["lqs-2026"]
+      "provision_ids": [
+        "lqs-2026"
+      ]
+    },
+    {
+      "id": "dl-cpf-2027-rates",
+      "what": "New CPF rates for employees aged above 55 to 65 (Citizens and 3rd-year+ PRs; F/G employer rates also change)",
+      "when": "Wages earned from 1 January 2027",
+      "provision_ids": [
+        "cpf-rates-2027"
+      ]
     }
   ],
   "escalate_when": [
@@ -413,14 +1467,6 @@
     {
       "claim": "Statutory section numbers: CPF Act 1953 s. 7 (employer's duty to pay contributions monthly at First Schedule rates), the CPF Regulations rule that contributions are payable within 14 days after month-end, and the CPF (Exemption) Order 2018 exemption for non-citizen, non-PR employees.",
       "note": "Seen only in search snippets. sso.agc.gov.sg returned HTTP 403 to every fetch, so the provisions cite CPF Board guidance instead of section numbers."
-    },
-    {
-      "claim": "CPF rates for age above 55 to 60 rise again from 1 Jan 2027 (to 35.5% total: employer 16.5%, employee 19%).",
-      "note": "Mentioned in search summaries of CPF pages. The CPF 2026 news release I fetched did not list any 2027 rate change. Do not use until it is confirmed on cpf.gov.sg."
-    },
-    {
-      "claim": "The CPF 2026 news release table shows the employee share for age above 55 to 60 as 12.5%.",
-      "note": "This looks like a typo on the CPF page (16% + 12.5% does not equal 34%). The official 2026 rate table PDF gives the employee share as 18%, and that figure is used in the provisions."
     },
     {
       "claim": "The legal basis for SDL is the Skills Development Levy Act 1979, with SDL administered by the Skills and Workforce Development Agency (SWDA).",
@@ -441,6 +1487,38 @@
     {
       "claim": "Exact Self-Help Group contribution tables for ECF, MBMF and SINDA, and the wage-band boundaries.",
       "note": "The CPF SHG page was fetched, but the tables were paraphrased by the fetch tool, so the band boundaries (inclusive or exclusive) were not quoted exactly. Check the CPF page before computing deductions."
+    },
+    {
+      "claim": "A one-off sign-on bonus is an Additional Wage, and a fixed monthly transport allowance is an Ordinary Wage.",
+      "note": "Applied by the calculator from the OW/AW definitions (cpf-ow-aw-definitions), but neither example is named on the CPF page read. CPF Board's separate 'examples of allowances and payments' PDF was not read. Lawyer or CPF Board confirmation needed."
+    }
+  ],
+  "source_checked_on": "2026-12-15",
+  "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer.",
+  "verification_levels": {
+    "source_checked": "The rule was written from an official page that was fetched and read; its URL is stored.",
+    "link_checked": "The stored URL returned HTTP 2xx on the date shown (scripts/sg/kb-evidence.mjs --write).",
+    "section_cited": "The basis names a statute section, schedule or guideline paragraph. Copied from guidance pages, not read on SSO.",
+    "lawyer_reviewed": "A qualified Singapore lawyer has reviewed the rule. Not done for any provision. Nothing here may be called legally verified until it is."
+  },
+  "change_log": [
+    {
+      "date": "2026-12-16",
+      "changes": [
+        "Added cpf-age-band-change, cpf-pr-year-determination, cpf-rates-2027, cpf-aw-ceiling-method",
+        "Rewrote cpf-pr-graduated-rates, cpf-low-wage-bands, cpf-aw-ceiling, cpf-ow-aw-definitions from sources read directly",
+        "Full rate tables for 2026 and 2027 moved to cpf_rate_tables.json (parsed from CPF Board PDFs)"
+      ],
+      "resolved_unverified": [
+        {
+          "claim": "CPF rates for age above 55 to 60 rise again from 1 Jan 2027 (to 35.5% total: employer 16.5%, employee 19%).",
+          "resolution": "Confirmed on 2026-12-16 from CPF Board's 2027 rate table and announcement; now provision cpf-rates-2027 (35.5% total, employer 16.5%, employee 19% for above 55 to 60)."
+        },
+        {
+          "claim": "The CPF 2026 news release table shows the employee share for age above 55 to 60 as 12.5%.",
+          "resolution": "Confirmed on 2026-12-16: the official 2026 rate table PDF (parsed in cpf_rate_tables.json) gives the employee share for above 55 to 60 as 18%."
+        }
+      ]
     }
   ]
 }

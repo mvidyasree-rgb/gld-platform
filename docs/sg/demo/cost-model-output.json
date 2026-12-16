@@ -1,286 +1,412 @@
 {
-  "measured": {
+  "generated_on": "2026-12-16",
+  "labels": {
+    "estimated": "all scenario costs below",
+    "counted": "not run (see measure-tokens.mjs)",
+    "measured": {
+      "status": "none",
+      "reason": "No API credentials were available in this environment and no model call has been made for this flow. Every dollar figure in this file is an estimate."
+    }
+  },
+  "pricing": {
+    "source": "Anthropic pricing page (platform.claude.com/docs/en/about-claude/pricing) and the claude-api reference, read 2026-12-16",
+    "checked_on": "2026-12-16",
+    "note": "Re-check before any budget decision; prices change. Batch API (50% off) is not used: the flow is interactive.",
+    "models": {
+      "claude-opus-5-5": {
+        "in": 4,
+        "cw5m": 5,
+        "cw1h": 8,
+        "cr": 0.2,
+        "out": 20
+      },
+      "claude-sonnet-5-5": {
+        "in": 2,
+        "cw5m": 2.5,
+        "cw1h": 4,
+        "cr": 0.1,
+        "out": 10
+      },
+      "claude-haiku-5-5": {
+        "in": 0.1,
+        "cw5m": 0.125,
+        "cw1h": 0.2,
+        "cr": 0.01,
+        "out": 0.5,
+        "note": "prompts up to 100k tokens"
+      }
+    },
+    "web_search_per_1000": 10,
+    "validation": [
+      "claude-opus-5-5: write 5m 1.25x, write 1h 2x, read 0.05x of input -> consistent with documented multipliers",
+      "claude-sonnet-5-5: write 5m 1.25x, write 1h 2x, read 0.05x of input -> consistent with documented multipliers",
+      "claude-haiku-5-5: write 5m 1.25x, write 1h 2x, read 0.1x of input -> consistent with documented multipliers"
+    ]
+  },
+  "caching_assumptions": {
+    "min_cacheable_prefix_tokens": 512,
+    "min_prefix_source": "claude-api reference: 512 tokens for Opus 5.5, Sonnet 5.5 and Haiku 5.5, with the instruction to check the prompt-caching docs before relying on it (not independently confirmed)",
+    "ttl": "5 minutes (default ephemeral). The 1-hour TTL costs 2x to write and is not assumed.",
+    "scope": "Cache entries are per model and per workspace/organisation, and match on an exact prefix (tools -> system -> messages). Switching model per agent forfeits cache reuse.",
+    "cold": "First matter in a 5-minute window: every agent's prefix (system prompt + knowledge pack) is WRITTEN at 1.25x. Agents run in parallel, so they cannot read each other's writes.",
+    "warm": "Another matter for the same agent within 5 minutes: the prefix is READ at the cache-read price. Only plausible at steady traffic; a low-volume pilot should budget for cold.",
+    "not_cached": "Prefixes below the minimum, the uploaded document, rule results and the composer input (all per-matter)."
+  },
+  "estimation_method": {
+    "chars_per_token": 4,
+    "tokenizer_margin": 1.35,
+    "system_prompt_per_agent": 1500,
+    "thinking": "assumed sizes at effort medium; not measured",
+    "extraction_output": "80 tokens per item"
+  },
+  "sizes": {
+    "source": "estimated",
     "packTokens": {
-      "cpf_payroll": 8321,
-      "employment_terms": 8003,
-      "pdpa": 10440,
-      "termination": 7911,
-      "work_passes": 8365
+      "cpf_payroll": 10100,
+      "employment_terms": 8701,
+      "pdpa": 11082,
+      "termination": 8353,
+      "work_passes": 8826
     },
     "checklistTok": {
-      "cpf_payroll": 867,
-      "employment_terms": 1035,
-      "pdpa": 1119,
+      "cpf_payroll": 906,
+      "employment_terms": 1031,
+      "pdpa": 1202,
       "termination": 934,
       "work_passes": 1133
     },
     "checklistCount": {
       "cpf_payroll": 13,
       "employment_terms": 14,
-      "pdpa": 18,
+      "pdpa": 19,
       "termination": 15,
       "work_passes": 14
     },
-    "sampleContractTokens": 855,
-    "margin": 1.35
-  },
-  "prices": {
-    "claude-opus-5-5": {
-      "in": 4,
-      "cw5m": 5,
-      "cw1h": 8,
-      "cr": 0.2,
-      "out": 20
-    },
-    "claude-sonnet-5-5": {
-      "in": 2,
-      "cw5m": 2.5,
-      "cw1h": 4,
-      "cr": 0.1,
-      "out": 10
-    },
-    "claude-haiku-5-5": {
-      "in": 0.1,
-      "cw5m": 0.125,
-      "cw1h": 0.2,
-      "cr": 0.01,
-      "out": 0.5
-    }
+    "ketItems": 18,
+    "sampleContractTokens": 855
   },
   "scenarios": {
     "S1 Simple question, one agent, no document": {
       "calls": [
         {
           "name": "Orchestrator: scope gate, topics, facts",
+          "prefix": 1200,
           "input": 1600,
-          "cached": 0,
           "output": 600,
-          "thinking": 1200
+          "thinking": 1200,
+          "cacheable": true
         },
         {
-          "name": "Specialist cpf_payroll: explanation from verified provisions + rule results",
-          "input": 12321,
-          "cached": 9821,
+          "name": "Specialist cpf_payroll: explanation from provisions + rule results",
+          "prefix": 11600,
+          "input": 14100,
           "output": 1200,
-          "thinking": 1500
+          "thinking": 1500,
+          "cacheable": true
         },
         {
-          "name": "Composer: executive summary",
+          "name": "Composer: summary",
+          "prefix": 0,
           "input": 3500,
-          "cached": 0,
           "output": 500,
-          "thinking": 800
+          "thinking": 800,
+          "cacheable": false
         }
       ],
-      "claude-opus-5-5/warm": {
-        "usd": 0.1483642,
-        "inTok": 17421,
-        "outTok": 5800
-      },
-      "claude-opus-5-5/cold": {
-        "usd": 0.195505,
-        "inTok": 17421,
-        "outTok": 5800
-      },
-      "claude-sonnet-5-5/warm": {
-        "usd": 0.0741821,
-        "inTok": 17421,
-        "outTok": 5800
-      },
-      "claude-sonnet-5-5/cold": {
-        "usd": 0.0977525,
-        "inTok": 17421,
-        "outTok": 5800
-      },
-      "claude-haiku-5-5/warm": {
-        "usd": 0.00375821,
-        "inTok": 17421,
-        "outTok": 5800
-      },
-      "claude-haiku-5-5/cold": {
-        "usd": 0.004887625,
-        "inTok": 17421,
-        "outTok": 5800
+      "estimated_usd": {
+        "claude-opus-5-5": {
+          "no_cache": {
+            "usd": 0.1928,
+            "input_tokens": 19200,
+            "output_tokens_incl_thinking": 5800
+          },
+          "cold_cache_5m": {
+            "usd": 0.2056,
+            "input_tokens": 19200,
+            "output_tokens_incl_thinking": 5800
+          },
+          "warm_cache": {
+            "usd": 0.1442,
+            "input_tokens": 19200,
+            "output_tokens_incl_thinking": 5800
+          }
+        },
+        "claude-sonnet-5-5": {
+          "no_cache": {
+            "usd": 0.0964,
+            "input_tokens": 19200,
+            "output_tokens_incl_thinking": 5800
+          },
+          "cold_cache_5m": {
+            "usd": 0.1028,
+            "input_tokens": 19200,
+            "output_tokens_incl_thinking": 5800
+          },
+          "warm_cache": {
+            "usd": 0.0721,
+            "input_tokens": 19200,
+            "output_tokens_incl_thinking": 5800
+          }
+        },
+        "claude-haiku-5-5": {
+          "no_cache": {
+            "usd": 0.0048,
+            "input_tokens": 19200,
+            "output_tokens_incl_thinking": 5800
+          },
+          "cold_cache_5m": {
+            "usd": 0.0051,
+            "input_tokens": 19200,
+            "output_tokens_incl_thinking": 5800
+          },
+          "warm_cache": {
+            "usd": 0.0037,
+            "input_tokens": 19200,
+            "output_tokens_incl_thinking": 5800
+          }
+        }
       }
     },
     "S2 PR-hire demo: 4 agents, sample contract, one clarifying round": {
       "calls": [
         {
           "name": "Orchestrator: scope gate, topics, facts",
+          "prefix": 1200,
           "input": 2455,
-          "cached": 0,
           "output": 600,
-          "thinking": 1200
+          "thinking": 1200,
+          "cacheable": true
         },
         {
           "name": "Orchestrator: re-check facts after answers",
+          "prefix": 1200,
           "input": 2000,
-          "cached": 0,
           "output": 300,
-          "thinking": 600
+          "thinking": 600,
+          "cacheable": true
         },
         {
-          "name": "Clause extraction (verbatim quotes) for all engaged checklist items",
-          "input": 6310,
-          "cached": 0,
-          "output": 4800,
-          "thinking": 2000
+          "name": "Clause extraction: verbatim quotes for 79 checklist and KET items",
+          "prefix": 5573,
+          "input": 6428,
+          "output": 6320,
+          "thinking": 2000,
+          "cacheable": true
         },
         {
-          "name": "Specialist employment_terms: explanation from verified provisions + rule results",
-          "input": 12003,
-          "cached": 9503,
+          "name": "Specialist employment_terms: explanation from provisions + rule results",
+          "prefix": 10201,
+          "input": 12701,
           "output": 1200,
-          "thinking": 1500
+          "thinking": 1500,
+          "cacheable": true
         },
         {
-          "name": "Specialist cpf_payroll: explanation from verified provisions + rule results",
-          "input": 12321,
-          "cached": 9821,
+          "name": "Specialist cpf_payroll: explanation from provisions + rule results",
+          "prefix": 11600,
+          "input": 14100,
           "output": 1200,
-          "thinking": 1500
+          "thinking": 1500,
+          "cacheable": true
         },
         {
-          "name": "Specialist pdpa: explanation from verified provisions + rule results",
-          "input": 14440,
-          "cached": 11940,
+          "name": "Specialist pdpa: explanation from provisions + rule results",
+          "prefix": 12582,
+          "input": 15082,
           "output": 1200,
-          "thinking": 1500
+          "thinking": 1500,
+          "cacheable": true
         },
         {
-          "name": "Specialist termination: explanation from verified provisions + rule results",
-          "input": 11911,
-          "cached": 9411,
+          "name": "Specialist termination: explanation from provisions + rule results",
+          "prefix": 9853,
+          "input": 12353,
           "output": 1200,
-          "thinking": 1500
+          "thinking": 1500,
+          "cacheable": true
         },
         {
-          "name": "Composer: executive summary",
+          "name": "Composer: summary",
+          "prefix": 0,
           "input": 3500,
-          "cached": 0,
           "output": 500,
-          "thinking": 800
+          "thinking": 800,
+          "cacheable": false
         }
       ],
-      "claude-opus-5-5/warm": {
-        "usd": 0.5371950000000001,
-        "inTok": 64940,
-        "outTok": 21600
-      },
-      "claude-opus-5-5/cold": {
-        "usd": 0.7324350000000001,
-        "inTok": 64940,
-        "outTok": 21600
-      },
-      "claude-sonnet-5-5/warm": {
-        "usd": 0.26859750000000004,
-        "inTok": 64940,
-        "outTok": 21600
-      },
-      "claude-sonnet-5-5/cold": {
-        "usd": 0.36621750000000003,
-        "inTok": 64940,
-        "outTok": 21600
-      },
-      "claude-haiku-5-5/warm": {
-        "usd": 0.01363325,
-        "inTok": 64940,
-        "outTok": 21600
-      },
-      "claude-haiku-5-5/cold": {
-        "usd": 0.018310875,
-        "inTok": 64940,
-        "outTok": 21600
+      "estimated_usd": {
+        "claude-opus-5-5": {
+          "no_cache": {
+            "usd": 0.7369,
+            "input_tokens": 68619,
+            "output_tokens_incl_thinking": 23120
+          },
+          "cold_cache_5m": {
+            "usd": 0.7891,
+            "input_tokens": 68619,
+            "output_tokens_incl_thinking": 23120
+          },
+          "warm_cache": {
+            "usd": 0.5385,
+            "input_tokens": 68619,
+            "output_tokens_incl_thinking": 23120
+          }
+        },
+        "claude-sonnet-5-5": {
+          "no_cache": {
+            "usd": 0.3684,
+            "input_tokens": 68619,
+            "output_tokens_incl_thinking": 23120
+          },
+          "cold_cache_5m": {
+            "usd": 0.3945,
+            "input_tokens": 68619,
+            "output_tokens_incl_thinking": 23120
+          },
+          "warm_cache": {
+            "usd": 0.2692,
+            "input_tokens": 68619,
+            "output_tokens_incl_thinking": 23120
+          }
+        },
+        "claude-haiku-5-5": {
+          "no_cache": {
+            "usd": 0.0184,
+            "input_tokens": 68619,
+            "output_tokens_incl_thinking": 23120
+          },
+          "cold_cache_5m": {
+            "usd": 0.0197,
+            "input_tokens": 68619,
+            "output_tokens_incl_thinking": 23120
+          },
+          "warm_cache": {
+            "usd": 0.0137,
+            "input_tokens": 68619,
+            "output_tokens_incl_thinking": 23120
+          }
+        }
       }
     },
     "S3 Heavy: 4 agents, 15-page contract + handbook extract (~12k tokens)": {
       "calls": [
         {
           "name": "Orchestrator: scope gate, topics, facts",
+          "prefix": 1200,
           "input": 7600,
-          "cached": 0,
           "output": 600,
-          "thinking": 1200
+          "thinking": 1200,
+          "cacheable": true
         },
         {
           "name": "Orchestrator: re-check facts after answers",
+          "prefix": 1200,
           "input": 2000,
-          "cached": 0,
           "output": 300,
-          "thinking": 600
+          "thinking": 600,
+          "cacheable": true
         },
         {
-          "name": "Clause extraction (verbatim quotes) for all engaged checklist items",
-          "input": 17455,
-          "cached": 0,
-          "output": 4800,
-          "thinking": 2000
+          "name": "Clause extraction: verbatim quotes for 79 checklist and KET items",
+          "prefix": 5573,
+          "input": 17573,
+          "output": 6320,
+          "thinking": 2000,
+          "cacheable": true
         },
         {
-          "name": "Specialist employment_terms: explanation from verified provisions + rule results",
-          "input": 12003,
-          "cached": 9503,
+          "name": "Specialist employment_terms: explanation from provisions + rule results",
+          "prefix": 10201,
+          "input": 12701,
           "output": 1200,
-          "thinking": 1500
+          "thinking": 1500,
+          "cacheable": true
         },
         {
-          "name": "Specialist cpf_payroll: explanation from verified provisions + rule results",
-          "input": 12321,
-          "cached": 9821,
+          "name": "Specialist cpf_payroll: explanation from provisions + rule results",
+          "prefix": 11600,
+          "input": 14100,
           "output": 1200,
-          "thinking": 1500
+          "thinking": 1500,
+          "cacheable": true
         },
         {
-          "name": "Specialist pdpa: explanation from verified provisions + rule results",
-          "input": 14440,
-          "cached": 11940,
+          "name": "Specialist pdpa: explanation from provisions + rule results",
+          "prefix": 12582,
+          "input": 15082,
           "output": 1200,
-          "thinking": 1500
+          "thinking": 1500,
+          "cacheable": true
         },
         {
-          "name": "Specialist termination: explanation from verified provisions + rule results",
-          "input": 11911,
-          "cached": 9411,
+          "name": "Specialist termination: explanation from provisions + rule results",
+          "prefix": 9853,
+          "input": 12353,
           "output": 1200,
-          "thinking": 1500
+          "thinking": 1500,
+          "cacheable": true
         },
         {
-          "name": "Composer: executive summary",
+          "name": "Composer: summary",
+          "prefix": 0,
           "input": 3500,
-          "cached": 0,
           "output": 500,
-          "thinking": 800
+          "thinking": 800,
+          "cacheable": false
         }
       ],
-      "claude-opus-5-5/warm": {
-        "usd": 0.6023550000000001,
-        "inTok": 81230,
-        "outTok": 21600
-      },
-      "claude-opus-5-5/cold": {
-        "usd": 0.797595,
-        "inTok": 81230,
-        "outTok": 21600
-      },
-      "claude-sonnet-5-5/warm": {
-        "usd": 0.30117750000000004,
-        "inTok": 81230,
-        "outTok": 21600
-      },
-      "claude-sonnet-5-5/cold": {
-        "usd": 0.3987975,
-        "inTok": 81230,
-        "outTok": 21600
-      },
-      "claude-haiku-5-5/warm": {
-        "usd": 0.015262250000000002,
-        "inTok": 81230,
-        "outTok": 21600
-      },
-      "claude-haiku-5-5/cold": {
-        "usd": 0.019939875000000003,
-        "inTok": 81230,
-        "outTok": 21600
+      "estimated_usd": {
+        "claude-opus-5-5": {
+          "no_cache": {
+            "usd": 0.802,
+            "input_tokens": 84909,
+            "output_tokens_incl_thinking": 23120
+          },
+          "cold_cache_5m": {
+            "usd": 0.8542,
+            "input_tokens": 84909,
+            "output_tokens_incl_thinking": 23120
+          },
+          "warm_cache": {
+            "usd": 0.6036,
+            "input_tokens": 84909,
+            "output_tokens_incl_thinking": 23120
+          }
+        },
+        "claude-sonnet-5-5": {
+          "no_cache": {
+            "usd": 0.401,
+            "input_tokens": 84909,
+            "output_tokens_incl_thinking": 23120
+          },
+          "cold_cache_5m": {
+            "usd": 0.4271,
+            "input_tokens": 84909,
+            "output_tokens_incl_thinking": 23120
+          },
+          "warm_cache": {
+            "usd": 0.3018,
+            "input_tokens": 84909,
+            "output_tokens_incl_thinking": 23120
+          }
+        },
+        "claude-haiku-5-5": {
+          "no_cache": {
+            "usd": 0.0201,
+            "input_tokens": 84909,
+            "output_tokens_incl_thinking": 23120
+          },
+          "cold_cache_5m": {
+            "usd": 0.0214,
+            "input_tokens": 84909,
+            "output_tokens_incl_thinking": 23120
+          },
+          "warm_cache": {
+            "usd": 0.0154,
+            "input_tokens": 84909,
+            "output_tokens_incl_thinking": 23120
+          }
+        }
       }
     }
   },

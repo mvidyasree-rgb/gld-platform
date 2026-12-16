@@ -1,6 +1,5 @@
 {
   "topic": "termination",
-  "verified_on": "2026-12-15",
   "provisions": [
     {
       "id": "notice-contractual",
@@ -11,7 +10,37 @@
       "effective_from": null,
       "applies_to": "Employees and employers under the Employment Act, including fixed-term contract employees",
       "exceptions": "Termination without notice for breach or misconduct (see separate provisions)",
-      "keywords": ["notice period", "termination", "resignation", "written notice", "waiver", "salary in lieu"]
+      "keywords": [
+        "notice period",
+        "termination",
+        "resignation",
+        "written notice",
+        "waiver",
+        "salary in lieu"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "notice-statutory-minimum",
@@ -22,7 +51,38 @@
       "effective_from": null,
       "applies_to": "Employees covered by the Employment Act whose contract has no notice clause",
       "exceptions": null,
-      "keywords": ["minimum notice", "1 day", "1 week", "2 weeks", "4 weeks", "length of service", "26 weeks"]
+      "keywords": [
+        "minimum notice",
+        "1 day",
+        "1 week",
+        "2 weeks",
+        "4 weeks",
+        "length of service",
+        "26 weeks"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "yes",
+          "citation": "s. 10",
+          "cited_from": "official guidance page that quotes it; not read on Singapore Statutes Online (HTTP 403 to automated access)"
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "notice-counting-and-leave",
@@ -33,7 +93,37 @@
       "effective_from": null,
       "applies_to": "Employees and employers serving notice",
       "exceptions": "Unpaid leave can extend the notice period only if the employee agrees",
-      "keywords": ["notice period", "annual leave", "offset", "sick leave", "reservist", "last day"]
+      "keywords": [
+        "notice period",
+        "annual leave",
+        "offset",
+        "sick leave",
+        "reservist",
+        "last day"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "salary-in-lieu-of-notice",
@@ -44,7 +134,35 @@
       "effective_from": null,
       "applies_to": "Either party ending employment without serving full notice",
       "exceptions": "Not payable by employer on dismissal for misconduct after due inquiry",
-      "keywords": ["salary in lieu", "notice pay", "cpf", "pay in lieu"]
+      "keywords": [
+        "salary in lieu",
+        "notice pay",
+        "cpf",
+        "pay in lieu"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "resignation-cannot-be-rejected",
@@ -55,7 +173,36 @@
       "effective_from": null,
       "applies_to": "All employees, including those on fixed-term contracts",
       "exceptions": null,
-      "keywords": ["resignation", "reject resignation", "handover", "resign", "notice"]
+      "keywords": [
+        "resignation",
+        "reject resignation",
+        "handover",
+        "resign",
+        "notice"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "termination-without-notice-breach",
@@ -66,7 +213,37 @@
       "effective_from": null,
       "applies_to": "Employees and employers under the Employment Act",
       "exceptions": "Early-termination compensation beyond notice pay depends on the contract and falls outside the Employment Act (civil courts)",
-      "keywords": ["without notice", "breach", "absence", "2 consecutive working days", "unpaid salary", "abscond"]
+      "keywords": [
+        "without notice",
+        "breach",
+        "absence",
+        "2 consecutive working days",
+        "unpaid salary",
+        "abscond"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "misconduct-due-inquiry",
@@ -77,7 +254,38 @@
       "effective_from": null,
       "applies_to": "Employees covered by the Employment Act",
       "exceptions": "Misconduct examples: theft, dishonesty, disorderly or immoral conduct at work, insubordination",
-      "keywords": ["misconduct", "due inquiry", "disciplinary", "dismissal", "downgrade", "suspension", "hearing"]
+      "keywords": [
+        "misconduct",
+        "due inquiry",
+        "disciplinary",
+        "dismissal",
+        "downgrade",
+        "suspension",
+        "hearing"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "yes",
+          "citation": "s. 14",
+          "cited_from": "official guidance page that quotes it; not read on Singapore Statutes Online (HTTP 403 to automated access)"
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "suspension-during-inquiry",
@@ -88,7 +296,37 @@
       "effective_from": null,
       "applies_to": "Employers investigating misconduct of Employment Act employees",
       "exceptions": null,
-      "keywords": ["suspension", "half salary", "half pay", "commissioner for labour", "inquiry", "1 week"]
+      "keywords": [
+        "suspension",
+        "half salary",
+        "half pay",
+        "commissioner for labour",
+        "inquiry",
+        "1 week"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "final-salary-timing",
@@ -99,7 +337,37 @@
       "effective_from": null,
       "applies_to": "Employees covered by the Employment Act",
       "exceptions": "For departing foreign employees, the employer may withhold monies for up to 30 days after notifying the Comptroller of Income Tax for tax clearance",
-      "keywords": ["final salary", "last day", "3 working days", "7 days", "unused leave", "final pay"]
+      "keywords": [
+        "final salary",
+        "last day",
+        "3 working days",
+        "7 days",
+        "unused leave",
+        "final pay"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "wrongful-dismissal-claim",
@@ -110,7 +378,38 @@
       "effective_from": null,
       "applies_to": "Employees except seafarers, domestic workers, statutory board employees and civil servants (per TADM)",
       "exceptions": "Pregnant employees not paid maternity benefits: within 2 months of the date of confinement/birth",
-      "keywords": ["wrongful dismissal", "tadm", "unfair dismissal", "1 month", "reinstatement", "compensation", "forced resignation"]
+      "keywords": [
+        "wrongful dismissal",
+        "tadm",
+        "unfair dismissal",
+        "1 month",
+        "reinstatement",
+        "compensation",
+        "forced resignation"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "wrongful-dismissal-burden",
@@ -121,7 +420,35 @@
       "effective_from": null,
       "applies_to": "Parties to a wrongful dismissal claim",
       "exceptions": null,
-      "keywords": ["burden of proof", "wrongful dismissal", "with notice", "without notice"]
+      "keywords": [
+        "burden of proof",
+        "wrongful dismissal",
+        "with notice",
+        "without notice"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "tripartite-guidelines-wrongful-dismissal",
@@ -132,7 +459,38 @@
       "effective_from": "2024-07-23",
       "applies_to": "Employers, employees, TADM mediators and ECT adjudicators",
       "exceptions": null,
-      "keywords": ["tripartite guidelines", "wrongful dismissal", "poor performance", "redundancy", "discrimination", "false reason", "retaliation"]
+      "keywords": [
+        "tripartite guidelines",
+        "wrongful dismissal",
+        "poor performance",
+        "redundancy",
+        "discrimination",
+        "false reason",
+        "retaliation"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "ect-jurisdiction-limits",
@@ -143,7 +501,38 @@
       "effective_from": null,
       "applies_to": "Employees and employers; interns under a contract of service; public officers, domestic workers and seafarers excluded from contractual salary and wrongful dismissal claims",
       "exceptions": "TADM lists a combined limit of $40,000 (non-union) / $60,000 (union) where both a salary and a wrongful dismissal claim are filed",
-      "keywords": ["employment claims tribunals", "ect", "claim limit", "20000", "30000", "claim referral certificate", "employment claims act"]
+      "keywords": [
+        "employment claims tribunals",
+        "ect",
+        "claim limit",
+        "20000",
+        "30000",
+        "claim referral certificate",
+        "employment claims act"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "salary-claim-time-limits",
@@ -154,7 +543,37 @@
       "effective_from": null,
       "applies_to": "Employees covered by the EA, RRA, CDCA (statutory) and most employees (contractual)",
       "exceptions": "Employers may file claims for salary in lieu of notice",
-      "keywords": ["salary claim", "6 months", "1 year", "tadm", "filing fee", "time limit"]
+      "keywords": [
+        "salary claim",
+        "6 months",
+        "1 year",
+        "tadm",
+        "filing fee",
+        "time limit"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "mandatory-retrenchment-notification",
@@ -165,7 +584,37 @@
       "effective_from": null,
       "applies_to": "Employers registered in Singapore with 10 or more employees",
       "exceptions": null,
-      "keywords": ["mandatory retrenchment notification", "mrn", "5 working days", "10 employees", "notify mom", "retrenchment"]
+      "keywords": [
+        "mandatory retrenchment notification",
+        "mrn",
+        "5 working days",
+        "10 employees",
+        "notify mom",
+        "retrenchment"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "retrenchment-benefit-norms",
@@ -176,7 +625,37 @@
       "effective_from": "2023-01-20",
       "applies_to": "Employers carrying out retrenchment",
       "exceptions": "Advisory norm, not a statutory entitlement under the Employment Act",
-      "keywords": ["retrenchment benefit", "2 years", "ex gratia", "per year of service", "severance", "collective agreement"]
+      "keywords": [
+        "retrenchment benefit",
+        "2 years",
+        "ex gratia",
+        "per year of service",
+        "severance",
+        "collective agreement"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "responsible-retrenchment-process",
@@ -187,7 +666,38 @@
       "effective_from": "2023-01-20",
       "applies_to": "Employers carrying out retrenchment",
       "exceptions": "An employer that terminates with no plan to fill the vacancy soon is presumed to have retrenched the employee",
-      "keywords": ["retrenchment", "selection criteria", "union", "one month", "singaporean core", "last resort", "redundancy"]
+      "keywords": [
+        "retrenchment",
+        "selection criteria",
+        "union",
+        "one month",
+        "singaporean core",
+        "last resort",
+        "redundancy"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "minimum-retirement-age",
@@ -198,7 +708,37 @@
       "effective_from": "2026-07-01",
       "applies_to": "Singapore Citizens and Permanent Residents",
       "exceptions": "Transitional cohorts: per MOM, those born 1 July 1958 to 30 June 1960 retire at 62 and those born 1 July 1960 to 30 June 1963 at 63",
-      "keywords": ["retirement age", "64", "65", "retire", "age discrimination", "rra"]
+      "keywords": [
+        "retirement age",
+        "64",
+        "65",
+        "retire",
+        "age discrimination",
+        "rra"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "re-employment",
@@ -209,7 +749,38 @@
       "effective_from": "2026-07-01",
       "applies_to": "Employers of eligible SC/PR employees reaching retirement age",
       "exceptions": null,
-      "keywords": ["re-employment", "69", "70", "re-employment offer", "3 months", "6 months", "older employees"]
+      "keywords": [
+        "re-employment",
+        "69",
+        "70",
+        "re-employment offer",
+        "3 months",
+        "6 months",
+        "older employees"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "employment-assistance-payment",
@@ -220,7 +791,37 @@
       "effective_from": null,
       "applies_to": "Employers of eligible employees who cannot be re-employed",
       "exceptions": "EAP minimum/maximum may be pro-rated for part-time re-employment",
-      "keywords": ["employment assistance payment", "eap", "3.5 months", "6250", "14750", "re-employment"]
+      "keywords": [
+        "employment assistance payment",
+        "eap",
+        "3.5 months",
+        "6250",
+        "14750",
+        "re-employment"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "maternity-protection-dismissal",
@@ -231,7 +832,37 @@
       "effective_from": null,
       "applies_to": "Pregnant employees and employees on maternity leave",
       "exceptions": "An employee who works for another employer during maternity leave forfeits maternity benefit and may be dismissed",
-      "keywords": ["pregnancy", "maternity leave", "maternity protection", "dismissal", "retrenched while pregnant", "maternity benefits"]
+      "keywords": [
+        "pregnancy",
+        "maternity leave",
+        "maternity protection",
+        "dismissal",
+        "retrenched while pregnant",
+        "maternity benefits"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "yes",
+          "citation": "Part 3",
+          "cited_from": "official guidance page that quotes it; not read on Singapore Statutes Online (HTTP 403 to automated access)"
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "restrictive-covenants-status",
@@ -242,7 +873,36 @@
       "effective_from": null,
       "applies_to": "Employers using non-compete, non-solicitation or similar clauses",
       "exceptions": null,
-      "keywords": ["non-compete", "restraint of trade", "restrictive covenant", "non-solicitation", "tripartite guidelines"]
+      "keywords": [
+        "non-compete",
+        "restraint of trade",
+        "restrictive covenant",
+        "non-solicitation",
+        "tripartite guidelines"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "foreign-employee-tax-clearance",
@@ -253,130 +913,415 @@
       "effective_from": null,
       "applies_to": "Employers of departing foreign employees",
       "exceptions": null,
-      "keywords": ["ir21", "tax clearance", "foreign employee", "withhold", "30 days", "iras"]
+      "keywords": [
+        "ir21",
+        "tax clearance",
+        "foreign employee",
+        "withhold",
+        "30 days",
+        "iras"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     }
   ],
   "checklist": [
     {
       "id": "chk-notice-period-stated",
       "check": "Termination/resignation letter states the notice period matching the contract (or the statutory minimum if the contract is silent) and the last day of employment, counted including the day notice is given",
-      "provision_ids": ["notice-contractual", "notice-statutory-minimum", "notice-counting-and-leave"],
+      "provision_ids": [
+        "notice-contractual",
+        "notice-statutory-minimum",
+        "notice-counting-and-leave"
+      ],
       "severity": "required",
-      "detect": ["notice period", "weeks' notice", "month's notice", "last day of employment", "last working day"]
+      "detect": [
+        "notice period",
+        "weeks' notice",
+        "month's notice",
+        "last day of employment",
+        "last working day"
+      ],
+      "applies_at": [
+        "termination"
+      ]
     },
     {
       "id": "chk-salary-in-lieu",
       "check": "If notice is not served, salary in lieu of notice is stated and calculated for the unserved period (no CPF on it)",
-      "provision_ids": ["salary-in-lieu-of-notice"],
+      "provision_ids": [
+        "salary-in-lieu-of-notice"
+      ],
       "severity": "required",
-      "detect": ["salary in lieu", "in lieu of notice", "notice pay"]
+      "detect": [
+        "salary in lieu",
+        "in lieu of notice",
+        "notice pay"
+      ],
+      "applies_at": [
+        "termination"
+      ]
     },
     {
       "id": "chk-final-pay-timing",
       "check": "Final salary, unused annual leave and notice pay are paid on the last day (or within 3 working days if employer-initiated; within 7 days if employee resigned without notice)",
-      "provision_ids": ["final-salary-timing"],
+      "provision_ids": [
+        "final-salary-timing"
+      ],
       "severity": "required",
-      "detect": ["final salary", "final pay", "unused leave", "leave encashment", "3 working days"]
+      "detect": [
+        "final salary",
+        "final pay",
+        "unused leave",
+        "leave encashment",
+        "3 working days"
+      ],
+      "applies_at": [
+        "termination"
+      ]
     },
     {
       "id": "chk-misconduct-inquiry",
       "check": "Summary dismissal for misconduct is preceded by a documented inquiry where the employee was told the allegations and heard by an unbiased person",
-      "provision_ids": ["misconduct-due-inquiry", "tripartite-guidelines-wrongful-dismissal"],
+      "provision_ids": [
+        "misconduct-due-inquiry",
+        "tripartite-guidelines-wrongful-dismissal"
+      ],
       "severity": "required",
-      "detect": ["inquiry", "disciplinary hearing", "show cause", "misconduct", "opportunity to respond"]
+      "detect": [
+        "inquiry",
+        "disciplinary hearing",
+        "show cause",
+        "misconduct",
+        "opportunity to respond"
+      ],
+      "applies_at": [
+        "termination"
+      ]
     },
     {
       "id": "chk-suspension-limits",
       "check": "Any suspension pending inquiry is at most 1 week with at least half pay, or has Commissioner for Labour approval for longer",
-      "provision_ids": ["suspension-during-inquiry"],
+      "provision_ids": [
+        "suspension-during-inquiry"
+      ],
       "severity": "required",
-      "detect": ["suspension", "suspended", "half pay", "half salary", "commissioner for labour"]
+      "detect": [
+        "suspension",
+        "suspended",
+        "half pay",
+        "half salary",
+        "commissioner for labour"
+      ],
+      "applies_at": [
+        "termination"
+      ]
     },
     {
       "id": "chk-no-summary-dismissal-for-performance",
       "check": "Poor performance is not used as grounds for dismissal without notice; any performance-based dismissal is with notice and backed by documented evidence",
-      "provision_ids": ["tripartite-guidelines-wrongful-dismissal", "wrongful-dismissal-burden"],
+      "provision_ids": [
+        "tripartite-guidelines-wrongful-dismissal",
+        "wrongful-dismissal-burden"
+      ],
       "severity": "required",
-      "detect": ["performance improvement plan", "pip", "performance review", "poor performance"]
+      "detect": [
+        "performance improvement plan",
+        "pip",
+        "performance review",
+        "poor performance"
+      ],
+      "applies_at": [
+        "termination"
+      ]
     },
     {
       "id": "chk-reason-accurate",
       "check": "Any reason stated for dismissal is true and not discriminatory, retaliatory or aimed at depriving benefits",
-      "provision_ids": ["tripartite-guidelines-wrongful-dismissal"],
+      "provision_ids": [
+        "tripartite-guidelines-wrongful-dismissal"
+      ],
       "severity": "required",
-      "detect": ["reason for termination", "due to", "restructuring", "redundant", "redundancy"]
+      "detect": [
+        "reason for termination",
+        "due to",
+        "restructuring",
+        "redundant",
+        "redundancy"
+      ],
+      "applies_at": [
+        "termination"
+      ]
     },
     {
       "id": "chk-pregnancy-maternity",
       "check": "Confirm the employee is not on maternity leave and, if pregnant, that there is sufficient cause or maternity benefits will be paid",
-      "provision_ids": ["maternity-protection-dismissal"],
+      "provision_ids": [
+        "maternity-protection-dismissal"
+      ],
       "severity": "required",
-      "detect": ["maternity", "pregnant", "pregnancy", "confinement"]
+      "detect": [
+        "maternity",
+        "pregnant",
+        "pregnancy",
+        "confinement"
+      ],
+      "applies_at": [
+        "termination"
+      ]
     },
     {
       "id": "chk-mrn-filed",
       "check": "Retrenchment plan schedules the Mandatory Retrenchment Notification to MOM within 5 working days of notifying the first employee (if 10 or more employees)",
-      "provision_ids": ["mandatory-retrenchment-notification"],
+      "provision_ids": [
+        "mandatory-retrenchment-notification"
+      ],
       "severity": "required",
-      "detect": ["mandatory retrenchment notification", "notify mom", "5 working days", "retrenchment notification"]
+      "detect": [
+        "mandatory retrenchment notification",
+        "notify mom",
+        "5 working days",
+        "retrenchment notification"
+      ],
+      "applies_at": [
+        "retrenchment"
+      ]
     },
     {
       "id": "chk-retrenchment-benefit",
       "check": "Retrenchment benefit offered to employees with 2 or more years' service, in line with the 2 weeks to 1 month per year norm (or collective agreement), computed on pre-cut salary if wages were recently cut",
-      "provision_ids": ["retrenchment-benefit-norms"],
+      "provision_ids": [
+        "retrenchment-benefit-norms"
+      ],
       "severity": "recommended",
-      "detect": ["retrenchment benefit", "per year of service", "ex gratia", "severance"]
+      "detect": [
+        "retrenchment benefit",
+        "per year of service",
+        "ex gratia",
+        "severance"
+      ],
+      "applies_at": [
+        "retrenchment"
+      ]
     },
     {
       "id": "chk-selection-criteria",
       "check": "Retrenchment selection uses objective, non-discriminatory criteria and does not reduce the local employee proportion",
-      "provision_ids": ["responsible-retrenchment-process"],
+      "provision_ids": [
+        "responsible-retrenchment-process"
+      ],
       "severity": "recommended",
-      "detect": ["selection criteria", "objective criteria", "singaporean core", "local employees"]
+      "detect": [
+        "selection criteria",
+        "objective criteria",
+        "singaporean core",
+        "local employees"
+      ],
+      "applies_at": [
+        "retrenchment"
+      ]
     },
     {
       "id": "chk-union-notified",
       "check": "If unionised, the union is notified before affected employees (norm: 1 month before, where the collective agreement provides)",
-      "provision_ids": ["responsible-retrenchment-process"],
+      "provision_ids": [
+        "responsible-retrenchment-process"
+      ],
       "severity": "recommended",
-      "detect": ["union", "collective agreement", "ntuc"]
+      "detect": [
+        "union",
+        "collective agreement",
+        "ntuc"
+      ],
+      "applies_at": [
+        "retrenchment"
+      ]
     },
     {
       "id": "chk-age-reemployment",
       "check": "No termination on grounds of age below 64; employees approaching 64 receive re-employment discussions at least 6 months before and an offer or EAP at least 3 months before retirement date",
-      "provision_ids": ["minimum-retirement-age", "re-employment", "employment-assistance-payment"],
+      "provision_ids": [
+        "minimum-retirement-age",
+        "re-employment",
+        "employment-assistance-payment"
+      ],
       "severity": "required",
-      "detect": ["retirement", "re-employment", "employment assistance payment", "eap", "age 64"]
+      "detect": [
+        "retirement",
+        "re-employment",
+        "employment assistance payment",
+        "eap",
+        "age 64"
+      ],
+      "applies_at": [
+        "approaching_retirement",
+        "termination"
+      ]
     },
     {
       "id": "chk-restrictive-covenants",
       "check": "Post-termination non-compete/non-solicit clauses protect a legitimate business interest and are reasonable in scope, area and duration",
-      "provision_ids": ["restrictive-covenants-status"],
+      "provision_ids": [
+        "restrictive-covenants-status"
+      ],
       "severity": "recommended",
-      "detect": ["non-compete", "non-solicitation", "restraint of trade", "restrictive covenant", "shall not engage"]
+      "detect": [
+        "non-compete",
+        "non-solicitation",
+        "restraint of trade",
+        "restrictive covenant",
+        "shall not engage"
+      ],
+      "applies_at": [
+        "contract",
+        "termination"
+      ]
     },
     {
       "id": "chk-foreign-tax-clearance",
       "check": "For foreign employees, tax clearance (IR21) is initiated and any withholding of final monies is limited to 30 days after notifying the Comptroller",
-      "provision_ids": ["foreign-employee-tax-clearance"],
+      "provision_ids": [
+        "foreign-employee-tax-clearance"
+      ],
       "severity": "recommended",
-      "detect": ["ir21", "tax clearance", "work pass", "employment pass"]
+      "detect": [
+        "ir21",
+        "tax clearance",
+        "work pass",
+        "employment pass"
+      ],
+      "applies_at": [
+        "termination"
+      ]
     }
   ],
   "deadlines": [
-    { "id": "dl-final-salary-employer", "what": "Final salary on employer termination or misconduct dismissal", "when": "Last day of employment, or within 3 working days of termination/dismissal if not possible", "provision_ids": ["final-salary-timing"] },
-    { "id": "dl-final-salary-resign-no-notice", "what": "Final salary where employee resigns without serving notice", "when": "Within 7 days of the last day of employment", "provision_ids": ["final-salary-timing"] },
-    { "id": "dl-suspension-extension", "what": "Application to Commissioner for Labour to extend suspension beyond 1 week", "when": "At least 3 working days before the 1-week suspension ends", "provision_ids": ["suspension-during-inquiry"] },
-    { "id": "dl-mrn", "what": "Mandatory Retrenchment Notification to MOM", "when": "Within 5 working days after notifying any employee of retrenchment", "provision_ids": ["mandatory-retrenchment-notification"] },
-    { "id": "dl-union-notice", "what": "Notify union before retrenchment (norm where collective agreement provides)", "when": "1 month before notifying affected employees", "provision_ids": ["responsible-retrenchment-process"] },
-    { "id": "dl-wrongful-dismissal", "what": "File wrongful dismissal claim with TADM", "when": "Within 1 month of last day of employment (within 2 months of confinement if dismissed while pregnant and not paid maternity benefits)", "provision_ids": ["wrongful-dismissal-claim"] },
-    { "id": "dl-salary-claim-left", "what": "File salary claim with TADM after leaving", "when": "Within 6 months of last day of employment", "provision_ids": ["salary-claim-time-limits"] },
-    { "id": "dl-salary-claim-employed", "what": "File salary claim with TADM while still employed", "when": "Within 1 year after the dispute arose", "provision_ids": ["salary-claim-time-limits"] },
-    { "id": "dl-reemployment-discussion", "what": "Start re-employment discussions", "when": "At least 6 months before the employee turns 64", "provision_ids": ["re-employment"] },
-    { "id": "dl-reemployment-offer", "what": "Offer re-employment contract or inform of non-eligibility", "when": "At least 3 months before the retirement date", "provision_ids": ["re-employment"] },
-    { "id": "dl-reemployment-dispute-col", "what": "Notify Commissioner for Labour if not offered re-employment / age dismissal appeal", "when": "Within 1 month after the last day of employment", "provision_ids": ["re-employment", "minimum-retirement-age"] },
-    { "id": "dl-reemployment-dispute-tadm", "what": "Approach TADM on unreasonable re-employment terms or EAP amount", "when": "Within 6 months after the last day of employment", "provision_ids": ["employment-assistance-payment"] },
-    { "id": "dl-foreign-withholding", "what": "Maximum withholding of monies due to departing foreign employee for tax clearance", "when": "Up to 30 days after notifying the Comptroller of Income Tax", "provision_ids": ["foreign-employee-tax-clearance"] }
+    {
+      "id": "dl-final-salary-employer",
+      "what": "Final salary on employer termination or misconduct dismissal",
+      "when": "Last day of employment, or within 3 working days of termination/dismissal if not possible",
+      "provision_ids": [
+        "final-salary-timing"
+      ]
+    },
+    {
+      "id": "dl-final-salary-resign-no-notice",
+      "what": "Final salary where employee resigns without serving notice",
+      "when": "Within 7 days of the last day of employment",
+      "provision_ids": [
+        "final-salary-timing"
+      ]
+    },
+    {
+      "id": "dl-suspension-extension",
+      "what": "Application to Commissioner for Labour to extend suspension beyond 1 week",
+      "when": "At least 3 working days before the 1-week suspension ends",
+      "provision_ids": [
+        "suspension-during-inquiry"
+      ]
+    },
+    {
+      "id": "dl-mrn",
+      "what": "Mandatory Retrenchment Notification to MOM",
+      "when": "Within 5 working days after notifying any employee of retrenchment",
+      "provision_ids": [
+        "mandatory-retrenchment-notification"
+      ]
+    },
+    {
+      "id": "dl-union-notice",
+      "what": "Notify union before retrenchment (norm where collective agreement provides)",
+      "when": "1 month before notifying affected employees",
+      "provision_ids": [
+        "responsible-retrenchment-process"
+      ]
+    },
+    {
+      "id": "dl-wrongful-dismissal",
+      "what": "File wrongful dismissal claim with TADM",
+      "when": "Within 1 month of last day of employment (within 2 months of confinement if dismissed while pregnant and not paid maternity benefits)",
+      "provision_ids": [
+        "wrongful-dismissal-claim"
+      ]
+    },
+    {
+      "id": "dl-salary-claim-left",
+      "what": "File salary claim with TADM after leaving",
+      "when": "Within 6 months of last day of employment",
+      "provision_ids": [
+        "salary-claim-time-limits"
+      ]
+    },
+    {
+      "id": "dl-salary-claim-employed",
+      "what": "File salary claim with TADM while still employed",
+      "when": "Within 1 year after the dispute arose",
+      "provision_ids": [
+        "salary-claim-time-limits"
+      ]
+    },
+    {
+      "id": "dl-reemployment-discussion",
+      "what": "Start re-employment discussions",
+      "when": "At least 6 months before the employee turns 64",
+      "provision_ids": [
+        "re-employment"
+      ]
+    },
+    {
+      "id": "dl-reemployment-offer",
+      "what": "Offer re-employment contract or inform of non-eligibility",
+      "when": "At least 3 months before the retirement date",
+      "provision_ids": [
+        "re-employment"
+      ]
+    },
+    {
+      "id": "dl-reemployment-dispute-col",
+      "what": "Notify Commissioner for Labour if not offered re-employment / age dismissal appeal",
+      "when": "Within 1 month after the last day of employment",
+      "provision_ids": [
+        "re-employment",
+        "minimum-retirement-age"
+      ]
+    },
+    {
+      "id": "dl-reemployment-dispute-tadm",
+      "what": "Approach TADM on unreasonable re-employment terms or EAP amount",
+      "when": "Within 6 months after the last day of employment",
+      "provision_ids": [
+        "employment-assistance-payment"
+      ]
+    },
+    {
+      "id": "dl-foreign-withholding",
+      "what": "Maximum withholding of monies due to departing foreign employee for tax clearance",
+      "when": "Up to 30 days after notifying the Comptroller of Income Tax",
+      "provision_ids": [
+        "foreign-employee-tax-clearance"
+      ]
+    }
   ],
   "escalate_when": [
     "Claim value exceeds the ECT limit ($20,000 / $30,000) or involves contractual entitlements (bonuses, equity, early-termination compensation) that may need civil court proceedings",
@@ -389,12 +1334,42 @@
     "Settlement agreements and releases of claims, or any matter already referred to the ECT or courts"
   ],
   "unverified": [
-    { "claim": "Section numbers: notice provisions at Employment Act ss. 10/11 and misconduct/due inquiry at s. 14", "note": "sso.agc.gov.sg returned HTTP 403 to automated fetches; MOM pages describe the rules without section numbers. Basis fields therefore omit section numbers." },
-    { "claim": "Mandatory Retrenchment Notification penalties, required content and statutory section", "note": "MOM MRN page (updated 14 July 2026) does not state penalties or the section; not confirmed." },
-    { "claim": "Tripartite Guidelines on the Use of Restrictive Covenants have been released (and their effective date)", "note": "Latest official confirmation fetched is MOM's 8 Jan 2025 PQ answer saying guidelines not yet released. A search summary suggested MOM said at COS in March 2026 that discussions were continuing, but that page was not fetched. Check the MOM newsroom / TAFEP before relying on status as at Dec 2026." },
-    { "claim": "Wrongful dismissal claims will be affected by the Workplace Fairness Act 2025 (commencement date)", "note": "Not researched/fetched; check MOM/TAFEP for commencement and interaction with ECT claims." },
-    { "claim": "IR21 filing deadline (at least 1 month before the foreign employee ceases employment)", "note": "Rule is administered by IRAS (iras.gov.sg), outside the allowed source list; only the MOM 30-day withholding pointer is verified." },
-    { "claim": "Re-employment service requirement for employees hired before age 55", "note": "MOM page fetched states only the 2-year requirement for employees hired at age 55 and above; the general service requirement was not confirmed in the fetched text." },
-    { "claim": "TADM mediation guide lists $40/$60 filing fees", "note": "A secondary search summary reported a conflicting fee schedule on another TADM page; the fetched TADM eService page states $10/$20 (incl. GST). Not reconciled." }
-  ]
+    {
+      "claim": "Section numbers: notice provisions at Employment Act ss. 10/11 and misconduct/due inquiry at s. 14",
+      "note": "sso.agc.gov.sg returned HTTP 403 to automated fetches; MOM pages describe the rules without section numbers. Basis fields therefore omit section numbers."
+    },
+    {
+      "claim": "Mandatory Retrenchment Notification penalties, required content and statutory section",
+      "note": "MOM MRN page (updated 14 July 2026) does not state penalties or the section; not confirmed."
+    },
+    {
+      "claim": "Tripartite Guidelines on the Use of Restrictive Covenants have been released (and their effective date)",
+      "note": "Latest official confirmation fetched is MOM's 8 Jan 2025 PQ answer saying guidelines not yet released. A search summary suggested MOM said at COS in March 2026 that discussions were continuing, but that page was not fetched. Check the MOM newsroom / TAFEP before relying on status as at Dec 2026."
+    },
+    {
+      "claim": "Wrongful dismissal claims will be affected by the Workplace Fairness Act 2025 (commencement date)",
+      "note": "Not researched/fetched; check MOM/TAFEP for commencement and interaction with ECT claims."
+    },
+    {
+      "claim": "IR21 filing deadline (at least 1 month before the foreign employee ceases employment)",
+      "note": "Rule is administered by IRAS (iras.gov.sg), outside the allowed source list; only the MOM 30-day withholding pointer is verified."
+    },
+    {
+      "claim": "Re-employment service requirement for employees hired before age 55",
+      "note": "MOM page fetched states only the 2-year requirement for employees hired at age 55 and above; the general service requirement was not confirmed in the fetched text."
+    },
+    {
+      "claim": "TADM mediation guide lists $40/$60 filing fees",
+      "note": "A secondary search summary reported a conflicting fee schedule on another TADM page; the fetched TADM eService page states $10/$20 (incl. GST). Not reconciled."
+    }
+  ],
+  "source_checked_on": "2026-12-15",
+  "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer.",
+  "verification_levels": {
+    "source_checked": "The rule was written from an official page that was fetched and read; its URL is stored.",
+    "link_checked": "The stored URL returned HTTP 2xx on the date shown (scripts/sg/kb-evidence.mjs --write).",
+    "section_cited": "The basis names a statute section, schedule or guideline paragraph. Copied from guidance pages, not read on SSO.",
+    "lawyer_reviewed": "A qualified Singapore lawyer has reviewed the rule. Not done for any provision. Nothing here may be called legally verified until it is."
+  },
+  "stage_note": "Each check states the stage at which it applies. At hiring, only 'contract' stage checks are assessed; the rest are 'not_applicable' because no termination, retrenchment or retirement event exists in the matter (a fact recorded with each result)."
 }

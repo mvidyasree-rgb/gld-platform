@@ -1,6 +1,5 @@
 {
   "topic": "employment_terms",
-  "verified_on": "2026-12-15",
   "provisions": [
     {
       "id": "ea-coverage",
@@ -11,7 +10,40 @@
       "effective_from": null,
       "applies_to": "Employees under a contract of service in Singapore",
       "exceptions": "Seafarers, domestic workers, statutory board employees and civil servants are excluded.",
-      "keywords": ["employment act", "coverage", "who is covered", "excluded", "seafarer", "domestic worker", "civil servant", "part-time", "contract of service"]
+      "keywords": [
+        "employment act",
+        "coverage",
+        "who is covered",
+        "excluded",
+        "seafarer",
+        "domestic worker",
+        "civil servant",
+        "part-time",
+        "contract of service"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "ea-part4-thresholds",
@@ -22,7 +54,41 @@
       "effective_from": null,
       "applies_to": "Workmen earning up to $4,500 basic per month; non-workmen earning up to $2,600 basic per month",
       "exceptions": "Managers and executives are not covered by Part 4.",
-      "keywords": ["part 4", "part iv", "workman", "non-workman", "4500", "2600", "basic salary", "threshold", "manager", "executive"]
+      "keywords": [
+        "part 4",
+        "part iv",
+        "workman",
+        "non-workman",
+        "4500",
+        "2600",
+        "basic salary",
+        "threshold",
+        "manager",
+        "executive"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "yes",
+          "citation": "Part 4",
+          "cited_from": "official guidance page that quotes it; not read on Singapore Statutes Online (HTTP 403 to automated access)"
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "kets-in-writing",
@@ -33,18 +99,189 @@
       "effective_from": null,
       "applies_to": "Employers of employees with continuous employment of 14 days or more",
       "exceptions": "Items not relevant to the employee need not be included.",
-      "keywords": ["key employment terms", "kets", "kets in writing", "14 days", "written terms", "employment contract", "handbook"]
+      "keywords": [
+        "key employment terms",
+        "kets",
+        "kets in writing",
+        "14 days",
+        "written terms",
+        "employment contract",
+        "handbook"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "yes",
+          "citation": "paras 3-4",
+          "cited_from": "official guidance page that quotes it; not read on Singapore Statutes Online (HTTP 403 to automated access)"
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "kets-contents",
-      "title": "Items to include in KETs",
-      "rule": "KETs should cover: employer and employee names, job title and main duties, start date, duration (fixed-term only), working arrangements (daily hours, working days per week, rest days), salary period, basic salary, fixed allowances, fixed deductions, overtime payment period and overtime rate, other salary components (e.g. bonuses), leave entitlements, other medical benefits, probation period, and notice period; place of work is optional. If the employee is a PME to whom overtime pay does not apply, the overtime items can be left out.",
-      "basis": "MOM KETs guidance; Tripartite Guidelines on Issuance of KETs in Writing, para 6",
+      "title": "Mandatory KET items (MOM list)",
+      "rule": "KETs must include the 17 items listed by MOM, unless an item is not applicable to the employee; place of work (item 18) is optional but strongly encouraged. If the employee is a PME and overtime pay does not apply, items 11 (overtime period) and 12 (overtime pay) need not be included.",
+      "basis": "MOM, Key employment terms (KETs) page (last updated 14 March 2024); Tripartite Guidelines on Issuance of KETs in Writing",
       "url": "https://www.mom.gov.sg/employment-practices/contract-of-service/key-employment-terms",
       "effective_from": null,
-      "applies_to": "Employers issuing KETs",
-      "exceptions": "Items not applicable to the employee may be omitted; overtime items not required for PMEs without overtime pay.",
-      "keywords": ["kets", "job title", "duties", "salary period", "basic salary", "allowances", "deductions", "overtime rate", "leave", "medical benefits", "probation", "notice period", "place of work"]
+      "applies_to": "Employers issuing KETs to employees covered by the Employment Act",
+      "exceptions": "Items not applicable to the employee; items 11 and 12 for PMEs without overtime pay",
+      "keywords": [
+        "KET",
+        "key employment terms"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-16",
+          "method": "official page or PDF downloaded and its text read directly on 2026-12-16; key wording quoted in source_quote"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer.",
+      "source_quote": "KETs must include the following items, unless it is not applicable to the employee. If the employee is a PME and overtime pay does not apply, the KETs don't need to include items 11 (OT period) and 12 (OT pay).",
+      "source_last_updated": "2024-03-14",
+      "ket_items": [
+        {
+          "n": 1,
+          "key": "employer_name",
+          "item": "Full name of employer"
+        },
+        {
+          "n": 2,
+          "key": "employee_name",
+          "item": "Full name of employee"
+        },
+        {
+          "n": 3,
+          "key": "job_title_duties",
+          "item": "Job title, main duties and responsibilities"
+        },
+        {
+          "n": 4,
+          "key": "start_date",
+          "item": "Start date of employment"
+        },
+        {
+          "n": 5,
+          "key": "duration",
+          "item": "Duration of employment (if employee is on fixed-term contract)",
+          "applies_when": "fixed_term"
+        },
+        {
+          "n": 6,
+          "key": "working_arrangements",
+          "item": "Working arrangements: daily working hours, number of working days per week, rest day",
+          "parts": [
+            "daily_hours",
+            "days_per_week",
+            "rest_day"
+          ]
+        },
+        {
+          "n": 7,
+          "key": "salary_period",
+          "item": "Salary period"
+        },
+        {
+          "n": 8,
+          "key": "basic_salary",
+          "item": "Basic salary (for hourly, daily or piece-rated workers, also the basic rate of pay)"
+        },
+        {
+          "n": 9,
+          "key": "fixed_allowances",
+          "item": "Fixed allowances",
+          "applies_when": "has_fixed_allowances"
+        },
+        {
+          "n": 10,
+          "key": "fixed_deductions",
+          "item": "Fixed deductions",
+          "applies_when": "has_fixed_deductions"
+        },
+        {
+          "n": 11,
+          "key": "overtime_period",
+          "item": "Overtime payment period (if different from the salary period)",
+          "applies_when": "overtime_pay_applies"
+        },
+        {
+          "n": 12,
+          "key": "overtime_rate",
+          "item": "Overtime rate of pay",
+          "applies_when": "overtime_pay_applies"
+        },
+        {
+          "n": 13,
+          "key": "other_salary_components",
+          "item": "Other salary-related components, such as bonuses and incentives",
+          "applies_when": "has_other_salary_components"
+        },
+        {
+          "n": 14,
+          "key": "leave",
+          "item": "Type of leave, such as annual leave, outpatient sick leave, hospitalisation leave, maternity leave, childcare leave",
+          "parts": [
+            "annual_leave",
+            "outpatient_sick_leave",
+            "hospitalisation_leave"
+          ]
+        },
+        {
+          "n": 15,
+          "key": "medical_benefits",
+          "item": "Other medical benefits, such as insurance, medical benefits, dental benefits",
+          "applies_when": "has_medical_benefits"
+        },
+        {
+          "n": 16,
+          "key": "probation",
+          "item": "Probation period",
+          "applies_when": "has_probation"
+        },
+        {
+          "n": 17,
+          "key": "notice",
+          "item": "Notice period"
+        },
+        {
+          "n": 18,
+          "key": "place_of_work",
+          "item": "(Optional) Place of work, if different from the employer's address",
+          "optional": true
+        }
+      ],
+      "applicability_note": "Whether an optional-looking item applies (e.g. fixed deductions, medical benefits) is a fact about the employment. When that fact is unknown, the item is 'needs_fact', never 'compliant'."
     },
     {
       "id": "itemised-payslips",
@@ -55,7 +292,37 @@
       "effective_from": null,
       "applies_to": "Employers of all employees covered by the Employment Act",
       "exceptions": "Overtime items can be omitted if overtime pay does not apply; payslips may be consolidated if paid more than once a month.",
-      "keywords": ["payslip", "pay slip", "itemised", "three working days", "net salary", "deductions"]
+      "keywords": [
+        "payslip",
+        "pay slip",
+        "itemised",
+        "three working days",
+        "net salary",
+        "deductions"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "salary-payment-timing",
@@ -66,7 +333,40 @@
       "effective_from": null,
       "applies_to": "Employers of employees covered by the Employment Act",
       "exceptions": null,
-      "keywords": ["salary payment", "pay day", "7 days", "14 days", "overtime pay timing", "final salary", "last day", "resignation", "dismissal"]
+      "keywords": [
+        "salary payment",
+        "pay day",
+        "7 days",
+        "14 days",
+        "overtime pay timing",
+        "final salary",
+        "last day",
+        "resignation",
+        "dismissal"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "salary-deductions",
@@ -77,7 +377,41 @@
       "effective_from": null,
       "applies_to": "Employers of employees covered by the Employment Act",
       "exceptions": "Advances repaid in instalments over no more than 12 months, each instalment capped at 25% of salary for the period. For migrant workers, deductions for work pass renewal, security bonds, medical insurance, repatriation, compulsory training, medical fees or levy are prohibited.",
-      "keywords": ["deduction", "salary deduction", "50%", "written consent", "damage", "loss", "advance", "loan", "levy", "security bond"]
+      "keywords": [
+        "deduction",
+        "salary deduction",
+        "50%",
+        "written consent",
+        "damage",
+        "loss",
+        "advance",
+        "loan",
+        "levy",
+        "security bond"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "hours-of-work",
@@ -88,7 +422,39 @@
       "effective_from": null,
       "applies_to": "Employees covered by Part 4 of the Employment Act",
       "exceptions": "Managers and executives are not covered by Part 4.",
-      "keywords": ["hours of work", "working hours", "44 hours", "8 hours", "9 hours", "12 hours", "break", "6 consecutive hours"]
+      "keywords": [
+        "hours of work",
+        "working hours",
+        "44 hours",
+        "8 hours",
+        "9 hours",
+        "12 hours",
+        "break",
+        "6 consecutive hours"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "yes",
+          "citation": "Part 4",
+          "cited_from": "official guidance page that quotes it; not read on Singapore Statutes Online (HTTP 403 to automated access)"
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "overtime",
@@ -99,7 +465,38 @@
       "effective_from": null,
       "applies_to": "Employees covered by Part 4 of the Employment Act",
       "exceptions": "Employees not covered by Part 4 follow their contract. Employers may apply to MOM for overtime exemption.",
-      "keywords": ["overtime", "ot", "1.5 times", "72 hours", "overtime cap", "time off in lieu", "overtime pay"]
+      "keywords": [
+        "overtime",
+        "ot",
+        "1.5 times",
+        "72 hours",
+        "overtime cap",
+        "time off in lieu",
+        "overtime pay"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "yes",
+          "citation": "Part 4",
+          "cited_from": "official guidance page that quotes it; not read on Singapore Statutes Online (HTTP 403 to automated access)"
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "rest-days",
@@ -110,7 +507,36 @@
       "effective_from": null,
       "applies_to": "Employees covered by Part 4 of the Employment Act",
       "exceptions": "Exceptional circumstances; managers and executives not covered by Part 4.",
-      "keywords": ["rest day", "one rest day", "work on rest day", "sunday", "rest day pay"]
+      "keywords": [
+        "rest day",
+        "one rest day",
+        "work on rest day",
+        "sunday",
+        "rest day pay"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "yes",
+          "citation": "Part 4",
+          "cited_from": "official guidance page that quotes it; not read on Singapore Statutes Online (HTTP 403 to automated access)"
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "annual-leave",
@@ -121,7 +547,38 @@
       "effective_from": null,
       "applies_to": "Employees covered by the Employment Act with at least 3 months' service",
       "exceptions": null,
-      "keywords": ["annual leave", "7 days", "14 days", "pro-rated", "3 months", "years of service", "leave entitlement"]
+      "keywords": [
+        "annual leave",
+        "7 days",
+        "14 days",
+        "pro-rated",
+        "3 months",
+        "years of service",
+        "leave entitlement"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "annual-leave-carry-forward",
@@ -132,7 +589,37 @@
       "effective_from": null,
       "applies_to": "Employees covered by the Employment Act",
       "exceptions": "Non-Part 4 employees follow their contract.",
-      "keywords": ["carry forward", "unused leave", "forfeit", "encash", "leave encashment", "misconduct"]
+      "keywords": [
+        "carry forward",
+        "unused leave",
+        "forfeit",
+        "encash",
+        "leave encashment",
+        "misconduct"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "sick-hospitalisation-leave",
@@ -143,7 +630,39 @@
       "effective_from": null,
       "applies_to": "Employees covered by the Employment Act with at least 3 months' service",
       "exceptions": null,
-      "keywords": ["sick leave", "medical leave", "mc", "hospitalisation leave", "14 days", "60 days", "medical certificate", "outpatient"]
+      "keywords": [
+        "sick leave",
+        "medical leave",
+        "mc",
+        "hospitalisation leave",
+        "14 days",
+        "60 days",
+        "medical certificate",
+        "outpatient"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "public-holidays",
@@ -154,7 +673,37 @@
       "effective_from": null,
       "applies_to": "Employees covered by the Employment Act",
       "exceptions": "No holiday pay if absent without consent or reasonable excuse on the working day immediately before or after the holiday, or if the holiday falls on approved unpaid leave.",
-      "keywords": ["public holiday", "11 public holidays", "holiday pay", "substitute", "in lieu", "extra day's salary"]
+      "keywords": [
+        "public holiday",
+        "11 public holidays",
+        "holiday pay",
+        "substitute",
+        "in lieu",
+        "extra day's salary"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "maternity-leave",
@@ -165,7 +714,38 @@
       "effective_from": null,
       "applies_to": "Female employees (and self-employed for GPML)",
       "exceptions": "MOM states the Government will in future reimburse the full duration for Singapore citizen children; implementation date not yet announced (page updated 24 Aug 2026).",
-      "keywords": ["maternity leave", "gpml", "16 weeks", "12 weeks", "pregnancy", "government-paid", "reimbursement"]
+      "keywords": [
+        "maternity leave",
+        "gpml",
+        "16 weeks",
+        "12 weeks",
+        "pregnancy",
+        "government-paid",
+        "reimbursement"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "paternity-leave",
@@ -176,7 +756,37 @@
       "effective_from": "2025-04-01",
       "applies_to": "Fathers of Singapore citizen children (employees and self-employed)",
       "exceptions": null,
-      "keywords": ["paternity leave", "gppl", "4 weeks", "father", "new father", "1 april 2025"]
+      "keywords": [
+        "paternity leave",
+        "gppl",
+        "4 weeks",
+        "father",
+        "new father",
+        "1 april 2025"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "shared-parental-leave",
@@ -187,7 +797,38 @@
       "effective_from": "2025-04-01",
       "applies_to": "Parents of Singapore citizen children (employees and self-employed); fathers must be or have been lawfully married to the mother within the specified period; adoptive parents with formal intent on or after 1 April 2025",
       "exceptions": "Births 1 July 2017 to 31 March 2025 fall under the older shared parental leave scheme.",
-      "keywords": ["shared parental leave", "spl", "6 weeks", "10 weeks", "parental leave", "1 april 2026", "1 april 2025"]
+      "keywords": [
+        "shared parental leave",
+        "spl",
+        "6 weeks",
+        "10 weeks",
+        "parental leave",
+        "1 april 2026",
+        "1 april 2025"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "childcare-leave",
@@ -198,7 +839,37 @@
       "effective_from": null,
       "applies_to": "Working parents with at least 3 months' continuous service",
       "exceptions": "MOM states childcare leave will be increased with full reimbursement for citizen children; details to be released later.",
-      "keywords": ["childcare leave", "gpcl", "6 days", "2 days", "extended childcare leave", "child below 7"]
+      "keywords": [
+        "childcare leave",
+        "gpcl",
+        "6 days",
+        "2 days",
+        "extended childcare leave",
+        "child below 7"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "tg-fwar",
@@ -209,7 +880,40 @@
       "effective_from": "2024-12-01",
       "applies_to": "All employers; employees who have completed probation",
       "exceptions": "Only formal requests (written, with date, FWA requested incl. frequency/duration, reason, start/end date, or per the employer's stipulated format) are covered. Employers may, but need not, consider requests from employees on probation.",
-      "keywords": ["flexible work", "fwa", "work from home", "remote work", "flexi-time", "tg-fwar", "two months", "written decision", "hybrid"]
+      "keywords": [
+        "flexible work",
+        "fwa",
+        "work from home",
+        "remote work",
+        "flexi-time",
+        "tg-fwar",
+        "two months",
+        "written decision",
+        "hybrid"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "yes",
+          "citation": "paras 6",
+          "cited_from": "official guidance page that quotes it; not read on Singapore Statutes Online (HTTP 403 to automated access)"
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "tgfep",
@@ -220,7 +924,41 @@
       "effective_from": null,
       "applies_to": "All employers in Singapore",
       "exceptions": "Age if bound by legal/regulatory requirements; gender where practical requirements exist (reason stated); religion where the job requires religious functions.",
-      "keywords": ["fair employment", "tgfep", "tafep", "discrimination", "job advertisement", "merit", "age", "race", "gender", "nationality"]
+      "keywords": [
+        "fair employment",
+        "tgfep",
+        "tafep",
+        "discrimination",
+        "job advertisement",
+        "merit",
+        "age",
+        "race",
+        "gender",
+        "nationality"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "fcf-debarment",
@@ -231,7 +969,38 @@
       "effective_from": null,
       "applies_to": "Employers hiring work pass holders",
       "exceptions": "Some jobs are eligible for advertising exemption (criteria not captured here).",
-      "keywords": ["fair consideration framework", "fcf", "debarment", "work pass", "mycareersfuture", "employment pass", "s pass"]
+      "keywords": [
+        "fair consideration framework",
+        "fcf",
+        "debarment",
+        "work pass",
+        "mycareersfuture",
+        "employment pass",
+        "s pass"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "workplace-fairness-act-status",
@@ -242,7 +1011,38 @@
       "effective_from": null,
       "applies_to": "Employers (size thresholds not verified)",
       "exceptions": "MOM said it will monitor readiness and adjust the timeline as necessary.",
-      "keywords": ["workplace fairness act", "wfa", "discrimination", "protected characteristics", "grievance handling", "retaliation", "end-2027"]
+      "keywords": [
+        "workplace fairness act",
+        "wfa",
+        "discrimination",
+        "protected characteristics",
+        "grievance handling",
+        "retaliation",
+        "end-2027"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "probation-notice",
@@ -253,7 +1053,37 @@
       "effective_from": null,
       "applies_to": "Employers and employees covered by the Employment Act",
       "exceptions": null,
-      "keywords": ["probation", "confirmation", "notice period", "termination", "salary in lieu", "written notice"]
+      "keywords": [
+        "probation",
+        "confirmation",
+        "notice period",
+        "termination",
+        "salary in lieu",
+        "written notice"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "employee-vs-contractor",
@@ -264,107 +1094,270 @@
       "effective_from": null,
       "applies_to": "Anyone engaging workers or contractors",
       "exceptions": null,
-      "keywords": ["contractor", "freelancer", "contract for service", "contract of service", "independent contractor", "misclassification", "self-employed"]
+      "keywords": [
+        "contractor",
+        "freelancer",
+        "contract for service",
+        "contract of service",
+        "independent contractor",
+        "misclassification",
+        "self-employed"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     }
   ],
   "checklist": [
     {
       "id": "check-ea-part4-status",
       "check": "Identify whether the employee is covered by the Employment Act and by Part 4 (workman <= $4,500 or non-workman <= $2,600 monthly basic salary; not managers/executives), since hours, overtime and rest-day rules turn on it.",
-      "provision_ids": ["ea-coverage", "ea-part4-thresholds"],
+      "provision_ids": [
+        "ea-coverage",
+        "ea-part4-thresholds"
+      ],
       "severity": "required",
-      "detect": ["basic salary", "monthly salary", "workman", "manager", "executive", "employment act"]
+      "detect": [
+        "basic salary",
+        "monthly salary",
+        "workman",
+        "manager",
+        "executive",
+        "employment act"
+      ]
     },
     {
       "id": "check-kets",
-      "check": "Confirm written KETs are issued within 14 days of start and contain all applicable items (duties, start date, hours/rest days, salary period, basic salary, allowances, deductions, overtime rate, leave, medical benefits, probation, notice period).",
-      "provision_ids": ["kets-in-writing", "kets-contents"],
+      "check": "Confirm written KETs are issued within 14 days of start and contain every applicable item on MOM's list (items 1 to 17; item 18 optional). Each item is checked separately; one missing applicable item means the KETs are not compliant.",
+      "provision_ids": [
+        "kets-in-writing",
+        "kets-contents"
+      ],
       "severity": "required",
-      "detect": ["job title", "commencement date", "start date", "salary period", "basic salary", "probation", "notice period", "working hours", "rest day"]
+      "detect": [
+        "job title",
+        "commencement date",
+        "start date",
+        "salary period",
+        "basic salary",
+        "probation",
+        "notice period",
+        "working hours",
+        "rest day"
+      ]
     },
     {
       "id": "check-payslips-and-pay-timing",
       "check": "Verify salary is paid at least monthly within 7 days of the salary period end, overtime within 14 days, and itemised payslips issued with payment or within 3 working days.",
-      "provision_ids": ["salary-payment-timing", "itemised-payslips"],
+      "provision_ids": [
+        "salary-payment-timing",
+        "itemised-payslips"
+      ],
       "severity": "required",
-      "detect": ["payslip", "pay slip", "paid on", "salary will be paid", "pay day", "7 days"]
+      "detect": [
+        "payslip",
+        "pay slip",
+        "paid on",
+        "salary will be paid",
+        "pay day",
+        "7 days"
+      ]
     },
     {
       "id": "check-deductions",
       "check": "Check that any deduction clause is limited to authorised deductions, respects the 50% cap, the 25% cap for damage/loss after inquiry, and does not deduct prohibited items (e.g. levy, security bond) from foreign workers.",
-      "provision_ids": ["salary-deductions"],
+      "provision_ids": [
+        "salary-deductions"
+      ],
       "severity": "required",
-      "detect": ["deduct", "deduction", "set off", "recover", "levy", "security bond", "damage"]
+      "detect": [
+        "deduct",
+        "deduction",
+        "set off",
+        "recover",
+        "levy",
+        "security bond",
+        "damage"
+      ]
     },
     {
       "id": "check-hours-overtime",
       "check": "For Part 4 employees, check hours do not exceed 44 per week / 12 per day, overtime is paid at >= 1.5x hourly basic rate, capped at 72 hours a month, and not replaced by time off in lieu.",
-      "provision_ids": ["hours-of-work", "overtime"],
+      "provision_ids": [
+        "hours-of-work",
+        "overtime"
+      ],
       "severity": "required",
-      "detect": ["overtime", "1.5", "time off in lieu", "working hours", "44 hours", "shift"]
+      "detect": [
+        "overtime",
+        "1.5",
+        "time off in lieu",
+        "working hours",
+        "44 hours",
+        "shift"
+      ]
     },
     {
       "id": "check-rest-day",
       "check": "Confirm one rest day per week for Part 4 employees and correct rest-day pay.",
-      "provision_ids": ["rest-days"],
+      "provision_ids": [
+        "rest-days"
+      ],
       "severity": "required",
-      "detect": ["rest day", "off day", "sunday", "work on rest day"]
+      "detect": [
+        "rest day",
+        "off day",
+        "sunday",
+        "work on rest day"
+      ]
     },
     {
       "id": "check-annual-leave",
       "check": "Check annual leave is at least the statutory entitlement (7 days rising to 14 days by year 8, pro-rated after 3 months) and that carry-forward/forfeiture terms comply for Part 4 employees.",
-      "provision_ids": ["annual-leave", "annual-leave-carry-forward"],
+      "provision_ids": [
+        "annual-leave",
+        "annual-leave-carry-forward"
+      ],
       "severity": "required",
-      "detect": ["annual leave", "vacation", "carry forward", "forfeit", "encash"]
+      "detect": [
+        "annual leave",
+        "vacation",
+        "carry forward",
+        "forfeit",
+        "encash"
+      ]
     },
     {
       "id": "check-sick-leave",
       "check": "Check paid outpatient sick leave (14 days) and hospitalisation leave (60 days, inclusive) are at least statutory after 3 months' service, pro-rated from 3-6 months.",
-      "provision_ids": ["sick-hospitalisation-leave"],
+      "provision_ids": [
+        "sick-hospitalisation-leave"
+      ],
       "severity": "required",
-      "detect": ["sick leave", "medical leave", "hospitalisation", "medical certificate", "mc"]
+      "detect": [
+        "sick leave",
+        "medical leave",
+        "hospitalisation",
+        "medical certificate",
+        "mc"
+      ]
     },
     {
       "id": "check-public-holidays",
       "check": "Confirm 11 paid public holidays and correct pay or substitution for public holiday work.",
-      "provision_ids": ["public-holidays"],
+      "provision_ids": [
+        "public-holidays"
+      ],
       "severity": "required",
-      "detect": ["public holiday", "gazetted holiday", "replacement day", "in lieu"]
+      "detect": [
+        "public holiday",
+        "gazetted holiday",
+        "replacement day",
+        "in lieu"
+      ]
     },
     {
       "id": "check-parental-leave",
       "check": "Check the handbook reflects current parental leave: 16 weeks GPML / 12 weeks EA maternity, 4 weeks paternity (births from 1 Apr 2025), shared parental leave of 10 weeks for births from 1 Apr 2026 (6 weeks for 1 Apr 2025-31 Mar 2026), and childcare leave (6 days citizen / 2 days non-citizen child).",
-      "provision_ids": ["maternity-leave", "paternity-leave", "shared-parental-leave", "childcare-leave"],
+      "provision_ids": [
+        "maternity-leave",
+        "paternity-leave",
+        "shared-parental-leave",
+        "childcare-leave"
+      ],
       "severity": "required",
-      "detect": ["maternity", "paternity", "shared parental", "childcare leave", "parental leave"]
+      "detect": [
+        "maternity",
+        "paternity",
+        "shared parental",
+        "childcare leave",
+        "parental leave"
+      ]
     },
     {
       "id": "check-fwa-policy",
       "check": "Check the employer has a process for formal FWA requests from post-probation employees, with a written decision (and reasons if rejected) within two months, based on reasonable business grounds.",
-      "provision_ids": ["tg-fwar"],
+      "provision_ids": [
+        "tg-fwar"
+      ],
       "severity": "required",
-      "detect": ["flexible work", "work from home", "remote", "hybrid", "fwa", "flexi"]
+      "detect": [
+        "flexible work",
+        "work from home",
+        "remote",
+        "hybrid",
+        "fwa",
+        "flexi"
+      ]
     },
     {
       "id": "check-fair-employment",
       "check": "Check job ads and HR policies avoid selection by age, gender, race, religion, marital status/family responsibilities, disability or nationality, and that grievance-handling and anti-retaliation processes are in place ahead of the Workplace Fairness Act.",
-      "provision_ids": ["tgfep", "fcf-debarment", "workplace-fairness-act-status"],
+      "provision_ids": [
+        "tgfep",
+        "fcf-debarment",
+        "workplace-fairness-act-status"
+      ],
       "severity": "recommended",
-      "detect": ["equal opportunity", "non-discrimination", "grievance", "anti-harassment", "fair employment", "retaliation"]
+      "detect": [
+        "equal opportunity",
+        "non-discrimination",
+        "grievance",
+        "anti-harassment",
+        "fair employment",
+        "retaliation"
+      ]
     },
     {
       "id": "check-probation-notice",
       "check": "Check probation period and notice period are stated, notice is in writing, equal for both parties, and salary in lieu is provided for.",
-      "provision_ids": ["probation-notice", "kets-contents"],
+      "provision_ids": [
+        "probation-notice",
+        "kets-contents"
+      ],
       "severity": "required",
-      "detect": ["probation", "confirmation", "notice period", "salary in lieu", "terminate"]
+      "detect": [
+        "probation",
+        "confirmation",
+        "notice period",
+        "salary in lieu",
+        "terminate"
+      ]
     },
     {
       "id": "check-worker-classification",
       "check": "Where someone is engaged as a contractor/freelancer, assess control, provision of tools and profit/loss risk to confirm they are not in substance an employee.",
-      "provision_ids": ["employee-vs-contractor"],
+      "provision_ids": [
+        "employee-vs-contractor"
+      ],
       "severity": "recommended",
-      "detect": ["independent contractor", "freelance", "consultant", "contract for service", "self-employed"]
+      "detect": [
+        "independent contractor",
+        "freelance",
+        "consultant",
+        "contract for service",
+        "self-employed"
+      ]
     }
   ],
   "escalate_when": [
@@ -407,5 +1400,13 @@
       "claim": "Penalties for failing to issue KETs or itemised payslips.",
       "note": "Not stated on the MOM pages fetched."
     }
-  ]
+  ],
+  "source_checked_on": "2026-12-15",
+  "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer.",
+  "verification_levels": {
+    "source_checked": "The rule was written from an official page that was fetched and read; its URL is stored.",
+    "link_checked": "The stored URL returned HTTP 2xx on the date shown (scripts/sg/kb-evidence.mjs --write).",
+    "section_cited": "The basis names a statute section, schedule or guideline paragraph. Copied from guidance pages, not read on SSO.",
+    "lawyer_reviewed": "A qualified Singapore lawyer has reviewed the rule. Not done for any provision. Nothing here may be called legally verified until it is."
+  }
 }

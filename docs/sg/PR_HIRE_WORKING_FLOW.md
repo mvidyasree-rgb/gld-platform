@@ -1,19 +1,21 @@
 # Working-flow specification: a Singapore employer hires a Singapore PR
 
-Status: specification for stakeholder review. No production code has been changed.
-Date: 16 December 2026. Companion to [SG_LEGAL_AI_DESIGN.md](../SG_LEGAL_AI_DESIGN.md) and
-[KB_EVIDENCE.md](KB_EVIDENCE.md).
+Status: specification for stakeholder review, **revision 3** (corrections from the review findings).
+No production code has been changed. **Not production-ready.**
+Date: 16 December 2026. Companion to [SG_LEGAL_AI_DESIGN.md](../SG_LEGAL_AI_DESIGN.md),
+[KB_EVIDENCE.md](KB_EVIDENCE.md) and [GAPS.md](GAPS.md).
 
-**What is real and what is specified.** The deterministic part of this flow (routing rules,
-calculations, checklist evaluation, coverage proof) has been **run** as a prototype on the real
-knowledge packs: `node scripts/sg/demo-pr-hire.mjs`, full output in
-[demo/demo-output.json](demo/demo-output.json). The prototype is a script outside the app, not
-production code. The LLM steps (classification, clause extraction, explanations) are **specified, not
-run**: no Claude credentials are configured in this environment, so no AI text in this document is
-presented as model output. Where the prototype stands in for an LLM step (clause extraction), it says so.
+**What is real and what is specified.** The deterministic part of this flow (routing, CPF calculation,
+KET check, checklist evaluation, validation and release gate) has been **run** as a prototype on the
+real knowledge packs: `node scripts/sg/demo-pr-hire.mjs`. Every checklist item with its severity,
+status, reason, evidence and sources is in [demo/demo-output.md](demo/demo-output.md) (readable) and
+[demo/demo-output.json](demo/demo-output.json) (full). The prototype lives in `scripts/sg/` and is not
+imported by the app. The LLM steps (classification, clause extraction, explanations) are **specified,
+not run**: no Claude credentials are configured here. Regular expressions stand in for clause extraction
+and are labelled as such.
 
-All parties are fictional. All legal figures come from the knowledge packs, which are source-checked but
-**not yet lawyer-reviewed**.
+All parties are fictional. All legal content comes from knowledge packs that are source-checked and
+link-checked but **not legally verified: no provision has been reviewed by a qualified Singapore lawyer.**
 
 ---
 
@@ -27,162 +29,176 @@ All parties are fictional. All legal figures come from the knowledge packs, whic
 > letter is attached. What do we have to do, how much CPF do we pay, and is the contract compliant?
 
 **Uploaded document:** [demo/sample-employment-contract.txt](demo/sample-employment-contract.txt), a
-one-page letter of employment written for this demo with deliberate defects (late salary date, uncapped
-deductions, unequal notice, NRIC and data-retention clause, worldwide 24-month non-compete, an employer
-CPF rate that is wrong for the employee's age).
+one-page letter written for this demo with deliberate defects (late salary date, uncapped deductions,
+unequal notice, NRIC and data-retention clause, worldwide 24-month non-compete, an employer CPF rate
+that does not match the employee's age band, and missing KET items).
 
-**Facts used** (from the question; the three marked "missing" become follow-up questions):
+**Facts used.** Unknown facts are recorded as `null` and are never guessed.
 
 | Fact | Value | Why it matters |
 |---|---|---|
-| Residency | Singapore PR | CPF applies to Citizens and PRs only |
-| PR since | 1 Jun 2019 (7 full years at Dec 2026) | 1st and 2nd year PRs pay graduated rates |
-| Date of birth | 14 Mar 1969 (age 57 at 31 Dec 2026) | CPF rate depends on age band |
-| Role | Senior Operations Manager, non-manual | Part 4 of the Employment Act; WICA insurance |
-| Pay | Basic $9,200; fixed allowance $300; sign-on bonus $5,000 (December) | CPF wage ceilings, SDL |
-| Start date | 1 Dec 2026 | KETs deadline, first CPF due date |
-| Company headcount | **missing** | AIS e-filing is mandatory at 5 or more employees |
-| Employs foreign work pass holders? | **missing** | Local Qualifying Salary, foreign worker levy |
-| Self-Help Group fund (by race or religion on NRIC) | **missing** | CDAC / ECF / MBMF / SINDA deduction |
+| Residency; PR since | Singapore PR; 1 Jun 2019 | CPF applies; PR year decides graduated vs full rates |
+| Date of birth | 14 Mar 1969 | CPF age band (changes the month after a 55th/60th/65th/70th birthday) |
+| Role | Senior Operations Manager (manager, non-manual) | Part 4 of the Employment Act; WICA; KET overtime items |
+| Contract type | Permanent | KET item 5 (duration) not applicable |
+| Pay | Basic $9,200; fixed transport allowance $300; sign-on bonus $5,000 (December 2026) | OW/AW, SDL, KETs |
+| Payroll used | Dec 2026 (actual) and Jan 2027 (projection, no AW) | Shows the 2026 and 2027 rates |
+| PR joint application (F/G or F/F) | not needed (3rd year or later) | |
+| Fixed deductions; medical benefits | **unknown** | KET items 10 and 15 |
+| Company headcount; foreign pass holders | **unknown** | AIS e-filing; LQS, levy |
+| Self-Help Group fund | **unknown** | SHG deduction |
+| PDPA organisation facts (marketing, overseas transfers, data intermediaries, etc.) | **unknown** | Conditional organisation-wide PDPA duties |
 
 ---
 
 ## 2. Flow, step by step
 
-Each step names who does the work: **Rules** (deterministic code), **LLM** (Claude), or **KB** (the
-knowledge packs). Every step writes to the existing run log.
-
-| # | Step | Who | Input | Output in this scenario |
-|---|---|---|---|---|
-| 1 | Scope gate | Rules + LLM | Question, country | Singapore, employment: in scope |
-| 2 | Routing | Rules first, LLM may add | Facts, document type | Primary: employment terms. Secondary: CPF and payroll (rule: PR employee), PDPA (rule: contract has a personal-data clause), termination (rule: contract has notice and non-compete clauses). **Not engaged:** work passes (rule: employee is a PR) |
-| 3 | Facts and follow-up questions | Rules (`requiredFacts`) | Facts above | Three questions asked through the existing follow-up screen (headcount, foreign pass holders, Self-Help Group fund) |
-| 4 | Document reading | LLM (stand-in: patterns in the prototype) | Contract text | One value per checklist item, each with a **verbatim quote** that must be found in the document, or "not found" |
-| 5 | Calculations | Rules | Facts + KB figures | CPF, SDL, Part 4 coverage, WICA, KETs deadline, statutory leave (section 3) |
-| 6 | Checklist evaluation | Rules | Facts + extracted values + calculations | A disposition for all 60 checklist items of the 4 engaged packs (section 4) |
-| 7 | Coverage assertion | Rules | Registry vs dispositions | 60 of 60 disposed; 0 missing (section 5) |
-| 8 | Explanations | LLM | Only: verified provisions of the engaged packs, rule results, quoted clauses | Plain-English explanation per agent, each point citing provision ids |
-| 9 | Validation | Rules | LLM text | Citations exist, figures match, no status contradicted (section 6) |
-| 10 | Composition | Rules | All of the above | The existing `AnswerOutput`, rendered by the existing UI (section 7) |
-
-Gap found while writing this flow: the packs have **no provision stating that Singapore PRs do not need
-a work pass**. The routing rule in step 2 is therefore an internal rule, not a cited one; a MOM-sourced
-provision is listed as a gap in the evidence report.
+| # | Step | Who | Output in this scenario |
+|---|---|---|---|
+| 1 | Scope gate | Rules + LLM | Singapore employment: in scope |
+| 2 | Routing | Rules first; LLM may add, never remove | Engaged: employment terms, CPF and payroll (PR employee), PDPA, termination. **Not engaged:** work passes (internal rule; no stored provision says PRs need no work pass, a recorded gap) |
+| 3 | Facts | Rules | Known facts above; unknown facts stay `null` and become questions |
+| 4 | Document reading | LLM (prototype: patterns) | One value per field, each with a **verbatim quote** that must be found in the normalised document, or "not found" |
+| 5 | Calculations | Rules | CPF per month with the age band, PR year, rate table, OW/AW ceilings (section 3); SDL; Part 4 coverage |
+| 6 | KET check | Rules | Each of MOM's 18 KET items: compliant / risk / needs_fact / not_applicable / unverified (section 4.1) |
+| 7 | Checklist evaluation | Rules | Exactly one result for each of the 61 checklist items of the 4 engaged packs, with `severity` and `status` separate (section 4.2) |
+| 8 | Validation | Rules | Every item has one result; statuses and severities from the allowed lists; every provision exists; every quote is in the document; compliant results have evidence; no CPF figure if CPF was refused (section 5) |
+| 9 | Release gate | Rules | `blocked` / `incomplete` / `released_pending_facts` / `released`. This run: **released_pending_facts**, confidence **low** |
+| 10 | Explanations | LLM | Only from provisions, rule results and quoted clauses; validated (section 6.1) |
+| 11 | Composition | Rules | The existing `AnswerOutput`, shown by the existing UI (section 7) |
 
 ---
 
 ## 3. Calculations (deterministic; no LLM)
 
-### 3.1 CPF for December 2026
+Rates come from `src/gld/knowledge/sg/cpf_rate_tables.json`, extracted by
+`scripts/sg/extract-cpf-tables.mjs` from CPF Board's official 2026 and 2027 rate PDFs (file hashes stored;
+each row cross-checked against the PDF's printed maximum on the $8,000 ceiling).
 
-| Step | Rule (provision id) | Working | Result |
-|---|---|---|---|
-| Eligible? | PR employee earning more than $50 a month (`cpf-who-must-contribute`) | PR, $14,500 total wages | Yes |
-| Rate path | Graduated rates only in 1st and 2nd year of PR (`cpf-pr-graduated-rates`) | 7 full years | Full rates |
-| Age band | Age at month end (`cpf-rates-2026-citizens`) | Born 14 Mar 1969, 31 Dec 2026 | 57: band "above 55 to 60" |
-| Rates | 2026 table, wages above $750 (`cpf-rates-2026-citizens`) | | Total 34%, employee 18%, employer 16% |
-| Ordinary Wages (OW) | Wages for the month payable by the 14th of the next month (`cpf-ow-aw-definitions`) | $9,200 + $300 | $9,500 |
-| OW ceiling | $8,000 a month in 2026 (`cpf-ow-ceiling-2026`) | min(9,500, 8,000) | **$8,000** |
-| Additional Wages (AW) | All other wages (`cpf-ow-aw-definitions`) | Sign-on bonus | $5,000 |
-| AW ceiling | $102,000 minus OW subject to CPF in the year (`cpf-aw-ceiling`) | 102,000 − 8,000 (one month with this employer) | $94,000, so **$5,000** counts |
-| Wages subject to CPF | | 8,000 + 5,000 | $13,000 |
-| Total contribution | 34%, rounded to the nearest dollar (`cpf-rounding`) | 13,000 × 34% = 4,420.00 | **$4,420** |
-| Employee share | 18%, rounded down to the dollar (`cpf-rounding`) | 13,000 × 18% = 2,340.00 | **$2,340** (deducted from pay) |
-| Employer share | Total minus employee share (`cpf-rounding`) | 4,420 − 2,340 | **$2,080** (paid on top of pay) |
+### 3.1 Rules applied (each is a stored provision with a verbatim source quote)
 
-Two points in this table are **rule applications to be confirmed in lawyer review**, not quoted rules:
-that the fixed transport allowance is Ordinary Wages and that a sign-on bonus is an Additional Wage.
-Both follow from the stored definitions, but neither example appears verbatim in the pack.
-
-### 3.2 Other figures
-
-| Item | Rule (provision id) | Result |
+| Rule | Provision | Source wording (CPF Board) |
 |---|---|---|
-| Skills Development Levy | 0.25% of total wages, min $2, max $11.25 (`sdl-levy`) | $14,500 × 0.25% = $36.25, capped: **$11.25** |
-| Employment Act, Part 4 | Non-workman above $2,600 basic, or manager: not covered (`ea-part4-thresholds`) | **Not covered** by Part 4 (hours, overtime and rest-day rules do not apply) |
-| WICA insurance | Compulsory for manual workers and non-manual staff earning $2,600 or less (`wica-compulsory-insurance`) | **Not compulsory** |
-| KETs | In writing within 14 days of start (`kets-in-writing`) | Due by 15 Dec 2026; letter dated 20 Nov 2026: **on time** |
-| Annual leave | 7 days in year 1 (`annual-leave`) | Contract gives 14: **above minimum** |
-| CPF payment | Due end of month; enforcement after the 14th of the next month (`cpf-payment-deadline`) | December CPF, SDL and SHG funds by **14 Jan 2027** |
-| IR8A | By 1 March of the following year (`iras-employment-income-reporting`) | 2026 income by **1 Mar 2027** |
+| Age band changes the month **after** the birthday | `cpf-age-band-change` | "New contribution rates apply from the first day of the month after the employee's 55th, 60th, 65th or 70th birthday." |
+| PR year | `cpf-pr-year-determination` | "The first year begins on the day of SPR conversion The second year begins on the first day of the month after the first anniversary of SPR conversion The third year begins on the first day of the month after the second anniversary..." |
+| 2027 rates | `cpf-rates-2027` (effective 1 Jan 2027) | "The changes apply to wages earned from 1 January 2027"; graduated PR rates unchanged |
+| AW ceiling | `cpf-aw-ceiling`, `cpf-aw-ceiling-method` | "$102,000 - Total Ordinary Wage subject to CPF for the year", "per employee, per employer, per calendar year"; estimated at each AW payment, recalculated on actual OW in December or the last month of employment |
 
-### 3.3 Cases where the calculator refuses (on purpose)
+### 3.2 CPF for this employee
 
-| Variant | Result | Why |
+| | December 2026 | January 2027 (projection) |
 |---|---|---|
-| Same employee, aged 40 | Total $4,810 (employee $2,600, employer $2,210) | 37% / 20% band, all from the pack |
-| PR in 2nd year, aged 57 | **Not calculated** | Graduated PR rates above age 55 are not in the verified pack. The answer says so and points to CPF Board's table |
-| January 2027 payroll | **Not calculated** | Rate tables are stored per calendar year. A 2027 change for age above 55 to 60 was seen only in search summaries and is held back as unverified |
-| Birthday within a month of a band boundary | Asks for confirmation | The pack does not state from which month a new age-band rate applies |
+| Age band | 55th birthday March 2024, new band from April 2024: **above 55 to 60** | above 55 to 60 |
+| PR year | 3rd year began 1 Jul 2021: **full rates** | full rates |
+| Rate table | 2026 Table 1: total 34%, employer 16%, employee 18% | **2027 Table 1: total 35.5%, employer 16.5%, employee 19%** |
+| Ordinary Wages | $9,200 + $300 = $9,500, capped at **$8,000** | $9,500, capped at $8,000 |
+| AW ceiling | $102,000 − OW subject to CPF with this employer in 2026 ($8,000: one month) = **$94,000** (final: December) | new calendar year; no AW paid |
+| Additional Wages | sign-on bonus $5,000, all subject | none |
+| Total contribution | round(13,000 × 34%) = **$4,420** | round(8,000 × 35.5%) = **$2,840** |
+| Employee share (rounded down) | 13,000 × 18% = **$2,340** | 8,000 × 19% = **$1,520** |
+| Employer share | 4,420 − 2,340 = **$2,080** | 2,840 − 1,520 = **$1,320** |
+| SDL | 0.25% of $14,500, capped: **$11.25** | |
 
-The refusals are deliberate: a wrong CPF figure is worse than an honest "not calculated".
+Two inputs are **rule applications that need Singapore lawyer review**, not quoted rules: the fixed
+transport allowance treated as Ordinary Wages and the sign-on bonus as Additional Wages. Both are listed
+as unverified in the CPF pack and the item that uses them (`chk-ow-aw-ceilings`) is flagged for review.
+
+### 3.3 What changed from revision 2, and why it matters
+
+| Revision 2 | Revision 3 |
+|---|---|
+| Age taken at month end ("57 at 31 Dec 2026") | Band changes from the month after the birthday. Same band here, but a June birthday now moves the rate in July, not June (CPF Board example 10 reproduced in the tests) |
+| PR year counted in whole years | CPF's month-after-anniversary rule |
+| January 2027: "not calculated" | Calculated from the official 2027 table, labelled effective 1 Jan 2027 |
+| PR 2nd year above 55: "not calculated" | Calculated from CPF Board's graduated tables (G/G by default, stated as an assumption; F/G or F/F if a joint application is given) |
+| AW ceiling used "OW for the year" loosely | Year-to-date OW with this employer is built month by month; every employed month must be present; ceiling re-estimated at each AW payment and finalised in December or the last month; shortfalls charged at the rate of the month the AW was paid (CPF Board example 11) |
+
+### 3.4 Refusals: the calculation stops, and no CPF figure is shown anywhere
+
+| Case | Status | Example |
+|---|---|---|
+| Date of birth, residency, PR date or start date missing | `missing_facts` | Test: missing date of birth releases the answer as **incomplete**, CPF items `needs_fact`, no CPF figure in any item |
+| A month of the year-to-date payroll missing | `missing_facts` | Test: Jan and Mar given, Feb missing |
+| Wage month with no stored rate table (e.g. 2028) | `unsupported` | CPF items become `unverified`; the 2027 table is not reused |
+| Negative wages, duplicate months, months outside employment, wage month before PR date | `invalid_input` | |
+| Low-wage month (≤ $750) combined with an AW-ceiling shortfall from an earlier month | `unsupported` | Not modelled; refused rather than approximated |
 
 ---
 
-## 4. Document analysis and compliance checks (result of the prototype run)
+## 4. Results of the prototype run
 
-Disposition of every checklist item of the four engaged packs. "Quote" is the text the check relied on,
-taken from the contract.
+Full table with every item's evidence and sources: [demo/demo-output.md](demo/demo-output.md).
 
-### Findings that need action
+### 4.1 KET check, item by item (MOM's list)
 
-| Item | Status | Finding | Quote | Provisions |
-|---|---|---|---|---|
-| Salary payment timing | **Risk** | Salary paid by the 10th of the next month; the limit is 7 days after the salary period. No payslip clause | "Salary will be paid by the 10th of the following month." | `salary-payment-timing`, `itemised-payslips` |
-| Deductions | **Risk** | Deduction for loss or damage needs an inquiry first and is capped at 25% of one month's salary; the clause has neither | "The Company may deduct from your salary any loss or damage to Company property caused by you." | `salary-deductions` |
-| Probation and notice | **Risk** | After confirmation, employee gives 1 month and the Company 2 weeks; notice must be the same for both | "After confirmation, you may resign by giving one (1) month's written notice, and the Company may terminate your employment by giving two (2) weeks' notice..." | `probation-notice`, `notice-contractual` |
-| Notice period (termination agent) | **Risk** | Same finding, reported once in the answer (the composer merges duplicates) | as above | `notice-contractual` |
-| Data retention | **Risk** | "Indefinitely" conflicts with the duty to stop retaining data when no longer needed | "...retaining it, together with your other personal data, indefinitely and for any purpose." | `retention-limitation-obligation` |
-| Purpose notification | **Risk** | "For any purpose" does not notify purposes; purposes beyond managing employment need consent | "for any purpose" | `employee-personal-data`, `notification-obligation` |
-| Non-compete | **Risk**, lawyer advised | 24 months, worldwide: must be reasonable in scope, area and duration; tripartite guidance not issued as at Jan 2025 (later status unverified) | "For 24 months after your employment ends, you shall not work for or provide services to any business that competes with the Company anywhere in the world." | `restrictive-covenants-status` |
-| Employer CPF rate | **Check** | Contract says 17% (the rate for age 55 and below); for age 57 the employer rate is 16% and the employee rate 18%. Intended promise or drafting error? | "The Company will contribute employer CPF at 17% of your wages..." | `cpf-rates-2026-citizens`, `cpf-rates-2026-senior-increase` |
-| NRIC copy | **Check** | Allowed only if required by law or for high-fidelity identity verification; no reason given | "You consent to the Company collecting a copy of your NRIC..." | `nric-advisory-guidelines` |
-| KETs content | **Check** | On time, but rest days, fixed deductions, medical benefits and public holidays not stated | whole letter | `kets-in-writing`, `kets-contents` |
-| Sick leave | **Check** | "Company policy" with no figure; confirm 14 days outpatient / 60 days hospitalisation | "Medical leave is granted in accordance with the Company's policy." | `sick-hospitalisation-leave` |
-| Public holidays | **Check** | Not mentioned; 11 paid public holidays a year | none | `public-holidays` |
-| Parental leave | **Check** | Confirm handbook reflects current maternity, paternity, shared parental and childcare leave | none | `paternity-leave`, `shared-parental-leave`, `childcare-leave` |
-| Flexible-work requests | **Check** | Not assessable from a contract; confirm a written process (decision within 2 months) | none | `tg-fwar` |
-| Fair employment | **Check** (recommended) | Confirm the job ad and hiring followed the guidelines | none | `tgfep` |
+One missing applicable item makes the KETs **non-compliant**; unknown applicability is never treated as
+compliant.
 
-### Obligations that apply (no defect, action required)
-
-| Item | Status | What to do | Provisions |
+| # | KET item | Status | Basis |
 |---|---|---|---|
-| CPF eligibility | Required | Pay CPF at full rates (PR, 7th year) | `cpf-who-must-contribute`, `cpf-pr-graduated-rates` |
-| OW and AW ceilings | Required | CPF on OW capped at $8,000; bonus $5,000 within AW ceiling | `cpf-ow-ceiling-2026`, `cpf-aw-ceiling`, `cpf-ow-aw-definitions` |
-| CPF deadline | Required | December CPF, SDL, SHG by 14 Jan 2027 | `cpf-payment-deadline`, `cpf-late-payment-penalties` |
-| Employee share only deducted | Required | Deduct $2,340; never deduct the employer's $2,080 | `cpf-rates-2026-citizens`, `cpf-rounding` |
-| SDL | Required | $11.25 for December | `sdl-levy` |
+| 1–4 | Employer, employee, job title and duties, start date | compliant | Quotes from the letter |
+| 5 | Duration (fixed-term only) | not_applicable | Fact: permanent contract |
+| 6 | Working arrangements | **unverified** | Hours ("9.00 am to 6.00 pm") and days ("Monday to Friday") stated; **rest day not stated**. Whether MOM's rest-day item applies to a manager outside Part 4 is not in the knowledge base: **lawyer review** |
+| 7–9 | Salary period, basic salary, fixed allowances | compliant | Quotes |
+| 10 | Fixed deductions | **needs_fact** | Not stated; whether any exist is unknown |
+| 11–12 | Overtime period and rate | not_applicable | Quote: "As a managerial employee, you are not entitled to overtime pay." (MOM: PME with no overtime pay need not include them) |
+| 13 | Other salary components | compliant | Quote: sign-on bonus clause |
+| 14 | Types of leave | **risk** | Annual leave compliant; outpatient sick leave **unverified** (only "in accordance with the Company's policy": lawyer review); **hospitalisation leave missing** |
+| 15 | Other medical benefits | **needs_fact** | Not stated; whether any are provided is unknown |
+| 16–17 | Probation, notice | compliant (stated) | Quotes. The unequal notice is a separate finding (4.2) |
+| 18 | Place of work (optional) | compliant | Quote |
 
-### Waiting for facts (shown as follow-up questions)
+**KET result: risk** (item 14 missing hospitalisation leave), with items 6 and 14 also needing lawyer
+review and items 10 and 15 waiting for facts.
 
-| Item | Missing fact |
-|---|---|
-| IR8A / AIS | Headcount (AIS e-filing mandatory at 5 or more employees). IR8A by 1 Mar 2027 applies either way |
-| Local Qualifying Salary / PWM | Whether the company employs foreign work pass holders |
-| Foreign worker levy (recommended) | Whether the company employs Work Permit or S Pass holders |
-| Self-Help Group fund (recommended) | Which fund applies from the employee's NRIC race or religion |
+### 4.2 Every checklist item: severity and status are separate
 
-### Satisfied, or not applicable (each with its reason)
+Totals for the 61 items: **compliant 4, risk 7, needs_fact 29, not_applicable 20, unverified 1.**
 
-| Item | Status | Reason |
+| Severity | compliant | risk | needs_fact | not_applicable | unverified |
+|---|---|---|---|---|---|
+| required (51) | 4 | 6 | 26 | 15 | 0 |
+| recommended (10) | 0 | 1 | 3 | 5 | 1 |
+
+**Risk (7):**
+
+| Item | Severity | Finding | Quote |
+|---|---|---|---|
+| `check-kets` | required | KET item 14 incomplete (section 4.1) | item-by-item quotes |
+| `check-payslips-and-pay-timing` | required | Pay by the 10th of the next month; limit is 7 days after the salary period; no payslip clause | "Salary will be paid by the 10th of the following month." |
+| `check-deductions` | required | Loss/damage deduction without inquiry or 25% cap | "The Company may deduct from your salary any loss or damage..." |
+| `check-probation-notice` | required | Employee 1 month, Company 2 weeks; must be equal | notice clause |
+| `employee-notice` (PDPA, employee scope) | required | "for any purpose" does not notify purposes | "for any purpose" |
+| `employee-data-retention` (PDPA, employee scope) | required | "indefinitely" conflicts with retention limitation | retention clause |
+| `chk-restrictive-covenants` | recommended | 24-month worldwide non-compete; reasonableness is a legal judgement: **lawyer review** | non-compete clause |
+
+**Compliant (4):** Part 4 status determined (covered by the Act, not by Part 4); annual leave 14 days
+(minimum 7); CPF applies and the contract provides for it; only the employee share is deducted.
+
+**Needs fact (29):** employer CPF rate (contract says 17%; statutory employer rate 16% in December 2026
+and 16.5% from January 2027: intended or a drafting error?); OW/AW treatment, CPF payment and SDL set-up
+(correct figures shown, payroll set-up not provided); IR8A/AIS (headcount); LQS and levy (foreign pass
+holders); sick leave policy; public holidays; parental leave; flexible-work process; fair employment;
+NRIC basis (**lawyer review**); and **all 16 organisation-wide PDPA items** (section 4.3).
+
+**Not applicable (20), each with the stated fact:** hours/overtime and rest day (Part 4 does not apply);
+worker classification (employee); PR graduated rates (3rd PR year); IR21 (no departure; recorded as a
+future obligation); WICA (non-manual, above $2,600); and 14 termination-stage items (fact: new hire, no
+termination, retrenchment or retirement event; future re-employment duty recorded).
+
+**Unverified (1):** Self-Help Group contribution (fund depends on NRIC race/religion, and SHG tables are
+held as unverified in the knowledge base, so no amount is computed).
+
+### 4.3 PDPA: employee-specific vs organisation-wide
+
+| Scope | Items | How they are decided |
 |---|---|---|
-| Employment Act / Part 4 status | OK | Covered by the Act; not by Part 4 (manager, $9,200 basic) |
-| Annual leave | OK | 14 days, above the 7-day minimum |
-| Hours and overtime; rest day | N/A | Part 4 does not apply to this employee |
-| Worker classification | N/A | Employee under a contract of service |
-| PR graduated rates | N/A | PR for more than 2 years |
-| IR21 | N/A now | Recorded as a future obligation when he leaves (file at least one month before) |
-| WICA | N/A | Non-manual, earns more than $2,600 |
+| Employee-specific (3) | `employee-notice`, `nric-collection-justified`, `employee-data-retention` | From the contract: 2 risk, 1 needs_fact |
+| Organisation-wide, unconditional (9) | privacy policy, DPO contact, withdrawal of consent, access/correction, complaints, retention policy, security, breach plan, staff training | Always apply to an employer. **needs_fact** until evidence is given; never closed by default |
+| Organisation-wide, conditional (7) | legitimate interests, deemed consent by notification, marketing opt-in, DNC checks, overseas transfers, data intermediaries, business improvement | **needs_fact** with the condition question (e.g. "Does the company send marketing messages?"). Become **not_applicable only when the employer states the condition is false** |
 
-### Not triggered by this matter (28 items)
-
-15 PDPA items are organisation-wide (privacy policy, DPO contact, breach plan, DNC, transfers, and so on).
-13 termination items concern ending employment (misconduct inquiry, retrenchment, final pay, and so on).
-Each is recorded with its reason in the audit record and offered as a separate review. They are not
-silently skipped: they appear in the run log and in one line of the answer's limitations.
-
-**Totals: 60 items: 2 ok, 8 check, 7 risk, 5 required, 4 needs-fact, 6 n/a, 28 not triggered.**
+Revision 2 marked 15 of these "not triggered". That was wrong for organisation-wide duties that apply to
+every employer, and is corrected.
 
 ---
 
@@ -192,157 +208,149 @@ silently skipped: they appear in the run log and in one line of the answer's lim
 
 ```
 engaged packs (rules decide; LLM may add, never remove)
-   -> registry = every checklist item of every engaged pack        (60 here; 50 required)
-   -> for each item: applicability rule over facts                 -> n/a or not-triggered, with reason
-                     value from document (quote must match text)   -> or "not found"
-                     status rule                                   -> ok / required / check / risk / needs-fact
-   -> coverage assertion: registry minus dispositions = empty?
-         yes -> release
-         no  -> do not release as complete: confidence low, attorney recommended,
-                gap logged and listed in limitations
-   -> customer checklist built from dispositions (not from LLM text)
+   -> registry = every checklist item of every engaged pack            (61 here; 51 required)
+   -> for each item: one result {severity (from pack), status (computed), reason, evidence, sources}
+        status in: compliant | risk | needs_fact | not_applicable | unverified
+        compliant needs evidence; not_applicable needs the fact that excludes it;
+        a value that cannot be read -> needs_fact (fail closed)
+   -> validation (any failure -> blocked, nothing released)
+   -> release gate:
+        CPF refused         -> incomplete: no CPF figures anywhere, confidence low
+        needs_fact/unverified -> released_pending_facts, follow-up questions
+        otherwise           -> released (confidence never "high" while not lawyer-reviewed)
 ```
 
-| Safeguard | What it prevents |
+| Safeguard | What it prevents | Test |
+|---|---|---|
+| Rules engage agents; LLM can only add | A topic dropped by misclassification | routing |
+| One result per registry item, checked | An item never looked at | "every checklist item ... exactly one result" |
+| An engaged pack without evaluators blocks release | A new topic silently unassessed | "foreign employee engages work passes" → blocked |
+| Severity and status separate, closed vocabularies | "required" read as a finding | "status and severity are separate vocabularies" |
+| Quote must be in the document | Invented contract terms | "extracted quote not in the document blocks release" |
+| Fail closed | Silent passes | "pay date not found is needs_fact" |
+| KET items checked one by one | Contract marked compliant with fields missing | KET suite (8 tests) |
+| Organisation-wide items never closed by default | Missing PDPA duties | PDPA suite (5 tests) |
+| CPF refusal propagates | Partial CPF figures | "missing date of birth", "unsupported year 2028" |
+
+### 5.2 Error handling
+
+| Situation | Behaviour |
 |---|---|
-| Rules engage agents; the LLM can only add | A misclassification dropping a whole topic (for example CPF for a PR) |
-| Registry = all items of engaged packs | An item never being looked at |
-| Closed set of statuses, each needing a reason | Vague "probably fine" results |
-| Rules set status; the LLM only extracts quoted values | An LLM deciding something is compliant |
-| Quote must be found verbatim in the document (after whitespace normalisation) | Invented contract terms |
-| **Fail closed**: an unreadable value can never yield "ok" | Silent passes |
-| Coverage assertion before release | A partial analysis looking complete |
-| Checklist built from dispositions; validator rejects LLM text that contradicts one | An LLM omitting or softening an item |
-| Every disposition written to the run log | Unauditable answers |
+| Missing fact needed for a calculation | Calculation refused (`missing_facts`), question asked, no figure shown |
+| Calculation outside stored tables (year, low-wage + shortfall) | Refused (`unsupported`); dependent items `unverified` |
+| Invalid input (negative, duplicate or out-of-range months) | Refused (`invalid_input`) |
+| Clause not found in the document | `needs_fact` with a question; never compliant |
+| Extracted quote not found verbatim | Validation failure: **blocked** |
+| Result cites a provision that does not exist | Validation failure: **blocked** |
+| Engaged topic with no evaluator | Validation failure: **blocked** |
+| LLM text fails validation (section 6.1) | Point removed and listed; summary regenerated once, else shown without an AI summary. Never replaced with hardcoded text |
 
-### 5.2 A real example of why "fail closed" is needed
+### 5.3 Tests (run)
 
-On its first run the prototype **missed** the late-salary defect. The contract breaks "paid by the 10th
-of the following month" across two lines, so the pay-date pattern found nothing, and the check, written
-as "flag if the pay day is later than 7", treated "nothing" as "not later than 7" and reported **ok**.
-Two fixes were made and are part of the specification:
+`node --test "scripts/sg/test/*.test.mjs"`: **54 tests, 52 pass, 0 fail, 2 todo** (work-pass
+evaluators; SHG amounts). Full log, including the two test-authoring failures found and fixed on the
+first run: [demo/test-results.txt](demo/test-results.txt) and [GAPS.md](GAPS.md).
 
-1. Document text is whitespace-normalised before extraction (the clause is now found: **risk**).
-2. Every check fails closed: when a value cannot be read, the status is "check" with a question,
-   never "ok". A unit test for every checklist item will feed it a document with the clause removed and
-   assert that the result is not "ok".
-
-### 5.3 Tests that enforce it (phase 2)
-
-| Test | Assertion |
+| Suite | Covers |
 |---|---|
-| Registry completeness | Every checklist item in every pack has an evaluator; adding an item without one fails CI |
-| Fail-closed | For every item, missing input never yields "ok" |
-| Golden scenarios | The PR-hire contract produces exactly the dispositions in section 4 |
-| Mutation tests | Fix one defect in the contract and only that item changes; add a defect and it is flagged |
-| Routing floor | A PR or Citizen employee always engages CPF, whatever the LLM classifier says |
-| Coverage assertion | A forced missing disposition blocks release and sets confidence low |
+| Age band | Birthday in the month vs the next month; birthday on the 1st and last day; 55/60/65/70; CPF Board example 10 |
+| PR rates | Year 1/2/3 boundaries; G/G year 1 and 2; F/G; year 2 above 55; year 1 above 60; wage month before PR date |
+| 2027 rates | 2026 → 2027 for age 57 and age 62; low-wage 2027 (TW $600 → $156 / $57); graduated rates unchanged; 2028 refused |
+| OW/AW ceilings | CPF Board examples 1, 2, 3, 5 and 11; December joiner with the new-year ceiling; missing month stops |
+| Rounding and safety | Nearest dollar / rounded-down employee share; missing DOB, missing PR date; foreigner; negative wages; SDL min/max |
+| KETs | Sample contract not compliant; unknown → needs_fact; complete contract compliant; one item removed → risk; PME overtime; fixed-term |
+| PDPA | Employee items from the contract; 16 organisation items never closed by default; condition false → not_applicable only for that item |
+| Release gate | Coverage, evidence, sources with verification levels, confidence, CPF refusal, unsupported year, tampered quote, fail-closed, engaged pack without evaluators |
 
 ### 5.4 What it cannot guarantee
 
-It guarantees that every item **in the packs** is evaluated. It cannot cover an obligation that is not
-in a pack. Three controls address that: the scope gate (questions outside the five topics are answered
-as not covered), the gap list in the evidence report, and lawyer review of each pack before launch.
+It guarantees that every item **in the packs** is evaluated. It cannot cover an obligation that is not in
+a pack, and it does not make the packs legally correct. Lawyer review of every pack is required before
+launch ([GAPS.md](GAPS.md)).
 
 ---
 
 ## 6. The four kinds of output, and how they are kept apart
 
-| | Verified legal source | Unverified knowledge | Deterministic calculation | LLM-generated explanation |
+| | Source-checked provision (not legally verified) | Unverified knowledge | Deterministic calculation | LLM-generated explanation |
 |---|---|---|---|---|
-| What it is | A provision in a knowledge pack, written from an official page, with URL and verified-on date | A claim the researchers saw but could not confirm on an official page | Code applying pack figures to facts | Claude's wording of results for the customer |
-| Example here | "Total CPF for age above 55 to 60 is 34% (employer 16%, employee 18%) from 1 Jan 2026": CPF Board rate table, checked 15 Dec 2026 | "CPF rates for age above 55 to 60 rise again from 1 Jan 2027" | "December CPF $4,420: employee $2,340, employer $2,080" with every input and provision id | "Because Daniel is 57 and has been a PR for over two years, the full CPF rates for his age band apply..." |
-| Can it reach the customer? | Yes, with its source link and date | **No, never as a fact.** At most: "a reported 2027 change is not confirmed and was not used" | Yes, with inputs shown | Yes, **only** after validation |
-| Where it appears (existing fields) | `applicable_laws`, checklist `basis` / `source` / `checked_on` | `limitations` (only when relevant) | Finding or checklist `detail` | `executive_summary`, explanation text |
-| Main risk | Pack out of date or wrong | Being presented as fact | Wrong input facts | Invented law, wrong figure, overstated certainty |
-| Control | 180-day re-check, link check, lawyer review, `verified: false` until reviewed | Kept in a separate list the agents never receive as provisions | Inputs shown; unit tests against CPF Board examples; refusals (section 3.3) | Validator rules below |
+| What it is | A provision written from an official page; carries four separate levels: source-checked, link-checked, section-cited, lawyer-reviewed (none reviewed) | A claim not confirmed on an official page | Code applying stored rates and rules to facts | Claude's wording of results |
+| Example here | "From 1 Jan 2027, total CPF for age above 55 to 60 is 35.5% (employer 16.5%, employee 19%)": CPF Board 2027 table, checked 16 Dec 2026 | "A sign-on bonus is always an Additional Wage" | "December 2026 CPF $4,420: employee $2,340, employer $2,080" with inputs, age band, PR year, table and ceiling | "Because Daniel is in his third year of PR status, full rates apply..." |
+| Can it reach the customer? | Yes, with source link, dates and "not lawyer-reviewed" | **No, never as fact** | Yes, with inputs; never when refused | Yes, **only** after validation |
+| Where it appears | `applicable_laws`, checklist `basis` / `source` / `checked_on` | `limitations` only | Checklist `detail`, findings | `executive_summary`, explanations |
+| Control | Link check (`kb-evidence.mjs --write`), 180-day re-check, lawyer review, `verified: false` | Separate list never given to agents as provisions | Unit tests against CPF Board examples; refusals (3.4) | Validator rules below |
 
 ### 6.1 Validator rules for LLM text
 
-The LLM receives only: verified provisions of the engaged packs, the calculation results, the
-dispositions and the quoted clauses. Its output is JSON with each point citing provision ids. Then:
-
 | Rule | Example of what it rejects |
 |---|---|
-| Every point cites at least one provision id that exists in the engaged packs | A point citing "Employment Act s 38" (not in the pack) |
-| Every number (%, $, days, weeks, dates) must equal a number in the cited provision, a calculation result or a quoted clause | "Employer CPF is 17%" presented as the legal rate (17% exists only as a quoted clause, so it may appear only attributed to the contract) |
-| No statement may contradict a disposition | "The notice clause is fine" when the disposition is risk |
-| No figure from the unverified list | "From January the rate rises to 35.5%" |
-| Certainty words limited while packs are not lawyer-reviewed | "This is legally confirmed" |
+| Every point cites a provision id that exists in the engaged packs | A point citing "Employment Act s 38" (not in the pack) |
+| Every number must equal a number in the cited provision, a calculation result or a quoted clause | "Employer CPF is 17%" stated as the legal rate (17% is only in the contract) |
+| No statement may contradict a rule status | "The KETs are complete" when the KET status is risk |
+| No figure from the unverified list | "SHG is $X" |
+| No certainty words while not lawyer-reviewed | "legally verified", "confirmed" |
 
-A point that fails is removed and listed under limitations ("one AI-written point was removed because it
-could not be matched to a source"). If the executive summary fails, it is regenerated once; if it fails
-again, the answer is shown without an AI summary and says so. It is never silently replaced with
-hardcoded text, and the failure is recorded in the run log.
-
-### 6.2 How the four kinds look in the existing answer object
+### 6.2 How it looks in the existing answer object
 
 ```json
 {
   "compliance_checklist": [
     {
-      "topic": "CPF contribution rate",
-      "detail": "Contract states employer CPF of 17%, the 2026 rate for age 55 and below. For age 57 the employer rate is 16% and the employee rate 18%. Confirm whether 17% is intended.",
-      "status": "check",
-      "basis": "CPF Board, CPF Contribution Rate Table from 1 January 2026, Table 1",
-      "source": "https://www.cpf.gov.sg/content/dam/web/employer/employer-obligations/documents/CPFcontributionratesfrom1Jan2026.pdf",
-      "checked_on": "2026-12-15"
+      "topic": "Key Employment Terms",
+      "detail": "KETs not compliant: item 14 (hospitalisation leave) missing. Rest day (item 6) and sick leave by reference to company policy (item 14) need lawyer review. Fixed deductions (item 10) and medical benefits (item 15): please confirm.",
+      "status": "risk",
+      "basis": "MOM, Key employment terms (KETs)",
+      "source": "https://www.mom.gov.sg/employment-practices/contract-of-service/key-employment-terms",
+      "checked_on": "2026-12-16"
     }
-  ],
-  "applicable_laws": [
-    { "n": 3, "citation": "CPF Contribution Rate Table from 1 January 2026, Table 1", "title": "CPF contribution rates (Citizens and 3rd-year+ PRs)", "jurisdiction": "Singapore", "source_type": "official guidance", "status": "in force", "effective_from": "2026-01-01", "last_verified_on": "2026-12-15", "url": "https://www.cpf.gov.sg/content/dam/web/employer/employer-obligations/documents/CPFcontributionratesfrom1Jan2026.pdf" }
   ],
   "legal_findings": [
     {
       "jurisdiction": "Singapore",
       "points": [
         {
-          "text": "December 2026 CPF: $4,420 in total. Deduct $2,340 from Daniel's pay; the company pays $2,080 on top. Calculated by rules: wages subject to CPF $13,000 (OW capped at $8,000, plus $5,000 bonus), age band above 55 to 60, 34% / 18%.",
-          "citations": [3, 4, 5, 6]
+          "text": "December 2026 CPF: $4,420 (employee $2,340, employer $2,080) on $13,000 (OW capped at $8,000, plus the $5,000 bonus; 2026 AW ceiling $94,000). From January 2027 the rates for his band rise to 35.5% (employer 16.5%, employee 19%): $2,840 a month on $8,000 OW.",
+          "citations": [3, 4, 5]
         }
       ]
     }
   ],
   "limitations": [
-    "The Singapore knowledge base is checked against official sources but has not yet been reviewed by a Singapore lawyer.",
-    "28 organisation-wide PDPA and termination checks were not triggered by this hiring question.",
-    "The executive summary was written by AI from the sources listed; figures in it were checked against the calculation."
+    "The Singapore knowledge base is checked against official sources but is not legally verified: no provision has been reviewed by a Singapore lawyer.",
+    "16 organisation-wide PDPA obligations apply to the company and could not be assessed from the contract; evidence is requested."
   ]
 }
 ```
 
-(Field names follow the existing `AnswerOutput`, `ComplianceItem` and `ResearchFinding` types in
-`src/gld/model.ts`. Citation numbers point at `applicable_laws[].n`; the composer maps each provision id
-to one numbered law entry, so the existing numbered-citation display works unchanged. The text is
+(Field names follow the existing `AnswerOutput` and `ComplianceItem` types in `src/gld/model.ts`. Text is
 illustrative.)
 
 ---
 
 ## 7. What the customer sees (no UI change)
 
-The approved screens are used as they are:
-
-| Existing screen / section | Content in this scenario |
+| Existing screen / section | Content |
 |---|---|
-| New matter | Question typed, contract uploaded (existing upload and text extraction) |
-| Follow-up questions | Headcount; foreign pass holders; Self-Help Group fund |
-| Answer: executive summary | AI-written, validated (section 6.1) |
-| Answer: applicable laws | Employment Act 1968, CPF Board rate table 2026, PDPA 2012 and PDPC guidelines, Skills Development Levy (CPF Board), each with link and checked-on date |
-| Answer: findings and risk | 7 risks and the CPF calculation; overall risk: medium to high (unequal notice, salary timing, non-compete, data clauses) |
-| Answer: compliance checklist | Existing labels: risk -> "Needs attention", check and needs-fact -> "Check", required -> "Required", ok -> "Covered". N/A items are shown as "Covered" with "Not applicable: reason" in the detail, so no new label is needed |
-| Answer: next steps | Amend pay date (first salary due by 7 Jan 2027), deductions, notice and data clauses; review non-compete; pay December CPF $4,420 and SDL $11.25 by 14 Jan 2027; IR8A by 1 Mar 2027; answer the three follow-up questions |
-| Attorney recommendation | Recommended: several contract amendments, and a worldwide non-compete whose enforceability is decided by the courts (the termination pack escalates any enforcement or challenge of such a covenant) |
-| Confidence | Medium: packs not lawyer-reviewed, three facts missing |
+| New matter | Question and contract upload (existing) |
+| Follow-up questions | The 30 questions from `needs_fact` items, grouped (KET facts, CPF/payroll set-up, headcount and foreign staff, PDPA evidence) |
+| Answer: compliance checklist | Existing labels, no new ones: `compliant` → "Covered"; `risk` → "Needs attention"; `needs_fact` → "Check" with "We need: ..."; `unverified` → "Check" with "Not confirmed: ..."; `not_applicable` → "Covered" with "Not applicable: reason". Severity shown in the detail text |
+| Answer: findings | 7 risks and the CPF calculation (December 2026 and January 2027) |
+| Attorney recommendation | Recommended: 5 items flagged for Singapore lawyer review, contract amendments, non-compete |
+| Confidence | **Low**: knowledge base not lawyer-reviewed, 29 items waiting for facts |
 
-Files changed by this review round: documents and prototype scripts only (`docs/`, `scripts/sg/`).
-Nothing under `src/` was modified, so the approved UI and its behaviour are unchanged.
+Files changed by this round: prototype scripts (`scripts/sg/`), documents (`docs/`) and the Singapore
+knowledge data files (`src/gld/knowledge/sg/*.json`, data only). No application code, route, screen or
+component was changed.
 
 ---
 
 ## 8. Reproduce
 
 ```bash
-node scripts/sg/demo-pr-hire.mjs    # runs the deterministic flow, writes docs/sg/demo/demo-output.json
-node scripts/sg/kb-evidence.mjs     # regenerates docs/sg/KB_EVIDENCE.md (re-checks every source URL)
-node scripts/sg/cost-model.mjs      # recomputes token sizes and costs, writes docs/sg/demo/cost-model-output.json
+node scripts/sg/demo-pr-hire.mjs                 # deterministic flow -> docs/sg/demo/demo-output.{json,md}
+node --test "scripts/sg/test/*.test.mjs"         # 54 tests
+node scripts/sg/kb-evidence.mjs --write          # evidence report + live link check recorded per provision
+node scripts/sg/cost-model.mjs                   # estimated costs -> docs/sg/demo/cost-model-output.json
+node scripts/sg/measure-tokens.mjs               # exact input-token counts (needs credentials)
+node scripts/sg/extract-cpf-tables.mjs <2026.pdf> <2027.pdf>   # rebuild cpf_rate_tables.json from CPF Board PDFs
 ```

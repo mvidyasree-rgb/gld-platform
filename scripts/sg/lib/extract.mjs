@@ -1,0 +1,59 @@
+// Document text handling for the prototype. Not production code.
+// In the product, values are extracted by the LLM; here regular expressions stand in for that step.
+// Either way the same rule applies: every extracted value carries a quote that must be found verbatim
+// in the (whitespace-normalised) document, and a value that cannot be found is "not found", never assumed.
+
+export const normalise = (text) => String(text ?? "").replace(/\s+/g, " ").trim();
+
+export function makeDocument(text) {
+  const norm = normalise(text);
+  return {
+    text: norm,
+    /** First match of re; returns { quote, groups } or null. */
+    find(re) { const m = norm.match(re); return m ? { quote: m[0], groups: m.slice(1) } : null; },
+    contains(quote) { return norm.includes(normalise(quote)); },
+  };
+}
+
+/**
+ * Stand-in extraction for an employment contract. Each field: { found, quote, value }.
+ * Patterns are deliberately literal; the product would use the LLM with the same quote rule.
+ */
+export function extractEmploymentContract(doc) {
+  const f = (re, value = (g) => g[0] ?? true) => { const m = doc.find(re); return m ? { found: true, quote: m.quote, value: value(m.groups) } : { found: false, quote: null, value: null }; };
+  return {
+    employer_name: f(/Employer: ([^()]+?) \(fictional\)/),
+    employee_name: f(/Employee: (Mr|Ms|Mrs|Mdm)? ?([A-Z][^()]+?) \(fictional\)/, (g) => g[1]),
+    employee_title: f(/Employee: (Mr|Ms|Mrs|Mdm) /),
+    job_title_duties: f(/You are appointed as ([^,.]+)[^.]*\. Your main duties are ([^.]+)\./, (g) => ({ title: g[0], duties: g[1] })),
+    start_date: f(/Your employment starts on (\d{1,2} \w+ \d{4})\./),
+    fixed_term_end: f(/(?:fixed[- ]term|ends on|end date)[^.]*\./i),
+    daily_hours: f(/(\d{1,2}\.\d{2} ?[ap]m to \d{1,2}\.\d{2} ?[ap]m)/i),
+    days_per_week: f(/(Monday to Friday|Monday to Saturday|\d (?:working )?days (?:a|per) week)/i),
+    rest_day: f(/rest day[^.]*\./i),
+    place_of_work: f(/Your place of work is ([^.]+)\./),
+    salary_period: f(/The salary period is ([^.]+)\./),
+    basic_salary: f(/Your basic salary is S?\$([\d,]+(?:\.\d{2})?) per month/, (g) => Number(g[0].replace(/,/g, ""))),
+    fixed_allowances: f(/fixed monthly ([a-z ]*allowance) of S?\$([\d,]+)/i, (g) => ({ name: g[0], amount: Number(g[1].replace(/,/g, "")) })),
+    fixed_deductions: f(/fixed (?:monthly )?deduction[^.]*\./i),
+    pay_day: f(/Salary will be paid by the (\d+)(?:st|nd|rd|th) of the following month\./, (g) => Number(g[0])),
+    payslip: f(/payslip|pay slip/i),
+    overtime_excluded: f(/As a managerial employee, you are not entitled to overtime pay\./),
+    other_salary_components: f(/You (?:will receive|may be eligible for) (?:a|an) (?:one-time sign-on bonus|discretionary annual performance bonus|incentive)[^.]*\./),
+    sign_on_bonus: f(/one-time sign-on bonus of S?\$([\d,]+), paid together with your (\w+ \d{4}) salary/, (g) => ({ amount: Number(g[0].replace(/,/g, "")), month: g[1] })),
+    employer_cpf_rate: f(/The Company will contribute employer CPF at (\d+(?:\.\d+)?)% of your wages/, (g) => Number(g[0])),
+    employee_cpf_deducted: f(/your employee contribution will be deducted from your salary at the prevailing rates/),
+    annual_leave: f(/You are entitled to (\d+) days of paid annual leave[^.]*\./, (g) => Number(g[0])),
+    outpatient_sick_leave: f(/(?:Medical|Sick|Outpatient sick) leave[^.]*\./i),
+    hospitalisation_leave: f(/hospitali[sz]ation leave[^.]*\./i),
+    medical_benefits: f(/(?:medical insurance|medical benefits|dental benefits|group insurance)[^.]*\./i),
+    probation: f(/Your probation period is ([^.]+?)\./),
+    notice_after_confirmation: f(/After confirmation, you may resign by giving ([^.]+?) written notice, and the Company may terminate your employment by giving ([^.]+?) notice or salary in lieu\./, (g) => ({ employee: g[0], company: g[1] })),
+    deduction_clause: f(/The Company may deduct from your salary [^.]+\./),
+    nric_clause: f(/You consent to the Company collecting a copy of your NRIC[^.]*\./),
+    retention_clause: f(/retaining it, together with your other personal data, indefinitely[^.]*\./),
+    any_purpose: f(/for any purpose/),
+    non_compete: f(/For (\d+) months after your employment ends, you shall not [^.]+anywhere in the world\./, (g) => ({ months: Number(g[0]), worldwide: true })),
+    letter_date: f(/^.*?Date: (\d{1,2} \w+ \d{4})/, (g) => g[0]),
+  };
+}

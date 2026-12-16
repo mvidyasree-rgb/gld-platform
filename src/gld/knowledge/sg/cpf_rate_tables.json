@@ -1,0 +1,956 @@
+{
+  "topic": "cpf_rate_tables",
+  "description": "CPF contribution rate tables (private sector / non-pensionable), parsed from CPF Board PDFs by scripts/sg/extract-cpf-tables.mjs. Rates are in basis points (1% = 100).",
+  "extracted_on": "2026-12-16",
+  "verification": {
+    "source_checked": "yes: parsed from the official PDF text; every row cross-checked against the PDF's printed maximum",
+    "link_checked": "see docs/sg/KB_EVIDENCE.md",
+    "section_cited": "no: CPF Board rate tables, not statute sections",
+    "lawyer_reviewed": "no"
+  },
+  "rules_from_source": {
+    "rounding": "Total CPF rounded to the nearest dollar (below 50 cents down, 50 cents and above up); employee share rounded down to the dollar; employer share = total - employee share. Where OW and AW are payable in the same month, compute and sum the contributions for OW and AW, then apply the rounding (PDF notes, steps 1-4).",
+    "schemes": "Tables 2 and 3 (G/G) apply by default to 1st and 2nd year SPRs; Tables 4 and 5 (F/G) and Table 1 (F/F) apply after CPF Board approves a joint application.",
+    "no_change_2027_graduated": "CPF Board announcement: 'There are no changes to the graduated contribution rates for first and second year Singapore Permanent Residents.'"
+  },
+  "years": [
+    {
+      "year": 2026,
+      "effective_from": "2026-01-01",
+      "source_url": "https://www.cpf.gov.sg/content/dam/web/employer/employer-obligations/documents/CPFcontributionratesfrom1Jan2026.pdf",
+      "publisher": "CPF Board",
+      "sha256": "7ab21a34bd830be773b5bf39020f590d61e744fb7df6c91922352cef82789496",
+      "pages": 5,
+      "tables": [
+        {
+          "table": 1,
+          "scheme": "full",
+          "page": 1,
+          "title": "for Singapore Citizens or Singapore Permanent Residents (3rd year onwards)",
+          "ow_ceiling": 8000,
+          "bands": [
+            {
+              "band": "55_and_below",
+              "source_label": "55 & below",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 1700,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 1700,
+                "phase_in_factor_bp": 6000
+              },
+              "tw_above_750": {
+                "total_bp": 3700,
+                "employee_bp": 2000,
+                "max_total_on_ow": 2960,
+                "max_employee_on_ow": 1600
+              }
+            },
+            {
+              "band": "above_55_to_60",
+              "source_label": "Above 55 - 60",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 1600,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 1600,
+                "phase_in_factor_bp": 5400
+              },
+              "tw_above_750": {
+                "total_bp": 3400,
+                "employee_bp": 1800,
+                "max_total_on_ow": 2720,
+                "max_employee_on_ow": 1440
+              }
+            },
+            {
+              "band": "above_60_to_65",
+              "source_label": "Above 60 - 65",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 1250,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 1250,
+                "phase_in_factor_bp": 3750
+              },
+              "tw_above_750": {
+                "total_bp": 2500,
+                "employee_bp": 1250,
+                "max_total_on_ow": 2000,
+                "max_employee_on_ow": 1000
+              }
+            },
+            {
+              "band": "above_65_to_70",
+              "source_label": "Above 65 - 70",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 900,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 900,
+                "phase_in_factor_bp": 2250
+              },
+              "tw_above_750": {
+                "total_bp": 1650,
+                "employee_bp": 750,
+                "max_total_on_ow": 1320,
+                "max_employee_on_ow": 600
+              }
+            },
+            {
+              "band": "above_70",
+              "source_label": "Above 70",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 750,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 750,
+                "phase_in_factor_bp": 1500
+              },
+              "tw_above_750": {
+                "total_bp": 1250,
+                "employee_bp": 500,
+                "max_total_on_ow": 1000,
+                "max_employee_on_ow": 400
+              }
+            }
+          ]
+        },
+        {
+          "table": 2,
+          "scheme": "gg_year1",
+          "page": 2,
+          "title": "for Singapore Permanent Residents (SPR) during 1st year of SPR status under Graduated contribution rates (G/G)",
+          "ow_ceiling": 8000,
+          "bands": [
+            {
+              "band": "55_and_below",
+              "source_label": "55 & below",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 400,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 400,
+                "phase_in_factor_bp": 1500
+              },
+              "tw_above_750": {
+                "total_bp": 900,
+                "employee_bp": 500,
+                "max_total_on_ow": 720,
+                "max_employee_on_ow": 400
+              }
+            },
+            {
+              "band": "above_55_to_60",
+              "source_label": "Above 55 - 60",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 400,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 400,
+                "phase_in_factor_bp": 1500
+              },
+              "tw_above_750": {
+                "total_bp": 900,
+                "employee_bp": 500,
+                "max_total_on_ow": 720,
+                "max_employee_on_ow": 400
+              }
+            },
+            {
+              "band": "above_60_to_65",
+              "source_label": "Above 60 - 65",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 350,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 350,
+                "phase_in_factor_bp": 1500
+              },
+              "tw_above_750": {
+                "total_bp": 850,
+                "employee_bp": 500,
+                "max_total_on_ow": 680,
+                "max_employee_on_ow": 400
+              }
+            },
+            {
+              "band": "above_65",
+              "source_label": "Above 65",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 350,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 350,
+                "phase_in_factor_bp": 1500
+              },
+              "tw_above_750": {
+                "total_bp": 850,
+                "employee_bp": 500,
+                "max_total_on_ow": 680,
+                "max_employee_on_ow": 400
+              }
+            }
+          ]
+        },
+        {
+          "table": 3,
+          "scheme": "gg_year2",
+          "page": 3,
+          "title": "for Singapore Permanent Residents (SPR) during 2nd year of SPR status under Graduated contribution rates (G/G)",
+          "ow_ceiling": 8000,
+          "bands": [
+            {
+              "band": "55_and_below",
+              "source_label": "55 & below",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 900,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 900,
+                "phase_in_factor_bp": 4500
+              },
+              "tw_above_750": {
+                "total_bp": 2400,
+                "employee_bp": 1500,
+                "max_total_on_ow": 1920,
+                "max_employee_on_ow": 1200
+              }
+            },
+            {
+              "band": "above_55_to_60",
+              "source_label": "Above 55 - 60",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 600,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 600,
+                "phase_in_factor_bp": 3750
+              },
+              "tw_above_750": {
+                "total_bp": 1850,
+                "employee_bp": 1250,
+                "max_total_on_ow": 1480,
+                "max_employee_on_ow": 1000
+              }
+            },
+            {
+              "band": "above_60_to_65",
+              "source_label": "Above 60 - 65",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 350,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 350,
+                "phase_in_factor_bp": 2250
+              },
+              "tw_above_750": {
+                "total_bp": 1100,
+                "employee_bp": 750,
+                "max_total_on_ow": 880,
+                "max_employee_on_ow": 600
+              }
+            },
+            {
+              "band": "above_65",
+              "source_label": "Above 65",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 350,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 350,
+                "phase_in_factor_bp": 1500
+              },
+              "tw_above_750": {
+                "total_bp": 850,
+                "employee_bp": 500,
+                "max_total_on_ow": 680,
+                "max_employee_on_ow": 400
+              }
+            }
+          ]
+        },
+        {
+          "table": 4,
+          "scheme": "fg_year1",
+          "page": 4,
+          "title": "for Singapore Permanent Residents (SPR) during 1st year of SPR status under Full Employer & Graduated Employee contribution rates (F/G)",
+          "ow_ceiling": 8000,
+          "bands": [
+            {
+              "band": "55_and_below",
+              "source_label": "55 & below",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 1700,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 1700,
+                "phase_in_factor_bp": 1500
+              },
+              "tw_above_750": {
+                "total_bp": 2200,
+                "employee_bp": 500,
+                "max_total_on_ow": 1760,
+                "max_employee_on_ow": 400
+              }
+            },
+            {
+              "band": "above_55_to_60",
+              "source_label": "Above 55 - 60",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 1600,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 1600,
+                "phase_in_factor_bp": 1500
+              },
+              "tw_above_750": {
+                "total_bp": 2100,
+                "employee_bp": 500,
+                "max_total_on_ow": 1680,
+                "max_employee_on_ow": 400
+              }
+            },
+            {
+              "band": "above_60_to_65",
+              "source_label": "Above 60 - 65",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 1250,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 1250,
+                "phase_in_factor_bp": 1500
+              },
+              "tw_above_750": {
+                "total_bp": 1750,
+                "employee_bp": 500,
+                "max_total_on_ow": 1400,
+                "max_employee_on_ow": 400
+              }
+            },
+            {
+              "band": "above_65_to_70",
+              "source_label": "Above 65 - 70",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 900,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 900,
+                "phase_in_factor_bp": 1500
+              },
+              "tw_above_750": {
+                "total_bp": 1400,
+                "employee_bp": 500,
+                "max_total_on_ow": 1120,
+                "max_employee_on_ow": 400
+              }
+            },
+            {
+              "band": "above_70",
+              "source_label": "Above 70",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 750,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 750,
+                "phase_in_factor_bp": 1500
+              },
+              "tw_above_750": {
+                "total_bp": 1250,
+                "employee_bp": 500,
+                "max_total_on_ow": 1000,
+                "max_employee_on_ow": 400
+              }
+            }
+          ]
+        },
+        {
+          "table": 5,
+          "scheme": "fg_year2",
+          "page": 5,
+          "title": "for Singapore Permanent Residents (SPR) during 2nd year of SPR status under Full Employer & Graduated Employee contribution rates (F/G)",
+          "ow_ceiling": 8000,
+          "bands": [
+            {
+              "band": "55_and_below",
+              "source_label": "55 & below",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 1700,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 1700,
+                "phase_in_factor_bp": 4500
+              },
+              "tw_above_750": {
+                "total_bp": 3200,
+                "employee_bp": 1500,
+                "max_total_on_ow": 2560,
+                "max_employee_on_ow": 1200
+              }
+            },
+            {
+              "band": "above_55_to_60",
+              "source_label": "Above 55 - 60",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 1600,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 1600,
+                "phase_in_factor_bp": 3750
+              },
+              "tw_above_750": {
+                "total_bp": 2850,
+                "employee_bp": 1250,
+                "max_total_on_ow": 2280,
+                "max_employee_on_ow": 1000
+              }
+            },
+            {
+              "band": "above_60_to_65",
+              "source_label": "Above 60 - 65",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 1250,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 1250,
+                "phase_in_factor_bp": 2250
+              },
+              "tw_above_750": {
+                "total_bp": 2000,
+                "employee_bp": 750,
+                "max_total_on_ow": 1600,
+                "max_employee_on_ow": 600
+              }
+            },
+            {
+              "band": "above_65_to_70",
+              "source_label": "Above 65 - 70",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 900,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 900,
+                "phase_in_factor_bp": 1500
+              },
+              "tw_above_750": {
+                "total_bp": 1400,
+                "employee_bp": 500,
+                "max_total_on_ow": 1120,
+                "max_employee_on_ow": 400
+              }
+            },
+            {
+              "band": "above_70",
+              "source_label": "Above 70",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 750,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 750,
+                "phase_in_factor_bp": 1500
+              },
+              "tw_above_750": {
+                "total_bp": 1250,
+                "employee_bp": 500,
+                "max_total_on_ow": 1000,
+                "max_employee_on_ow": 400
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "year": 2027,
+      "effective_from": "2027-01-01",
+      "source_url": "https://www.cpf.gov.sg/content/dam/web/employer/employer-obligations/documents/jan2027cpfcontributionrates.pdf",
+      "publisher": "CPF Board",
+      "sha256": "16ac89e7e45b0e281f5b0977be35224b8b2ead83ead6b3bf5e1da72a61b469e3",
+      "pages": 5,
+      "tables": [
+        {
+          "table": 1,
+          "scheme": "full",
+          "page": 1,
+          "title": "for Singapore Citizens or Singapore Permanent Residents (3rd year onwards)",
+          "ow_ceiling": 8000,
+          "bands": [
+            {
+              "band": "55_and_below",
+              "source_label": "55 & below",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 1700,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 1700,
+                "phase_in_factor_bp": 6000
+              },
+              "tw_above_750": {
+                "total_bp": 3700,
+                "employee_bp": 2000,
+                "max_total_on_ow": 2960,
+                "max_employee_on_ow": 1600
+              }
+            },
+            {
+              "band": "above_55_to_60",
+              "source_label": "Above 55 - 60",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 1650,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 1650,
+                "phase_in_factor_bp": 5700
+              },
+              "tw_above_750": {
+                "total_bp": 3550,
+                "employee_bp": 1900,
+                "max_total_on_ow": 2840,
+                "max_employee_on_ow": 1520
+              }
+            },
+            {
+              "band": "above_60_to_65",
+              "source_label": "Above 60 - 65",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 1300,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 1300,
+                "phase_in_factor_bp": 3900
+              },
+              "tw_above_750": {
+                "total_bp": 2600,
+                "employee_bp": 1300,
+                "max_total_on_ow": 2080,
+                "max_employee_on_ow": 1040
+              }
+            },
+            {
+              "band": "above_65_to_70",
+              "source_label": "Above 65 - 70",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 900,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 900,
+                "phase_in_factor_bp": 2250
+              },
+              "tw_above_750": {
+                "total_bp": 1650,
+                "employee_bp": 750,
+                "max_total_on_ow": 1320,
+                "max_employee_on_ow": 600
+              }
+            },
+            {
+              "band": "above_70",
+              "source_label": "Above 70",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 750,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 750,
+                "phase_in_factor_bp": 1500
+              },
+              "tw_above_750": {
+                "total_bp": 1250,
+                "employee_bp": 500,
+                "max_total_on_ow": 1000,
+                "max_employee_on_ow": 400
+              }
+            }
+          ]
+        },
+        {
+          "table": 2,
+          "scheme": "gg_year1",
+          "page": 2,
+          "title": "for Singapore Permanent Residents (SPR) during 1st year of SPR status under Graduated contribution rates (G/G)",
+          "ow_ceiling": 8000,
+          "bands": [
+            {
+              "band": "55_and_below",
+              "source_label": "55 & below",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 400,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 400,
+                "phase_in_factor_bp": 1500
+              },
+              "tw_above_750": {
+                "total_bp": 900,
+                "employee_bp": 500,
+                "max_total_on_ow": 720,
+                "max_employee_on_ow": 400
+              }
+            },
+            {
+              "band": "above_55_to_60",
+              "source_label": "Above 55 - 60",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 400,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 400,
+                "phase_in_factor_bp": 1500
+              },
+              "tw_above_750": {
+                "total_bp": 900,
+                "employee_bp": 500,
+                "max_total_on_ow": 720,
+                "max_employee_on_ow": 400
+              }
+            },
+            {
+              "band": "above_60_to_65",
+              "source_label": "Above 60 - 65",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 350,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 350,
+                "phase_in_factor_bp": 1500
+              },
+              "tw_above_750": {
+                "total_bp": 850,
+                "employee_bp": 500,
+                "max_total_on_ow": 680,
+                "max_employee_on_ow": 400
+              }
+            },
+            {
+              "band": "above_65",
+              "source_label": "Above 65",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 350,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 350,
+                "phase_in_factor_bp": 1500
+              },
+              "tw_above_750": {
+                "total_bp": 850,
+                "employee_bp": 500,
+                "max_total_on_ow": 680,
+                "max_employee_on_ow": 400
+              }
+            }
+          ]
+        },
+        {
+          "table": 3,
+          "scheme": "gg_year2",
+          "page": 3,
+          "title": "for Singapore Permanent Residents (SPR) during 2nd year of SPR status under Graduated contribution rates (G/G)",
+          "ow_ceiling": 8000,
+          "bands": [
+            {
+              "band": "55_and_below",
+              "source_label": "55 & below",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 900,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 900,
+                "phase_in_factor_bp": 4500
+              },
+              "tw_above_750": {
+                "total_bp": 2400,
+                "employee_bp": 1500,
+                "max_total_on_ow": 1920,
+                "max_employee_on_ow": 1200
+              }
+            },
+            {
+              "band": "above_55_to_60",
+              "source_label": "Above 55 - 60",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 600,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 600,
+                "phase_in_factor_bp": 3750
+              },
+              "tw_above_750": {
+                "total_bp": 1850,
+                "employee_bp": 1250,
+                "max_total_on_ow": 1480,
+                "max_employee_on_ow": 1000
+              }
+            },
+            {
+              "band": "above_60_to_65",
+              "source_label": "Above 60 - 65",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 350,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 350,
+                "phase_in_factor_bp": 2250
+              },
+              "tw_above_750": {
+                "total_bp": 1100,
+                "employee_bp": 750,
+                "max_total_on_ow": 880,
+                "max_employee_on_ow": 600
+              }
+            },
+            {
+              "band": "above_65",
+              "source_label": "Above 65",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 350,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 350,
+                "phase_in_factor_bp": 1500
+              },
+              "tw_above_750": {
+                "total_bp": 850,
+                "employee_bp": 500,
+                "max_total_on_ow": 680,
+                "max_employee_on_ow": 400
+              }
+            }
+          ]
+        },
+        {
+          "table": 4,
+          "scheme": "fg_year1",
+          "page": 4,
+          "title": "for Singapore Permanent Residents (SPR) during 1st year of SPR status under Full Employer & Graduated Employee contribution rates (F/G)",
+          "ow_ceiling": 8000,
+          "bands": [
+            {
+              "band": "55_and_below",
+              "source_label": "55 & below",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 1700,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 1700,
+                "phase_in_factor_bp": 1500
+              },
+              "tw_above_750": {
+                "total_bp": 2200,
+                "employee_bp": 500,
+                "max_total_on_ow": 1760,
+                "max_employee_on_ow": 400
+              }
+            },
+            {
+              "band": "above_55_to_60",
+              "source_label": "Above 55 - 60",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 1650,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 1650,
+                "phase_in_factor_bp": 1500
+              },
+              "tw_above_750": {
+                "total_bp": 2150,
+                "employee_bp": 500,
+                "max_total_on_ow": 1720,
+                "max_employee_on_ow": 400
+              }
+            },
+            {
+              "band": "above_60_to_65",
+              "source_label": "Above 60 - 65",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 1300,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 1300,
+                "phase_in_factor_bp": 1500
+              },
+              "tw_above_750": {
+                "total_bp": 1800,
+                "employee_bp": 500,
+                "max_total_on_ow": 1440,
+                "max_employee_on_ow": 400
+              }
+            },
+            {
+              "band": "above_65_to_70",
+              "source_label": "Above 65 - 70",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 900,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 900,
+                "phase_in_factor_bp": 1500
+              },
+              "tw_above_750": {
+                "total_bp": 1400,
+                "employee_bp": 500,
+                "max_total_on_ow": 1120,
+                "max_employee_on_ow": 400
+              }
+            },
+            {
+              "band": "above_70",
+              "source_label": "Above 70",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 750,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 750,
+                "phase_in_factor_bp": 1500
+              },
+              "tw_above_750": {
+                "total_bp": 1250,
+                "employee_bp": 500,
+                "max_total_on_ow": 1000,
+                "max_employee_on_ow": 400
+              }
+            }
+          ]
+        },
+        {
+          "table": 5,
+          "scheme": "fg_year2",
+          "page": 5,
+          "title": "for Singapore Permanent Residents (SPR) during 2nd year of SPR status under Full Employer & Graduated Employee contribution rates (F/G)",
+          "ow_ceiling": 8000,
+          "bands": [
+            {
+              "band": "55_and_below",
+              "source_label": "55 & below",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 1700,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 1700,
+                "phase_in_factor_bp": 4500
+              },
+              "tw_above_750": {
+                "total_bp": 3200,
+                "employee_bp": 1500,
+                "max_total_on_ow": 2560,
+                "max_employee_on_ow": 1200
+              }
+            },
+            {
+              "band": "above_55_to_60",
+              "source_label": "Above 55 - 60",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 1650,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 1650,
+                "phase_in_factor_bp": 3750
+              },
+              "tw_above_750": {
+                "total_bp": 2900,
+                "employee_bp": 1250,
+                "max_total_on_ow": 2320,
+                "max_employee_on_ow": 1000
+              }
+            },
+            {
+              "band": "above_60_to_65",
+              "source_label": "Above 60 - 65",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 1300,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 1300,
+                "phase_in_factor_bp": 2250
+              },
+              "tw_above_750": {
+                "total_bp": 2050,
+                "employee_bp": 750,
+                "max_total_on_ow": 1640,
+                "max_employee_on_ow": 600
+              }
+            },
+            {
+              "band": "above_65_to_70",
+              "source_label": "Above 65 - 70",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 900,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 900,
+                "phase_in_factor_bp": 1500
+              },
+              "tw_above_750": {
+                "total_bp": 1400,
+                "employee_bp": 500,
+                "max_total_on_ow": 1120,
+                "max_employee_on_ow": 400
+              }
+            },
+            {
+              "band": "above_70",
+              "source_label": "Above 70",
+              "tw_50_to_500": {
+                "employer_bp_of_tw": 750,
+                "employee": "nil"
+              },
+              "tw_500_to_750": {
+                "employer_bp_of_tw": 750,
+                "phase_in_factor_bp": 1500
+              },
+              "tw_above_750": {
+                "total_bp": 1250,
+                "employee_bp": 500,
+                "max_total_on_ow": 1000,
+                "max_employee_on_ow": 400
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

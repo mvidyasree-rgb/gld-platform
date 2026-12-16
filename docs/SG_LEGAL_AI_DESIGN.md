@@ -1,7 +1,7 @@
 # Pynk Counsel: Singapore-first legal AI (design)
 
-Status: design for stakeholder review (revision 2). No production code has been changed.
-Date: 16 December 2026 (revision 1: 15 December 2026). Scope: Singapore only.
+Status: design for stakeholder review (revision 3). No production code has been changed. **Not production-ready.**
+Date: 16 December 2026 (revision 3 and revision 2; revision 1: 15 December 2026). Scope: Singapore only.
 Topics: **five proposed topics, pending stakeholder confirmation**: employment terms, CPF and
 payroll, termination and retrenchment, work passes, PDPA. The stakeholder asked for five agents; the
 choice of these five topics is our proposal and has not been confirmed.
@@ -11,6 +11,22 @@ Companion documents for this review:
   sources, verification status, link checks and gaps (generated from the JSON files).
 - [docs/sg/PR_HIRE_WORKING_FLOW.md](sg/PR_HIRE_WORKING_FLOW.md): one complete working flow (hiring a
   Singapore PR), mandatory-coverage mechanism, and the four kinds of output.
+
+### Changes in revision 3 (review findings on the PR-hire demo)
+| Finding | Correction | Where |
+|---|---|---|
+| CPF age band changed on the birthday | Rates change from the first day of the month after the 55th/60th/65th/70th birthday (CPF Board wording) | `scripts/sg/lib/cpf.mjs`, provision `cpf-age-band-change` |
+| 2027 CPF rates missing | Official 2027 tables extracted from CPF Board's PDF, effective 1 Jan 2027, with source hash | `cpf_rate_tables.json`, provision `cpf-rates-2027` |
+| Year-to-date OW not used for the AW ceiling | AW ceiling = $102,000 minus this employer's OW subject to CPF for the year, recomputed at each AW payment and finalised in December or the last month; tested against CPF Board's worked examples | `cpf.mjs`, provision `cpf-aw-ceiling-method` |
+| Severity mixed with status | `severity` (required / recommended) is separate from `status` (compliant / risk / needs_fact / not_applicable / unverified) | Section 3.7; `scripts/sg/lib/status.mjs` |
+| KETs marked compliant with fields missing | Every MOM KET item checked one by one; one missing applicable item makes the KETs "risk" | `scripts/sg/lib/kets.mjs` |
+| PDPA organisation duties marked "not triggered" | Employee-specific and organisation-wide checks separated; organisation items are never closed by default | `pdpa.json` `scope`, `pipeline.mjs` |
+| "Verified" label unclear | Four separate levels per provision: source-checked, link-checked, section-cited, lawyer-reviewed. Nothing is called legally verified | Section 3.6; `docs/sg/KB_EVIDENCE.md` |
+| Cost model not validated | Price source and date, multiplier check, cache minimum and TTL stated; estimated, counted and measured kept apart (measured: none) | Section 6; `scripts/sg/cost-model.mjs`, `measure-tokens.mjs` |
+| Unsafe continuation | Missing facts, unsupported years and failed validations stop the calculation; no partial CPF figures are shown | `pipeline.mjs` release gate |
+| Tests | 54 tests (52 pass, 2 marked todo), including CPF Board examples | `docs/sg/demo/test-results.txt` |
+
+Remaining legal and technical gaps, including everything that needs a Singapore lawyer: [docs/sg/GAPS.md](sg/GAPS.md).
 
 ### Changes in revision 2
 | Review point | Where addressed |
@@ -248,7 +264,10 @@ calculations[], clarifications_needed[], escalate: { needed, reasons[] }, out_of
 
 - **Repository:** versioned JSON knowledge packs in `src/gld/knowledge/sg/` (one per topic), loaded
   into SQLite tables `kb_provisions` and `kb_chunks` at start-up. Each provision carries `basis`,
-  `url`, `effective_from`, `verified_on`, `applies_to`, `exceptions`, `keywords`.
+  `url`, `effective_from`, `source_checked_on`, `applies_to`, `exceptions`, `keywords`, and a
+  `verification` record with four separate levels: `source_checked`, `link_checked`, `section_cited`,
+  `lawyer_reviewed` (see `verification_levels` in each pack). Each provision also carries
+  `legal_status: "Not legally verified: awaiting review by a qualified Singapore lawyer."`
 - **Indexing:** provisions and uploaded-document chunks (about 800 tokens, with clause headings kept)
   are indexed with BM25 (no dependency, works offline) and with embeddings when an embedding
   provider is configured; results are merged (hybrid retrieval).
@@ -259,11 +278,12 @@ calculations[], clarifications_needed[], escalate: { needed, reasons[] }, out_of
 - **Validation:** every answer point must cite at least one retrieved provision; numbers in the
   answer are checked against the cited provision text; points that fail are removed and listed
   under limitations.
-- **Freshness:** a provision whose `verified_on` is older than 180 days, or whose `effective_from`
+- **Freshness:** a provision whose `source_checked_on` is older than 180 days, or whose `effective_from`
   is in the future, is flagged ("announced, not yet in force" / "re-verify"). A scheduled job
   re-checks source URLs and reports pages that changed.
-- **Never claimed as confirmed:** provenance stays `verified: false` until a Singapore lawyer signs
-  off a knowledge pack version; the UI already shows this.
+- **Never claimed as confirmed:** provenance stays `verified: false` until a qualified Singapore lawyer
+  has reviewed the provision and the review is recorded in `verification.lawyer_reviewed` (reviewer and
+  date); the UI already shows this. Source-checked, link-checked and section-cited are not legal verification.
 
 ### 3.7 How mandatory requirements cannot be silently missed (summary)
 
@@ -273,16 +293,26 @@ Full mechanism with the worked example: `docs/sg/PR_HIRE_WORKING_FLOW.md` sectio
    engages CPF; any uploaded employment contract engages employment terms, termination and PDPA). The
    LLM classifier may add agents, never remove a rule-triggered one.
 2. **Every checklist item of every engaged agent is evaluated.** The registry is the union of the
-   engaged packs' checklist items (60 in the PR-hire example, 50 of them required). Each one must end
-   with exactly one disposition: `ok`, `required`, `check`, `risk`, `needs-fact`, `n/a` (with the
-   fact that makes it not applicable) or `not-triggered` (with the reason).
+   engaged packs' checklist items (61 in the PR-hire example, 51 of them required). Each result has two
+   separate fields:
+   - `severity` (from the pack): `required` or `recommended`. It says how important the item is.
+   - `status` (computed): `compliant` (evidence shows it is met), `risk` (evidence shows it is not
+     met), `needs_fact` (a fact or document is missing; a question is asked), `not_applicable` (an
+     applicability rule excludes it, based on a stated fact) or `unverified` (the rule needed to decide
+     is not source-checked in the knowledge base; lawyer review).
+   Organisation-wide obligations (for example a PDPA breach-response plan) are never closed as "not
+   applicable" by default: they stay `needs_fact` until the employer gives evidence or states that a
+   condition does not apply.
 3. **Rules set the status, not the LLM.** The LLM may extract clause values from a document, but
    each value must carry a quote found verbatim in the document; the status is computed by rules.
-4. **Fail closed.** A value that could not be read never yields `ok`; it yields `check` or
-   `needs-fact` and a clarifying question. (The prototype hit exactly this case: see the working flow.)
-5. **Coverage assertion before release.** If any registry item lacks a disposition, the answer is
-   not released as complete: confidence is set to low, an attorney is recommended, and the gap is
-   logged and listed in limitations.
+4. **Fail closed.** A value that could not be read never yields `compliant`; it yields `needs_fact`
+   and a clarifying question. A CPF calculation with a missing fact or an unsupported year is refused
+   and no CPF figure is shown anywhere. (The prototype hit exactly this case: see the working flow.)
+5. **Validation and release gate.** Before release: every registry item has exactly one result, status
+   and severity values are from the allowed lists, every cited provision exists, every quote is found
+   verbatim in the document, and every `compliant` result has evidence. Any failure blocks the answer
+   (`blocked`). A refused CPF calculation releases the rest as `incomplete` with low confidence.
+   Confidence is never "high" while no provision is lawyer-reviewed.
 6. **The checklist shown to the customer is built from rule dispositions**, not from LLM text, so an
    LLM cannot drop or soften an item.
 
@@ -294,9 +324,9 @@ list in the evidence report matter.
 
 | Kind | Example (PR-hire) | Produced by | Shown as |
 |---|---|---|---|
-| Verified source | "From 1 Jan 2026 total CPF for age above 55 to 60 is 34%" with CPF Board URL | Knowledge pack (source-checked, not yet lawyer-reviewed) | Law or checklist item with source link and "checked on" date |
-| Unverified knowledge | A 2027 CPF rate change seen only in search summaries | Held back in the pack's `unverified` list | Never stated as fact; at most "not confirmed, not used" in limitations |
-| Deterministic calculation | December CPF $4,420 (employee $2,340, employer $2,080) | Calculator code with inputs and provision ids | Figure with the inputs and rules used |
+| Source-checked provision (not legally verified) | "From 1 Jan 2026 total CPF for age above 55 to 60 is 34%" with CPF Board URL | Knowledge pack (source-checked and link-checked; not lawyer-reviewed) | Law or checklist item with source link, the verification levels and "checked on" date |
+| Unverified knowledge | Whether a sign-on bonus is always Additional Wages |  Held back in the pack's `unverified` list | Never stated as fact; at most "not confirmed, not used" in limitations |
+| Deterministic calculation | December 2026 CPF $4,420 (employee $2,340, employer $2,080); January 2027 $2,840 at the 2027 rates | Calculator code with inputs and provision ids | Figure with the inputs and rules used |
 | LLM explanation | The executive summary and plain-English explanations | Claude, given only verified provisions and rule results | Labelled as an AI-written explanation; figures must match the calculation or the cited provision |
 
 Details and the validation rules: working flow section 6.
@@ -317,27 +347,28 @@ All provisions in the current packs cite pages fetched from these publishers on 
 | Singapore Courts (judiciary.gov.sg) | Employment Claims Tribunals | 1 |
 | Singapore Statutes Online (sso.agc.gov.sg) | Primary legislation and section numbers | 0, see below |
 
-Knowledge packs today: 119 provisions, 74 checklist items (63 required, 11 recommended), 35
-deadlines, 36 unverified items held back. These counts, the per-provision source list, the live link
-check (79 of 79 distinct source URLs loaded on 16 Dec 2026) and the gaps are in
+Knowledge packs today (revision 3): 123 provisions, 75 checklist items (64 required, 11 recommended), 36
+deadlines, 35 unverified items held back, plus the CPF rate tables for 2026 and 2027. These counts, the per-provision source list, the live link
+check (82 of 82 distinct source URLs loaded on 16 Dec 2026) and the gaps are in
 [docs/sg/KB_EVIDENCE.md](sg/KB_EVIDENCE.md), generated by `node scripts/sg/kb-evidence.mjs` from:
 `src/gld/knowledge/sg/cpf_payroll.json`, `employment_terms.json`, `pdpa.json`, `termination.json`,
-`work_passes.json`.
+`work_passes.json`, `cpf_rate_tables.json`.
 
 **Verification status, stated plainly:** every provision was written from an official page that was
-fetched and read (by research agents, on 15 Dec 2026), and its URL is stored. **No provision has been
-reviewed by a Singapore lawyer.** Only 33 of 119 cite a section or paragraph, and those numbers come
-from the guidance pages, not from the statutes themselves. Only 34 of 119 record an effective date.
+fetched and read (by research agents on 15 Dec 2026; 9 CPF and KET provisions re-read directly on 16 Dec 2026
+with a stored quote), and its URL is stored and link-checked. **No provision has been reviewed by a
+Singapore lawyer, and none may be called legally verified.** Only 33 of 123 cite a section or paragraph, and those numbers come
+from the guidance pages, not from the statutes themselves. Only 35 of 123 record an effective date.
 
 **Known gaps to close before launch**
 - Section numbers: sso.agc.gov.sg blocks automated fetching (HTTP 403). Packs cite the Act and the
   official guidance page instead; section numbers must be added by a person reading SSO.
 - Items held back as unverified include: Employment Act section numbers, KETs legal scope details,
-  Workplace Fairness Act claim limits, CPF Act sections, a 2027 CPF rate change seen only in search
-  summaries, foreign worker levy rates by sector, restrictive-covenant guideline status, data
+  Workplace Fairness Act claim limits, CPF Act sections, the classification of sign-on bonuses and
+  transport allowances as AW/OW, foreign worker levy rates by sector, restrictive-covenant guideline status, data
   portability commencement, TADM fees (two official pages differ).
-- A possible typo on a CPF news release (employee share for age 55–60) was resolved in favour of
-  the official CPF rate table; a human should confirm.
+- Resolved in revision 3 from the official CPF PDFs: the 2027 rates (now stored with effective date
+  1 Jan 2027) and the possible employee-share typo for age 55–60 (the rate table governs).
 
 ---
 
@@ -357,73 +388,83 @@ About 6–7 weeks of engineering, plus lawyer review time in phase 0, which can 
 
 ---
 
-## 6. API and infrastructure estimate (recalculated)
+## 6. API and infrastructure estimate (revision 3: estimates, validated assumptions, no measurements yet)
 
-### Prices used
-Anthropic first-party prices, read from the official pricing page
-(platform.claude.com/docs/en/about-claude/pricing) on 16 December 2026, USD per million tokens:
+**What kind of number each figure is.** Every dollar figure in this section is an **estimate**. Exact
+input-token **counts** need API credentials (`node scripts/sg/measure-tokens.mjs` uses the
+token-counting endpoint; in this environment it ran and recorded `not_run`: no credentials).
+**Measured** cost needs real runs with `response.usage` logged; **none exists** for this flow. The
+model output in `docs/sg/demo/cost-model-output.json` labels all three.
 
-| Model | Input | Cache write (5 min) | Cache read | Output |
-|---|---|---|---|---|
-| Claude Opus 5.5 (used by the product today; recommended) | $4.00 | $5.00 | $0.20 | $20.00 |
-| Claude Sonnet 5.5 (for comparison) | $2.00 | $2.50 | $0.10 | $10.00 |
-| Claude Haiku 5.5 (for comparison; prompts up to 100k tokens) | $0.10 | $0.125 | $0.01 | $0.50 |
+### Prices used (checked)
+Anthropic first-party prices, from the official pricing page
+(platform.claude.com/docs/en/about-claude/pricing) and the Claude API reference, read on 16 December 2026, USD per million tokens:
 
-Web search tool: $10 per 1,000 searches. Batch API: 50% off input and output (for non-urgent jobs only).
-
-### Token sizes: measured, not assumed
-`node scripts/sg/cost-model.mjs` measures the real inputs (characters / 4, plus a 35% margin
-because the Opus 5.5 tokenizer can produce up to about 1.35 times the tokens of older tokenizers):
-
-| Input | Tokens |
-|---|---|
-| Knowledge pack: CPF and payroll / employment terms / PDPA / termination / work passes | 8,321 / 8,003 / 10,440 / 7,911 / 8,365 |
-| Sample employment contract (`docs/sg/demo/sample-employment-contract.txt`) | 855 |
-| Agent system prompt (planned) | about 1,500 |
-
-Claude Opus 5.5 always thinks (it cannot be switched off); thinking is billed as output and is
-estimated at 800 to 2,000 tokens per call at the default "medium" effort. These are estimates until
-token logs from UAT replace them (`usage` is returned on every call and will be logged).
-
-### Calls and cost per matter (Claude Opus 5.5)
-
-| Scenario | Claude calls | Input tokens | Output tokens (incl. thinking) | Cost, cache warm | Cost, cache cold |
+| Model | Input | Cache write (5 min) | Cache write (1 h) | Cache read | Output |
 |---|---|---|---|---|---|
-| S1 Simple question, one agent, no document | 3 | 17,400 | 5,800 | $0.15 | $0.20 |
-| S2 The PR-hire flow: 4 agents, sample contract, one round of follow-up questions | 8 | 64,900 | 21,600 | $0.54 | $0.73 |
-| S3 Heavy: 4 agents, 15-page contract plus handbook extract | 8 | 81,200 | 21,600 | $0.60 | $0.80 |
+| Claude Opus 5.5 (used by the product today; recommended) | $4.00 | $5.00 | $8.00 | $0.20 | $20.00 |
+| Claude Sonnet 5.5 (for comparison) | $2.00 | $2.50 | $4.00 | $0.10 | $10.00 |
+| Claude Haiku 5.5 (for comparison; prompts up to 100k tokens) | $0.10 | $0.125 | $0.20 | $0.01 | $0.50 |
 
-"Warm" means the agent's system prompt and knowledge pack were cached by a matter in the previous 5
-minutes; "cold" pays the cache-write price. At low volume most matters will be cold. Output is
-about 80% of the cost: the clause-extraction call (about 6,800 output tokens for 60 checklist items) is
-the single largest item.
+The script checks each row against the documented multipliers (write 1.25x for 5 min and 2x for 1 h;
+read 0.05x on Opus and Sonnet 5.5, 0.1x on Haiku 5.5): all consistent. Web search: $10 per 1,000
+searches. Batch API (50% off) is not used: the flow is interactive. Prices must be re-checked before any budget decision.
 
-Per-call detail for S2:
+### Caching assumptions (stated, and applied by the script)
+- Minimum cacheable prefix: 512 tokens on these models (from the Claude API reference, which itself says to
+  confirm in the prompt-caching docs). Prefixes below it are priced as uncached. The composer has no
+  cacheable prefix.
+- TTL 5 minutes. Cache entries are per model and per workspace, and match on an exact prefix; using a
+  different model per agent forfeits reuse.
+- **Cold:** the first matter in a 5-minute window *writes* every agent's prefix at 1.25x. The four
+  specialists run in parallel and cannot read each other's writes. A single cold matter therefore costs
+  **more** than with no caching at all.
+- **Warm:** another matter for the same agent within 5 minutes reads the prefix at the cache-read price.
+  Only realistic at steady traffic. A low-volume pilot should budget on the no-cache or cold figure.
 
-| Call | Input (cached) | Output + thinking |
-|---|---|---|
-| Orchestrator: scope gate, topics, facts | 2,455 (0) | 600 + 1,200 |
-| Orchestrator: re-check facts after the customer's answers | 2,000 (0) | 300 + 600 |
-| Clause extraction with verbatim quotes, 60 checklist items | 6,310 (0) | 4,800 + 2,000 |
-| Specialist explanations x 4 (employment terms, CPF, PDPA, termination) | 50,675 (40,675) | 4,800 + 6,000 |
-| Composer: executive summary | 3,500 (0) | 500 + 800 |
+### Token sizes (estimated from the real files)
+Characters / 4, plus a 35% tokenizer margin, from `node scripts/sg/cost-model.mjs`:
+
+| Input | Tokens (estimated) |
+|---|---|
+| Knowledge pack: CPF and payroll / employment terms / PDPA / termination / work passes | 10,100 / 8,701 / 11,082 / 8,353 / 8,826 |
+| Sample employment contract | 855 |
+| Agent system prompt (planned, not written) | about 1,500 |
+| Items for clause extraction in the PR-hire flow | 61 checklist items + 18 KET items |
+
+The CPF rate tables are used by code and never sent to the model. Thinking cannot be switched off on
+Opus 5.5 and is billed as output; it is assumed at 600 to 2,000 tokens per call at "medium" effort (not measured).
+
+### Estimated cost per matter (Claude Opus 5.5)
+
+| Scenario | Calls | No caching | Cold cache | Warm cache |
+|---|---|---|---|---|
+| S1 Simple question, one agent, no document | 3 | $0.19 | $0.21 | $0.14 |
+| S2 The PR-hire flow: 4 agents, sample contract, one round of follow-up questions | 8 | $0.74 | $0.79 | $0.54 |
+| S3 Heavy: 4 agents, 15-page contract plus handbook extract | 8 | $0.80 | $0.85 | $0.60 |
+
+Output (including thinking) is most of the cost; the clause-extraction call (about 6,300 output tokens
+for 79 items) is the largest single item. Sizes rose from revision 2 because the packs now carry the 2027
+rates, AW method, KET items and verification records.
 
 ### Monthly estimate
-For 1,000 matters a month with a mix of 60% S1, 30% S2 and 10% S3 on Claude Opus 5.5: about
-**$310 (warm) to $420 (cold)** a month. Revision 1 estimated $250 to $500; the measured figure falls
-inside that range, with the per-matter cost now higher for multi-agent matters ($0.54 to $0.80, against
-$0.50 to $0.80) and lower for simple ones.
+For 1,000 matters a month (60% S1, 30% S2, 10% S3) on Claude Opus 5.5: about **$310 (all warm) to
+$450 (all cold)**, $420 with no caching. These are estimates; the first UAT week must log
+`usage` per call and replace them with measured figures.
 
 Compared with today: the current pipeline runs live web research on every matter, with up to 6 web
-searches ($0.06 in search fees) plus the search-result tokens it reads (not measured; to be logged in
-UAT). In the new design live research runs only when the knowledge packs do not cover the question.
+searches ($0.06 in search fees) plus the search-result tokens it reads (not measured).
 
 ### Cheaper models (stakeholder decision, not recommended by default)
-The same S2 flow costs about $0.27 to $0.37 on Sonnet 5.5 and about $0.01 to $0.02 on Haiku 5.5. We do
-not recommend switching to save cost without measuring quality on the evaluation set first: the
-deterministic rules protect the checklist and figures, but clause extraction and explanations are where
-answer quality comes from. A sensible test is Sonnet 5.5 or Haiku 5.5 for the orchestrator
-classification only, measured against the routing test set.
+The same S2 flow is estimated at $0.27 to $0.39 on Sonnet 5.5 and $0.01 to $0.02 on Haiku 5.5. We do
+not recommend switching to save cost without measuring quality on the evaluation set first.
+
+### How to turn estimates into measurements
+1. `node scripts/sg/measure-tokens.mjs` with credentials: exact input tokens per pack and document
+   (writes `docs/sg/demo/token-counts.json`; the cost model then uses them). The price of token counting
+   was not confirmed; check before running at volume.
+2. Log `response.usage` (input, cache-creation, cache-read, output) for each call in UAT into
+   `docs/sg/demo/measured-usage.json`; the cost model reports it separately as **measured**.
 
 ### Infrastructure
 No new servers. SQLite (already used) holds the knowledge base and index; BM25 retrieval runs in the
@@ -449,8 +490,8 @@ them.
 | Human review | A Singapore employment lawyer grades a sample of answers each release | Sign-off checklist |
 
 Example scenarios: hiring a PR aged 57 in the 7th year of PR status (the worked PR-hire flow, CPF
-$4,420); a PR aged 58 in the 2nd year of PR status (the calculator must refuse: graduated rates above 55
-are not in the verified pack); an S Pass
+$4,420); a PR aged 57 in the 2nd year of PR status (graduated G/G rate 18.5% from CPF Board's table,
+with the G/G default stated as an assumption); a 55th birthday in June (new rate from July); an S Pass
 holder resigning (pass cancellation, IR21, final pay); retrenching 6 of 40 staff (MOM notification
 within 5 working days, benefit norms); a lost laptop with 800 customer records (breach notification
 within 3 calendar days); an employment contract missing KETs; a question about Malaysian law

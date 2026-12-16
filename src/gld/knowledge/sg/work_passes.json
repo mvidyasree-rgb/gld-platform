@@ -1,6 +1,5 @@
 {
   "topic": "work_passes",
-  "verified_on": "2026-12-15",
   "provisions": [
     {
       "id": "efma-no-employment-without-pass",
@@ -11,7 +10,38 @@
       "effective_from": null,
       "applies_to": "All employers in Singapore employing non-Singapore citizens / non-PRs",
       "exceptions": null,
-      "keywords": ["efma", "illegal employment", "valid work pass", "penalty", "fine", "imprisonment", "foreign employee"]
+      "keywords": [
+        "efma",
+        "illegal employment",
+        "valid work pass",
+        "penalty",
+        "fine",
+        "imprisonment",
+        "foreign employee"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "efma-false-declarations-and-infringements",
@@ -22,7 +52,37 @@
       "effective_from": null,
       "applies_to": "Employers and applicants for work passes",
       "exceptions": null,
-      "keywords": ["false declaration", "false statement", "work pass conditions", "financial penalty", "levy deduction", "employment costs"]
+      "keywords": [
+        "false declaration",
+        "false statement",
+        "work pass conditions",
+        "financial penalty",
+        "levy deduction",
+        "employment costs"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "ep-qualifying-salary",
@@ -33,7 +93,38 @@
       "effective_from": "2025-01-01",
       "applies_to": "EP candidates; $5,600 applies to new applications from 1 Jan 2025 and renewals of passes expiring from 1 Jan 2026",
       "exceptions": "Candidates who do not meet Stage 1 are ineligible whatever their COMPASS score.",
-      "keywords": ["employment pass", "ep", "qualifying salary", "minimum salary", "5,600", "financial services", "age"]
+      "keywords": [
+        "employment pass",
+        "ep",
+        "qualifying salary",
+        "minimum salary",
+        "5,600",
+        "financial services",
+        "age"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "ep-qualifying-salary-2027",
@@ -44,7 +135,38 @@
       "effective_from": "2027-01-01",
       "applies_to": "New EP applications from 1 Jan 2027; renewals of passes expiring from 1 Jan 2028",
       "exceptions": null,
-      "keywords": ["employment pass", "ep", "qualifying salary", "6,000", "2027", "renewal", "financial services"]
+      "keywords": [
+        "employment pass",
+        "ep",
+        "qualifying salary",
+        "6,000",
+        "2027",
+        "renewal",
+        "financial services"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "ep-compass",
@@ -55,7 +177,39 @@
       "effective_from": "2023-09-01",
       "applies_to": "New EP applications from 1 Sep 2023; renewal applications from 1 Sep 2024",
       "exceptions": "See ep-compass-exemptions",
-      "keywords": ["compass", "40 points", "points", "diversity", "shortage occupation list", "sep bonus", "pmets", "employment pass"]
+      "keywords": [
+        "compass",
+        "40 points",
+        "points",
+        "diversity",
+        "shortage occupation list",
+        "sep bonus",
+        "pmets",
+        "employment pass"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "ep-compass-exemptions",
@@ -66,7 +220,37 @@
       "effective_from": null,
       "applies_to": "EP candidates",
       "exceptions": null,
-      "keywords": ["compass exemption", "22,500", "intra-corporate transferee", "ict", "short-term", "one month"]
+      "keywords": [
+        "compass exemption",
+        "22,500",
+        "intra-corporate transferee",
+        "ict",
+        "short-term",
+        "one month"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "spass-qualifying-salary",
@@ -77,7 +261,38 @@
       "effective_from": "2025-09-01",
       "applies_to": "S Pass candidates. $3,300 applies to new applications from 1 Sep 2025 and renewals of passes expiring from 1 Sep 2026.",
       "exceptions": null,
-      "keywords": ["s pass", "qualifying salary", "3,300", "3,600", "financial services", "age", "minimum salary"]
+      "keywords": [
+        "s pass",
+        "qualifying salary",
+        "3,300",
+        "3,600",
+        "financial services",
+        "age",
+        "minimum salary"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "spass-quota-levy",
@@ -88,7 +303,38 @@
       "effective_from": "2025-09-01",
       "applies_to": "Employers of S Pass holders",
       "exceptions": null,
-      "keywords": ["s pass quota", "levy", "650", "dependency ratio", "sub-drc", "10%", "15%"]
+      "keywords": [
+        "s pass quota",
+        "levy",
+        "650",
+        "dependency ratio",
+        "sub-drc",
+        "10%",
+        "15%"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "wp-overview",
@@ -99,7 +345,39 @@
       "effective_from": null,
       "applies_to": "Employers of semi-skilled migrant workers",
       "exceptions": "Migrant domestic workers have a separate Work Permit regime (not covered here).",
-      "keywords": ["work permit", "wp", "construction", "manufacturing", "marine shipyard", "process", "services", "source country"]
+      "keywords": [
+        "work permit",
+        "wp",
+        "construction",
+        "manufacturing",
+        "marine shipyard",
+        "process",
+        "services",
+        "source country"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "wp-quota-levy",
@@ -110,7 +388,38 @@
       "effective_from": null,
       "applies_to": "Employers of Work Permit holders",
       "exceptions": null,
-      "keywords": ["dependency ratio ceiling", "drc", "quota", "foreign worker levy", "giro", "higher-skilled", "basic-skilled"]
+      "keywords": [
+        "dependency ratio ceiling",
+        "drc",
+        "quota",
+        "foreign worker levy",
+        "giro",
+        "higher-skilled",
+        "basic-skilled"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "wp-medical-insurance",
@@ -121,7 +430,39 @@
       "effective_from": "2023-07-01",
       "applies_to": "Employers of Work Permit and S Pass holders",
       "exceptions": "A worker co-payment for medical bills is allowed only if it is no more than 10% of fixed monthly salary, lasts no more than 6 months per 2 years of employment, and is explicitly in the contract or collective agreement with the worker's full consent. It is not available for migrant domestic workers. Stage 2 enhancements took effect on 1 Jul 2025.",
-      "keywords": ["medical insurance", "60,000", "inpatient", "day surgery", "co-payment", "premium", "s pass", "work permit"]
+      "keywords": [
+        "medical insurance",
+        "60,000",
+        "inpatient",
+        "day surgery",
+        "co-payment",
+        "premium",
+        "s pass",
+        "work permit"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "wp-primary-care-plan",
@@ -132,7 +473,36 @@
       "effective_from": "2022-04-01",
       "applies_to": "Employers of dormitory-housed or CMP-sector Work Permit holders",
       "exceptions": null,
-      "keywords": ["primary care plan", "pcp", "dormitory", "outpatient", "cmp"]
+      "keywords": [
+        "primary care plan",
+        "pcp",
+        "dormitory",
+        "outpatient",
+        "cmp"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "wp-security-bond",
@@ -143,7 +513,37 @@
       "effective_from": null,
       "applies_to": "Employers of non-Malaysian Work Permit holders",
       "exceptions": "Malaysian workers do not need a bond. The bond is usually discharged one week after the worker leaves Singapore, once the permit is cancelled and no conditions were breached.",
-      "keywords": ["security bond", "5,000", "banker's guarantee", "insurance guarantee", "forfeiture", "non-malaysian"]
+      "keywords": [
+        "security bond",
+        "5,000",
+        "banker's guarantee",
+        "insurance guarantee",
+        "forfeiture",
+        "non-malaysian"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "wp-settling-in-programme",
@@ -154,7 +554,37 @@
       "effective_from": null,
       "applies_to": "Employers of non-Malaysian Work Permit holders in manufacturing and CMP sectors",
       "exceptions": "From 1 Aug 2025, non-Malaysian CMP Work Permit holders who return within two years of their last work pass cancellation do not need to attend. The services sector is not covered.",
-      "keywords": ["settling-in programme", "sip", "onboard centre", "first-time", "14 days", "orientation"]
+      "keywords": [
+        "settling-in programme",
+        "sip",
+        "onboard centre",
+        "first-time",
+        "14 days",
+        "orientation"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "wp-employer-conditions",
@@ -165,7 +595,37 @@
       "effective_from": null,
       "applies_to": "Employers of Work Permit holders",
       "exceptions": null,
-      "keywords": ["work permit conditions", "declared salary", "upkeep", "housing", "repatriation", "medical treatment"]
+      "keywords": [
+        "work permit conditions",
+        "declared salary",
+        "upkeep",
+        "housing",
+        "repatriation",
+        "medical treatment"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "fcf-job-advertising",
@@ -176,7 +636,38 @@
       "effective_from": null,
       "applies_to": "Employers applying for EP or S Pass",
       "exceptions": "See fcf-advertising-exemptions",
-      "keywords": ["fair consideration framework", "fcf", "mycareersfuture", "14 consecutive days", "job advertisement", "salary range", "job offer"]
+      "keywords": [
+        "fair consideration framework",
+        "fcf",
+        "mycareersfuture",
+        "14 consecutive days",
+        "job advertisement",
+        "salary range",
+        "job offer"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "fcf-advertising-exemptions",
@@ -187,7 +678,37 @@
       "effective_from": null,
       "applies_to": "Employers applying for EP or S Pass",
       "exceptions": null,
-      "keywords": ["advertising exemption", "fewer than 10 employees", "22,500", "short-term", "local transferee", "intra-corporate transferee"]
+      "keywords": [
+        "advertising exemption",
+        "fewer than 10 employees",
+        "22,500",
+        "short-term",
+        "local transferee",
+        "intra-corporate transferee"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "local-qualifying-salary",
@@ -198,7 +719,39 @@
       "effective_from": "2026-07-01",
       "applies_to": "Employers hiring Work Permit / S Pass holders (quota computation)",
       "exceptions": "Owners of sole proprietorships or partnerships, and platform workers, are not counted. A local can count towards the quota of at most two companies. A new hire's quota effect starts only after the first full month's salary and CPF are paid.",
-      "keywords": ["local qualifying salary", "lqs", "1,800", "local employee", "quota", "half local", "10.50", "cpf"]
+      "keywords": [
+        "local qualifying salary",
+        "lqs",
+        "1,800",
+        "local employee",
+        "quota",
+        "half local",
+        "10.50",
+        "cpf"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "pass-cancellation",
@@ -209,7 +762,37 @@
       "effective_from": null,
       "applies_to": "Employers of EP, S Pass and Work Permit holders",
       "exceptions": null,
-      "keywords": ["cancel pass", "cancellation", "last day of notice", "1 week", "termination", "resignation"]
+      "keywords": [
+        "cancel pass",
+        "cancellation",
+        "last day of notice",
+        "1 week",
+        "termination",
+        "resignation"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "repatriation",
@@ -220,7 +803,37 @@
       "effective_from": null,
       "applies_to": "Employers of EP, S Pass and Work Permit holders",
       "exceptions": "EP and S Pass holders can agree in writing to pay for their own repatriation.",
-      "keywords": ["repatriation", "air ticket", "one-way ticket", "14 days", "home country", "overstaying"]
+      "keywords": [
+        "repatriation",
+        "air ticket",
+        "one-way ticket",
+        "14 days",
+        "home country",
+        "overstaying"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "ir21-tax-clearance",
@@ -231,7 +844,38 @@
       "effective_from": null,
       "applies_to": "Employers of non-Singapore Citizen employees (incl. SPRs leaving permanently)",
       "exceptions": "Not required for Singapore Citizens, or for SPRs not leaving permanently who have a Letter of Undertaking. Also not required for non-citizens who worked 60 days or less in a calendar year (except directors, public entertainers and professionals), some low-earning cases (under $21,000 a year), intra-group transfers after restructuring with IRAS notified, and overseas postings of up to 6 months under conditions.",
-      "keywords": ["ir21", "tax clearance", "iras", "withhold monies", "one month", "cessation", "overseas posting"]
+      "keywords": [
+        "ir21",
+        "tax clearance",
+        "iras",
+        "withhold monies",
+        "one month",
+        "cessation",
+        "overseas posting"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "dependants-pass",
@@ -242,7 +886,38 @@
       "effective_from": "2021-05-01",
       "applies_to": "EP / S Pass holders and their families; employers hiring DP holders",
       "exceptions": "LOC routes remain for spouses of ONE Pass holders, DP holders who own a business, and (per a 2026 PQ answer) DP students whose course requires work. Those LOC routes were seen in search results but their pages were not fetched (see unverified).",
-      "keywords": ["dependant's pass", "dp", "6,000", "spouse", "children under 21", "letter of consent", "loc"]
+      "keywords": [
+        "dependant's pass",
+        "dp",
+        "6,000",
+        "spouse",
+        "children under 21",
+        "letter of consent",
+        "loc"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "one-pass",
@@ -253,7 +928,36 @@
       "effective_from": null,
       "applies_to": "Top talent candidates",
       "exceptions": null,
-      "keywords": ["one pass", "overseas networks & expertise", "30,000", "outstanding achievements", "ai and tech track"]
+      "keywords": [
+        "one pass",
+        "overseas networks & expertise",
+        "30,000",
+        "outstanding achievements",
+        "ai and tech track"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     },
     {
       "id": "personalised-employment-pass",
@@ -264,107 +968,265 @@
       "effective_from": null,
       "applies_to": "High-earning EP holders / overseas foreign professionals",
       "exceptions": null,
-      "keywords": ["personalised employment pass", "pep", "22,500", "270,000", "unemployed 6 months"]
+      "keywords": [
+        "personalised employment pass",
+        "pep",
+        "22,500",
+        "270,000",
+        "unemployed 6 months"
+      ],
+      "verification": {
+        "source_checked": {
+          "status": "yes",
+          "on": "2026-12-15",
+          "method": "official page fetched and read by an automated research agent; rule written in the agent's words"
+        },
+        "link_checked": {
+          "status": "ok",
+          "on": "2026-12-16",
+          "http_status": 200
+        },
+        "section_cited": {
+          "status": "no",
+          "citation": null,
+          "cited_from": null
+        },
+        "lawyer_reviewed": {
+          "status": "no",
+          "reviewer": null,
+          "on": null
+        }
+      },
+      "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer."
     }
   ],
   "checklist": [
     {
       "id": "chk-valid-pass-before-start",
       "check": "Confirm that the hire's start date is conditional on MOM issuing a valid work pass, and that no work, including onboarding or a trial period, begins before then.",
-      "provision_ids": ["efma-no-employment-without-pass"],
+      "provision_ids": [
+        "efma-no-employment-without-pass"
+      ],
       "severity": "required",
-      "detect": ["subject to approval of", "work pass", "employment pass", "conditional upon", "valid work pass", "in-principle approval", "s pass approval"]
+      "detect": [
+        "subject to approval of",
+        "work pass",
+        "employment pass",
+        "conditional upon",
+        "valid work pass",
+        "in-principle approval",
+        "s pass approval"
+      ]
     },
     {
       "id": "chk-ep-salary-threshold",
       "check": "For an EP hire, check that the fixed monthly salary meets the age-graded minimum: $5,600+ ($6,200+ financial services) for applications before 1 Jan 2027, and $6,000+ ($6,600+) for applications from 1 Jan 2027. Fixed salary only, excluding allowances and bonuses unless MOM treats them as fixed.",
-      "provision_ids": ["ep-qualifying-salary", "ep-qualifying-salary-2027"],
+      "provision_ids": [
+        "ep-qualifying-salary",
+        "ep-qualifying-salary-2027"
+      ],
       "severity": "required",
-      "detect": ["fixed monthly salary", "basic salary", "monthly salary of", "employment pass"]
+      "detect": [
+        "fixed monthly salary",
+        "basic salary",
+        "monthly salary of",
+        "employment pass"
+      ]
     },
     {
       "id": "chk-compass",
       "check": "For an EP hire, assess the COMPASS score (40 points needed) or confirm an exemption: salary of $22,500 or more, intra-corporate transferee, or role of 1 month or less.",
-      "provision_ids": ["ep-compass", "ep-compass-exemptions"],
+      "provision_ids": [
+        "ep-compass",
+        "ep-compass-exemptions"
+      ],
       "severity": "required",
-      "detect": ["compass", "self-assessment tool", "sat", "intra-corporate transferee", "40 points"]
+      "detect": [
+        "compass",
+        "self-assessment tool",
+        "sat",
+        "intra-corporate transferee",
+        "40 points"
+      ]
     },
     {
       "id": "chk-spass-salary-quota",
       "check": "For an S Pass hire, check the age-graded qualifying salary ($3,300+ now; $3,600+ for new applications from 1 Jan 2027), headroom within the S Pass quota (10% services; 15% other sectors), and budget for the $650 monthly levy.",
-      "provision_ids": ["spass-qualifying-salary", "spass-quota-levy", "local-qualifying-salary"],
+      "provision_ids": [
+        "spass-qualifying-salary",
+        "spass-quota-levy",
+        "local-qualifying-salary"
+      ],
       "severity": "required",
-      "detect": ["s pass", "levy", "quota", "3,300", "3,600"]
+      "detect": [
+        "s pass",
+        "levy",
+        "quota",
+        "3,300",
+        "3,600"
+      ]
     },
     {
       "id": "chk-fcf-advertising",
       "check": "For an EP or S Pass, check the role was advertised on MyCareersFuture for at least 14 consecutive days before the offer, with a salary range consistent with the offer (for EP, max no more than 2x min), or that an exemption applies: fewer than 10 employees, $22,500+, 1 month or less, local transferee, or ICT for EP.",
-      "provision_ids": ["fcf-job-advertising", "fcf-advertising-exemptions"],
+      "provision_ids": [
+        "fcf-job-advertising",
+        "fcf-advertising-exemptions"
+      ],
       "severity": "required",
-      "detect": ["mycareersfuture", "fair consideration framework", "job advertisement", "advertised", "14 consecutive days", "mcf"]
+      "detect": [
+        "mycareersfuture",
+        "fair consideration framework",
+        "job advertisement",
+        "advertised",
+        "14 consecutive days",
+        "mcf"
+      ]
     },
     {
       "id": "chk-no-cost-deduction",
       "check": "Make sure the contract does not deduct or pass on to the worker the levy, security bond, medical insurance premium or other employment costs.",
-      "provision_ids": ["efma-false-declarations-and-infringements", "wp-security-bond", "wp-medical-insurance"],
+      "provision_ids": [
+        "efma-false-declarations-and-infringements",
+        "wp-security-bond",
+        "wp-medical-insurance"
+      ],
       "severity": "required",
-      "detect": ["levy shall be borne by the employer", "employer will bear", "no deduction", "security bond", "insurance premium", "employer's cost"]
+      "detect": [
+        "levy shall be borne by the employer",
+        "employer will bear",
+        "no deduction",
+        "security bond",
+        "insurance premium",
+        "employer's cost"
+      ]
     },
     {
       "id": "chk-medical-insurance",
       "check": "For a Work Permit or S Pass holder, check that inpatient and day-surgery medical insurance with a claim limit of at least $60,000 a year is bought at the employer's cost. Any worker co-payment must be capped at 10% of fixed monthly salary and 6 months per 2 years, written into the contract, and consented to.",
-      "provision_ids": ["wp-medical-insurance", "wp-primary-care-plan"],
+      "provision_ids": [
+        "wp-medical-insurance",
+        "wp-primary-care-plan"
+      ],
       "severity": "required",
-      "detect": ["medical insurance", "inpatient", "hospitalisation", "60,000", "co-payment", "primary care plan"]
+      "detect": [
+        "medical insurance",
+        "inpatient",
+        "hospitalisation",
+        "60,000",
+        "co-payment",
+        "primary care plan"
+      ]
     },
     {
       "id": "chk-security-bond",
       "check": "For a non-Malaysian Work Permit holder, check that a $5,000 security bond (bank or insurer guarantee) is in place before the worker arrives, at the employer's cost.",
-      "provision_ids": ["wp-security-bond"],
+      "provision_ids": [
+        "wp-security-bond"
+      ],
       "severity": "required",
-      "detect": ["security bond", "banker's guarantee", "insurance guarantee", "5,000"]
+      "detect": [
+        "security bond",
+        "banker's guarantee",
+        "insurance guarantee",
+        "5,000"
+      ]
     },
     {
       "id": "chk-wp-quota-lqs",
       "check": "Check Work Permit / S Pass quota headroom using locals paid at least the LQS ($1,800 a month from 1 Jul 2026; 0.5 credit for $900 to below $1,800; $10.50 an hour for part-timers).",
-      "provision_ids": ["local-qualifying-salary", "wp-quota-levy", "spass-quota-levy"],
+      "provision_ids": [
+        "local-qualifying-salary",
+        "wp-quota-levy",
+        "spass-quota-levy"
+      ],
       "severity": "required",
-      "detect": ["local qualifying salary", "lqs", "quota", "dependency ratio", "local employees"]
+      "detect": [
+        "local qualifying salary",
+        "lqs",
+        "quota",
+        "dependency ratio",
+        "local employees"
+      ]
     },
     {
       "id": "chk-sip",
       "check": "For a first-time non-Malaysian Work Permit worker in manufacturing or CMP, check that Settling-in Programme attendance is arranged within 2 weeks of arrival (or at the Onboard centre for male CMP workers).",
-      "provision_ids": ["wp-settling-in-programme"],
+      "provision_ids": [
+        "wp-settling-in-programme"
+      ],
       "severity": "required",
-      "detect": ["settling-in programme", "sip", "onboard centre", "orientation programme"]
+      "detect": [
+        "settling-in programme",
+        "sip",
+        "onboard centre",
+        "orientation programme"
+      ]
     },
     {
       "id": "chk-declared-salary",
       "check": "Check that the salary in the offer letter matches the salary declared to MOM, and that the job ad, offer and application are consistent. False declarations are an offence.",
-      "provision_ids": ["efma-false-declarations-and-infringements", "wp-employer-conditions", "fcf-job-advertising"],
+      "provision_ids": [
+        "efma-false-declarations-and-infringements",
+        "wp-employer-conditions",
+        "fcf-job-advertising"
+      ],
       "severity": "required",
-      "detect": ["declared salary", "salary declared to mom", "fixed monthly salary", "basic salary"]
+      "detect": [
+        "declared salary",
+        "salary declared to mom",
+        "fixed monthly salary",
+        "basic salary"
+      ]
     },
     {
       "id": "chk-termination-exit",
       "check": "The exit process should cover cancelling the pass within 1 week of the last day of notice, paying for repatriation (air ticket with luggage; for Work Permits a one-way ticket within 14 days of cancellation), and filing IR21 at least 1 month before the last day while withholding monies.",
-      "provision_ids": ["pass-cancellation", "repatriation", "ir21-tax-clearance"],
+      "provision_ids": [
+        "pass-cancellation",
+        "repatriation",
+        "ir21-tax-clearance"
+      ],
       "severity": "required",
-      "detect": ["cancel the work pass", "cancellation of pass", "repatriation", "air ticket", "ir21", "tax clearance", "withhold"]
+      "detect": [
+        "cancel the work pass",
+        "cancellation of pass",
+        "repatriation",
+        "air ticket",
+        "ir21",
+        "tax clearance",
+        "withhold"
+      ]
     },
     {
       "id": "chk-dp-holder-hire",
       "check": "If the candidate holds a Dependant's Pass, check that they will get their own EP, S Pass or Work Permit (or an LOC only where an LOC route still applies). Do not rely on the DP alone.",
-      "provision_ids": ["dependants-pass"],
+      "provision_ids": [
+        "dependants-pass"
+      ],
       "severity": "required",
-      "detect": ["dependant's pass", "dependent pass", "letter of consent", "loc", "dp holder"]
+      "detect": [
+        "dependant's pass",
+        "dependent pass",
+        "letter of consent",
+        "loc",
+        "dp holder"
+      ]
     },
     {
       "id": "chk-dp-sponsorship",
       "check": "If the offer promises family sponsorship, check that the fixed monthly salary is at least $6,000.",
-      "provision_ids": ["dependants-pass"],
+      "provision_ids": [
+        "dependants-pass"
+      ],
       "severity": "recommended",
-      "detect": ["dependant's pass", "family", "spouse", "children", "sponsor"]
+      "detect": [
+        "dependant's pass",
+        "family",
+        "spouse",
+        "children",
+        "sponsor"
+      ]
     }
   ],
   "deadlines": [
@@ -372,49 +1234,66 @@
       "id": "dl-fcf-ad",
       "what": "MyCareersFuture job ad must stay open before the EP / S Pass application and job offer",
       "when": "At least 14 consecutive days; no offer during that period; an ad expired or closed for more than 3 months cannot be relied on",
-      "provision_ids": ["fcf-job-advertising"]
+      "provision_ids": [
+        "fcf-job-advertising"
+      ]
     },
     {
       "id": "dl-security-bond",
       "what": "Security bond lodged for non-Malaysian Work Permit holder",
       "when": "Before the worker arrives; it must take effect on arrival (bank or insurer notification to MOM takes up to 3 working days)",
-      "provision_ids": ["wp-security-bond"]
+      "provision_ids": [
+        "wp-security-bond"
+      ]
     },
     {
       "id": "dl-sip",
       "what": "Settling-in Programme attendance",
       "when": "Within 2 weeks of arrival (manufacturing workers and female CMP workers); on arrival at the Onboard centre (male CMP workers)",
-      "provision_ids": ["wp-settling-in-programme"]
+      "provision_ids": [
+        "wp-settling-in-programme"
+      ]
     },
     {
       "id": "dl-ir21",
       "what": "File Form IR21 tax clearance",
       "when": "At least 1 month before the last day of employment, overseas posting, or departure for more than 3 months. Withhold monies from when the employer learns of the departure.",
-      "provision_ids": ["ir21-tax-clearance"]
+      "provision_ids": [
+        "ir21-tax-clearance"
+      ]
     },
     {
       "id": "dl-cancel-pass",
       "what": "Cancel EP / S Pass / Work Permit",
       "when": "Within 1 week after the last day of notice, or within 1 week of departure if the holder has left for good. Can be submitted up to 14 days in advance.",
-      "provision_ids": ["pass-cancellation"]
+      "provision_ids": [
+        "pass-cancellation"
+      ]
     },
     {
       "id": "dl-wp-repatriation-ticket",
       "what": "Repatriation travel for Work Permit holder",
       "when": "One-way ticket with a departure date within 14 days of the Work Permit cancellation",
-      "provision_ids": ["repatriation"]
+      "provision_ids": [
+        "repatriation"
+      ]
     },
     {
       "id": "dl-ep-spass-2027",
       "what": "Higher EP ($6,000) and S Pass ($3,600) qualifying salaries start",
       "when": "New applications from 1 Jan 2027; renewals of passes expiring from 1 Jan 2028",
-      "provision_ids": ["ep-qualifying-salary-2027", "spass-qualifying-salary"]
+      "provision_ids": [
+        "ep-qualifying-salary-2027",
+        "spass-qualifying-salary"
+      ]
     },
     {
       "id": "dl-pep-unemployment",
       "what": "PEP holder unemployed",
       "when": "The pass must be cancelled if unemployed for more than 6 months",
-      "provision_ids": ["personalised-employment-pass"]
+      "provision_ids": [
+        "personalised-employment-pass"
+      ]
     }
   ],
   "escalate_when": [
@@ -461,5 +1340,13 @@
       "claim": "Effective date of the $3,800 S Pass financial services figure",
       "note": "The COS 2025 speech states it rose from $3,650 to $3,800 alongside the $3,300 change for new applications from 1 Sep 2025. Treated as the same date, but this was not separately confirmed on the eligibility page."
     }
-  ]
+  ],
+  "source_checked_on": "2026-12-15",
+  "legal_status": "Not legally verified: awaiting review by a qualified Singapore lawyer.",
+  "verification_levels": {
+    "source_checked": "The rule was written from an official page that was fetched and read; its URL is stored.",
+    "link_checked": "The stored URL returned HTTP 2xx on the date shown (scripts/sg/kb-evidence.mjs --write).",
+    "section_cited": "The basis names a statute section, schedule or guideline paragraph. Copied from guidance pages, not read on SSO.",
+    "lawyer_reviewed": "A qualified Singapore lawyer has reviewed the rule. Not done for any provision. Nothing here may be called legally verified until it is."
+  }
 }
