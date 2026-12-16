@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-16T05:41:08.789Z",
+  "generated_at": "2026-12-16T08:02:52.045Z",
   "scenario": "Singapore employer hires a Singapore PR (fictional parties)",
   "routing": {
     "engaged": [
@@ -133,6 +133,117 @@
       ]
     }
   },
+  "extraction_check": {
+    "summary": {
+      "verified": 26,
+      "reference_only": 1,
+      "not_stated": 6,
+      "possibly_stated": 0,
+      "rejected": 0
+    },
+    "log": [],
+    "fields": {
+      "employer_name": {
+        "state": "verified"
+      },
+      "employee_name": {
+        "state": "verified"
+      },
+      "employee_title": {
+        "state": "verified"
+      },
+      "job_title_duties": {
+        "state": "verified"
+      },
+      "start_date": {
+        "state": "verified"
+      },
+      "fixed_term_end": {
+        "state": "not_stated"
+      },
+      "daily_hours": {
+        "state": "verified"
+      },
+      "days_per_week": {
+        "state": "verified"
+      },
+      "rest_day": {
+        "state": "not_stated"
+      },
+      "place_of_work": {
+        "state": "verified"
+      },
+      "salary_period": {
+        "state": "verified"
+      },
+      "basic_salary": {
+        "state": "verified"
+      },
+      "fixed_allowances": {
+        "state": "verified"
+      },
+      "fixed_deductions": {
+        "state": "not_stated"
+      },
+      "pay_day": {
+        "state": "verified"
+      },
+      "payslip": {
+        "state": "not_stated"
+      },
+      "overtime_excluded": {
+        "state": "verified"
+      },
+      "other_salary_components": {
+        "state": "verified"
+      },
+      "sign_on_bonus": {
+        "state": "verified"
+      },
+      "employer_cpf_rate": {
+        "state": "verified"
+      },
+      "employee_cpf_deducted": {
+        "state": "verified"
+      },
+      "annual_leave": {
+        "state": "verified"
+      },
+      "outpatient_sick_leave": {
+        "state": "reference_only"
+      },
+      "hospitalisation_leave": {
+        "state": "not_stated"
+      },
+      "medical_benefits": {
+        "state": "not_stated"
+      },
+      "probation": {
+        "state": "verified"
+      },
+      "notice_after_confirmation": {
+        "state": "verified"
+      },
+      "deduction_clause": {
+        "state": "verified"
+      },
+      "nric_clause": {
+        "state": "verified"
+      },
+      "retention_clause": {
+        "state": "verified"
+      },
+      "any_purpose": {
+        "state": "verified"
+      },
+      "non_compete": {
+        "state": "verified"
+      },
+      "letter_date": {
+        "state": "verified"
+      }
+    }
+  },
   "ket_check": {
     "status": "risk",
     "items": [
@@ -250,7 +361,7 @@
           {
             "part": "outpatient sick leave",
             "status": "unverified",
-            "reason": "Sick leave is mentioned only by reference to company policy, with no entitlement stated. Whether a reference to a policy satisfies item 14 is not stated in the knowledge base (lawyer review).",
+            "reason": "Outpatient sick leave is mentioned only by reference to a policy, with no entitlement stated. Whether a reference to a policy satisfies item 14 is not stated in the knowledge base (lawyer review).",
             "quote": "Medical leave Medical leave is granted in accordance with the Company's policy."
           },
           {
@@ -360,7 +471,7 @@
       "severity": "required",
       "scope": "employee",
       "status": "risk",
-      "reason": "KETs not compliant: item 14 (hospitalisation leave) missing. Issued 20 November 2026, before the 2026-12-01 start (timing within 14 days is met).",
+      "reason": "KETs not compliant: item 14 (hospitalisation leave) missing. Timing: Issued 20 November 2026, 11 days before the 1 December 2026 start: within the limit of 14 days after the start.",
       "evidence": [
         {
           "type": "ket_items",
@@ -479,7 +590,7 @@
                 {
                   "part": "outpatient sick leave",
                   "status": "unverified",
-                  "reason": "Sick leave is mentioned only by reference to company policy, with no entitlement stated. Whether a reference to a policy satisfies item 14 is not stated in the knowledge base (lawyer review).",
+                  "reason": "Outpatient sick leave is mentioned only by reference to a policy, with no entitlement stated. Whether a reference to a policy satisfies item 14 is not stated in the knowledge base (lawyer review).",
                   "quote": "Medical leave Medical leave is granted in accordance with the Company's policy."
                 },
                 {
@@ -516,6 +627,10 @@
               "quote": "Your place of work is our office at Anson Road, Singapore."
             }
           ]
+        },
+        {
+          "type": "quote",
+          "text": "Date: 20 November 2026"
         }
       ],
       "question": null,
@@ -559,7 +674,7 @@
       "severity": "required",
       "scope": "employee",
       "status": "risk",
-      "reason": "Salary paid by day 10 of the following month; the limit is 7 days after the end of the salary period. No payslip clause found.",
+      "reason": "Salary paid by day 10 of the following month; the limit is 7 days after the end of the salary period. No payslip clause found in the contract.",
       "evidence": [
         {
           "type": "quote",
@@ -783,7 +898,7 @@
       "severity": "required",
       "scope": "employee",
       "status": "needs_fact",
-      "reason": "Sick leave is granted under 'Company policy' with no entitlement stated. The policy is needed to confirm at least 14 days outpatient and 60 days hospitalisation after 3 months' service.",
+      "reason": "Outpatient sick leave: mentioned only by reference to a policy, with no entitlement stated; hospitalisation leave: not stated. The policy is needed to confirm at least 14 days outpatient and 60 days hospitalisation (full entitlement from 6 months' service, pro-rated from 3 months).",
       "evidence": [
         {
           "type": "quote",
@@ -972,7 +1087,7 @@
       "severity": "required",
       "scope": "employee",
       "status": "risk",
-      "reason": "Notice after confirmation differs: employee one (1) month's, Company two (2) weeks'. The notice period must be the same for employer and employee.",
+      "reason": "Notice after confirmation differs: employee one (1) month, Company two (2) weeks. The notice period must be the same for employer and employee.",
       "evidence": [
         {
           "type": "quote",
@@ -3127,7 +3242,7 @@
     {
       "item": "employment_terms/check-kets",
       "status": "risk",
-      "why": "KETs not compliant: item 14 (hospitalisation leave) missing. Issued 20 November 2026, before the 2026-12-01 start (timing within 14 days is met)."
+      "why": "KETs not compliant: item 14 (hospitalisation leave) missing. Timing: Issued 20 November 2026, 11 days before the 1 December 2026 start: within the limit of 14 days after the start."
     },
     {
       "item": "cpf_payroll/chk-ow-aw-ceilings",

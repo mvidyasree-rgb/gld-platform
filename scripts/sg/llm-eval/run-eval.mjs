@@ -15,9 +15,12 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { loadKb, ROOT } from "../lib/kb.mjs";
 import { makeDocument, extractEmploymentContract } from "../lib/extract.mjs";
+const verifiedPatterns = (text) => { const d = makeDocument(text); const raw = extractEmploymentContract(d); return verifyExtraction(d, raw, { detector: raw }).fields; };
 import { evaluateKets } from "../lib/kets.mjs";
 import { runHiringFlow } from "../lib/pipeline.mjs";
 import { PR_HIRE_SCENARIO } from "../demo-pr-hire.mjs";
+import { DOCS } from "./documents.mjs";
+import { verifyExtraction } from "../lib/verify-extraction.mjs";
 
 const MODEL = process.argv[2] ?? "qwen3:4b-instruct-2507-q4_K_M";
 // Thinking: off for instruct (non-thinking) builds; the thinking build qwen3:4b reasoned until the token cap (see report).
@@ -31,17 +34,8 @@ fs.mkdirSync(OUT_DIR, { recursive: true });
 const kb = loadKb();
 
 // ---------------------------------------------------------------- synthetic documents (same variants as the unit tests)
-const SAMPLE = PR_HIRE_SCENARIO.contract_text;
-const COMPLETE = SAMPLE
-  .replace("Medical leave is granted in accordance with the Company's policy.", "Outpatient sick leave: 14 days a year after 3 months' service. Hospitalisation leave: up to 60 days a year, inclusive of outpatient sick leave.")
-  .replace("with a one-hour lunch break.", "with a one-hour lunch break. Your rest day is Sunday.")
-  .replace("13. Personal data", "You are covered by the Company's group insurance and medical benefits.\n\n13. Personal data");
-const NO_START = COMPLETE.replace("Your employment starts on 1 December 2026.", "");
-const DOCS = [
-  { id: "sample", label: "Sample contract (deliberate defects)", text: SAMPLE, facts: { has_fixed_deductions: null } },
-  { id: "complete", label: "Sample with all KET items added", text: COMPLETE, facts: { has_fixed_deductions: false } },
-  { id: "no_start", label: "Complete variant with the start date removed", text: NO_START, facts: { has_fixed_deductions: false } },
-];
+// Shared with the replay and the regression tests: scripts/sg/llm-eval/documents.mjs
+
 
 // ---------------------------------------------------------------- fields to extract (gold = rule-based extractor)
 const FIELDS = {
@@ -143,7 +137,9 @@ function scoreExtraction(doc, out) {
   };
 }
 
-// ---------------------------------------------------------------- B. KET items
+// ---------------------------------------------------------------- B. KET items: benchmark of the model's own judgement.
+// NOT used by the design: in the product the model only extracts, and the rules decide every KET status
+// (see replay.mjs for the design's path on the same saved output).
 const ketItems = kb.packs.employment_terms.provisions.find((p) => p.id === "kets-contents").ket_items;
 const ketSchema = { type: "object", properties: { items: { type: "array", items: { type: "object", properties: { n: { type: "integer" }, status: { type: "string", enum: ["present", "missing", "not_applicable", "unclear"] }, quote: { type: ["string", "null"] }, reason: { type: "string" } }, required: ["n", "status", "quote", "reason"] } }, kets_complete: { type: "boolean" } }, required: ["items", "kets_complete"] };
 const KET_SYSTEM = "You check a Singapore employment contract against the Ministry of Manpower's list of Key Employment Terms (KETs). For each numbered item give: present (the contract states it; quote the text exactly), missing (it applies to this employee and the contract does not state it), not_applicable (the facts given show it does not apply), or unclear (whether it applies cannot be decided from the facts). An item with several parts is present only if every applicable part is stated. Use only the contract and the facts. kets_complete is true only if no applicable item is missing or unclear. Reply with JSON only.";
@@ -153,7 +149,7 @@ function ketFacts(doc) {
   return { fixed_term: false, has_fixed_allowances: f.fixed_allowances.found ? true : null, has_fixed_deductions: doc.facts.has_fixed_deductions, overtime_pay_applies: f.overtime_excluded.found ? false : null, has_other_salary_components: f.other_salary_components.found ? true : null, has_medical_benefits: null, has_probation: f.probation.found ? true : null, part4_covered: false };
 }
 function scoreKets(doc, out) {
-  const gold = evaluateKets(kb, extractEmploymentContract(makeDocument(doc.text)), ketFacts(doc));
+  const gold = evaluateKets(kb, verifiedPatterns(doc.text), ketFacts(doc));
   const d = makeDocument(doc.text);
   const rows = gold.items.map((g) => {
     const m = out?.items?.find((x) => x.n === g.n);

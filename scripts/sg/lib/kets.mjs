@@ -1,5 +1,12 @@
 // Key Employment Terms check against MOM's mandatory list (employment_terms/kets-contents). Not production code.
+//
+// Input fields must come from verifyExtraction (verify-extraction.mjs). Each carries an evidence state; the rules
+// below decide every item status from that state plus the item's applicability. Evidence existing is not the same
+// as compliance: a verified quote means "the document states this item", which is what kets-contents requires;
+// leave stated only by reference to a policy stays unverified (lawyer review), and evidence that could not be
+// verified is needs_fact, never "missing". The extractor's own opinion of an item is never read.
 import { STATUS, worst } from "./status.mjs";
+import { isVerified, EVIDENCE_STATE as E } from "./verify-extraction.mjs";
 
 const PART_FIELDS = {
   daily_hours: { label: "daily working hours", field: "daily_hours" },
@@ -16,18 +23,31 @@ const ITEM_FIELD = {
   medical_benefits: "medical_benefits", probation: "probation", notice: "notice_after_confirmation", place_of_work: "place_of_work",
 };
 
+/** needs_fact for evidence that exists in some form but could not be verified (rejected or possibly stated). */
+function unconfirmed(f, label) {
+  const reason = f.state === E.REJECTED
+    ? `A quote was offered for ${label} but could not be verified (${f.reasons.join("; ")}), so it is not used as evidence. Whether the document states it is not known.`
+    : `The extraction reported ${label} as not stated, but the document contains text that may state it. Whether the document states it is not known.`;
+  // A rejected quote never goes into the results (it stays in the intake log). A candidate found by the deterministic
+  // patterns is in the document word for word, so it may be shown to help the person confirm.
+  return { status: STATUS.NEEDS_FACT, reason, question: `Please confirm where the contract states ${label}.`, ...(f.state === E.POSSIBLY_STATED ? { candidate_quote: f.candidate } : {}) };
+}
+const isUnconfirmed = (f) => f?.state === E.REJECTED || f?.state === E.POSSIBLY_STATED;
+
 /**
  * facts: { fixed_term, has_fixed_allowances, has_fixed_deductions, overtime_pay_applies, has_other_salary_components,
  *          has_medical_benefits, has_probation, part4_covered }  — true / false / null (unknown)
  * Returns { status, items: [...] }. One missing applicable item makes the whole KET result "risk".
  */
 export function evaluateKets(kb, fields, facts) {
+  if (!isVerified(fields)) throw new Error("evaluateKets needs fields from verifyExtraction: unverified extraction output cannot reach the rules.");
   const prov = kb.packs.employment_terms.provisions.find((p) => p.id === "kets-contents");
   const items = prov.ket_items.map((it) => {
     const base = { n: it.n, item: it.item };
     if (it.optional) {
       const f = fields[ITEM_FIELD[it.key]];
-      return { ...base, status: f?.found ? STATUS.COMPLIANT : STATUS.NOT_APPLICABLE, reason: f?.found ? "Stated (optional item)." : "Optional item; not stated.", quote: f?.quote ?? null };
+      if (f.state === E.VERIFIED) return { ...base, status: STATUS.COMPLIANT, reason: "Stated (optional item).", quote: f.quote };
+      return { ...base, status: STATUS.NOT_APPLICABLE, reason: isUnconfirmed(f) ? "Optional item; a quote was offered but could not be verified, and the item is optional." : "Optional item; not stated.", quote: null };
     }
     if (it.applies_when) {
       const fact = facts[it.applies_when];
@@ -39,16 +59,19 @@ export function evaluateKets(kb, fields, facts) {
     }
     if (it.parts) {
       const parts = it.parts.map((p) => {
+        const label = PART_FIELDS[p].label;
         const f = fields[PART_FIELDS[p].field];
-        if (f?.found && p === "outpatient_sick_leave" && /policy/i.test(f.quote)) return { part: PART_FIELDS[p].label, status: STATUS.UNVERIFIED, reason: "Sick leave is mentioned only by reference to company policy, with no entitlement stated. Whether a reference to a policy satisfies item 14 is not stated in the knowledge base (lawyer review).", quote: f.quote };
-        if (f?.found) return { part: PART_FIELDS[p].label, status: STATUS.COMPLIANT, quote: f.quote };
-        if (p === "rest_day" && facts.part4_covered === false) return { part: PART_FIELDS[p].label, status: STATUS.UNVERIFIED, reason: "Not stated. The employee is not covered by Part 4 (rest-day entitlement); whether MOM's rest-day item still applies to such an employee is not stated in the knowledge base (lawyer review)." };
-        return { part: PART_FIELDS[p].label, status: STATUS.RISK, reason: `Not stated, and it applies to this employee.` };
+        if (f.state === E.VERIFIED) return { part: label, status: STATUS.COMPLIANT, quote: f.quote };
+        if (f.state === E.REFERENCE_ONLY) return { part: label, status: STATUS.UNVERIFIED, reason: `${label[0].toUpperCase() + label.slice(1)} is mentioned only by reference to a policy, with no entitlement stated. Whether a reference to a policy satisfies item ${it.n} is not stated in the knowledge base (lawyer review).`, quote: f.quote };
+        if (isUnconfirmed(f)) return { part: label, ...unconfirmed(f, label) };
+        if (p === "rest_day" && facts.part4_covered === false) return { part: label, status: STATUS.UNVERIFIED, reason: "Not stated. The employee is not covered by Part 4 (rest-day entitlement); whether MOM's rest-day item still applies to such an employee is not stated in the knowledge base (lawyer review)." };
+        return { part: label, status: STATUS.RISK, reason: `Not stated, and it applies to this employee.` };
       });
       return { ...base, status: worst(parts.map((p) => p.status)), parts };
     }
     const f = fields[ITEM_FIELD[it.key]];
-    if (f?.found) return { ...base, status: STATUS.COMPLIANT, quote: f.quote };
+    if (f.state === E.VERIFIED || f.state === E.REFERENCE_ONLY) return { ...base, status: STATUS.COMPLIANT, quote: f.quote };
+    if (isUnconfirmed(f)) return { ...base, ...unconfirmed(f, it.item.replace(/ \(.*\)$/, "").toLowerCase()) };
     if (it.applies_when) {
       const fact = facts[it.applies_when];
       if (fact === null || fact === undefined) return { ...base, status: STATUS.NEEDS_FACT, reason: `Not stated. Whether it applies is unknown (${it.applies_when.replace(/_/g, " ")}).`, question: QUESTIONS[it.applies_when] ?? `Please confirm: ${it.applies_when.replace(/_/g, " ")}?` };

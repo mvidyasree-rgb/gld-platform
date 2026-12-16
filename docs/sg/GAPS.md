@@ -1,6 +1,6 @@
 # Singapore PR-hire prototype: remaining legal and technical gaps
 
-Status: 16 December 2026, after revision 3. **Not production-ready.** No provision in the knowledge base
+Status: 16 December 2026, after revision 3 and the deterministic-validation round (section F). **Not production-ready.** No provision in the knowledge base
 is legally verified. This list is the work still to do before anything here can reach customers.
 
 ## A. Requires review by a qualified Singapore lawyer
@@ -50,24 +50,38 @@ review is recorded per provision (`verification.lawyer_reviewed`: reviewer, date
 
 | # | Gap | Effect / next step |
 |---|---|---|
-| T1 | LLM steps not run: clause extraction uses regular expressions in the prototype; explanations and the validator for LLM text are specified only | Build with the quote-must-match rule; run the evaluation set |
+| T1 | LLM steps not wired in: clause extraction uses regular expressions in the prototype; explanations and the validator for LLM text are specified only. A local model's saved extraction output has been replayed through the intake check and rules (no false pass; see section F) | Build with the intake check (`verify-extraction.mjs`); run the evaluation set |
 | T2 | No API credentials in this environment: token counts `not_run`, measured cost **none** | Run `scripts/sg/measure-tokens.mjs` and log `usage` in UAT |
 | T3 | Cost figures are estimates (chars/4 + 35% margin; thinking sizes assumed) | Replace with counted and measured figures |
 | T4 | Minimum cacheable prefix (512 tokens) taken from the Claude API reference, which says to confirm in the prompt-caching docs; the price of token counting was not confirmed | Confirm before relying on them |
 | T5 | Work-pass evaluators not built: a matter that engages work passes is **blocked** by the release gate (tested) | Build before any foreign-hire flow |
 | T6 | Termination items are all stage-based; only the restrictive covenant is assessed at contract stage | Termination-stage evaluators needed for termination matters |
 | T7 | Prototype is outside the app (`scripts/sg/`); nothing is wired into `src/gld` services, routes or UI | Phase 1 implementation, after review |
-| T8 | Tests run with `node --test`, separate from the app's vitest suite (`npm test`) | Move into CI when the code moves into `src/` |
+| T8 | Tests run with `node --test`, separate from the app's vitest suite. `npm test` (vitest) also picks up the three files in `scripts/sg/test/` and lists them as failed files ("No test suite found"); this has been so since revision 3 for two of them. The app's own tests are unaffected (410 of 410 pass on 16 Dec 2026) | Exclude `scripts/sg/**` in the vitest config (an app config change, not made without approval), or move the tests into CI when the code moves into `src/` |
 | T9 | Two items marked `todo` in the test suite: work-pass evaluators; SHG amounts | Open |
 | T10 | Link check proves URLs load (82 of 82 on 16 Dec 2026), not that page content is unchanged | Add content hashing to the scheduled re-check |
 | T11 | Facts the customer must supply are many (30 follow-up questions in the demo) | Group and prioritise questions in the existing follow-up screen; UX review |
+| T12 | Field rules (`field-specs.mjs`) are English-wording checks written for the synthetic contract. They prove a quote mentions the right subject, not that it means what the field needs: "No rest day is provided" would pass the rest-day rule. Other wording, languages, tables or scanned documents may be rejected (safe: `needs_fact`) | Extend with real contract samples; add negation checks; consider a second extraction pass or human confirmation for decisive fields |
+| T13 | The "possibly stated" cross-check uses the prototype's patterns, which only know the synthetic contract's wording. On other contracts a model's wrong "not stated" would usually not be caught and would become `risk` ("missing"): wrong in the cautious direction | A second, independent extraction pass for fields whose absence produces `risk` |
+| T14 | Value parsers are narrow: pay day only "by the Nth of the following month"; notice needs both parties in one quote; dates only "D Month YYYY"; leave takes the first number of days. Anything else is `needs_fact` | Widen with real samples; every parser fails closed |
+| T15 | The saved model run asked for 26 of the 34 fields; the replay fills the other 8 from the patterns | Ask for all 34 fields in the next model run |
+| T16 | A quote that occurs more than once is located at its first occurrence (logged) | Acceptable for evidence; revisit if positions are shown to users |
 
 ## E. Test results, including failures
 
 `node --test "scripts/sg/test/*.test.mjs"` (log: [demo/test-results.txt](demo/test-results.txt)):
-**54 tests: 52 pass, 0 fail, 2 todo.**
+**74 tests: 72 pass, 0 fail, 2 todo** (54 earlier tests plus 20 in `extraction-verification.test.mjs`, R1–R18).
 
-Failures seen while writing the tests, both caused by the tests themselves, not by the code under test:
+Deterministic-validation round, failures seen while making the change:
+
+| Test | First result | Cause | Fix |
+|---|---|---|---|
+| 7 KET tests | Failed: `evaluateKets needs fields from verifyExtraction` | Intended: the rules now refuse unverified extraction output, and the test helper passed raw output | Helper sends the text through the intake check; no expected value changed |
+| "an extracted quote that is not in the document blocks release" | Failed: release was `released_pending_facts` | Intended change: an invented quote is now rejected at intake (never evidence) and the check is `needs_fact` | Test rewritten to assert rejection; blocking by the output check is now R17 |
+| R2 (garbled quotes never reach the results) | Failed | **Real defect in the new code**: the rejected quote was attached to the KET item as `offered_quote` | Rejected quotes stay in the intake log only; a candidate quote is shown only when the patterns found it word for word, and the output check covers it |
+| Demo output (not a test) | Notice check changed from `risk` to `needs_fact` | **Real defect in the new code**: "1 month vs 2 weeks" was treated as not comparable | Calendar arithmetic (a month is 28–31 days) separates certain from uncertain cases; R15 covers both |
+
+Earlier failures (revision 3):
 
 | Test | First result | Cause | Fix |
 |---|---|---|---|
@@ -77,3 +91,19 @@ Failures seen while writing the tests, both caused by the tests themselves, not 
 Earlier failure in the prototype (revision 2), kept here as the reason for the fail-closed rule: the
 pay-date pattern did not match a clause broken across two lines, and the check reported "ok". Fixed by
 whitespace normalisation and fail-closed evaluation; a test now covers it.
+
+## F. Legal-rule questions raised by the deterministic-validation round (for lawyer review)
+
+The intake check added no Singapore legal requirement. Where a wording rule or a check depends on how a legal
+rule is read, it is listed here. Each is applied conservatively today (the uncertain case is `needs_fact` or
+`unverified`), and none is presented as confirmed.
+
+| # | Question | How the prototype handles it now | Where |
+|---|---|---|---|
+| F1 | What counts as a "fixed deduction" for KET item 10. MOM's definition is not in the knowledge base | A conditional deduction (loss or damage, "may deduct") or the CPF deduction is not accepted as evidence for item 10; the item stays `needs_fact` unless the employer states the fact | `field-specs.mjs` fixed_deductions; R6 |
+| F2 | Notice equality. The stored `probation-notice` text puts "the notice period must be the same for employer and employee" in the sentence about contracts that are silent on notice. The check (unchanged since revision 3) applies equality to every contract, so unequal contractual notice is `risk` | Unchanged; needs confirmation whether equality applies when the contract sets the notice | `check-probation-notice` |
+| F3 | Whether one month and four weeks are the same notice period | Not assumed: `needs_fact`. Only periods that cannot overlap on the calendar (2 weeks vs 1 month) are treated as different | `compareDurations`; R15 |
+| F4 | Sick leave stated below the statutory 14 / 60 days | `risk`, measured against the full entitlement from 6 months' service (pro-rated from 3 months, as stored). Whether a lower contractual figure is itself a breach, or simply overridden by statute, needs confirmation | `check-sick-leave`; R13 |
+| F5 | Itemised payslips. The stored rule requires them for employees covered by the Employment Act; a contract need not mention them | With the pay date within 7 days, the check asks (`needs_fact`) unless the contract provides for itemised payslips; it is never `risk` for silence | `check-payslips-and-pay-timing`; R16 |
+| F6 | KET timing. The stored rule says KETs "should" be given no later than 14 days after the start, for employment of at least 14 days | Later than 14 days → `risk`; the 14-day employment condition is assumed met for a permanent hire; consequences (penalties) remain unverified (L9) | `check-kets` timing; R14 |
+| F7 | Leave stated only by reference to a policy. L4 covered outpatient sick leave; the same reading now applies to annual and hospitalisation leave | KET item 14 part `unverified` (lawyer review) | `kets.mjs`; L4 |

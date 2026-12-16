@@ -4,14 +4,16 @@ import assert from "node:assert/strict";
 import { loadKb } from "../lib/kb.mjs";
 import { makeDocument, extractEmploymentContract } from "../lib/extract.mjs";
 import { evaluateKets } from "../lib/kets.mjs";
-import { runHiringFlow } from "../lib/pipeline.mjs";
+import { runHiringFlow, validateResults } from "../lib/pipeline.mjs";
+import { verifyExtraction } from "../lib/verify-extraction.mjs";
 import { STATUSES, SEVERITY } from "../lib/status.mjs";
 import { PR_HIRE_SCENARIO } from "../demo-pr-hire.mjs";
 
 const kb = loadKb();
 const SAMPLE = PR_HIRE_SCENARIO.contract_text;
 const baseFacts = { fixed_term: false, has_fixed_allowances: true, has_fixed_deductions: null, overtime_pay_applies: false, has_other_salary_components: true, has_medical_benefits: null, has_probation: true, part4_covered: false };
-const kets = (text, facts = {}) => evaluateKets(kb, extractEmploymentContract(makeDocument(text)), { ...baseFacts, ...facts });
+const verified = (text) => { const d = makeDocument(text); const raw = extractEmploymentContract(d); return verifyExtraction(d, raw, { detector: raw }).fields; };
+const kets = (text, facts = {}) => evaluateKets(kb, verified(text), { ...baseFacts, ...facts });
 const item = (r, n) => r.items.find((i) => i.n === n);
 const COMPLETE = SAMPLE
   .replace("Medical leave is granted in accordance with the Company's policy.", "Outpatient sick leave: 14 days a year after 3 months' service. Hospitalisation leave: up to 60 days a year, inclusive of outpatient sick leave.")
@@ -52,7 +54,7 @@ describe("Key Employment Terms: every applicable MOM item", () => {
   test("PME with no overtime pay: items 11 and 12 not applicable; if overtime applies and is not stated: risk", () => {
     assert.equal(item(kets(COMPLETE, { has_fixed_deductions: false }), 11).status, "not_applicable");
     const text = COMPLETE.replace("As a managerial employee, you are not entitled to overtime pay.", "");
-    const r = evaluateKets(kb, extractEmploymentContract(makeDocument(text)), { ...baseFacts, has_fixed_deductions: false, overtime_pay_applies: true });
+    const r = evaluateKets(kb, verified(text), { ...baseFacts, has_fixed_deductions: false, overtime_pay_applies: true });
     assert.equal(item(r, 11).status, "risk");
     assert.equal(item(r, 12).status, "risk");
   });
@@ -134,11 +136,16 @@ describe("Statuses, coverage and the release gate", () => {
     assert.equal(o.release.status, "incomplete");
     assert.equal(res(o, "cpf_payroll/chk-cpf-rate-age").status, "unverified");
   });
-  test("an extracted quote that is not in the document blocks release", () => {
+  // Revised in the deterministic-validation round: an invented quote is now rejected at intake (never used as
+  // evidence) and the check becomes needs_fact; the output check that blocks release is tested in
+  // extraction-verification.test.mjs (R17).
+  test("an extracted quote that is not in the document is rejected at intake: never evidence, needs_fact, logged", () => {
     const tampered = (doc) => { const f = extractEmploymentContract(doc); f.pay_day = { found: true, quote: "Salary will be paid by the 5th of the following month.", value: 5 }; return f; };
     const o = runHiringFlow(kb, scenario(), { extract: tampered });
-    assert.equal(o.release.status, "blocked");
-    assert.ok(o.validation.failures.some((f) => /quote not found/.test(f)));
+    assert.equal(res(o, "employment_terms/check-payslips-and-pay-timing").status, "needs_fact");
+    assert.equal(o.extraction_check.fields.pay_day.state, "rejected");
+    assert.ok(o.extraction_check.log.some((l) => l.field === "pay_day" && l.event === "rejected"));
+    assert.ok(!JSON.stringify(o.checklist).includes("5th of the following month"));
   });
   test("a fail-closed extraction (pay date not found) is needs_fact, never compliant", () => {
     const o = runHiringFlow(kb, scenario((s) => { s.contract_text = s.contract_text.replace(/Salary will be paid by the 10th of the following\s+month\./, "Salary will be paid monthly."); }));

@@ -1,0 +1,100 @@
+// Checks every extracted field before any rule sees it (prototype). Not production code.
+//
+// The extractor (the LLM in the product; regular expressions in this prototype) may only say, per field,
+// whether the document states it and quote the text: { found, quote }. Anything else it returns (a status,
+// "present", a value, a reason) is discarded and logged. This step decides only what EVIDENCE exists:
+//
+//   verified        the quote is in the document word for word and is about this field
+//   reference_only  (leave fields) the quote names the leave but states no days and refers to a policy
+//   not_stated      the extractor says the document does not state it, and the deterministic patterns agree
+//   possibly_stated the extractor says "not stated", but the deterministic patterns found text that may state it
+//   rejected        a quote was given but failed a check (reasons recorded); it is never used as evidence
+//
+// It never decides compliance. The rules in kets.mjs and pipeline.mjs decide every status from these states;
+// a verified quote is not "compliant", and a rejected quote is not "missing".
+import { normalise } from "./extract.mjs";
+import { FIELD_SPECS, DEFAULT_MIN_QUOTE, LEAVE_REFERENCE } from "./field-specs.mjs";
+
+export const EVIDENCE_STATE = Object.freeze({ VERIFIED: "verified", REFERENCE_ONLY: "reference_only", NOT_STATED: "not_stated", POSSIBLY_STATED: "possibly_stated", REJECTED: "rejected" });
+const ALLOWED_KEYS = new Set(["found", "quote", "value"]);
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Checks one quote against the document and the field's rules. Returns { ok, reasons, location, value, reference_only }. */
+export function checkQuote(doc, name, quote) {
+  const spec = FIELD_SPECS[name];
+  const reasons = [];
+  if (typeof quote !== "string" || !normalise(quote)) return { ok: false, reasons: ["no quote given"] };
+  const location = doc.locate(quote);
+  if (!location) reasons.push("not found word for word in the document");
+  const q = normalise(quote);
+  if (q.length < (spec.min ?? DEFAULT_MIN_QUOTE)) reasons.push(`too short to identify the clause (${q.length} characters)`);
+  if (!spec.must.every((re) => re.test(q))) reasons.push(`does not state ${spec.label}`);
+  for (const [re, why] of spec.mustNot ?? []) if (re.test(q)) reasons.push(why);
+  if (reasons.length) return { ok: false, reasons, location };
+  const value = spec.parse ? spec.parse(q) : null;
+  const reference_only = !!spec.leave && value === null && LEAVE_REFERENCE.test(q);
+  return { ok: true, reasons: [], location, value, reference_only };
+}
+
+/**
+ * raw: { [field]: { found, quote } } from any extractor. detector: output of the deterministic patterns for the same
+ * document (cross-check for "not stated" answers). Returns { fields, log, summary }.
+ * Each field: { state, found, quote, value, location, reasons? , offered_quote? }. found is true only for verified and
+ * reference_only, so code that reads found never treats a rejected quote as evidence.
+ */
+export function verifyExtraction(doc, raw, { detector = null } = {}) {
+  const fields = {};
+  const log = [];
+  for (const key of Object.keys(raw ?? {})) if (!FIELD_SPECS[key]) log.push({ field: key, event: "ignored_field", note: "Not a field the rules use; discarded." });
+
+  for (const name of Object.keys(FIELD_SPECS)) {
+    const r = raw?.[name];
+    const extra = r && typeof r === "object" ? Object.keys(r).filter((k) => !ALLOWED_KEYS.has(k)) : [];
+    if (extra.length) log.push({ field: name, event: "ignored_keys", keys: extra, note: "Extraction may return only found and quote; any status or judgement in the output is discarded." });
+    const claimed = r?.found === true;
+    const quote = typeof r?.quote === "string" && normalise(r.quote) ? r.quote : null;
+
+    if (!claimed) {
+      // No answer at all is not "not stated": it is logged and treated like a "not stated" answer that the
+      // deterministic patterns may contradict (so it can only lead to not_stated or possibly_stated).
+      if (r === undefined || r === null) log.push({ field: name, event: "no_answer", note: "The extraction returned nothing for this field." });
+      if (quote) {
+        fields[name] = { state: EVIDENCE_STATE.REJECTED, found: false, quote: null, value: null, offered_quote: quote, reasons: ["inconsistent answer: marked not found but a quote was given"] };
+        log.push({ field: name, event: "rejected", reasons: fields[name].reasons, quote });
+        continue;
+      }
+      const det = detector?.[name];
+      const detCheck = det?.found ? checkQuote(doc, name, det.quote) : null;
+      if (detCheck?.ok) {
+        fields[name] = { state: EVIDENCE_STATE.POSSIBLY_STATED, found: false, quote: null, value: null, candidate: det.quote };
+        log.push({ field: name, event: "possibly_stated", candidate: det.quote, note: "Extraction said not stated; the deterministic patterns found text that may state it." });
+      } else {
+        fields[name] = { state: EVIDENCE_STATE.NOT_STATED, found: false, quote: null, value: null };
+      }
+      continue;
+    }
+
+    const c = checkQuote(doc, name, quote);
+    if (!c.ok) {
+      fields[name] = { state: EVIDENCE_STATE.REJECTED, found: false, quote: null, value: null, offered_quote: quote, reasons: c.reasons };
+      log.push({ field: name, event: "rejected", reasons: c.reasons, quote });
+      continue;
+    }
+    // A supplied value is never used. It is logged when it contradicts the value read from the quote (numbers
+    // directly; text after reading it with the same parser, so "1 December 2026" and "2026-12-01" agree).
+    const spec = FIELD_SPECS[name];
+    const supplied = typeof r.value === "number" ? r.value : typeof r.value === "string" && spec.parse ? spec.parse(r.value) : undefined;
+    if (spec.parse && supplied !== undefined && supplied !== null && !same(supplied, c.value)) {
+      log.push({ field: name, event: "value_mismatch", supplied: r.value, read_from_quote: c.value, note: "The value read from the verified quote is used; the supplied value is discarded." });
+    }
+    const state = c.reference_only ? EVIDENCE_STATE.REFERENCE_ONLY : EVIDENCE_STATE.VERIFIED;
+    fields[name] = { state, found: true, quote: normalise(quote), value: c.value, location: c.location };
+    if (c.location.count > 1) log.push({ field: name, event: "quote_repeated", count: c.location.count, note: "The quote occurs more than once; the first occurrence is recorded." });
+  }
+
+  const summary = Object.fromEntries(Object.values(EVIDENCE_STATE).map((s) => [s, Object.values(fields).filter((f) => f.state === s).length]));
+  return { fields, log, summary };
+}
+
+/** True if fields came from verifyExtraction (every field carries an evidence state). */
+export const isVerified = (fields) => !!fields && Object.keys(FIELD_SPECS).every((k) => typeof fields[k]?.state === "string");

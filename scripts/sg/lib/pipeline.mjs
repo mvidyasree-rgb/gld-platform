@@ -1,11 +1,16 @@
 // Deterministic layer of the Singapore hiring flow (prototype). Not production code.
 // routing -> CPF calculations -> KET check -> one result per checklist item -> validation -> release gate.
 // Statuses come only from rules; LLM steps (clause extraction, explanations) are not run here.
+// Extraction output (from the LLM or the stand-in patterns) passes through verifyExtraction first: the rules see only
+// evidence states (verified / reference_only / not_stated / possibly_stated / rejected) and values read from verified
+// quotes. Evidence that could not be verified leads to needs_fact, never to "missing", "not applicable" or "compliant".
 import { sourceRef } from "./kb.mjs";
 import { computeCpf, sdl, CPF_STATUS } from "./cpf.mjs";
 import { makeDocument, extractEmploymentContract } from "./extract.mjs";
 import { evaluateKets } from "./kets.mjs";
-import { STATUS, STATUSES, SEVERITY, UI_MAPPING } from "./status.mjs";
+import { verifyExtraction, EVIDENCE_STATE as E } from "./verify-extraction.mjs";
+import { compareDurations } from "./field-specs.mjs";
+import { STATUS, STATUSES, SEVERITY, UI_MAPPING, worst } from "./status.mjs";
 
 const money = (n) => `$${Number(n).toLocaleString("en-SG", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2 })}`;
 
@@ -34,37 +39,109 @@ const q = (field) => (field?.found ? [{ type: "quote", text: field.quote }] : []
 const fact = (name, value) => ({ type: "fact", name, value });
 const calcEv = (name, value) => ({ type: "calculation", name, value });
 
+/** Evidence exists in some form but could not be verified (a rejected quote, or text the extraction may have missed). */
+const unsure = (f) => f?.state === E.REJECTED || f?.state === E.POSSIBLY_STATED;
+const unsureReason = (f, label) => (f.state === E.REJECTED
+  ? `A quote was offered for ${label} but could not be verified (${f.reasons.join("; ")}), so it is not used as evidence.`
+  : `The extraction reported ${label} as not stated, but the document contains text that may state it.`);
+/** The rule for this check cannot be applied without verified evidence: needs_fact with a question. */
+const pendingEvidence = (f, label, refs, question) => ({ status: STATUS.NEEDS_FACT, reason: `${unsureReason(f, label)} The rule cannot be applied until this is confirmed.`, question: question ?? `Please confirm what the contract says about ${label}.`, evidence: [], refs });
+const fmtDate = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
+/** KETs in writing no later than 14 days after the start of employment (employment_terms/kets-in-writing). */
+function ketTiming(fields, startIso) {
+  const f = fields.letter_date;
+  const refs = ["employment_terms/kets-in-writing"];
+  if (unsure(f)) return pendingEvidence(f, "the date of the letter", refs, "When were the key employment terms given to the employee in writing?");
+  if (!f.found || !f.value) return { status: STATUS.NEEDS_FACT, reason: "The date the KETs were issued could not be read from the document.", question: "When were the key employment terms given to the employee in writing?", evidence: [], refs };
+  if (!startIso) return { status: STATUS.NEEDS_FACT, reason: `Issued ${fmtDate(f.value)}; the start date is not known, so the 14-day limit cannot be checked.`, question: "What is the employee's start date?", evidence: q(f), refs };
+  const days = Math.round((Date.parse(f.value) - Date.parse(startIso)) / 86_400_000);
+  const when = days < 0 ? `${-days} days before the ${fmtDate(startIso)} start` : days === 0 ? `on the ${fmtDate(startIso)} start date` : `${days} days after the ${fmtDate(startIso)} start`;
+  return days <= 14
+    ? { status: STATUS.COMPLIANT, reason: `Issued ${fmtDate(f.value)}, ${when}: within the limit of 14 days after the start.`, evidence: q(f), refs }
+    : { status: STATUS.RISK, reason: `Issued ${fmtDate(f.value)}, ${when}: later than 14 days after the start.`, evidence: q(f), refs, action: "Give the KETs in writing no later than 14 days after the start of employment." };
+}
+
+/** Sick and hospitalisation leave stated in the contract, against employment_terms/sick-hospitalisation-leave. */
+function sickLeave(fields) {
+  const op = fields.outpatient_sick_leave, hp = fields.hospitalisation_leave;
+  const refs = ["employment_terms/sick-hospitalisation-leave"];
+  if (unsure(op)) return pendingEvidence(op, "outpatient sick leave", refs);
+  if (unsure(hp)) return pendingEvidence(hp, "hospitalisation leave", refs);
+  const days = (f) => (f.state === E.VERIFIED ? f.value : null);
+  const opd = days(op), hpd = days(hp);
+  const evidence = [...q(op), ...q(hp)];
+  const below = [];
+  if (opd !== null && opd < 14) below.push(`${opd} days of outpatient sick leave (statutory 14)`);
+  if (hpd !== null && hpd < 60) below.push(`${hpd} days of hospitalisation leave (statutory 60, including the outpatient days)`);
+  if (below.length) return { status: STATUS.RISK, reason: `The contract states ${below.join(" and ")}, below the statutory entitlement after 6 months' service (pro-rated between 3 and 6 months).`, evidence, refs, action: "State at least the statutory sick and hospitalisation leave." };
+  if (opd !== null && hpd !== null) return { status: STATUS.COMPLIANT, reason: `The contract states ${opd} days of outpatient sick leave and ${hpd} days of hospitalisation leave, meeting the statutory 14 and 60 days.`, evidence, refs };
+  const describe = (f, label) => `${label}: ${f.state === E.REFERENCE_ONLY ? "mentioned only by reference to a policy, with no entitlement stated" : f.state === E.VERIFIED ? "mentioned without a number of days" : "not stated"}`;
+  return { status: STATUS.NEEDS_FACT, reason: `${describe(op, "Outpatient sick leave")}; ${describe(hp, "hospitalisation leave")}. The policy is needed to confirm at least 14 days outpatient and 60 days hospitalisation (full entitlement from 6 months' service, pro-rated from 3 months).`, question: "Please provide the medical leave policy.", evidence, refs };
+}
+
+/** Pay within 7 days after the salary period, and itemised payslips (salary-payment-timing, itemised-payslips). */
+function payAndPayslips(fields) {
+  const pd = fields.pay_day, ps = fields.payslip;
+  const refs = ["employment_terms/salary-payment-timing", "employment_terms/itemised-payslips"];
+  if (unsure(pd)) return pendingEvidence(pd, "the pay date", refs, "When is salary paid each month?");
+  if (!pd.found || pd.value === null) return { status: STATUS.NEEDS_FACT, reason: "Pay date could not be read from the document (fail closed).", question: "When is salary paid each month?", evidence: q(pd), refs: ["employment_terms/salary-payment-timing"] };
+  const payslipText = ps.state === E.VERIFIED ? (ps.value?.itemised ? "The contract provides for itemised payslips." : "The contract mentions payslips but does not say they are itemised.") : unsure(ps) ? unsureReason(ps, "payslips") : "No payslip clause found in the contract.";
+  const evidence = [...q(pd), ...q(ps)];
+  if (pd.value > 7) return { status: STATUS.RISK, reason: `Salary paid by day ${pd.value} of the following month; the limit is 7 days after the end of the salary period. ${payslipText}`, evidence, refs, action: "Pay salary within 7 days after the salary period (December 2026 salary by 7 January 2027) and issue itemised payslips." };
+  if (ps.state === E.VERIFIED && ps.value?.itemised) return { status: STATUS.COMPLIANT, reason: `Salary paid by day ${pd.value} of the following month, within 7 days after the salary period. ${payslipText}`, evidence, refs };
+  return { status: STATUS.NEEDS_FACT, reason: `Salary paid by day ${pd.value} of the following month, within 7 days after the salary period. ${payslipText} Itemised payslips must be issued with payment or within three working days; the contract does not show this.`, question: "Are itemised payslips issued with each salary payment (or within three working days of it)?", evidence, refs };
+}
+
+/** Notice after confirmation: compared as durations; units that cannot be compared without an assumption are needs_fact. */
+function noticeCheck(fields) {
+  const nf = fields.notice_after_confirmation;
+  const refs = ["employment_terms/probation-notice", "termination/notice-contractual"];
+  if (unsure(nf)) return pendingEvidence(nf, "the notice period after confirmation", refs);
+  if (!nf.found) return { status: STATUS.RISK, reason: "Notice period not stated.", evidence: [], refs: ["employment_terms/probation-notice"] };
+  const n = nf.value;
+  if (!n) return { status: STATUS.NEEDS_FACT, reason: "A notice clause was found, but the notice period for each party could not be read from it.", question: "What notice must the employee and the Company each give after confirmation?", evidence: q(nf), refs };
+  const cmp = compareDurations(n.employee, n.company);
+  if (cmp === "equal") return { status: STATUS.COMPLIANT, reason: `Notice equal for both parties (employee ${n.employee.text}, Company ${n.company.text}).`, evidence: q(nf), refs };
+  if (cmp === "different") return { status: STATUS.RISK, reason: `Notice after confirmation differs: employee ${n.employee.text}, Company ${n.company.text}. The notice period must be the same for employer and employee.`, evidence: q(nf), refs, action: "Make the notice period the same for both parties." };
+  return { status: STATUS.NEEDS_FACT, reason: `Notice is stated in units that cannot be compared without an assumption (employee ${n.employee.text}, Company ${n.company.text}); the knowledge base does not say whether, for example, one month equals four weeks.`, question: "Are the employee's and the Company's notice periods intended to be the same length?", evidence: q(nf), refs };
+}
+
 function employmentTerms(ctx) {
   const { fields, facts, kets } = ctx;
   const e = facts.employee;
   const part4 = ctx.part4;
+  const timing = ketTiming(fields, e.start_date);
+  const ketStatus = worst([kets.status, timing.status]);
+  const ketRisk = kets.items.filter((i) => i.status === STATUS.RISK);
   return {
     "check-ea-part4-status": part4 === null ? { status: STATUS.NEEDS_FACT, reason: "Role (manager or not) or basic salary not known, so Part 4 coverage cannot be decided.", question: "Is the employee a manager or executive, and what is the monthly basic salary?", evidence: [], refs: ["employment_terms/ea-part4-thresholds"] } : { status: STATUS.COMPLIANT, reason: `Determined: covered by the Employment Act; ${part4 ? "covered" : "not covered"} by Part 4 (${e.manager ? "manager" : "non-workman"}, basic salary ${money(e.basic_salary)}).`, evidence: [fact("role", e.role), fact("basic_salary", e.basic_salary), ...q(fields.job_title_duties)], refs: ["employment_terms/ea-coverage", "employment_terms/ea-part4-thresholds"] },
     "check-kets": {
-      status: kets.status,
-      reason: kets.status === STATUS.RISK ? `KETs not compliant: ${kets.items.filter((i) => i.status === STATUS.RISK).map((i) => `item ${i.n} (${i.parts ? i.parts.filter((p) => p.status === STATUS.RISK).map((p) => p.part).join(", ") : i.item})`).join("; ")} missing. Issued ${fields.letter_date.value}, before the ${e.start_date} start (timing within 14 days is met).` : `KET result: ${kets.status}.`,
-      evidence: [{ type: "ket_items", items: kets.items }], refs: kets.provisions, action: "Add the missing KET items to the letter or a KET schedule.",
+      status: ketStatus,
+      reason: `${ketRisk.length ? `KETs not compliant: ${ketRisk.map((i) => `item ${i.n} (${i.parts ? i.parts.filter((p) => p.status === STATUS.RISK).map((p) => p.part).join(", ") : i.item})`).join("; ")} missing.` : `KET items: ${kets.status}.`} Timing: ${timing.reason}`,
+      evidence: [{ type: "ket_items", items: kets.items }, ...timing.evidence], refs: [...new Set([...kets.provisions, ...timing.refs])],
+      question: timing.question,
+      action: [ketRisk.length ? "Add the missing KET items to the letter or a KET schedule." : null, timing.action].filter(Boolean).join(" ") || undefined,
       lawyer_review: kets.items.some((i) => i.status === STATUS.UNVERIFIED || i.parts?.some((p) => p.status === STATUS.UNVERIFIED)),
     },
-    "check-payslips-and-pay-timing": fields.pay_day.found
-      ? { status: fields.pay_day.value > 7 ? STATUS.RISK : STATUS.COMPLIANT, reason: fields.pay_day.value > 7 ? `Salary paid by day ${fields.pay_day.value} of the following month; the limit is 7 days after the end of the salary period. No payslip clause found.` : "Pay date within 7 days.", evidence: q(fields.pay_day), refs: ["employment_terms/salary-payment-timing", "employment_terms/itemised-payslips"], action: "Pay salary within 7 days after the salary period (December 2026 salary by 7 January 2027) and issue itemised payslips." }
-      : { status: STATUS.NEEDS_FACT, reason: "Pay date could not be read from the document (fail closed).", question: "When is salary paid each month?", evidence: [], refs: ["employment_terms/salary-payment-timing"] },
-    "check-deductions": fields.deduction_clause.found
+    "check-payslips-and-pay-timing": payAndPayslips(fields),
+    "check-deductions": unsure(fields.deduction_clause) ? pendingEvidence(fields.deduction_clause, "deductions from salary", ["employment_terms/salary-deductions"], "Are any deductions made from salary other than CPF?") : fields.deduction_clause.found
       ? { status: STATUS.RISK, reason: "Deduction for loss or damage is allowed only after an inquiry and is capped at 25% of one month's salary; the clause states neither limit.", evidence: q(fields.deduction_clause), refs: ["employment_terms/salary-deductions"], action: "Limit the clause to authorised deductions, with the inquiry requirement and the 25% cap." }
       : { status: STATUS.NEEDS_FACT, reason: "No deduction clause found; confirm no unauthorised deductions are made.", question: "Are any deductions made from salary other than CPF?", evidence: [], refs: ["employment_terms/salary-deductions"] },
     "check-hours-overtime": part4 !== false ? { status: STATUS.NEEDS_FACT, reason: "Part 4 applies; hours and overtime must be checked.", evidence: [], refs: ["employment_terms/hours-of-work", "employment_terms/overtime"] } : { status: STATUS.NOT_APPLICABLE, reason: "Part 4 does not apply (manager, basic salary above $2,600).", evidence: [fact("part4_covered", false), ...q(fields.overtime_excluded)], refs: ["employment_terms/ea-part4-thresholds", "employment_terms/overtime"] },
     "check-rest-day": part4 !== false ? { status: STATUS.NEEDS_FACT, reason: "Part 4 applies; rest day must be checked.", evidence: [], refs: ["employment_terms/rest-days"] } : { status: STATUS.NOT_APPLICABLE, reason: "Part 4 rest-day entitlement does not apply to this employee.", evidence: [fact("part4_covered", false)], refs: ["employment_terms/ea-part4-thresholds", "employment_terms/rest-days"] },
-    "check-annual-leave": fields.annual_leave.found
+    "check-annual-leave": unsure(fields.annual_leave) ? pendingEvidence(fields.annual_leave, "annual leave", ["employment_terms/annual-leave"], "How many days of annual leave does the employee get?")
+      : fields.annual_leave.found && fields.annual_leave.value !== null
       ? { status: fields.annual_leave.value >= 7 ? STATUS.COMPLIANT : STATUS.RISK, reason: `${fields.annual_leave.value} days a year against the 7-day statutory minimum in year 1.`, evidence: q(fields.annual_leave), refs: ["employment_terms/annual-leave"] }
+      : fields.annual_leave.found
+      ? { status: STATUS.NEEDS_FACT, reason: "Annual leave is mentioned but no number of days is stated, so it cannot be compared with the statutory minimum.", question: "How many days of annual leave does the employee get?", evidence: q(fields.annual_leave), refs: ["employment_terms/annual-leave"] }
       : { status: STATUS.RISK, reason: "Annual leave not stated.", evidence: [], refs: ["employment_terms/annual-leave"] },
-    "check-sick-leave": { status: STATUS.NEEDS_FACT, reason: "Sick leave is granted under 'Company policy' with no entitlement stated. The policy is needed to confirm at least 14 days outpatient and 60 days hospitalisation after 3 months' service.", question: "Please provide the medical leave policy.", evidence: q(fields.outpatient_sick_leave), refs: ["employment_terms/sick-hospitalisation-leave"] },
+    "check-sick-leave": sickLeave(fields),
     "check-public-holidays": { status: STATUS.NEEDS_FACT, reason: "Not mentioned in the letter. The employee is entitled to 11 paid public holidays a year; the handbook is needed to confirm.", question: "Does the employee handbook cover public holidays?", evidence: [], refs: ["employment_terms/public-holidays"] },
     "check-parental-leave": { status: STATUS.NEEDS_FACT, reason: "Not in the letter; the handbook is needed to confirm current maternity, paternity, shared parental and childcare leave.", question: "Please provide the leave section of the employee handbook.", evidence: [], refs: ["employment_terms/paternity-leave", "employment_terms/shared-parental-leave", "employment_terms/childcare-leave"] },
     "check-fwa-policy": { status: STATUS.NEEDS_FACT, reason: "Not assessable from a contract; a written process for flexible-work requests is needed (decision within 2 months).", question: "Does the company have a written process for flexible work arrangement requests?", evidence: [], refs: ["employment_terms/tg-fwar"] },
     "check-fair-employment": { status: STATUS.NEEDS_FACT, reason: "Not assessable from a contract; the job advertisement and hiring process are needed.", question: "Please provide the job advertisement used for this role.", evidence: [], refs: ["employment_terms/tgfep"] },
-    "check-probation-notice": fields.notice_after_confirmation.found
-      ? (() => { const n = fields.notice_after_confirmation.value; const equal = n.employee.replace(/'s$/, "") === n.company; return { status: equal ? STATUS.COMPLIANT : STATUS.RISK, reason: equal ? "Notice equal for both parties." : `Notice after confirmation differs: employee ${n.employee}, Company ${n.company}. The notice period must be the same for employer and employee.`, evidence: q(fields.notice_after_confirmation), refs: ["employment_terms/probation-notice", "termination/notice-contractual"], action: equal ? undefined : "Make the notice period the same for both parties." }; })()
-      : { status: STATUS.RISK, reason: "Notice period not stated.", evidence: [], refs: ["employment_terms/probation-notice"] },
+    "check-probation-notice": noticeCheck(fields),
     "check-worker-classification": { status: STATUS.NOT_APPLICABLE, reason: "Engaged as an employee under a contract of service (letter of employment); no contractor arrangement.", evidence: [fact("engagement", "employee"), ...q(fields.job_title_duties)], refs: ["employment_terms/employee-vs-contractor"] },
   };
 }
@@ -75,10 +152,16 @@ function cpfPayroll(ctx) {
   const dec = ok ? cpf.months.find((m) => m.month === ctx.payrollMonth) : null;
   const calcBlocked = (refs) => ({ status: cpf.status === CPF_STATUS.UNSUPPORTED ? STATUS.UNVERIFIED : STATUS.NEEDS_FACT, reason: cpf.status === CPF_STATUS.UNSUPPORTED ? `CPF not calculated: ${cpf.reason} No CPF figures are shown.` : `CPF not calculated: missing ${cpf.missing?.join(", ") ?? cpf.problems?.join(", ")}. No CPF figures are shown.`, question: cpf.missing ? `Please provide: ${cpf.missing.join(", ")}.` : undefined, evidence: [], refs });
   const r = {};
-  r["chk-cpf-eligibility"] = { status: fields.employee_cpf_deducted.found || fields.employer_cpf_rate.found ? STATUS.COMPLIANT : STATUS.RISK, reason: `${facts.employee.residency === "PR" ? "Singapore PR" : "Citizen"}: CPF applies; the contract provides for CPF contributions.`, evidence: [fact("residency", facts.employee.residency), ...q(fields.employer_cpf_rate)], refs: ["cpf_payroll/cpf-who-must-contribute"] };
+  const cpfStated = fields.employee_cpf_deducted.found || fields.employer_cpf_rate.found;
+  r["chk-cpf-eligibility"] = !cpfStated && (unsure(fields.employer_cpf_rate) || unsure(fields.employee_cpf_deducted))
+    ? pendingEvidence(unsure(fields.employer_cpf_rate) ? fields.employer_cpf_rate : fields.employee_cpf_deducted, "CPF contributions", ["cpf_payroll/cpf-who-must-contribute"], "Does the contract provide for CPF contributions?")
+    : { status: cpfStated ? STATUS.COMPLIANT : STATUS.RISK, reason: `${facts.employee.residency === "PR" ? "Singapore PR" : "Citizen"}: CPF applies; the contract provides for CPF contributions.`, evidence: [fact("residency", facts.employee.residency), ...q(fields.employer_cpf_rate)], refs: ["cpf_payroll/cpf-who-must-contribute"] };
   if (ok) {
     const stated = fields.employer_cpf_rate.value, statutory = dec.rates_pct.employer;
-    r["chk-cpf-rate-age"] = fields.employer_cpf_rate.found && stated !== statutory
+    const rateRefs = ["cpf_payroll/cpf-rates-2026-citizens", "cpf_payroll/cpf-age-band-change"];
+    r["chk-cpf-rate-age"] = unsure(fields.employer_cpf_rate) ? pendingEvidence(fields.employer_cpf_rate, "the employer CPF rate", rateRefs)
+      : fields.employer_cpf_rate.found && stated === null ? { status: STATUS.NEEDS_FACT, reason: "A CPF clause was found but no employer rate could be read from it.", question: "What employer CPF rate does the contract promise?", evidence: q(fields.employer_cpf_rate), refs: rateRefs }
+      : fields.employer_cpf_rate.found && stated !== statutory
       ? { status: STATUS.NEEDS_FACT, reason: `Contract states employer CPF of ${stated}%. For ${ctx.payrollMonth} the employee is in band "${dec.age_band.replace(/_/g, " ")}" and the statutory employer rate is ${statutory}% (employee ${dec.rates_pct.employee}%). From January 2027 it is ${cpf.months.find((m) => m.month.startsWith("2027"))?.rates_pct.employer ?? "(not computed)"}%. Paying more than the statutory rate is not prohibited by the stored rules; confirm whether ${stated}% is an intended promise or a drafting error.`, question: `Is the ${stated}% employer CPF rate in clause 7 intended?`, evidence: [...q(fields.employer_cpf_rate), calcEv("age_band", dec.age_band), fact("date_of_birth", facts.employee.date_of_birth)], refs: ["cpf_payroll/cpf-rates-2026-citizens", "cpf_payroll/cpf-rates-2027", "cpf_payroll/cpf-age-band-change"] }
       : { status: fields.employer_cpf_rate.found ? STATUS.COMPLIANT : STATUS.NEEDS_FACT, reason: fields.employer_cpf_rate.found ? "Contract rate matches the statutory employer rate." : "The contract does not state a rate; payroll set-up is needed.", evidence: q(fields.employer_cpf_rate), refs: ["cpf_payroll/cpf-rates-2026-citizens", "cpf_payroll/cpf-age-band-change"] };
     r["chk-ow-aw-ceilings"] = { status: STATUS.NEEDS_FACT, reason: `Payroll set-up not provided, so compliance cannot be confirmed. Correct treatment for ${ctx.payrollMonth}: OW ${money(dec.ow_paid)} capped at ${money(dec.ow_subject)}; AW ceiling for 2026 ${money(dec.aw_ceiling.amount)} (this employer's OW for the year: one month); ${dec.aw_subject_this_month.map((a) => `${a.label} ${money(a.amount)}`).join(", ")} subject to CPF.`, question: "Please confirm payroll applies the OW cap and the AW ceiling as calculated.", evidence: [calcEv("cpf_month", dec)], refs: ["cpf_payroll/cpf-ow-ceiling-2026", "cpf_payroll/cpf-aw-ceiling", "cpf_payroll/cpf-aw-ceiling-method"], lawyer_review: true, lawyer_review_reason: "Classifying the sign-on bonus as AW and the transport allowance as OW is a rule application, not a quoted rule." };
@@ -94,7 +177,7 @@ function cpfPayroll(ctx) {
     : prYearNow >= 3 ? { status: STATUS.NOT_APPLICABLE, reason: `PR since ${facts.employee.pr_since}: 3rd year of PR status began on the first day of the month after the 2nd anniversary, so full rates apply.`, evidence: [fact("pr_since", facts.employee.pr_since), calcEv("pr_year", prYearNow)], refs: ["cpf_payroll/cpf-pr-year-determination", "cpf_payroll/cpf-pr-graduated-rates"] }
     : { status: facts.employee.pr_joint_application ? STATUS.COMPLIANT : STATUS.NEEDS_FACT, reason: `PR year ${prYearNow}: graduated rates apply by default.`, question: "Has CPF Board approved a joint application for F/G or F/F rates?", evidence: [calcEv("pr_year", prYearNow)], refs: ["cpf_payroll/cpf-pr-graduated-rates"] };
   r["chk-cpf-deadline"] = { status: STATUS.NEEDS_FACT, reason: `CPF for ${ctx.payrollMonth} is due by the end of the month; enforcement starts if unpaid by 14 January 2027.${ok ? ` Amount: ${money(dec.contribution.total)}.` : ""} Payment arrangements not provided.`, question: "Is CPF payment (e.g. GIRO via CPF EZPay) set up for this employee?", evidence: ok ? [calcEv("cpf_total", dec.contribution.total)] : [], refs: ["cpf_payroll/cpf-payment-deadline", "cpf_payroll/cpf-late-payment-penalties"] };
-  r["chk-employer-cpf-not-deducted"] = fields.employee_cpf_deducted.found ? { status: STATUS.COMPLIANT, reason: "Clause 7 deducts only the employee's contribution from salary.", evidence: q(fields.employee_cpf_deducted), refs: ["cpf_payroll/cpf-rates-2026-citizens", "cpf_payroll/cpf-rounding"] } : { status: STATUS.NEEDS_FACT, reason: "Contract does not say which share is deducted; payslip needed.", evidence: [], refs: ["cpf_payroll/cpf-rounding"] };
+  r["chk-employer-cpf-not-deducted"] = unsure(fields.employee_cpf_deducted) ? pendingEvidence(fields.employee_cpf_deducted, "the CPF deduction", ["cpf_payroll/cpf-rounding"]) : fields.employee_cpf_deducted.found ? { status: STATUS.COMPLIANT, reason: "Clause 7 deducts only the employee's contribution from salary.", evidence: q(fields.employee_cpf_deducted), refs: ["cpf_payroll/cpf-rates-2026-citizens", "cpf_payroll/cpf-rounding"] } : { status: STATUS.NEEDS_FACT, reason: "Contract does not say which share is deducted; payslip needed.", evidence: [], refs: ["cpf_payroll/cpf-rounding"] };
   r["chk-shg"] = { status: STATUS.UNVERIFIED, reason: "The fund depends on race or religion on the NRIC (not provided), and the exact SHG contribution tables are held as unverified in the knowledge base, so no amount is computed.", question: "Which Self-Help Group fund applies to the employee (by race or religion on the NRIC)?", evidence: [], refs: ["cpf_payroll/shg-contributions"] };
   r["chk-ir8a-ais"] = { status: STATUS.NEEDS_FACT, reason: "IR8A for 2026 income is due by 1 March 2027. Whether AIS e-filing is mandatory depends on headcount (5 or more employees), which was not provided.", question: "How many employees did the company have in 2026, and is it already in AIS?", evidence: [], refs: ["cpf_payroll/iras-employment-income-reporting", "cpf_payroll/iras-ais-mandatory"] };
   r["chk-ir21"] = { status: STATUS.NOT_APPLICABLE, reason: "No departure in this matter. Future obligation recorded: file IR21 at least one month before this PR employee stops working or leaves Singapore for more than 3 months.", evidence: [fact("event", "new hire")], refs: ["cpf_payroll/iras-ir21-tax-clearance"] };
@@ -108,9 +191,9 @@ function cpfPayroll(ctx) {
 function pdpa(ctx) {
   const { fields, facts, kb } = ctx;
   const r = {
-    "employee-notice": fields.any_purpose.found ? { status: STATUS.RISK, reason: "'For any purpose' does not notify specific purposes. Employee data may be used without consent to manage the employment, but the purposes must be notified; other purposes need consent.", evidence: q(fields.any_purpose), refs: ["pdpa/employee-personal-data", "pdpa/notification-obligation"], action: "State the purposes (e.g. payroll, CPF, tax, HR administration)." } : { status: STATUS.NEEDS_FACT, reason: "No purpose notice found in the contract; the HR privacy notice is needed.", question: "Please provide the employee privacy notice.", evidence: [], refs: ["pdpa/employee-personal-data"] },
-    "nric-collection-justified": fields.nric_clause.found ? { status: STATUS.NEEDS_FACT, reason: "The contract collects a copy of the NRIC. Collection is allowed where required by law or for high-fidelity identity verification; the contract gives no reason.", question: "What is the legal basis for keeping a copy of the NRIC?", evidence: q(fields.nric_clause), refs: ["pdpa/nric-advisory-guidelines"], lawyer_review: true, lawyer_review_reason: "Whether employment-related laws require the employer to keep an NRIC copy is not in the knowledge base." } : { status: STATUS.NOT_APPLICABLE, reason: "No NRIC collection in the contract.", evidence: [fact("nric_clause", false)], refs: ["pdpa/nric-advisory-guidelines"] },
-    "employee-data-retention": fields.retention_clause.found ? { status: STATUS.RISK, reason: "Keeping personal data 'indefinitely' conflicts with the duty to stop retaining data once the purpose and legal or business need end.", evidence: q(fields.retention_clause), refs: ["pdpa/retention-limitation-obligation"], action: "Replace 'indefinitely' with retention for as long as needed for employment, legal and business purposes." } : { status: STATUS.NEEDS_FACT, reason: "Retention of employee data not addressed in the contract.", evidence: [], refs: ["pdpa/retention-limitation-obligation"] },
+    "employee-notice": unsure(fields.any_purpose) ? pendingEvidence(fields.any_purpose, "the purposes for using personal data", ["pdpa/employee-personal-data", "pdpa/notification-obligation"]) : fields.any_purpose.found ? { status: STATUS.RISK, reason: "'For any purpose' does not notify specific purposes. Employee data may be used without consent to manage the employment, but the purposes must be notified; other purposes need consent.", evidence: q(fields.any_purpose), refs: ["pdpa/employee-personal-data", "pdpa/notification-obligation"], action: "State the purposes (e.g. payroll, CPF, tax, HR administration)." } : { status: STATUS.NEEDS_FACT, reason: "No purpose notice found in the contract; the HR privacy notice is needed.", question: "Please provide the employee privacy notice.", evidence: [], refs: ["pdpa/employee-personal-data"] },
+    "nric-collection-justified": unsure(fields.nric_clause) ? pendingEvidence(fields.nric_clause, "collection of the NRIC", ["pdpa/nric-advisory-guidelines"], "Does the Company collect or keep a copy of the employee's NRIC?") : fields.nric_clause.found ? { status: STATUS.NEEDS_FACT, reason: "The contract collects a copy of the NRIC. Collection is allowed where required by law or for high-fidelity identity verification; the contract gives no reason.", question: "What is the legal basis for keeping a copy of the NRIC?", evidence: q(fields.nric_clause), refs: ["pdpa/nric-advisory-guidelines"], lawyer_review: true, lawyer_review_reason: "Whether employment-related laws require the employer to keep an NRIC copy is not in the knowledge base." } : { status: STATUS.NOT_APPLICABLE, reason: "No NRIC collection in the contract.", evidence: [fact("nric_clause", false)], refs: ["pdpa/nric-advisory-guidelines"] },
+    "employee-data-retention": unsure(fields.retention_clause) ? pendingEvidence(fields.retention_clause, "retention of personal data", ["pdpa/retention-limitation-obligation"]) : fields.retention_clause.found ? { status: STATUS.RISK, reason: "Keeping personal data 'indefinitely' conflicts with the duty to stop retaining data once the purpose and legal or business need end.", evidence: q(fields.retention_clause), refs: ["pdpa/retention-limitation-obligation"], action: "Replace 'indefinitely' with retention for as long as needed for employment, legal and business purposes." } : { status: STATUS.NEEDS_FACT, reason: "Retention of employee data not addressed in the contract.", evidence: [], refs: ["pdpa/retention-limitation-obligation"] },
   };
   for (const c of kb.packs.pdpa.checklist.filter((c) => c.scope === "organisation")) {
     if (c.condition) {
@@ -131,8 +214,10 @@ function termination(ctx) {
   for (const c of kb.packs.termination.checklist) {
     const refs = c.provision_ids.map((p) => `termination/${p}`);
     if (c.id === "chk-restrictive-covenants") {
-      r[c.id] = fields.non_compete.found
-        ? { status: STATUS.RISK, reason: `${fields.non_compete.value.months}-month worldwide non-compete. Restraints must protect a legitimate interest and be reasonable in scope, area and duration; enforceability is decided by the courts. Tripartite guidance had not been issued as at MOM's January 2025 answer (later status unverified).`, evidence: q(fields.non_compete), refs, lawyer_review: true, lawyer_review_reason: "Reasonableness of a restraint of trade is a legal judgement." }
+      const nc = fields.non_compete.value;
+      r[c.id] = unsure(fields.non_compete) ? pendingEvidence(fields.non_compete, "a post-employment restraint", refs, "Does the contract restrict the employee's work after employment ends?")
+        : fields.non_compete.found
+        ? { status: STATUS.RISK, reason: `${nc ? `${nc.months}-month${nc.worldwide ? " worldwide" : ""} non-compete` : "Post-employment restraint (duration not read)"}. Restraints must protect a legitimate interest and be reasonable in scope, area and duration; enforceability is decided by the courts. Tripartite guidance had not been issued as at MOM's January 2025 answer (later status unverified).`, evidence: q(fields.non_compete), refs, lawyer_review: true, lawyer_review_reason: "Reasonableness of a restraint of trade is a legal judgement." }
         : { status: STATUS.NOT_APPLICABLE, reason: "No post-employment restraint in the contract.", evidence: [fact("non_compete", false)], refs };
       continue;
     }
@@ -145,10 +230,34 @@ function termination(ctx) {
 const EVALUATORS = { employment_terms: employmentTerms, cpf_payroll: cpfPayroll, pdpa, termination };
 
 // ------------------------------------------------------------------ the run
-/** options.extract: replaces the stand-in extractor (used by tests to simulate a faulty LLM extraction). */
+/**
+ * Output check (the backstop): runs on the final results, after the rules. Any failure blocks release.
+ * Quotes are normally verified at intake (verifyExtraction); this catches any quote that reaches the output another way.
+ */
+export function validateResults(doc, results, cpf) {
+  const validation = [];
+  const ids = results.map((r) => r.item);
+  if (new Set(ids).size !== ids.length) validation.push("duplicate results for one checklist item");
+  for (const r of results) {
+    if (!STATUSES.includes(r.status)) validation.push(`${r.item}: status "${r.status}" is not allowed`);
+    if (!SEVERITY.includes(r.severity)) validation.push(`${r.item}: severity "${r.severity}" is not allowed`);
+    if (!r.sources.length) validation.push(`${r.item}: no source cited`);
+    if (r.status === STATUS.COMPLIANT && !r.evidence.length) validation.push(`${r.item}: compliant without evidence`);
+    for (const e of r.evidence) if (e.type === "quote" && !doc.contains(e.text)) validation.push(`${r.item}: quote not found in the document`);
+    for (const e of r.evidence) if (e.type === "ket_items") for (const k of e.items) for (const qt of [k.quote, k.candidate_quote, ...(k.parts ?? []).flatMap((p) => [p.quote, p.candidate_quote])].filter(Boolean)) if (!doc.contains(qt)) validation.push(`${r.item}: KET quote not found in the document`);
+    if (cpf.status !== CPF_STATUS.OK && r.evidence.some((e) => e.type === "calculation" && /cpf/.test(e.name))) validation.push(`${r.item}: shows a CPF figure although the calculation was refused`);
+  }
+  return validation;
+}
+
+/** options.extract: replaces the stand-in extractor (used by tests and the model evaluation to supply LLM-style output). */
 export function runHiringFlow(kb, scenario, options = {}) {
   const doc = makeDocument(scenario.contract_text);
-  const fields = (options.extract ?? extractEmploymentContract)(doc);
+  const patterns = extractEmploymentContract(doc);
+  const raw = options.extract ? options.extract(doc) : patterns;
+  // Intake check: only evidence states and values read from verified quotes reach the rules.
+  const extraction = verifyExtraction(doc, raw, { detector: patterns });
+  const fields = extraction.fields;
   const facts = scenario.facts;
   const routing = route(facts, fields);
 
@@ -179,16 +288,16 @@ export function runHiringFlow(kb, scenario, options = {}) {
 
   // One result per checklist item of every engaged pack.
   const results = [];
-  const validation = [];
+  const coverage = [];
   for (const topic of routing.engaged) {
     const evaluator = EVALUATORS[topic];
     const pack = kb.packs[topic];
     const out = evaluator ? evaluator(ctx) : {};
     for (const c of pack.checklist) {
       const r = out[c.id];
-      if (!r) { validation.push(`${topic}/${c.id}: no evaluator result (coverage failure)`); continue; }
+      if (!r) { coverage.push(`${topic}/${c.id}: no evaluator result (coverage failure)`); continue; }
       let sources = [];
-      try { sources = r.refs.map((ref) => sourceRef(kb, ref)); } catch (e) { validation.push(`${topic}/${c.id}: ${e.message}`); }
+      try { sources = r.refs.map((ref) => sourceRef(kb, ref)); } catch (e) { coverage.push(`${topic}/${c.id}: ${e.message}`); }
       results.push({
         item: `${topic}/${c.id}`, check: c.check, severity: c.severity, scope: c.scope ?? (c.applies_at ? `stage: ${c.applies_at.join(", ")}` : "employee"),
         status: r.status, reason: r.reason, evidence: r.evidence, question: r.question ?? null, action: r.action ?? null,
@@ -196,21 +305,11 @@ export function runHiringFlow(kb, scenario, options = {}) {
         ui: UI_MAPPING[r.status] ?? null, sources,
       });
     }
-    for (const id of Object.keys(out)) if (!pack.checklist.some((c) => c.id === id)) validation.push(`${topic}/${id}: evaluator result for an item that is not in the pack`);
+    for (const id of Object.keys(out)) if (!pack.checklist.some((c) => c.id === id)) coverage.push(`${topic}/${id}: evaluator result for an item that is not in the pack`);
   }
 
   // ------------------------------------------------------------------ validation (any failure blocks release)
-  const ids = results.map((r) => r.item);
-  if (new Set(ids).size !== ids.length) validation.push("duplicate results for one checklist item");
-  for (const r of results) {
-    if (!STATUSES.includes(r.status)) validation.push(`${r.item}: status "${r.status}" is not allowed`);
-    if (!SEVERITY.includes(r.severity)) validation.push(`${r.item}: severity "${r.severity}" is not allowed`);
-    if (!r.sources.length) validation.push(`${r.item}: no source cited`);
-    if (r.status === STATUS.COMPLIANT && !r.evidence.length) validation.push(`${r.item}: compliant without evidence`);
-    for (const e of r.evidence) if (e.type === "quote" && !doc.contains(e.text)) validation.push(`${r.item}: quote not found in the document`);
-    for (const e of r.evidence) if (e.type === "ket_items") for (const k of e.items) for (const qt of [k.quote, ...(k.parts ?? []).map((p) => p.quote)].filter(Boolean)) if (!doc.contains(qt)) validation.push(`${r.item}: KET quote not found in the document`);
-    if (cpf.status !== CPF_STATUS.OK && r.evidence.some((e) => e.type === "calculation" && /cpf/.test(e.name))) validation.push(`${r.item}: shows a CPF figure although the calculation was refused`);
-  }
+  const validation = [...coverage, ...validateResults(doc, results, cpf)];
 
   // ------------------------------------------------------------------ release gate
   const count = (s) => results.filter((r) => r.status === s).length;
@@ -231,6 +330,7 @@ export function runHiringFlow(kb, scenario, options = {}) {
       cpf: showCpf ? cpf : { status: cpf.status, reason: cpf.reason ?? null, missing: cpf.missing ?? null, problems: cpf.problems ?? null, note: "No CPF figures are produced when the calculation is refused." },
       sdl: showCpf ? { month: payrollMonth, total_wages: totalWages, ...sdlResult } : null,
     },
+    extraction_check: { summary: extraction.summary, log: extraction.log, fields: Object.fromEntries(Object.entries(fields).map(([k, f]) => [k, { state: f.state, ...(f.reasons ? { reasons: f.reasons } : {}) }])) },
     ket_check: ctx.kets,
     checklist: results,
     coverage: {

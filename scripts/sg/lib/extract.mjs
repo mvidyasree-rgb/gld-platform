@@ -1,9 +1,19 @@
 // Document text handling for the prototype. Not production code.
 // In the product, values are extracted by the LLM; here regular expressions stand in for that step.
 // Either way the same rule applies: every extracted value carries a quote that must be found verbatim
-// in the (whitespace-normalised) document, and a value that cannot be found is "not found", never assumed.
+// in the normalised document (see verify-extraction.mjs), and a value that cannot be found is "not found", never assumed.
 
-export const normalise = (text) => String(text ?? "").replace(/\s+/g, " ").trim();
+/**
+ * Normalisation applied to both the document and every quote before matching. It removes only typographic
+ * differences that do not change wording: curly quotes and apostrophes, dash variants, non-breaking spaces and
+ * runs of whitespace. Matching stays case-sensitive and no word may differ.
+ */
+export const normalise = (text) => String(text ?? "")
+  .replace(/[‘’‚‛′]/g, "'")
+  .replace(/[“”„″]/g, '"')
+  .replace(/[‐-―−]/g, "-")
+  .replace(/\s+/g, " ")
+  .trim();
 
 export function makeDocument(text) {
   const norm = normalise(text);
@@ -11,7 +21,17 @@ export function makeDocument(text) {
     text: norm,
     /** First match of re; returns { quote, groups } or null. */
     find(re) { const m = norm.match(re); return m ? { quote: m[0], groups: m.slice(1) } : null; },
-    contains(quote) { return norm.includes(normalise(quote)); },
+    /** Where a quote sits in the normalised document: { start, end, count }, or null if it is not there word for word. */
+    locate(quote) {
+      const q = normalise(quote);
+      if (!q) return null;
+      const start = norm.indexOf(q);
+      if (start < 0) return null;
+      let count = 0;
+      for (let i = start; i >= 0; i = norm.indexOf(q, i + 1)) count++;
+      return { start, end: start + q.length, count };
+    },
+    contains(quote) { return this.locate(quote) !== null; },
   };
 }
 
@@ -37,7 +57,7 @@ export function extractEmploymentContract(doc) {
     fixed_allowances: f(/fixed monthly ([a-z ]*allowance) of S?\$([\d,]+)/i, (g) => ({ name: g[0], amount: Number(g[1].replace(/,/g, "")) })),
     fixed_deductions: f(/fixed (?:monthly )?deduction[^.]*\./i),
     pay_day: f(/Salary will be paid by the (\d+)(?:st|nd|rd|th) of the following month\./, (g) => Number(g[0])),
-    payslip: f(/payslip|pay slip/i),
+    payslip: f(/[^.]*\b(?:payslips?|pay slips?)\b[^.]*\./i),
     overtime_excluded: f(/As a managerial employee, you are not entitled to overtime pay\./),
     other_salary_components: f(/You (?:will receive|may be eligible for) (?:a|an) (?:one-time sign-on bonus|discretionary annual performance bonus|incentive)[^.]*\./),
     sign_on_bonus: f(/one-time sign-on bonus of S?\$([\d,]+), paid together with your (\w+ \d{4}) salary/, (g) => ({ amount: Number(g[0].replace(/,/g, "")), month: g[1] })),
@@ -54,6 +74,6 @@ export function extractEmploymentContract(doc) {
     retention_clause: f(/retaining it, together with your other personal data, indefinitely[^.]*\./),
     any_purpose: f(/for any purpose/),
     non_compete: f(/For (\d+) months after your employment ends, you shall not [^.]+anywhere in the world\./, (g) => ({ months: Number(g[0]), worldwide: true })),
-    letter_date: f(/^.*?Date: (\d{1,2} \w+ \d{4})/, (g) => g[0]),
+    letter_date: f(/Date: (\d{1,2} \w+ \d{4})/, (g) => g[0]),
   };
 }

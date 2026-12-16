@@ -6,7 +6,25 @@ No AWS resource or production GLD code was changed.
 
 - Generated report (all scores, timings, memory): [qwen3-4b-instruct-2507-q4-K-M-report.md](qwen3-4b-instruct-2507-q4-K-M-report.md)
 - Raw results (every prompt answer, per-call timings, memory samples every 3 s): [qwen3-4b-instruct-2507-q4-K-M-raw.json](qwen3-4b-instruct-2507-q4-K-M-raw.json)
-- Scripts: `scripts/sg/llm-eval/run-eval.mjs` (runs the tests against Ollama on 127.0.0.1), `scripts/sg/llm-eval/report.mjs` (builds the report)
+- Scripts: `scripts/sg/llm-eval/run-eval.mjs` (runs the tests against Ollama on 127.0.0.1), `scripts/sg/llm-eval/report.mjs` (builds the report), `scripts/sg/llm-eval/replay.mjs` (replays saved output through the rules, no model call)
+- Replay through the design's path: [qwen3-4b-instruct-2507-q4-K-M-replay.md](qwen3-4b-instruct-2507-q4-K-M-replay.md)
+
+## Update, same day: deterministic validation, and replay of this run's saved output
+
+Test B below asked the model to decide KET statuses, which the design never lets it do. The design's path is:
+model extracts `{found, quote}` → intake check (`scripts/sg/lib/verify-extraction.mjs`) → existing rules decide.
+The saved test A output was replayed through that path with no new model run:
+
+| Document | Before (revision 3 code) | After (intake check + rules) | Reference (rules on the pattern extractor) |
+|---|---|---|---|
+| Sample contract | Pipeline **crashed** on model output (missing values). KET check alone: item 6 wrongly "missing"; the garbled employer quote accepted as evidence | KET `risk` (item 14). Employer quote rejected → item 1 `needs_fact`. No false pass, no false "missing" in 61 checks | KET `risk` (item 14) |
+| Complete variant | Crashed. KET check alone: `risk` (item 6 wrongly "missing"); garbled quote accepted | KET `needs_fact`: items 1 and 6 need confirmation (garbled employer quote; daily hours missed by the model). No false pass | KET `compliant` |
+| Start date removed | Crashed. KET check alone: item 6 wrongly "missing" | KET `risk` (item 4); item 6 `needs_fact` (daily hours missed by the model). Notice check `needs_fact` (model quoted only half of the notice clause). No false pass | KET `risk` (item 4) |
+
+The unsafe "present" answers for items 6, 10 and 14 in test B do not arise on this path: the model is never
+asked for a status, and quotes offered for the wrong item are rejected by the field rules (regression tests
+R6–R8 in `scripts/sg/test/extraction-verification.test.mjs`). Limits: the field rules and the cross-check are
+tuned to the synthetic contract (GAPS.md T12–T15).
 
 **Baseline.** There is no Claude output for this flow (no credentials were ever configured), so nothing could be
 compared with Claude. The model is scored against the prototype's expected results: the rule-based extractor and

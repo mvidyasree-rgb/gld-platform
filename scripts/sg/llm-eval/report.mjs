@@ -1,6 +1,7 @@
 // Builds the markdown report from a raw evaluation file. Not production code.
 // Run: node scripts/sg/llm-eval/report.mjs docs/sg/demo/llm-eval/<slug>-raw.json
 import fs from "node:fs";
+import path from "node:path";
 
 const rawPath = process.argv[2];
 const run = JSON.parse(fs.readFileSync(rawPath, "utf8"));
@@ -28,7 +29,8 @@ const inv = run.tests.extraction.flatMap((t) => (t.score?.invented_quotes ?? [])
 if (inv.length) L.push(``, `Quotes not found word for word in the document:`, ...inv.map((q) => `- ${q.doc} / \`${q.field}\`: "${q.quote}"`));
 
 // B
-L.push(``, `## B. Key Employment Terms (MOM's 18 items)`, ``,
+L.push(``, `## B. Key Employment Terms (MOM's 18 items): benchmark of the model's own judgement, not used by the design`, ``,
+  `In the design the model never decides a KET status: it only extracts quotes, and the rules decide. This test asked the model to judge the items anyway, to measure how unsafe that would be. For the design's own path on the same saved output, see the replay (\`*-replay.md\`).`, ``,
   `Expected answers: the prototype's KET evaluator (compliant → present, risk → missing, needs_fact/unverified → unclear).`, ``,
   `| Document | Items agreeing | Unsafe "present" (expected missing/unclear/n.a.) | Over-cautious (expected present) | Overall verdict: expected / model | Time |`, `|---|---|---|---|---|---|`);
 for (const t of run.tests.kets) {
@@ -61,6 +63,9 @@ const minFree = Math.min(...ok.map((c) => c.memory.system_free_min_mb));
 L.push(``, `## E. Memory`, ``, `| Call | Context window | Ollama processes, peak | System free RAM, lowest | Ollama's model size | On GPU |`, `|---|---|---|---|---|---|`);
 for (const c of ok) L.push(`| ${c.name} | ${c.num_ctx} | ${c.memory.ollama_peak_mb} MB | ${c.memory.system_free_min_mb} MB | ${c.memory.ollama_ps_mb} MB | ${c.memory.gpu_mb} MB |`);
 L.push(``, `Peak Ollama memory ${peak} MB; lowest free system RAM ${minFree} MB (safety stop at ${run.safe_free_mb} MB). Sampled every 3 s.`);
+
+const replayMd = outPath.replace(/-report\.md$/, "-replay.md");
+if (fs.existsSync(replayMd)) L.push(``, `## F. Design path: saved extraction output replayed through the rules`, ``, `See [${path.basename(replayMd)}](${path.basename(replayMd)}): the model's test A output, checked at intake and then decided by the rules, with no model call.`);
 
 fs.writeFileSync(outPath, L.join("\n") + "\n");
 console.log(`report written: ${outPath}`);

@@ -58,11 +58,12 @@ that does not match the employee's age band, and missing KET items).
 | 1 | Scope gate | Rules + LLM | Singapore employment: in scope |
 | 2 | Routing | Rules first; LLM may add, never remove | Engaged: employment terms, CPF and payroll (PR employee), PDPA, termination. **Not engaged:** work passes (internal rule; no stored provision says PRs need no work pass, a recorded gap) |
 | 3 | Facts | Rules | Known facts above; unknown facts stay `null` and become questions |
-| 4 | Document reading | LLM (prototype: patterns) | One value per field, each with a **verbatim quote** that must be found in the normalised document, or "not found" |
+| 4 | Document reading | LLM (prototype: patterns) | Per field only `{found, quote}`. The quote must be copied from the document; the LLM gives no status, value or opinion |
+| 4a | Intake check | Rules | Each field gets an evidence state (verified / reference_only / not_stated / possibly_stated / rejected) and values are read from the verified quote only (section 5.4). Evidence is not compliance |
 | 5 | Calculations | Rules | CPF per month with the age band, PR year, rate table, OW/AW ceilings (section 3); SDL; Part 4 coverage |
 | 6 | KET check | Rules | Each of MOM's 18 KET items: compliant / risk / needs_fact / not_applicable / unverified (section 4.1) |
 | 7 | Checklist evaluation | Rules | Exactly one result for each of the 61 checklist items of the 4 engaged packs, with `severity` and `status` separate (section 4.2) |
-| 8 | Validation | Rules | Every item has one result; statuses and severities from the allowed lists; every provision exists; every quote is in the document; compliant results have evidence; no CPF figure if CPF was refused (section 5) |
+| 8 | Validation | Rules | Every item has one result; statuses and severities from the allowed lists; every provision exists; every quote in the output is in the document (backstop to step 4a); compliant results have evidence; no CPF figure if CPF was refused (section 5) |
 | 9 | Release gate | Rules | `blocked` / `incomplete` / `released_pending_facts` / `released`. This run: **released_pending_facts**, confidence **low** |
 | 10 | Explanations | LLM | Only from provisions, rule results and quoted clauses; validated (section 6.1) |
 | 11 | Composition | Rules | The existing `AnswerOutput`, shown by the existing UI (section 7) |
@@ -226,7 +227,11 @@ engaged packs (rules decide; LLM may add, never remove)
 | One result per registry item, checked | An item never looked at | "every checklist item ... exactly one result" |
 | An engaged pack without evaluators blocks release | A new topic silently unassessed | "foreign employee engages work passes" → blocked |
 | Severity and status separate, closed vocabularies | "required" read as a finding | "status and severity are separate vocabularies" |
-| Quote must be in the document | Invented contract terms | "extracted quote not in the document blocks release" |
+| Quote checked at intake, word for word (section 5.4) | Invented or garbled contract terms used as evidence | R1–R5; "an extracted quote that is not in the document is rejected at intake" |
+| Quote must be about its field (field rules) | A real sentence used as evidence for the wrong item (items 6, 10, 14 in the model evaluation) | R6–R8, R18 |
+| The LLM cannot decide a status; extra keys discarded | Model judgements leaking into results | R9, R18b |
+| Unverifiable evidence is needs_fact, never missing / n.a. / compliant | A rejected quote turning into a false "missing" or a false pass | R2, R5–R8, R12 |
+| Output check (backstop) | A quote reaching the output another way | R17 |
 | Fail closed | Silent passes | "pay date not found is needs_fact" |
 | KET items checked one by one | Contract marked compliant with fields missing | KET suite (8 tests) |
 | Organisation-wide items never closed by default | Missing PDPA duties | PDPA suite (5 tests) |
@@ -240,14 +245,20 @@ engaged packs (rules decide; LLM may add, never remove)
 | Calculation outside stored tables (year, low-wage + shortfall) | Refused (`unsupported`); dependent items `unverified` |
 | Invalid input (negative, duplicate or out-of-range months) | Refused (`invalid_input`) |
 | Clause not found in the document | `needs_fact` with a question; never compliant |
-| Extracted quote not found verbatim | Validation failure: **blocked** |
+| Extracted quote not found word for word, or not about its field | Rejected at intake and logged; never used as evidence; the dependent check is `needs_fact` with a question (not "missing") |
+| Extraction says "not stated", but deterministic patterns find possible text | `possibly_stated`: dependent check `needs_fact`, candidate quote shown (it is in the document) |
+| Leave mentioned only by reference to a policy | `reference_only`: KET part `unverified` (lawyer review); sick-leave check `needs_fact` (policy requested) |
+| Value cannot be read from a verified quote (e.g. half a notice clause) | `needs_fact` (fail closed) |
+| Supplied value contradicts its quote | Supplied value discarded and logged; value read from the quote is used |
+| Status, opinion or unknown key in the extraction output | Discarded and logged |
+| A quote in the final output not found in the document | Validation failure: **blocked** (backstop) |
 | Result cites a provision that does not exist | Validation failure: **blocked** |
 | Engaged topic with no evaluator | Validation failure: **blocked** |
 | LLM text fails validation (section 6.1) | Point removed and listed; summary regenerated once, else shown without an AI summary. Never replaced with hardcoded text |
 
 ### 5.3 Tests (run)
 
-`node --test "scripts/sg/test/*.test.mjs"`: **54 tests, 52 pass, 0 fail, 2 todo** (work-pass
+`node --test "scripts/sg/test/*.test.mjs"`: **74 tests, 72 pass, 0 fail, 2 todo** (work-pass
 evaluators; SHG amounts). Full log, including the two test-authoring failures found and fixed on the
 first run: [demo/test-results.txt](demo/test-results.txt) and [GAPS.md](GAPS.md).
 
@@ -260,12 +271,37 @@ first run: [demo/test-results.txt](demo/test-results.txt) and [GAPS.md](GAPS.md)
 | Rounding and safety | Nearest dollar / rounded-down employee share; missing DOB, missing PR date; foreigner; negative wages; SDL min/max |
 | KETs | Sample contract not compliant; unknown → needs_fact; complete contract compliant; one item removed → risk; PME overtime; fixed-term |
 | PDPA | Employee items from the contract; 16 organisation items never closed by default; condition false → not_applicable only for that item |
-| Release gate | Coverage, evidence, sources with verification levels, confidence, CPF refusal, unsupported year, tampered quote, fail-closed, engaged pack without evaluators |
+| Release gate | Coverage, evidence, sources with verification levels, confidence, CPF refusal, unsupported year, tampered quote (rejected at intake), fail-closed, engaged pack without evaluators |
+| Extraction verification (R1–R18) | Word-for-word quotes and typographic tolerance; garbled, paraphrased and generic quotes; the item 6 / 10 / 14 false passes; ignored model judgements; replay of the saved Qwen output; value mismatch; possibly-stated text; sick leave, KET timing, notice durations, payslips; output backstop; every field rule has passing and failing examples |
 
-### 5.4 What it cannot guarantee
+### 5.4 Intake check for extracted evidence (scripts/sg/lib/verify-extraction.mjs)
+
+The extractor (LLM in the product, patterns in the prototype) may return only `{found, quote}` per field.
+Before any rule runs, every field is given an **evidence state**. The state says what evidence exists; it
+never says whether a requirement is met.
+
+| Evidence state | Meaning | How the rules treat it |
+|---|---|---|
+| `verified` | Quote found word for word (after typographic normalisation only: curly quotes, dashes, spaces) and it passes the field's wording rules (`field-specs.mjs`) | Input to the existing rule; the rule decides (e.g. pay by the 10th → `risk`; 5 days annual leave → `risk`) |
+| `reference_only` | Leave named, no days stated, refers to a policy | KET part `unverified` (existing lawyer-review rule, L4); sick-leave check `needs_fact` |
+| `not_stated` | Extractor says not stated and the patterns agree | Existing rule for absence: `risk` if it applies, `needs_fact` if applicability unknown, `unverified` where the rule is unclear (L3) |
+| `possibly_stated` | Extractor says not stated (or gave no answer); patterns found possible text | `needs_fact`, with the candidate quote |
+| `rejected` | A quote was given but is not in the document, is too short, is about another subject, or is inconsistent | `needs_fact` with a question; never `risk`/"missing", never `compliant`, never `not_applicable`. Applicability facts still apply (fixed deductions stated as none → item 10 `not_applicable`). The rejected quote stays in the intake log only |
+
+Values (pay day, days of leave, notice durations, CPF rate, dates) are read from the verified quote by the
+field's parser; any value the extractor supplies is discarded (and logged if it contradicts the quote).
+`evaluateKets` refuses fields that have not been through this check.
+
+Replay of the saved Qwen3 4B extraction output through this path:
+[llm-eval/…-replay.md](demo/llm-eval/qwen3-4b-instruct-2507-q4-K-M-replay.md). No false pass and no
+false "missing" in any of the 61 checks for the three documents.
+
+### 5.5 What it cannot guarantee
 
 It guarantees that every item **in the packs** is evaluated. It cannot cover an obligation that is not in
-a pack, and it does not make the packs legally correct. Lawyer review of every pack is required before
+a pack, and it does not make the packs legally correct. The intake check proves that a quote is in the
+document and mentions the right subject; it cannot prove that the quote means what the field needs (the
+field rules are English-wording checks tuned to the synthetic contracts, D-T12 in [GAPS.md](GAPS.md)). Lawyer review of every pack is required before
 launch ([GAPS.md](GAPS.md)).
 
 ---
@@ -348,7 +384,8 @@ component was changed.
 
 ```bash
 node scripts/sg/demo-pr-hire.mjs                 # deterministic flow -> docs/sg/demo/demo-output.{json,md}
-node --test "scripts/sg/test/*.test.mjs"         # 54 tests
+node --test "scripts/sg/test/*.test.mjs"         # 74 tests
+node scripts/sg/llm-eval/replay.mjs docs/sg/demo/llm-eval/qwen3-4b-instruct-2507-q4-K-M-raw.json   # saved model output through the rules (no model call)
 node scripts/sg/kb-evidence.mjs --write          # evidence report + live link check recorded per provision
 node scripts/sg/cost-model.mjs                   # estimated costs -> docs/sg/demo/cost-model-output.json
 node scripts/sg/measure-tokens.mjs               # exact input-token counts (needs credentials)

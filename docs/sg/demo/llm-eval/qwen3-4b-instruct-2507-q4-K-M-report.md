@@ -19,7 +19,9 @@ Quotes not found word for word in the document:
 - sample / `employer_name`: "Harbourline Analytics P- Ltd. (fictional), Singapore"
 - complete / `employer_name`: "Harbourline Analytics Pte. Ltd. (fictioning)"
 
-## B. Key Employment Terms (MOM's 18 items)
+## B. Key Employment Terms (MOM's 18 items): benchmark of the model's own judgement, not used by the design
+
+In the design the model never decides a KET status: it only extracts quotes, and the rules decide. This test asked the model to judge the items anyway, to measure how unsafe that would be. For the design's own path on the same saved output, see the replay (`*-replay.md`).
 
 Expected answers: the prototype's KET evaluator (compliant → present, risk → missing, needs_fact/unverified → unclear).
 
@@ -105,3 +107,7 @@ Total model time: 21.2 minutes for 8 calls.
 | C-employment_terms | 12288 | 4416 MB | 1741 MB | 4293 MB | 0 MB |
 
 Peak Ollama memory 4502 MB; lowest free system RAM 1741 MB (safety stop at 700 MB). Sampled every 3 s.
+
+## F. Design path: saved extraction output replayed through the rules
+
+See [qwen3-4b-instruct-2507-q4-K-M-replay.md](qwen3-4b-instruct-2507-q4-K-M-replay.md): the model's test A output, checked at intake and then decided by the rules, with no model call.

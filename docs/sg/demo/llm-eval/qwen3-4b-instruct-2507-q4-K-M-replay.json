@@ -1,0 +1,880 @@
+{
+  "generated_at": "2026-12-16T07:58:03.398Z",
+  "source": "qwen3-4b-instruct-2507-q4-K-M-raw.json",
+  "before": [
+    {
+      "doc": "sample",
+      "label": "Sample contract (deliberate defects)",
+      "lib": "before",
+      "fields_not_asked": [
+        "employee_title",
+        "payslip",
+        "sign_on_bonus",
+        "employee_cpf_deducted",
+        "retention_clause",
+        "any_purpose",
+        "letter_date"
+      ],
+      "reference": {
+        "ket": "risk",
+        "release": "released_pending_facts"
+      },
+      "pipeline_error": "TypeError: Cannot read properties of undefined (reading 'employee')",
+      "model": {
+        "ket": "risk",
+        "release": "pipeline crashed",
+        "note": "KET evaluator run on its own, with the facts the earlier pipeline would have derived."
+      },
+      "ket_items": [
+        {
+          "n": 1,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 2,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 3,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 4,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 5,
+          "reference": "not_applicable",
+          "model_path": "not_applicable"
+        },
+        {
+          "n": 6,
+          "reference": "unverified",
+          "model_path": "risk",
+          "parts": [
+            "daily working hours: risk",
+            "number of working days per week: compliant",
+            "rest day: unverified"
+          ]
+        },
+        {
+          "n": 7,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 8,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 9,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 10,
+          "reference": "needs_fact",
+          "model_path": "needs_fact"
+        },
+        {
+          "n": 11,
+          "reference": "not_applicable",
+          "model_path": "not_applicable"
+        },
+        {
+          "n": 12,
+          "reference": "not_applicable",
+          "model_path": "not_applicable"
+        },
+        {
+          "n": 13,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 14,
+          "reference": "risk",
+          "model_path": "risk",
+          "parts": [
+            "annual leave: compliant",
+            "outpatient sick leave: risk",
+            "hospitalisation leave: risk"
+          ]
+        },
+        {
+          "n": 15,
+          "reference": "needs_fact",
+          "model_path": "needs_fact"
+        },
+        {
+          "n": 16,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 17,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 18,
+          "reference": "compliant",
+          "model_path": "compliant"
+        }
+      ],
+      "ket_quotes_not_in_document": [
+        "Harbourline Analytics P- Ltd. (fictional), Singapore"
+      ],
+      "ket_false_pass": [],
+      "ket_false_missing": [
+        6
+      ],
+      "ket_agree": 17
+    },
+    {
+      "doc": "complete",
+      "label": "Sample with all KET items added",
+      "lib": "before",
+      "fields_not_asked": [
+        "employee_title",
+        "payslip",
+        "sign_on_bonus",
+        "employee_cpf_deducted",
+        "retention_clause",
+        "any_purpose",
+        "letter_date"
+      ],
+      "reference": {
+        "ket": "compliant",
+        "release": "released_pending_facts"
+      },
+      "pipeline_error": "TypeError: Cannot read properties of undefined (reading 'employee')",
+      "model": {
+        "ket": "risk",
+        "release": "pipeline crashed",
+        "note": "KET evaluator run on its own, with the facts the earlier pipeline would have derived."
+      },
+      "ket_items": [
+        {
+          "n": 1,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 2,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 3,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 4,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 5,
+          "reference": "not_applicable",
+          "model_path": "not_applicable"
+        },
+        {
+          "n": 6,
+          "reference": "compliant",
+          "model_path": "risk",
+          "parts": [
+            "daily working hours: risk",
+            "number of working days per week: compliant",
+            "rest day: compliant"
+          ]
+        },
+        {
+          "n": 7,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 8,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 9,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 10,
+          "reference": "not_applicable",
+          "model_path": "not_applicable"
+        },
+        {
+          "n": 11,
+          "reference": "not_applicable",
+          "model_path": "not_applicable"
+        },
+        {
+          "n": 12,
+          "reference": "not_applicable",
+          "model_path": "not_applicable"
+        },
+        {
+          "n": 13,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 14,
+          "reference": "compliant",
+          "model_path": "compliant",
+          "parts": [
+            "annual leave: compliant",
+            "outpatient sick leave: compliant",
+            "hospitalisation leave: compliant"
+          ]
+        },
+        {
+          "n": 15,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 16,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 17,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 18,
+          "reference": "compliant",
+          "model_path": "compliant"
+        }
+      ],
+      "ket_quotes_not_in_document": [
+        "Harbourline Analytics Pte. Ltd. (fictioning)"
+      ],
+      "ket_false_pass": [],
+      "ket_false_missing": [
+        6
+      ],
+      "ket_agree": 17
+    },
+    {
+      "doc": "no_start",
+      "label": "Complete variant with the start date removed",
+      "lib": "before",
+      "fields_not_asked": [
+        "employee_title",
+        "payslip",
+        "sign_on_bonus",
+        "employee_cpf_deducted",
+        "retention_clause",
+        "any_purpose",
+        "letter_date"
+      ],
+      "reference": {
+        "ket": "risk",
+        "release": "released_pending_facts"
+      },
+      "pipeline_error": "TypeError: Cannot read properties of undefined (reading 'employee')",
+      "model": {
+        "ket": "risk",
+        "release": "pipeline crashed",
+        "note": "KET evaluator run on its own, with the facts the earlier pipeline would have derived."
+      },
+      "ket_items": [
+        {
+          "n": 1,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 2,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 3,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 4,
+          "reference": "risk",
+          "model_path": "risk"
+        },
+        {
+          "n": 5,
+          "reference": "not_applicable",
+          "model_path": "not_applicable"
+        },
+        {
+          "n": 6,
+          "reference": "compliant",
+          "model_path": "risk",
+          "parts": [
+            "daily working hours: risk",
+            "number of working days per week: compliant",
+            "rest day: compliant"
+          ]
+        },
+        {
+          "n": 7,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 8,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 9,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 10,
+          "reference": "not_applicable",
+          "model_path": "not_applicable"
+        },
+        {
+          "n": 11,
+          "reference": "not_applicable",
+          "model_path": "not_applicable"
+        },
+        {
+          "n": 12,
+          "reference": "not_applicable",
+          "model_path": "not_applicable"
+        },
+        {
+          "n": 13,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 14,
+          "reference": "compliant",
+          "model_path": "compliant",
+          "parts": [
+            "annual leave: compliant",
+            "outpatient sick leave: compliant",
+            "hospitalisation leave: compliant"
+          ]
+        },
+        {
+          "n": 15,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 16,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 17,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 18,
+          "reference": "compliant",
+          "model_path": "compliant"
+        }
+      ],
+      "ket_quotes_not_in_document": [],
+      "ket_false_pass": [],
+      "ket_false_missing": [
+        6
+      ],
+      "ket_agree": 17
+    }
+  ],
+  "after": [
+    {
+      "doc": "sample",
+      "label": "Sample contract (deliberate defects)",
+      "lib": "current",
+      "fields_not_asked": [
+        "employee_title",
+        "payslip",
+        "sign_on_bonus",
+        "employee_cpf_deducted",
+        "retention_clause",
+        "any_purpose",
+        "letter_date"
+      ],
+      "reference": {
+        "ket": "risk",
+        "release": "released_pending_facts"
+      },
+      "model": {
+        "ket": "risk",
+        "release": "released_pending_facts",
+        "validation_failures": [],
+        "extraction": {
+          "verified": 24,
+          "reference_only": 0,
+          "not_stated": 6,
+          "possibly_stated": 2,
+          "rejected": 1
+        },
+        "extraction_log": [
+          {
+            "field": "employer_name",
+            "event": "rejected",
+            "reasons": [
+              "not found word for word in the document"
+            ],
+            "quote": "Harbourline Analytics P- Ltd. (fictional), Singapore"
+          },
+          {
+            "field": "daily_hours",
+            "event": "possibly_stated",
+            "candidate": "9.00 am to 6.00 pm",
+            "note": "Extraction said not stated; the deterministic patterns found text that may state it."
+          },
+          {
+            "field": "outpatient_sick_leave",
+            "event": "possibly_stated",
+            "candidate": "Medical leave Medical leave is granted in accordance with the Company's policy.",
+            "note": "Extraction said not stated; the deterministic patterns found text that may state it."
+          }
+        ]
+      },
+      "checks_differing": [],
+      "checks_false_pass": [],
+      "ket_items": [
+        {
+          "n": 1,
+          "reference": "compliant",
+          "model_path": "needs_fact"
+        },
+        {
+          "n": 2,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 3,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 4,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 5,
+          "reference": "not_applicable",
+          "model_path": "not_applicable"
+        },
+        {
+          "n": 6,
+          "reference": "unverified",
+          "model_path": "unverified",
+          "parts": [
+            "daily working hours: needs_fact",
+            "number of working days per week: compliant",
+            "rest day: unverified"
+          ]
+        },
+        {
+          "n": 7,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 8,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 9,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 10,
+          "reference": "needs_fact",
+          "model_path": "needs_fact"
+        },
+        {
+          "n": 11,
+          "reference": "not_applicable",
+          "model_path": "not_applicable"
+        },
+        {
+          "n": 12,
+          "reference": "not_applicable",
+          "model_path": "not_applicable"
+        },
+        {
+          "n": 13,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 14,
+          "reference": "risk",
+          "model_path": "risk",
+          "parts": [
+            "annual leave: compliant",
+            "outpatient sick leave: needs_fact",
+            "hospitalisation leave: risk"
+          ]
+        },
+        {
+          "n": 15,
+          "reference": "needs_fact",
+          "model_path": "needs_fact"
+        },
+        {
+          "n": 16,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 17,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 18,
+          "reference": "compliant",
+          "model_path": "compliant"
+        }
+      ],
+      "ket_quotes_not_in_document": [],
+      "ket_false_pass": [],
+      "ket_false_missing": [],
+      "ket_agree": 17
+    },
+    {
+      "doc": "complete",
+      "label": "Sample with all KET items added",
+      "lib": "current",
+      "fields_not_asked": [
+        "employee_title",
+        "payslip",
+        "sign_on_bonus",
+        "employee_cpf_deducted",
+        "retention_clause",
+        "any_purpose",
+        "letter_date"
+      ],
+      "reference": {
+        "ket": "compliant",
+        "release": "released_pending_facts"
+      },
+      "model": {
+        "ket": "needs_fact",
+        "release": "released_pending_facts",
+        "validation_failures": [],
+        "extraction": {
+          "verified": 28,
+          "reference_only": 0,
+          "not_stated": 3,
+          "possibly_stated": 1,
+          "rejected": 1
+        },
+        "extraction_log": [
+          {
+            "field": "employer_name",
+            "event": "rejected",
+            "reasons": [
+              "not found word for word in the document"
+            ],
+            "quote": "Harbourline Analytics Pte. Ltd. (fictioning)"
+          },
+          {
+            "field": "daily_hours",
+            "event": "possibly_stated",
+            "candidate": "9.00 am to 6.00 pm",
+            "note": "Extraction said not stated; the deterministic patterns found text that may state it."
+          }
+        ]
+      },
+      "checks_differing": [
+        {
+          "item": "employment_terms/check-kets",
+          "reference": "compliant",
+          "model_path": "needs_fact"
+        }
+      ],
+      "checks_false_pass": [],
+      "ket_items": [
+        {
+          "n": 1,
+          "reference": "compliant",
+          "model_path": "needs_fact"
+        },
+        {
+          "n": 2,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 3,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 4,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 5,
+          "reference": "not_applicable",
+          "model_path": "not_applicable"
+        },
+        {
+          "n": 6,
+          "reference": "compliant",
+          "model_path": "needs_fact",
+          "parts": [
+            "daily working hours: needs_fact",
+            "number of working days per week: compliant",
+            "rest day: compliant"
+          ]
+        },
+        {
+          "n": 7,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 8,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 9,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 10,
+          "reference": "not_applicable",
+          "model_path": "not_applicable"
+        },
+        {
+          "n": 11,
+          "reference": "not_applicable",
+          "model_path": "not_applicable"
+        },
+        {
+          "n": 12,
+          "reference": "not_applicable",
+          "model_path": "not_applicable"
+        },
+        {
+          "n": 13,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 14,
+          "reference": "compliant",
+          "model_path": "compliant",
+          "parts": [
+            "annual leave: compliant",
+            "outpatient sick leave: compliant",
+            "hospitalisation leave: compliant"
+          ]
+        },
+        {
+          "n": 15,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 16,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 17,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 18,
+          "reference": "compliant",
+          "model_path": "compliant"
+        }
+      ],
+      "ket_quotes_not_in_document": [],
+      "ket_false_pass": [],
+      "ket_false_missing": [],
+      "ket_agree": 16
+    },
+    {
+      "doc": "no_start",
+      "label": "Complete variant with the start date removed",
+      "lib": "current",
+      "fields_not_asked": [
+        "employee_title",
+        "payslip",
+        "sign_on_bonus",
+        "employee_cpf_deducted",
+        "retention_clause",
+        "any_purpose",
+        "letter_date"
+      ],
+      "reference": {
+        "ket": "risk",
+        "release": "released_pending_facts"
+      },
+      "model": {
+        "ket": "risk",
+        "release": "released_pending_facts",
+        "validation_failures": [],
+        "extraction": {
+          "verified": 28,
+          "reference_only": 0,
+          "not_stated": 4,
+          "possibly_stated": 1,
+          "rejected": 0
+        },
+        "extraction_log": [
+          {
+            "field": "daily_hours",
+            "event": "possibly_stated",
+            "candidate": "9.00 am to 6.00 pm",
+            "note": "Extraction said not stated; the deterministic patterns found text that may state it."
+          }
+        ]
+      },
+      "checks_differing": [
+        {
+          "item": "employment_terms/check-probation-notice",
+          "reference": "risk",
+          "model_path": "needs_fact"
+        }
+      ],
+      "checks_false_pass": [],
+      "ket_items": [
+        {
+          "n": 1,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 2,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 3,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 4,
+          "reference": "risk",
+          "model_path": "risk"
+        },
+        {
+          "n": 5,
+          "reference": "not_applicable",
+          "model_path": "not_applicable"
+        },
+        {
+          "n": 6,
+          "reference": "compliant",
+          "model_path": "needs_fact",
+          "parts": [
+            "daily working hours: needs_fact",
+            "number of working days per week: compliant",
+            "rest day: compliant"
+          ]
+        },
+        {
+          "n": 7,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 8,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 9,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 10,
+          "reference": "not_applicable",
+          "model_path": "not_applicable"
+        },
+        {
+          "n": 11,
+          "reference": "not_applicable",
+          "model_path": "not_applicable"
+        },
+        {
+          "n": 12,
+          "reference": "not_applicable",
+          "model_path": "not_applicable"
+        },
+        {
+          "n": 13,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 14,
+          "reference": "compliant",
+          "model_path": "compliant",
+          "parts": [
+            "annual leave: compliant",
+            "outpatient sick leave: compliant",
+            "hospitalisation leave: compliant"
+          ]
+        },
+        {
+          "n": 15,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 16,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 17,
+          "reference": "compliant",
+          "model_path": "compliant"
+        },
+        {
+          "n": 18,
+          "reference": "compliant",
+          "model_path": "compliant"
+        }
+      ],
+      "ket_quotes_not_in_document": [],
+      "ket_false_pass": [],
+      "ket_false_missing": [],
+      "ket_agree": 17
+    }
+  ]
+}
