@@ -258,7 +258,7 @@ engaged packs (rules decide; LLM may add, never remove)
 
 ### 5.3 Tests (run)
 
-`npm run test:sg` (runs `node --test "scripts/sg/test/*.test.mjs"`; kept out of the app's `npm test` by `vitest.config.ts`): **74 tests, 72 pass, 0 fail, 2 todo** (work-pass
+`npm run test:sg` (runs `node --test "scripts/sg/test/*.test.mjs"`; kept out of the app's `npm test` by `vitest.config.ts`): **144 tests, 119 pass, 0 fail, 25 todo** (23 of the todo tests are the contract-variation gaps G1–G8 in GAPS.md section D1; the other 2 are work-pass
 evaluators; SHG amounts). Full log, including the two test-authoring failures found and fixed on the
 first run: [demo/test-results.txt](demo/test-results.txt) and [GAPS.md](GAPS.md).
 
@@ -273,6 +273,7 @@ first run: [demo/test-results.txt](demo/test-results.txt) and [GAPS.md](GAPS.md)
 | PDPA | Employee items from the contract; 16 organisation items never closed by default; condition false → not_applicable only for that item |
 | Release gate | Coverage, evidence, sources with verification levels, confidence, CPF refusal, unsupported year, tampered quote (rejected at intake), fail-closed, engaged pack without evaluators |
 | Extraction verification (R1–R18) | Word-for-word quotes and typographic tolerance; garbled, paraphrased and generic quotes; the item 6 / 10 / 14 false passes; ignored model judgements; replay of the saved Qwen output; value mismatch; possibly-stated text; sick leave, KET timing, notice durations, payslips; output backstop; every field rule has passing and failing examples |
+| Contract variations (70 cases) | One clause of the fictional contract changed at a time: working-hours formats, notice periods and wording, rest-day wording, salary, allowances and deductions, quote typography and fabrication, missing and vague information. Each case states the expected evidence state, value and status separately. 47 pass; 23 are `todo` for the known gaps G1–G8 (expected result written out, failing today) |
 
 ### 5.4 Intake check for extracted evidence (scripts/sg/lib/verify-extraction.mjs)
 
@@ -384,7 +385,7 @@ component was changed.
 
 ```bash
 node scripts/sg/demo-pr-hire.mjs                 # deterministic flow -> docs/sg/demo/demo-output.{json,md}
-npm run test:sg                                  # 74 prototype tests (node:test); the app's tests: npm test
+npm run test:sg                                  # 144 prototype tests (node:test; 25 todo); the app's tests: npm test
 node scripts/sg/llm-eval/replay.mjs docs/sg/demo/llm-eval/qwen3-4b-instruct-2507-q4-K-M-raw.json   # saved model output through the rules (no model call)
 node scripts/sg/kb-evidence.mjs --write          # evidence report + live link check recorded per provision
 node scripts/sg/cost-model.mjs                   # estimated costs -> docs/sg/demo/cost-model-output.json

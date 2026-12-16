@@ -1,112 +1,771 @@
 # Prototype test results
-# Command: node --test --test-reporter=spec "scripts/sg/test/*.test.mjs"
-# Run on 2026-12-16T08:02Z, Node v24.14.0
-
+# Command: npm run test:sg (node --test --test-reporter=spec "scripts/sg/test/*.test.mjs")
+# Run on 2026-12-16T08:51Z, Node v24.14.0
+▶ Contract variations: 1. Working hours
+  ⚠ W1 '9am-6pm' # G6: rejected today as too short (7 characters); the time range is specific enough
+  ⚠ W2 24-hour '09:00 to 18:00' # G6: the field rule requires am/pm
+  ✔ W3 '8 hours a day'
+  ✔ W4 weekly hours only ('44 hours a week')
+  ✔ W5a 'normal office hours', model quotes it
+  ⚠ W5b 'normal office hours', model says not stated # G5: risk today; the same contract must give needs_fact whatever the model answers (legal question F8)
+  ✔ W6 hours missing
+  ✔ W7 '9.00 a.m. to 6.00 p.m.'
+  ⚠ W8 'between 9 am and 6 pm' # G6: 'between ... and' not recognised
+  ✔ W9a 'at times to be agreed', model quotes it
+  ⚠ W9b 'at times to be agreed', model says not stated # G5: risk today; must match W9a (legal question F8)
+  ✔ W10 '9:00am to 6:00pm'
+  ✔ W11 '9 am to 6 pm'
+✔ Contract variations: 1. Working hours
+▶ Contract variations: 2. Notice period
+  ✔ N1 either party, 1 week
+  ✔ N2 either party, 1 month
+  ✔ N3 either party, 30 days
+  ✔ N4 either party, 2 months
+  ✔ N5 employee 30 days, Company 1 month (not comparable without an assumption)
+  ✔ N6 employee 1 week, Company 1 month (certainly different)
+  ⚠ N7 'from either side' wording # G6: 'either side' not recognised, so the periods are not read (needs_fact today)
+  ✔ N8a contract silent on notice after confirmation
+  ⚠ N8b silent, model quotes the probation notice instead # G2: accepted today as the notice after confirmation (compliant); a probation clause must not be used for this field
+  ⚠ N9a contradictory clauses, model quotes clause 11 # G3: risk today; two clauses give different notice, so needs_fact whichever is quoted (legal question F13)
+  ⚠ N9b contradictory clauses, model quotes the later clause # G3: compliant today; must match N9a (legal question F13)
+  ⚠ N10 'as provided in the Employment Act' # G4: KET item 17 compliant today; a reference to the law is read like a policy reference (legal question F9)
+  ✔ N11 employee 4 weeks, Company 1 month (not comparable without an assumption)
+  ✔ N12 either party, 1 month or salary in lieu
+✔ Contract variations: 2. Notice period
+▶ Contract variations: 3. Rest day
+  ✔ R1 Saturday
+  ✔ R2 Wednesday
+  ✔ R3 indirect: 'not required to work on Sundays'
+  ✔ R4 'Sunday is your day off'
+  ✔ R5a no rest day, manager outside Part 4
+  ✔ R5b no rest day, Part 4 employee
+  ⚠ R6a 'No rest day is provided', manager outside Part 4 # G1: verified and compliant today; a negative statement is not a stated rest day (legal question F12)
+  ⚠ R6b 'No rest day is provided', Part 4 employee # G1: compliant today; status for a Part 4 employee awaits legal review (F12), never compliant
+  ⚠ R7 'rest days are Saturday and Sunday' # G6: plural 'rest days' not recognised
+  ⚠ R8 'off-days' # G6: plural 'off-days' not recognised
+✔ Contract variations: 3. Rest day
+▶ Contract variations: 4a. Salary and allowances
+  ✔ S1 monthly basic salary
+  ✔ S2 annual basic salary: status
+  ⚠ S2v annual basic salary: value keeps the period # G7: the value is a bare number today (110400); the period is lost
+  ✔ S3 'annual salary' without 'basic'
+  ⚠ S4 'SGD 9,200' # G6: 'SGD' currency not recognised
+  ✔ S5 two fixed allowances: status
+  ⚠ S5v two fixed allowances: both values read # G7: only the first allowance is read today
+  ✔ S6 allowances without an amount
+  ✔ S7 'S$ 9,200' with a space
+✔ Contract variations: 4a. Salary and allowances
+▶ Contract variations: 4b. Deductions
+  ✔ D1 fixed deduction with an amount: status
+  ⚠ D1r fixed deduction with an amount: deductions check acknowledges it # G8: the reason says 'No deduction clause found' although a fixed deduction is stated
+  ✔ D2 fixed deduction without an amount
+  ✔ D3 variable deduction offered as fixed
+  ✔ D4 'may deduct S$200 each month'
+  ⚠ D5 'Monthly deductions: none.' # G1: verified and compliant today; a stated 'none' should set the fact, as 'not entitled to overtime pay' does for items 11 and 12
+✔ Contract variations: 4b. Deductions
+▶ Contract variations: 5. Evidence verification
+  ✔ E1 exact quote: evidence, not compliance
+  ✔ E2 em dash in the document; hyphen, double space and tab in the quote
+  ✔ E3 field named without its value ('paid monthly')
+  ✔ E4 annual leave by reference to a policy
+  ✔ E5 fabricated quote
+  ✔ E6 quote stitched with '...'
+  ⚠ E7a two pay dates, model quotes the 7th # G3: the conflict is not detected; the result depends on the quote (legal question F13)
+  ⚠ E7b two pay dates, model quotes the 10th # G3: risk today; must match E7a (legal question F13)
+  ⚠ E8 negated annual leave during probation # G1: annual-leave part compliant today; a negative statement is not stated leave (legal question F14)
+  ✔ E9 quote with changed case
+  ✔ E10 curly apostrophe and non-breaking space in the quote only
+  ✔ E11 curly apostrophe in the quote, straight in the document
+✔ Contract variations: 5. Evidence verification
+▶ Contract variations: 6. Missing and ambiguous information
+  ✔ M1 start date genuinely missing
+  ✔ M2a start date 'to be confirmed', model quotes it
+  ⚠ M2b start date 'to be confirmed', model says not stated # G5: risk today; the same contract must give needs_fact whatever the model answers (legal question F8)
+  ✔ M3 medical benefits not mentioned, applicability unknown: follow-up question
+  ✔ M4 start date quote that is not in the document
+✔ Contract variations: 6. Missing and ambiguous information
+▶ Contract variations: the case table itself
+  ✔ every case has a unique id, one field, and at least one expectation
+✔ Contract variations: the case table itself
 ▶ CPF age band changes from the month after the birthday
-  ✔ 55th birthday in June 2026: June still 55 and below, July above 55 to 60 
-  ✔ birthday on the 1st and on the last day of the month behave the same 
-  ✔ 60th, 65th and 70th birthdays 
-  ✔ CPF Board example 10: turns 55 in June 2026, OW $10,000, AW $100,000 
-✔ CPF age band changes from the month after the birthday 
+  ✔ 55th birthday in June 2026: June still 55 and below, July above 55 to 60
+  ✔ birthday on the 1st and on the last day of the month behave the same
+  ✔ 60th, 65th and 70th birthdays
+  ✔ CPF Board example 10: turns 55 in June 2026, OW $10,000, AW $100,000
+✔ CPF age band changes from the month after the birthday
 ▶ 1st and 2nd year PR rates
-  ✔ PR year counting: year 2 from the month after the 1st anniversary 
-  ✔ year 1 G/G, age 40, OW $9,000: 9% of $8,000 = $720 (employee 5% = $400) 
-  ✔ year 2 G/G from April 2026: 24% = $1,920 (employee 15% = $1,200) 
-  ✔ year 1 F/G after joint application: 22% = $1,760 (employee $400) 
-  ✔ year 2 G/G, age 57: 18.5% = $1,480 (employee 12.5% = $1,000); previously refused, now from the official table 
-  ✔ year 1 G/G, age 62: 8.5% = $680 (employee $400) 
-  ✔ wage month before the PR date is rejected 
-✔ 1st and 2nd year PR rates 
+  ✔ PR year counting: year 2 from the month after the 1st anniversary
+  ✔ year 1 G/G, age 40, OW $9,000: 9% of $8,000 = $720 (employee 5% = $400)
+  ✔ year 2 G/G from April 2026: 24% = $1,920 (employee 15% = $1,200)
+  ✔ year 1 F/G after joint application: 22% = $1,760 (employee $400)
+  ✔ year 2 G/G, age 57: 18.5% = $1,480 (employee 12.5% = $1,000); previously refused, now from the official table
+  ✔ year 1 G/G, age 62: 8.5% = $680 (employee $400)
+  ✔ wage month before the PR date is rejected
+✔ 1st and 2nd year PR rates
 ▶ 2027 rates
-  ✔ age 57, OW $9,500: Dec 2026 34% = $2,720; Jan 2027 35.5% = $2,840 (employee 19% = $1,520) 
-  ✔ age above 60 to 65 in 2027: 26% = $2,080 (employee 13% = $1,040) 
-  ✔ low wage 2027, age 57, total wages $600: 16.5% x 600 + 0.57 x 100 = $156 (employee $57) 
-  ✔ graduated rates unchanged in 2027 (CPF Board): year 1 G/G age 40 is still 9% 
-  ✔ 2028 has no stored table: the calculator refuses rather than reusing 2027 rates 
-✔ 2027 rates 
+  ✔ age 57, OW $9,500: Dec 2026 34% = $2,720; Jan 2027 35.5% = $2,840 (employee 19% = $1,520)
+  ✔ age above 60 to 65 in 2027: 26% = $2,080 (employee 13% = $1,040)
+  ✔ low wage 2027, age 57, total wages $600: 16.5% x 600 + 0.57 x 100 = $156 (employee $57)
+  ✔ graduated rates unchanged in 2027 (CPF Board): year 1 G/G age 40 is still 9%
+  ✔ 2028 has no stored table: the calculator refuses rather than reusing 2027 rates
+✔ 2027 rates
 ▶ OW and AW ceilings (CPF Board examples)
-  ✔ example 1: OW $9,000, AW $100,000: only $6,000 of AW subject, all in January 
-  ✔ example 2: OW $4,500: ceiling $48,000; December AW subject $3,000 
-  ✔ example 3: OW rises from $4,500 to $8,000 in April: ceiling recalculated to $16,500 in May 
-  ✔ example 5: joined in June, OW $10,000: ceiling uses 7 months of OW ($46,000) 
-  ✔ example 11: OW and age change; August shortfall of $18,000 charged at the 37% rate of the months it was paid 
-  ✔ year-to-date OW: a December joiner's 2026 AW ceiling is $94,000; the new year starts a new ceiling 
-  ✔ a missing month in the year-to-date record stops the calculation 
-✔ OW and AW ceilings (CPF Board examples) 
+  ✔ example 1: OW $9,000, AW $100,000: only $6,000 of AW subject, all in January
+  ✔ example 2: OW $4,500: ceiling $48,000; December AW subject $3,000
+  ✔ example 3: OW rises from $4,500 to $8,000 in April: ceiling recalculated to $16,500 in May
+  ✔ example 5: joined in June, OW $10,000: ceiling uses 7 months of OW ($46,000)
+  ✔ example 11: OW and age change; August shortfall of $18,000 charged at the 37% rate of the months it was paid
+  ✔ year-to-date OW: a December joiner's 2026 AW ceiling is $94,000; the new year starts a new ceiling
+  ✔ a missing month in the year-to-date record stops the calculation
+✔ OW and AW ceilings (CPF Board examples)
 ▶ rounding and safety
-  ✔ total to nearest dollar, employee share rounded down 
-  ✔ missing date of birth: no calculation, no figures 
-  ✔ missing PR date for a PR 
-  ✔ foreign employee: CPF not applicable 
-  ✔ negative wages are rejected 
-  ✔ SDL: $14,500 is capped at $11.25; $700 pays the $2 minimum 
-✔ rounding and safety 
+  ✔ total to nearest dollar, employee share rounded down
+  ✔ missing date of birth: no calculation, no figures
+  ✔ missing PR date for a PR
+  ✔ foreign employee: CPF not applicable
+  ✔ negative wages are rejected
+  ✔ SDL: $14,500 is capped at $11.25; $700 pays the $2 minimum
+✔ rounding and safety
 ▶ R1-R5: quotes are checked word for word at intake
-  ✔ R1 a word-for-word quote is accepted, with its position in the document and the value read from it 
-  ✔ R1b a verified quote is evidence, not compliance: the rules still decide (10th of the month is risk) 
-  ✔ R2 the model's garbled quotes are rejected; KET item 1 becomes needs_fact, not risk; release is not blocked 
-  ✔ R3 curly apostrophes, non-breaking spaces and en dashes do not reject a correct quote or block release 
-  ✔ R4 a quote with changed case or a paraphrase is rejected 
-  ✔ R5 a generic quote ('Company') for medical benefits is rejected; item 15 is not compliant 
-✔ R1-R5: quotes are checked word for word at intake 
+  ✔ R1 a word-for-word quote is accepted, with its position in the document and the value read from it
+  ✔ R1b a verified quote is evidence, not compliance: the rules still decide (10th of the month is risk)
+  ✔ R2 the model's garbled quotes are rejected; KET item 1 becomes needs_fact, not risk; release is not blocked
+  ✔ R3 curly apostrophes, non-breaking spaces and en dashes do not reject a correct quote or block release
+  ✔ R4 a quote with changed case or a paraphrase is rejected
+  ✔ R5 a generic quote ('Company') for medical benefits is rejected; item 15 is not compliant
+✔ R1-R5: quotes are checked word for word at intake
 ▶ R6-R9: the three unsafe false passes from the evaluation (items 6, 10, 14) cannot recur
-  ✔ R6 item 10: the loss-or-damage clause offered as a fixed deduction is rejected; item 10 needs_fact; check-deductions stays risk 
-  ✔ R7 item 14: the annual-leave quote offered as hospitalisation leave is rejected; that part and item 14 are not compliant 
-  ✔ R8 item 6: 'Monday to Friday' as the rest day, or a rest day 'implied' with no quote, is never compliant 
-  ✔ R9 a status or judgement in the extraction output is ignored and logged; results are identical without it 
-✔ R6-R9: the three unsafe false passes from the evaluation (items 6, 10, 14) cannot recur 
+  ✔ R6 item 10: the loss-or-damage clause offered as a fixed deduction is rejected; item 10 needs_fact; check-deductions stays risk
+  ✔ R7 item 14: the annual-leave quote offered as hospitalisation leave is rejected; that part and item 14 are not compliant
+  ✔ R8 item 6: 'Monday to Friday' as the rest day, or a rest day 'implied' with no quote, is never compliant
+  ✔ R9 a status or judgement in the extraction output is ignored and logged; results are identical without it
+✔ R6-R9: the three unsafe false passes from the evaluation (items 6, 10, 14) cannot recur
 ▶ R10: replay of the saved Qwen outputs through the real path (no model needed)
-  ✔ R10 every document runs end to end, with no false pass, no false 'missing' and no quote that is not in the document 
-✔ R10: replay of the saved Qwen outputs through the real path (no model needed) 
+  ✔ R10 every document runs end to end, with no false pass, no false 'missing' and no quote that is not in the document
+✔ R10: replay of the saved Qwen outputs through the real path (no model needed)
 ▶ R11-R16: values, ambiguous and partial information
-  ✔ R11 a supplied value that contradicts its own quote is discarded and logged; the value read from the quote is used 
-  ✔ R12 the extraction says daily hours are not stated, but the text has a time range: item 6 needs_fact, not risk 
-  ✔ R13 sick leave: 14/60 days stated is compliant; policy reference only is needs_fact; 7 days stated is risk 
-  ✔ R14 KET timing is calculated: a letter dated 20 Jan 2027 for a 1 Dec 2026 start is risk; a letter with no date is needs_fact 
-  ✔ R15 notice is compared as durations: one (1) month vs 1 month equal; 4 weeks vs 1 month needs_fact; 2 weeks vs 1 month risk; unreadable needs_fact 
-  ✔ R16 payslips: status and wording follow the clause 
-✔ R11-R16: values, ambiguous and partial information 
+  ✔ R11 a supplied value that contradicts its own quote is discarded and logged; the value read from the quote is used
+  ✔ R12 the extraction says daily hours are not stated, but the text has a time range: item 6 needs_fact, not risk
+  ✔ R13 sick leave: 14/60 days stated is compliant; policy reference only is needs_fact; 7 days stated is risk
+  ✔ R14 KET timing is calculated: a letter dated 20 Jan 2027 for a 1 Dec 2026 start is risk; a letter with no date is needs_fact
+  ✔ R15 notice is compared as durations: one (1) month vs 1 month equal; 4 weeks vs 1 month needs_fact; 2 weeks vs 1 month risk; unreadable needs_fact
+  ✔ R16 payslips: status and wording follow the clause
+✔ R11-R16: values, ambiguous and partial information
 ▶ R17-R18: the output check and the field rules
-  ✔ R17 a quote that reaches the output without passing intake still blocks release (output check) 
-  ✔ R18 every field has rules with a passing and a failing example, and the stand-in extractor passes its own rules 
-  ✔ R18b the rules refuse extraction output that has not been verified 
-✔ R17-R18: the output check and the field rules 
+  ✔ R17 a quote that reaches the output without passing intake still blocks release (output check)
+  ✔ R18 every field has rules with a passing and a failing example, and the stand-in extractor passes its own rules
+  ✔ R18b the rules refuse extraction output that has not been verified
+✔ R17-R18: the output check and the field rules
 ▶ Key Employment Terms: every applicable MOM item
-  ✔ the sample contract is NOT compliant: hospitalisation leave (item 14) is missing 
-  ✔ unknown applicability is needs_fact, never compliant (items 10 and 15) 
-  ✔ rest day for a non-Part 4 employee and sick leave 'per policy' are unverified (lawyer review), not compliant 
-  ✔ a contract with every applicable item is compliant 
-  ✔ removing one mandatory item (start date) makes the KETs non-compliant 
-  ✔ PME with no overtime pay: items 11 and 12 not applicable; if overtime applies and is not stated: risk 
-  ✔ fixed-term contract without a duration: item 5 is risk; unknown contract type: needs_fact 
-  ✔ pipeline: check-kets is risk for the sample contract and carries the item-by-item evidence 
-✔ Key Employment Terms: every applicable MOM item 
+  ✔ the sample contract is NOT compliant: hospitalisation leave (item 14) is missing
+  ✔ unknown applicability is needs_fact, never compliant (items 10 and 15)
+  ✔ rest day for a non-Part 4 employee and sick leave 'per policy' are unverified (lawyer review), not compliant
+  ✔ a contract with every applicable item is compliant
+  ✔ removing one mandatory item (start date) makes the KETs non-compliant
+  ✔ PME with no overtime pay: items 11 and 12 not applicable; if overtime applies and is not stated: risk
+  ✔ fixed-term contract without a duration: item 5 is risk; unknown contract type: needs_fact
+  ✔ pipeline: check-kets is risk for the sample contract and carries the item-by-item evidence
+✔ Key Employment Terms: every applicable MOM item
 ▶ PDPA: employee-specific vs organisation-wide
-  ✔ employee-specific items are assessed from the contract 
-  ✔ organisation-wide items are never marked not applicable by default 
-  ✔ a conditional item becomes not applicable only when the employer states the condition is false 
-  ✔ unconditional organisation items stay open even when every condition is false 
-  ✔ a contract without an NRIC clause: NRIC item not applicable, with the fact recorded 
-✔ PDPA: employee-specific vs organisation-wide 
+  ✔ employee-specific items are assessed from the contract
+  ✔ organisation-wide items are never marked not applicable by default
+  ✔ a conditional item becomes not applicable only when the employer states the condition is false
+  ✔ unconditional organisation items stay open even when every condition is false
+  ✔ a contract without an NRIC clause: NRIC item not applicable, with the fact recorded
+✔ PDPA: employee-specific vs organisation-wide
 ▶ Statuses, coverage and the release gate
-  ✔ status and severity are separate vocabularies 
-  ✔ every checklist item of every engaged pack has exactly one result 
-  ✔ compliant results always carry evidence; every quote is in the document 
-  ✔ every result cites sources with verification levels and none is lawyer-reviewed 
-  ✔ happy path is released pending facts, never with high confidence 
-  ✔ missing date of birth: CPF refused, no CPF figures anywhere, release incomplete 
-  ✔ unsupported CPF year (2028): refused, dependent items unverified, release incomplete 
-  ✔ an extracted quote that is not in the document is rejected at intake: never evidence, needs_fact, logged 
-  ✔ a fail-closed extraction (pay date not found) is needs_fact, never compliant 
-  ✔ an engaged pack without evaluators blocks release (foreign employee engages work passes) 
-  ✔ work-pass agent evaluators (not built in this prototype; a foreign-hire matter is blocked, see previous test)  # TODO
-  ✔ SHG contribution amounts (tables held as unverified in the knowledge base)  # TODO
-✔ Statuses, coverage and the release gate 
-ℹ tests 74
-ℹ suites 13
-ℹ pass 72
+  ✔ status and severity are separate vocabularies
+  ✔ every checklist item of every engaged pack has exactly one result
+  ✔ compliant results always carry evidence; every quote is in the document
+  ✔ every result cites sources with verification levels and none is lawyer-reviewed
+  ✔ happy path is released pending facts, never with high confidence
+  ✔ missing date of birth: CPF refused, no CPF figures anywhere, release incomplete
+  ✔ unsupported CPF year (2028): refused, dependent items unverified, release incomplete
+  ✔ an extracted quote that is not in the document is rejected at intake: never evidence, needs_fact, logged
+  ✔ a fail-closed extraction (pay date not found) is needs_fact, never compliant
+  ✔ an engaged pack without evaluators blocks release (foreign employee engages work passes)
+  ✔ work-pass agent evaluators (not built in this prototype; a foreign-hire matter is blocked, see previous test) # TODO
+  ✔ SHG contribution amounts (tables held as unverified in the knowledge base) # TODO
+✔ Statuses, coverage and the release gate
+ℹ tests 144
+ℹ suites 21
+ℹ pass 119
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
-ℹ todo 2
-ℹ duration_ms 1103.4754
+ℹ todo 25
+ℹ duration_ms 914.4684
+
+✖ failing tests:
+
+test at scripts\sg\test\contract-variations.test.mjs:174:19
+⚠ W1 '9am-6pm' # G6: rejected today as too short (7 characters); the time range is specific enough
+  AssertionError [ERR_ASSERTION]: W1: evidence state
+  + actual - expected
+  
+  + 'rejected'
+  - 'verified'
+  
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:150:23)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:174:55)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.start (node:internal/test_runner/test:1015:17)
+      at node:internal/test_runner/test:1531:71
+      at node:internal/per_context/primordials:466:82
+      at new Promise (<anonymous>)
+      at new SafePromise (node:internal/per_context/primordials:435:3)
+      at node:internal/per_context/primordials:466:9 {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'rejected',
+    expected: 'verified',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\sg\test\contract-variations.test.mjs:174:19
+⚠ W2 24-hour '09:00 to 18:00' # G6: the field rule requires am/pm
+  AssertionError [ERR_ASSERTION]: W2: evidence state
+  + actual - expected
+  
+  + 'rejected'
+  - 'verified'
+  
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:150:23)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:174:55)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1533:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'rejected',
+    expected: 'verified',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\sg\test\contract-variations.test.mjs:174:19
+⚠ W5b 'normal office hours', model says not stated # G5: risk today; the same contract must give needs_fact whatever the model answers (legal question F8)
+  AssertionError [ERR_ASSERTION]: W5b: KET item 6 (daily working hours)
+  + actual - expected
+  
+  + 'risk'
+  - 'needs_fact'
+  
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:155:30)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:174:55)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'risk',
+    expected: 'needs_fact',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\sg\test\contract-variations.test.mjs:174:19
+⚠ W8 'between 9 am and 6 pm' # G6: 'between ... and' not recognised
+  AssertionError [ERR_ASSERTION]: W8: evidence state
+  + actual - expected
+  
+  + 'rejected'
+  - 'verified'
+  
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:150:23)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:174:55)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'rejected',
+    expected: 'verified',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\sg\test\contract-variations.test.mjs:174:19
+⚠ W9b 'at times to be agreed', model says not stated # G5: risk today; must match W9a (legal question F8)
+  AssertionError [ERR_ASSERTION]: W9b: KET item 6 (daily working hours)
+  + actual - expected
+  
+  + 'risk'
+  - 'needs_fact'
+  
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:155:30)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:174:55)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'risk',
+    expected: 'needs_fact',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\sg\test\contract-variations.test.mjs:174:19
+⚠ N7 'from either side' wording # G6: 'either side' not recognised, so the periods are not read (needs_fact today)
+  AssertionError [ERR_ASSERTION]: N7: value read from the quote
+  + actual - expected
+  
+  + null
+  - {
+  -   company: {
+  -     n: 1,
+  -     unit: 'month'
+  -   },
+  -   employee: {
+  -     n: 1,
+  -     unit: 'month'
+  -   }
+  - }
+  
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:151:28)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:174:55)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: { employee: { n: 1, unit: 'month' }, company: { n: 1, unit: 'month' } },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\sg\test\contract-variations.test.mjs:174:19
+⚠ N8b silent, model quotes the probation notice instead # G2: accepted today as the notice after confirmation (compliant); a probation clause must not be used for this field
+  AssertionError [ERR_ASSERTION]: N8b: evidence state
+  + actual - expected
+  
+  + 'verified'
+  - 'rejected'
+  
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:150:23)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:174:55)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'verified',
+    expected: 'rejected',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\sg\test\contract-variations.test.mjs:174:19
+⚠ N9a contradictory clauses, model quotes clause 11 # G3: risk today; two clauses give different notice, so needs_fact whichever is quoted (legal question F13)
+  AssertionError [ERR_ASSERTION]: N9a: employment_terms/check-probation-notice
+  + actual - expected
+  
+  + 'risk'
+  - 'needs_fact'
+  
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:160:32)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:174:55)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'risk',
+    expected: 'needs_fact',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\sg\test\contract-variations.test.mjs:174:19
+⚠ N9b contradictory clauses, model quotes the later clause # G3: compliant today; must match N9a (legal question F13)
+  AssertionError [ERR_ASSERTION]: N9b: employment_terms/check-probation-notice
+  + actual - expected
+  
+  + 'compliant'
+  - 'needs_fact'
+  
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:160:32)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:174:55)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'compliant',
+    expected: 'needs_fact',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\sg\test\contract-variations.test.mjs:174:19
+⚠ N10 'as provided in the Employment Act' # G4: KET item 17 compliant today; a reference to the law is read like a policy reference (legal question F9)
+  AssertionError [ERR_ASSERTION]: N10: KET item 17
+  + actual - expected
+  
+  + 'compliant'
+  - 'unverified'
+  
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:155:30)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:174:55)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'compliant',
+    expected: 'unverified',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\sg\test\contract-variations.test.mjs:174:19
+⚠ R6a 'No rest day is provided', manager outside Part 4 # G1: verified and compliant today; a negative statement is not a stated rest day (legal question F12)
+  AssertionError [ERR_ASSERTION]: R6a: evidence state
+  + actual - expected
+  
+  + 'verified'
+  - 'negated'
+  
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:150:23)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:174:55)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'verified',
+    expected: 'negated',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\sg\test\contract-variations.test.mjs:174:19
+⚠ R6b 'No rest day is provided', Part 4 employee # G1: compliant today; status for a Part 4 employee awaits legal review (F12), never compliant
+  AssertionError [ERR_ASSERTION]: R6b: evidence state
+  + actual - expected
+  
+  + 'verified'
+  - 'negated'
+  
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:150:23)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:174:55)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'verified',
+    expected: 'negated',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\sg\test\contract-variations.test.mjs:174:19
+⚠ R7 'rest days are Saturday and Sunday' # G6: plural 'rest days' not recognised
+  AssertionError [ERR_ASSERTION]: R7: evidence state
+  + actual - expected
+  
+  + 'rejected'
+  - 'verified'
+  
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:150:23)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:174:55)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'rejected',
+    expected: 'verified',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\sg\test\contract-variations.test.mjs:174:19
+⚠ R8 'off-days' # G6: plural 'off-days' not recognised
+  AssertionError [ERR_ASSERTION]: R8: evidence state
+  + actual - expected
+  
+  + 'rejected'
+  - 'verified'
+  
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:150:23)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:174:55)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'rejected',
+    expected: 'verified',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\sg\test\contract-variations.test.mjs:174:19
+⚠ S2v annual basic salary: value keeps the period # G7: the value is a bare number today (110400); the period is lost
+  AssertionError [ERR_ASSERTION]: S2v: value read from the quote
+  + actual - expected
+  
+  + 110400
+  - {
+  -   amount: 110400,
+  -   period: 'year'
+  - }
+  
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:151:28)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:174:55)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 110400,
+    expected: { amount: 110400, period: 'year' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\sg\test\contract-variations.test.mjs:174:19
+⚠ S4 'SGD 9,200' # G6: 'SGD' currency not recognised
+  AssertionError [ERR_ASSERTION]: S4: evidence state
+  + actual - expected
+  
+  + 'rejected'
+  - 'verified'
+  
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:150:23)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:174:55)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'rejected',
+    expected: 'verified',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\sg\test\contract-variations.test.mjs:174:19
+⚠ S5v two fixed allowances: both values read # G7: only the first allowance is read today
+  AssertionError [ERR_ASSERTION]: S5v: value read from the quote
+  + actual - expected
+  
+  + {
+  +   amount: 300,
+  +   name: 'transport allowance'
+  + }
+  - [
+  -   {
+  -     amount: 300,
+  -     name: 'transport allowance'
+  -   },
+  -   {
+  -     amount: 500,
+  -     name: 'housing allowance'
+  -   }
+  - ]
+  
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:151:28)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:174:55)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: { name: 'transport allowance', amount: 300 },
+    expected: [ { name: 'transport allowance', amount: 300 }, { name: 'housing allowance', amount: 500 } ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\sg\test\contract-variations.test.mjs:174:19
+⚠ D1r fixed deduction with an amount: deductions check acknowledges it # G8: the reason says 'No deduction clause found' although a fixed deduction is stated
+  AssertionError [ERR_ASSERTION]: D1r: employment_terms/check-deductions reason
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:162:35)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:174:55)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1533:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'No deduction clause found; confirm no unauthorised deductions are made.',
+    expected: /No deduction clause found/,
+    operator: 'doesNotMatch',
+    diff: 'simple'
+  }
+
+test at scripts\sg\test\contract-variations.test.mjs:174:19
+⚠ D5 'Monthly deductions: none.' # G1: verified and compliant today; a stated 'none' should set the fact, as 'not entitled to overtime pay' does for items 11 and 12
+  AssertionError [ERR_ASSERTION]: D5: evidence state
+  + actual - expected
+  
+  + 'verified'
+  - 'negated'
+  
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:150:23)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:174:55)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'verified',
+    expected: 'negated',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\sg\test\contract-variations.test.mjs:174:19
+⚠ E7a two pay dates, model quotes the 7th # G3: the conflict is not detected; the result depends on the quote (legal question F13)
+  AssertionError [ERR_ASSERTION]: E7a: employment_terms/check-payslips-and-pay-timing reason
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:163:37)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:174:55)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'Salary paid by day 7 of the following month, within 7 days after the salary period. No payslip clause found in the contract. Itemised payslips must be issued with payment or within three working days; the contract does not show this.',
+    expected: /different|conflict|contradict/i,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at scripts\sg\test\contract-variations.test.mjs:174:19
+⚠ E7b two pay dates, model quotes the 10th # G3: risk today; must match E7a (legal question F13)
+  AssertionError [ERR_ASSERTION]: E7b: employment_terms/check-payslips-and-pay-timing
+  + actual - expected
+  
+  + 'risk'
+  - 'needs_fact'
+  
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:160:32)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:174:55)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'risk',
+    expected: 'needs_fact',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\sg\test\contract-variations.test.mjs:174:19
+⚠ E8 negated annual leave during probation # G1: annual-leave part compliant today; a negative statement is not stated leave (legal question F14)
+  AssertionError [ERR_ASSERTION]: E8: evidence state
+  + actual - expected
+  
+  + 'verified'
+  - 'negated'
+  
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:150:23)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:174:55)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'verified',
+    expected: 'negated',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\sg\test\contract-variations.test.mjs:174:19
+⚠ M2b start date 'to be confirmed', model says not stated # G5: risk today; the same contract must give needs_fact whatever the model answers (legal question F8)
+  AssertionError [ERR_ASSERTION]: M2b: KET item 4
+  + actual - expected
+  
+  + 'risk'
+  - 'needs_fact'
+  
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:155:30)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:174:55)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'risk',
+    expected: 'needs_fact',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

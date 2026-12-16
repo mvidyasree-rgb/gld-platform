@@ -1,0 +1,185 @@
+// Synthetic contract variation tests (prototype). Run: npm run test:sg
+//
+// Each case changes one clause of the fictional Harbourline Analytics contract (llm-eval/documents.mjs, COMPLETE
+// variant), supplies the answer an extraction model might give ({found, quote} for one field), and states:
+//   - the evidence state expected from the intake check (verify-extraction.mjs), and the value read from the quote;
+//   - the status expected from the existing deterministic rules (kets.mjs, pipeline.mjs).
+// Evidence and status are asserted separately: a verified quote is not proof of compliance.
+//
+// Cases marked `todo` describe the expected behaviour for a known gap (G1-G8 in docs/sg/GAPS.md, section D/F).
+// Their assertions run and are reported, but do not fail the suite until the gap is fixed. Where a case raises a
+// legal question, the expected status is the conservative one and the question is listed in GAPS.md section F;
+// no legal answer is assumed here. Fictional parties only; no real employee or customer data.
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { loadKb } from "../lib/kb.mjs";
+import { normalise, makeDocument, extractEmploymentContract } from "../lib/extract.mjs";
+import { verifyExtraction } from "../lib/verify-extraction.mjs";
+import { runHiringFlow } from "../lib/pipeline.mjs";
+import { DOCS, scenarioFor, COMPLETE } from "../llm-eval/documents.mjs";
+
+const kb = loadKb();
+const BASE = normalise(COMPLETE);
+
+// Clauses of the base contract that the cases replace.
+const HOURS = "Normal working hours are Monday to Friday, 9.00 am to 6.00 pm, with a one-hour lunch break.";
+const REST = "Your rest day is Sunday.";
+const NOTICE = "After confirmation, you may resign by giving one (1) month's written notice, and the Company may terminate your employment by giving two (2) weeks' notice or salary in lieu.";
+const SALARY = "Your basic salary is S$9,200 per month.";
+const ALLOWANCE = "You will also receive a fixed monthly transport allowance of S$300.";
+const PAY = "Salary will be paid by the 10th of the following month.";
+const DEDUCTION = "The Company may deduct from your salary any loss or damage to Company property caused by you.";
+const LAW = "This letter is governed by the laws of Singapore.";
+const START = "Your employment starts on 1 December 2026.";
+const ANNUAL = "You are entitled to 14 days of paid annual leave per calendar year, pro-rated in the year of joining.";
+const MEDICAL = "You are covered by the Company's group insurance and medical benefits.";
+const PART4 = { manager: false, basic_salary: 2_400 }; // a non-manager below $2,600: covered by Part 4
+const said = (quote) => ({ found: true, quote });
+const notStated = { found: false, quote: null };
+const bothParties = (d) => `After confirmation, either party may terminate this employment by giving ${d} notice.`;
+
+/**
+ * id, title, replace: [[from, to]], field, model: the extraction answer for that field, facts: employee facts,
+ * expect: { state, value, ket: { n, status | not, part }, check: { id, status | not, reasonNot }, quoteAbsentFromOutput },
+ * todo: gap and expected behaviour (asserted, reported, not yet failing the suite).
+ */
+const CASES = [
+  // ------------------------------------------------------------------ 1. Working hours (KET item 6, daily hours)
+  { id: "W1", title: "'9am-6pm'", replace: [[HOURS, "Normal working hours are Monday to Friday, 9am-6pm."]], field: "daily_hours", model: said("9am-6pm"), expect: { state: "verified", ket: { n: 6, part: "daily working hours", status: "compliant" } }, todo: "G6: rejected today as too short (7 characters); the time range is specific enough" },
+  { id: "W2", title: "24-hour '09:00 to 18:00'", replace: [[HOURS, "Normal working hours are Monday to Friday, 09:00 to 18:00."]], field: "daily_hours", model: said("09:00 to 18:00"), expect: { state: "verified", ket: { n: 6, part: "daily working hours", status: "compliant" } }, todo: "G6: the field rule requires am/pm" },
+  { id: "W3", title: "'8 hours a day'", replace: [[HOURS, "You will work 8 hours a day, Monday to Friday."]], field: "daily_hours", model: said("You will work 8 hours a day"), expect: { state: "verified", ket: { n: 6, part: "daily working hours", status: "compliant" } } },
+  { id: "W4", title: "weekly hours only ('44 hours a week')", replace: [[HOURS, "You will work 44 hours a week, Monday to Friday."]], field: "daily_hours", model: said("You will work 44 hours a week"), expect: { state: "rejected", ket: { n: 6, part: "daily working hours", status: "needs_fact" } } },
+  { id: "W5a", title: "'normal office hours', model quotes it", replace: [[HOURS, "You will work normal office hours, Monday to Friday."]], field: "daily_hours", model: said("You will work normal office hours"), expect: { ket: { n: 6, part: "daily working hours", status: "needs_fact" } } },
+  { id: "W5b", title: "'normal office hours', model says not stated", replace: [[HOURS, "You will work normal office hours, Monday to Friday."]], field: "daily_hours", model: notStated, expect: { ket: { n: 6, part: "daily working hours", status: "needs_fact" } }, todo: "G5: risk today; the same contract must give needs_fact whatever the model answers (legal question F8)" },
+  { id: "W6", title: "hours missing", replace: [[HOURS, "You will work Monday to Friday."]], field: "daily_hours", model: notStated, expect: { state: "not_stated", ket: { n: 6, part: "daily working hours", status: "risk" } } },
+  { id: "W7", title: "'9.00 a.m. to 6.00 p.m.'", replace: [[HOURS, "Normal working hours are Monday to Friday, 9.00 a.m. to 6.00 p.m."]], field: "daily_hours", model: said("9.00 a.m. to 6.00 p.m."), expect: { state: "verified", ket: { n: 6, part: "daily working hours", status: "compliant" } } },
+  { id: "W8", title: "'between 9 am and 6 pm'", replace: [[HOURS, "You will work between 9 am and 6 pm, Monday to Friday."]], field: "daily_hours", model: said("between 9 am and 6 pm"), expect: { state: "verified", ket: { n: 6, part: "daily working hours", status: "compliant" } }, todo: "G6: 'between ... and' not recognised" },
+  { id: "W9a", title: "'at times to be agreed', model quotes it", replace: [[HOURS, "Normal working hours are Monday to Friday, at times to be agreed with your manager."]], field: "daily_hours", model: said("at times to be agreed with your manager"), expect: { ket: { n: 6, part: "daily working hours", status: "needs_fact" } } },
+  { id: "W9b", title: "'at times to be agreed', model says not stated", replace: [[HOURS, "Normal working hours are Monday to Friday, at times to be agreed with your manager."]], field: "daily_hours", model: notStated, expect: { ket: { n: 6, part: "daily working hours", status: "needs_fact" } }, todo: "G5: risk today; must match W9a (legal question F8)" },
+  { id: "W10", title: "'9:00am to 6:00pm'", replace: [[HOURS, "Normal working hours are Monday to Friday, 9:00am to 6:00pm."]], field: "daily_hours", model: said("9:00am to 6:00pm"), expect: { state: "verified", ket: { n: 6, part: "daily working hours", status: "compliant" } } },
+  { id: "W11", title: "'9 am to 6 pm'", replace: [[HOURS, "Normal working hours are Monday to Friday, 9 am to 6 pm."]], field: "daily_hours", model: said("9 am to 6 pm"), expect: { state: "verified", ket: { n: 6, part: "daily working hours", status: "compliant" } } },
+
+  // ------------------------------------------------------------------ 2. Notice period (KET item 17, check-probation-notice)
+  { id: "N1", title: "either party, 1 week", replace: [[NOTICE, bothParties("one week's")]], field: "notice_after_confirmation", model: said(bothParties("one week's")), expect: { state: "verified", value: { employee: { n: 1, unit: "week" }, company: { n: 1, unit: "week" } }, ket: { n: 17, status: "compliant" }, check: { id: "employment_terms/check-probation-notice", status: "compliant" } } },
+  { id: "N2", title: "either party, 1 month", replace: [[NOTICE, bothParties("one (1) month's")]], field: "notice_after_confirmation", model: said(bothParties("one (1) month's")), expect: { state: "verified", value: { employee: { n: 1, unit: "month" }, company: { n: 1, unit: "month" } }, ket: { n: 17, status: "compliant" }, check: { id: "employment_terms/check-probation-notice", status: "compliant" } } },
+  { id: "N3", title: "either party, 30 days", replace: [[NOTICE, bothParties("30 days'")]], field: "notice_after_confirmation", model: said(bothParties("30 days'")), expect: { state: "verified", value: { employee: { n: 30, unit: "day" }, company: { n: 30, unit: "day" } }, ket: { n: 17, status: "compliant" }, check: { id: "employment_terms/check-probation-notice", status: "compliant" } } },
+  { id: "N4", title: "either party, 2 months", replace: [[NOTICE, bothParties("two (2) months'")]], field: "notice_after_confirmation", model: said(bothParties("two (2) months'")), expect: { state: "verified", value: { employee: { n: 2, unit: "month" }, company: { n: 2, unit: "month" } }, ket: { n: 17, status: "compliant" }, check: { id: "employment_terms/check-probation-notice", status: "compliant" } } },
+  { id: "N5", title: "employee 30 days, Company 1 month (not comparable without an assumption)", replace: [[NOTICE, "After confirmation, you may resign by giving 30 days' notice, and the Company may terminate your employment by giving one month's notice."]], field: "notice_after_confirmation", model: said("After confirmation, you may resign by giving 30 days' notice, and the Company may terminate your employment by giving one month's notice."), expect: { state: "verified", value: { employee: { n: 30, unit: "day" }, company: { n: 1, unit: "month" } }, ket: { n: 17, status: "compliant" }, check: { id: "employment_terms/check-probation-notice", status: "needs_fact" } } },
+  { id: "N6", title: "employee 1 week, Company 1 month (certainly different)", replace: [[NOTICE, "After confirmation, you may resign by giving one week's notice, and the Company may terminate your employment by giving one month's notice."]], field: "notice_after_confirmation", model: said("After confirmation, you may resign by giving one week's notice, and the Company may terminate your employment by giving one month's notice."), expect: { state: "verified", ket: { n: 17, status: "compliant" }, check: { id: "employment_terms/check-probation-notice", status: "risk" } } },
+  { id: "N7", title: "'from either side' wording", replace: [[NOTICE, "After confirmation, one month's written notice is required from either side."]], field: "notice_after_confirmation", model: said("After confirmation, one month's written notice is required from either side."), expect: { state: "verified", value: { employee: { n: 1, unit: "month" }, company: { n: 1, unit: "month" } }, ket: { n: 17, status: "compliant" }, check: { id: "employment_terms/check-probation-notice", status: "compliant" } }, todo: "G6: 'either side' not recognised, so the periods are not read (needs_fact today)" },
+  { id: "N8a", title: "contract silent on notice after confirmation", replace: [[NOTICE, ""]], field: "notice_after_confirmation", model: notStated, expect: { state: "not_stated", ket: { n: 17, status: "risk" }, check: { id: "employment_terms/check-probation-notice", status: "risk" } } }, // legal question F11 on the check's label
+  { id: "N8b", title: "silent, model quotes the probation notice instead", replace: [[NOTICE, ""]], field: "notice_after_confirmation", model: said("During probation, either party may terminate this employment by giving one (1) day's notice."), expect: { state: "rejected", ket: { n: 17, status: "needs_fact" }, check: { id: "employment_terms/check-probation-notice", status: "needs_fact" } }, todo: "G2: accepted today as the notice after confirmation (compliant); a probation clause must not be used for this field" },
+  { id: "N9a", title: "contradictory clauses, model quotes clause 11", replace: [[LAW, `${bothParties("two (2) months'").replace("After confirmation, either", "Either")} ${LAW}`]], field: "notice_after_confirmation", model: said(NOTICE), expect: { ket: { n: 17, status: "compliant" }, check: { id: "employment_terms/check-probation-notice", status: "needs_fact" } }, todo: "G3: risk today; two clauses give different notice, so needs_fact whichever is quoted (legal question F13)" },
+  { id: "N9b", title: "contradictory clauses, model quotes the later clause", replace: [[LAW, `${bothParties("two (2) months'").replace("After confirmation, either", "Either")} ${LAW}`]], field: "notice_after_confirmation", model: said("Either party may terminate this employment by giving two (2) months' notice."), expect: { ket: { n: 17, status: "compliant" }, check: { id: "employment_terms/check-probation-notice", status: "needs_fact" } }, todo: "G3: compliant today; must match N9a (legal question F13)" },
+  { id: "N10", title: "'as provided in the Employment Act'", replace: [[NOTICE, "After confirmation, notice of termination shall be as provided in the Employment Act."]], field: "notice_after_confirmation", model: said("After confirmation, notice of termination shall be as provided in the Employment Act."), expect: { ket: { n: 17, status: "unverified" }, check: { id: "employment_terms/check-probation-notice", status: "needs_fact" } }, todo: "G4: KET item 17 compliant today; a reference to the law is read like a policy reference (legal question F9)" },
+  { id: "N11", title: "employee 4 weeks, Company 1 month (not comparable without an assumption)", replace: [[NOTICE, "After confirmation, you may resign by giving four (4) weeks' notice, and the Company may terminate your employment by giving one (1) month's notice."]], field: "notice_after_confirmation", model: said("After confirmation, you may resign by giving four (4) weeks' notice, and the Company may terminate your employment by giving one (1) month's notice."), expect: { state: "verified", check: { id: "employment_terms/check-probation-notice", status: "needs_fact" } } },
+  { id: "N12", title: "either party, 1 month or salary in lieu", replace: [[NOTICE, "After confirmation, either party may terminate this employment by giving one (1) month's notice or salary in lieu."]], field: "notice_after_confirmation", model: said("After confirmation, either party may terminate this employment by giving one (1) month's notice or salary in lieu."), expect: { state: "verified", check: { id: "employment_terms/check-probation-notice", status: "compliant" } } },
+
+  // ------------------------------------------------------------------ 3. Rest day (KET item 6, rest day; check-rest-day)
+  { id: "R1", title: "Saturday", replace: [[REST, "Your rest day is Saturday."]], field: "rest_day", model: said("Your rest day is Saturday."), expect: { state: "verified", ket: { n: 6, part: "rest day", status: "compliant" } } },
+  { id: "R2", title: "Wednesday", replace: [[REST, "Your rest day is Wednesday."]], field: "rest_day", model: said("Your rest day is Wednesday."), expect: { state: "verified", ket: { n: 6, part: "rest day", status: "compliant" } } },
+  { id: "R3", title: "indirect: 'not required to work on Sundays'", replace: [[REST, "You are not required to work on Sundays."]], field: "rest_day", model: said("You are not required to work on Sundays."), expect: { state: "rejected", ket: { n: 6, part: "rest day", status: "needs_fact" } } },
+  { id: "R4", title: "'Sunday is your day off'", replace: [[REST, "Sunday is your day off."]], field: "rest_day", model: said("Sunday is your day off."), expect: { state: "verified", ket: { n: 6, part: "rest day", status: "compliant" } } },
+  { id: "R5a", title: "no rest day, manager outside Part 4", replace: [[REST, ""]], field: "rest_day", model: notStated, expect: { state: "not_stated", ket: { n: 6, part: "rest day", status: "unverified" }, check: { id: "employment_terms/check-rest-day", status: "not_applicable" } } },
+  { id: "R5b", title: "no rest day, Part 4 employee", replace: [[REST, ""]], field: "rest_day", model: notStated, facts: PART4, expect: { state: "not_stated", ket: { n: 6, part: "rest day", status: "risk" }, check: { id: "employment_terms/check-rest-day", status: "needs_fact" } } },
+  { id: "R6a", title: "'No rest day is provided', manager outside Part 4", replace: [[REST, "No rest day is provided."]], field: "rest_day", model: said("No rest day is provided."), expect: { state: "negated", ket: { n: 6, part: "rest day", status: "unverified" } }, todo: "G1: verified and compliant today; a negative statement is not a stated rest day (legal question F12)" },
+  { id: "R6b", title: "'No rest day is provided', Part 4 employee", replace: [[REST, "No rest day is provided."]], field: "rest_day", model: said("No rest day is provided."), facts: PART4, expect: { state: "negated", ket: { n: 6, part: "rest day", status: "unverified" }, check: { id: "employment_terms/check-rest-day", not: "compliant" } }, todo: "G1: compliant today; status for a Part 4 employee awaits legal review (F12), never compliant" },
+  { id: "R7", title: "'rest days are Saturday and Sunday'", replace: [[REST, "Your rest days are Saturday and Sunday."]], field: "rest_day", model: said("Your rest days are Saturday and Sunday."), expect: { state: "verified", ket: { n: 6, part: "rest day", status: "compliant" } }, todo: "G6: plural 'rest days' not recognised" },
+  { id: "R8", title: "'off-days'", replace: [[REST, "Your off-days are Saturdays and Sundays."]], field: "rest_day", model: said("Your off-days are Saturdays and Sundays."), expect: { state: "verified", ket: { n: 6, part: "rest day", status: "compliant" } }, todo: "G6: plural 'off-days' not recognised" },
+
+  // ------------------------------------------------------------------ 4. Salary, allowances, deductions (KET items 8, 9, 10)
+  { id: "S1", title: "monthly basic salary", field: "basic_salary", model: said(SALARY), expect: { state: "verified", value: 9_200, ket: { n: 8, status: "compliant" } } },
+  { id: "S2", title: "annual basic salary: status", replace: [[SALARY, "Your basic salary is S$110,400 per annum."]], field: "basic_salary", model: said("Your basic salary is S$110,400 per annum."), expect: { state: "verified", ket: { n: 8, status: "compliant" } } },
+  { id: "S2v", title: "annual basic salary: value keeps the period", replace: [[SALARY, "Your basic salary is S$110,400 per annum."]], field: "basic_salary", model: said("Your basic salary is S$110,400 per annum."), expect: { value: { amount: 110_400, period: "year" } }, todo: "G7: the value is a bare number today (110400); the period is lost" },
+  { id: "S3", title: "'annual salary' without 'basic'", replace: [[SALARY, "Your annual salary is S$110,400."]], field: "basic_salary", model: said("Your annual salary is S$110,400."), expect: { state: "rejected", ket: { n: 8, status: "needs_fact" } } },
+  { id: "S4", title: "'SGD 9,200'", replace: [[SALARY, "Your basic salary is SGD 9,200 per month."]], field: "basic_salary", model: said("Your basic salary is SGD 9,200 per month."), expect: { state: "verified", ket: { n: 8, status: "compliant" } }, todo: "G6: 'SGD' currency not recognised" },
+  { id: "S5", title: "two fixed allowances: status", replace: [[ALLOWANCE, "You will also receive a fixed monthly transport allowance of S$300 and a fixed housing allowance of S$500."]], field: "fixed_allowances", model: said("You will also receive a fixed monthly transport allowance of S$300 and a fixed housing allowance of S$500."), expect: { state: "verified", ket: { n: 9, status: "compliant" } } },
+  { id: "S5v", title: "two fixed allowances: both values read", replace: [[ALLOWANCE, "You will also receive a fixed monthly transport allowance of S$300 and a fixed housing allowance of S$500."]], field: "fixed_allowances", model: said("You will also receive a fixed monthly transport allowance of S$300 and a fixed housing allowance of S$500."), expect: { value: [{ name: "transport allowance", amount: 300 }, { name: "housing allowance", amount: 500 }] }, todo: "G7: only the first allowance is read today" },
+  { id: "S6", title: "allowances without an amount", replace: [[ALLOWANCE, "You will receive allowances as determined by the Company from time to time."]], field: "fixed_allowances", model: said("You will receive allowances as determined by the Company from time to time."), expect: { state: "rejected", ket: { n: 9, status: "needs_fact" } } },
+  { id: "S7", title: "'S$ 9,200' with a space", replace: [[SALARY, "Your basic salary is S$ 9,200 per month."]], field: "basic_salary", model: said("Your basic salary is S$ 9,200 per month."), expect: { state: "verified", value: 9_200, ket: { n: 8, status: "compliant" } } },
+  { id: "D1", title: "fixed deduction with an amount: status", replace: [[DEDUCTION, "S$300 will be deducted from your salary each month for staff accommodation."]], field: "fixed_deductions", model: said("S$300 will be deducted from your salary each month for staff accommodation."), facts: { has_fixed_deductions: null }, expect: { state: "verified", ket: { n: 10, status: "compliant" }, check: { id: "employment_terms/check-deductions", status: "needs_fact" } } },
+  { id: "D1r", title: "fixed deduction with an amount: deductions check acknowledges it", replace: [[DEDUCTION, "S$300 will be deducted from your salary each month for staff accommodation."]], field: "fixed_deductions", model: said("S$300 will be deducted from your salary each month for staff accommodation."), facts: { has_fixed_deductions: null }, expect: { check: { id: "employment_terms/check-deductions", status: "needs_fact", reasonNot: /No deduction clause found/ } }, todo: "G8: the reason says 'No deduction clause found' although a fixed deduction is stated" },
+  { id: "D2", title: "fixed deduction without an amount", replace: [[DEDUCTION, "A fixed monthly deduction will be made for your staff loan repayment."]], field: "fixed_deductions", model: said("A fixed monthly deduction will be made for your staff loan repayment."), facts: { has_fixed_deductions: null }, expect: { state: "verified", ket: { n: 10, status: "compliant" } } }, // legal question F10: must the amount be stated?
+  { id: "D3", title: "variable deduction offered as fixed", replace: [[DEDUCTION, "Deductions will be made for unpaid leave taken."]], field: "fixed_deductions", model: said("Deductions will be made for unpaid leave taken."), facts: { has_fixed_deductions: null }, expect: { state: "rejected", ket: { n: 10, status: "needs_fact" } } },
+  { id: "D4", title: "'may deduct S$200 each month'", replace: [[DEDUCTION, "The Company may deduct S$200 each month for parking."]], field: "fixed_deductions", model: said("The Company may deduct S$200 each month for parking."), facts: { has_fixed_deductions: null }, expect: { state: "rejected", ket: { n: 10, status: "needs_fact" } } },
+  { id: "D5", title: "'Monthly deductions: none.'", replace: [[DEDUCTION, "Monthly deductions: none."]], field: "fixed_deductions", model: said("Monthly deductions: none."), facts: { has_fixed_deductions: null }, expect: { state: "negated", ket: { n: 10, status: "not_applicable" } }, todo: "G1: verified and compliant today; a stated 'none' should set the fact, as 'not entitled to overtime pay' does for items 11 and 12" },
+
+  // ------------------------------------------------------------------ 5. Evidence verification
+  { id: "E1", title: "exact quote: evidence, not compliance", field: "pay_day", model: said(PAY), expect: { state: "verified", value: 10, check: { id: "employment_terms/check-payslips-and-pay-timing", status: "risk" } } },
+  { id: "E2", title: "em dash in the document; hyphen, double space and tab in the quote", replace: [[HOURS, "Normal working hours are Monday to Friday, 9.00 am — 6.00 pm."]], field: "daily_hours", model: said("9.00 am  -\t6.00 pm"), expect: { state: "verified", ket: { n: 6, part: "daily working hours", status: "compliant" } } },
+  { id: "E3", title: "field named without its value ('paid monthly')", replace: [[PAY, "Salary will be paid monthly."]], field: "pay_day", model: said("Salary will be paid monthly."), expect: { state: "verified", value: null, check: { id: "employment_terms/check-payslips-and-pay-timing", status: "needs_fact" } } },
+  { id: "E4", title: "annual leave by reference to a policy", replace: [[ANNUAL, "Annual leave is granted under the Company's leave policy."]], field: "annual_leave", model: said("Annual leave is granted under the Company's leave policy."), expect: { state: "reference_only", value: null, ket: { n: 14, part: "annual leave", status: "unverified" }, check: { id: "employment_terms/check-annual-leave", status: "needs_fact" } } },
+  { id: "E5", title: "fabricated quote", field: "pay_day", model: said("Salary will be paid by the 5th of the following month."), expect: { state: "rejected", check: { id: "employment_terms/check-payslips-and-pay-timing", status: "needs_fact" }, quoteAbsentFromOutput: "paid by the 5th of the following month" } },
+  { id: "E6", title: "quote stitched with '...'", field: "pay_day", model: said("Salary will be paid ... by the 10th of the following month."), expect: { state: "rejected", check: { id: "employment_terms/check-payslips-and-pay-timing", status: "needs_fact" } } },
+  { id: "E7a", title: "two pay dates, model quotes the 7th", replace: [[LAW, `Notwithstanding clause 4, salary will be paid by the 7th of the following month. ${LAW}`]], field: "pay_day", model: said("salary will be paid by the 7th of the following month."), expect: { check: { id: "employment_terms/check-payslips-and-pay-timing", status: "needs_fact", reasonMatch: /different|conflict|contradict/i } }, todo: "G3: the conflict is not detected; the result depends on the quote (legal question F13)" },
+  { id: "E7b", title: "two pay dates, model quotes the 10th", replace: [[LAW, `Notwithstanding clause 4, salary will be paid by the 7th of the following month. ${LAW}`]], field: "pay_day", model: said(PAY), expect: { check: { id: "employment_terms/check-payslips-and-pay-timing", status: "needs_fact" } }, todo: "G3: risk today; must match E7a (legal question F13)" },
+  { id: "E8", title: "negated annual leave during probation", replace: [[ANNUAL, "You are not entitled to paid annual leave during probation."]], field: "annual_leave", model: said("You are not entitled to paid annual leave during probation."), expect: { state: "negated", ket: { n: 14, part: "annual leave", status: "needs_fact" }, check: { id: "employment_terms/check-annual-leave", status: "needs_fact" } }, todo: "G1: annual-leave part compliant today; a negative statement is not stated leave (legal question F14)" },
+  { id: "E9", title: "quote with changed case", field: "pay_day", model: said("salary will be paid by the 10th of the following month."), expect: { state: "rejected", check: { id: "employment_terms/check-payslips-and-pay-timing", status: "needs_fact" } } },
+  { id: "E10", title: "curly apostrophe and non-breaking space in the quote only", field: "annual_leave", model: said("You are entitled to 14 days of paid annual leave per calendar year, pro-rated in the year of joining."), expect: { state: "verified", value: 14, ket: { n: 14, part: "annual leave", status: "compliant" }, check: { id: "employment_terms/check-annual-leave", status: "compliant" } } },
+  { id: "E11", title: "curly apostrophe in the quote, straight in the document", field: "notice_after_confirmation", model: said(NOTICE.replace(/'/g, "’")), expect: { state: "verified", check: { id: "employment_terms/check-probation-notice", status: "risk" } } },
+
+  // ------------------------------------------------------------------ 6. Missing and ambiguous information
+  { id: "M1", title: "start date genuinely missing", replace: [[START, ""]], field: "start_date", model: notStated, expect: { state: "not_stated", ket: { n: 4, status: "risk" } } },
+  { id: "M2a", title: "start date 'to be confirmed', model quotes it", replace: [[START, "Your employment will start on a date to be confirmed."]], field: "start_date", model: said("Your employment will start on a date to be confirmed."), expect: { ket: { n: 4, status: "needs_fact" } } },
+  { id: "M2b", title: "start date 'to be confirmed', model says not stated", replace: [[START, "Your employment will start on a date to be confirmed."]], field: "start_date", model: notStated, expect: { ket: { n: 4, status: "needs_fact" } }, todo: "G5: risk today; the same contract must give needs_fact whatever the model answers (legal question F8)" },
+  { id: "M3", title: "medical benefits not mentioned, applicability unknown: follow-up question", replace: [[MEDICAL, ""]], field: "medical_benefits", model: notStated, facts: { has_medical_benefits: null }, expect: { state: "not_stated", ket: { n: 15, status: "needs_fact", question: true } } },
+  { id: "M4", title: "start date quote that is not in the document", field: "start_date", model: said("Your employment starts on 15 March 2027."), expect: { state: "rejected", ket: { n: 4, status: "needs_fact", question: true }, quoteAbsentFromOutput: "15 March 2027" } },
+];
+
+function run(c) {
+  let text = BASE;
+  for (const [from, to] of c.replace ?? []) {
+    assert.ok(text.includes(from), `${c.id}: clause to replace not found in the base contract`);
+    text = text.replace(from, to).replace(/\s{2,}/g, " ");
+  }
+  const scenario = scenarioFor(DOCS[1]);
+  scenario.contract_text = text;
+  Object.assign(scenario.facts.employee, c.facts ?? {});
+  const extract = (doc) => ({ ...extractEmploymentContract(doc), [c.field]: c.model });
+  const out = runHiringFlow(kb, scenario, { extract });
+  const doc = makeDocument(text);
+  const intake = verifyExtraction(doc, extract(doc), { detector: extractEmploymentContract(doc) });
+  return { out, field: intake.fields[c.field] };
+}
+
+const pick = (v, shape) => (shape && typeof shape === "object" && v && typeof v === "object" && !Array.isArray(shape) ? Object.fromEntries(Object.keys(shape).map((k) => [k, pick(v[k], shape[k])])) : v);
+
+function verify(c) {
+  const { out, field } = run(c);
+  const e = c.expect;
+  if (e.state) assert.equal(field.state, e.state, `${c.id}: evidence state`);
+  if ("value" in e) assert.deepEqual(pick(field.value, e.value), e.value, `${c.id}: value read from the quote`);
+  if (e.ket) {
+    const item = out.ket_check.items.find((i) => i.n === e.ket.n);
+    const got = e.ket.part ? item.parts.find((p) => p.part === e.ket.part) : item;
+    if (e.ket.status) assert.equal(got.status, e.ket.status, `${c.id}: KET item ${e.ket.n}${e.ket.part ? ` (${e.ket.part})` : ""}`);
+    if (e.ket.question) assert.ok(item.question || got.question, `${c.id}: follow-up question`);
+  }
+  if (e.check) {
+    const r = out.checklist.find((x) => x.item === e.check.id);
+    if (e.check.status) assert.equal(r.status, e.check.status, `${c.id}: ${e.check.id}`);
+    if (e.check.not) assert.notEqual(r.status, e.check.not, `${c.id}: ${e.check.id}`);
+    if (e.check.reasonNot) assert.doesNotMatch(r.reason, e.check.reasonNot, `${c.id}: ${e.check.id} reason`);
+    if (e.check.reasonMatch) assert.match(r.reason, e.check.reasonMatch, `${c.id}: ${e.check.id} reason`);
+  }
+  if (e.quoteAbsentFromOutput) assert.ok(!JSON.stringify([out.checklist, out.ket_check]).includes(e.quoteAbsentFromOutput), `${c.id}: rejected quote must not reach the results`);
+  assert.equal(out.validation.passed, true, `${c.id}: output check`);
+}
+
+const GROUPS = [["W", "1. Working hours"], ["N", "2. Notice period"], ["R", "3. Rest day"], ["S", "4a. Salary and allowances"], ["D", "4b. Deductions"], ["E", "5. Evidence verification"], ["M", "6. Missing and ambiguous information"]];
+for (const [prefix, name] of GROUPS) {
+  describe(`Contract variations: ${name}`, () => {
+    for (const c of CASES.filter((x) => x.id.startsWith(prefix))) {
+      const title = `${c.id} ${c.title}`;
+      if (c.todo) test(title, { todo: c.todo }, () => verify(c));
+      else test(title, () => verify(c));
+    }
+  });
+}
+
+describe("Contract variations: the case table itself", () => {
+  test("every case has a unique id, one field, and at least one expectation", () => {
+    assert.equal(new Set(CASES.map((c) => c.id)).size, CASES.length);
+    for (const c of CASES) { assert.ok(c.field && c.model, c.id); assert.ok(Object.keys(c.expect).length, c.id); }
+  });
+});

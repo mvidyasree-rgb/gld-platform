@@ -1,6 +1,6 @@
 # Singapore PR-hire prototype: remaining legal and technical gaps
 
-Status: 16 December 2026, after revision 3 and the deterministic-validation round (section F). **Not production-ready.** No provision in the knowledge base
+Status: 16 December 2026, after revision 3, the deterministic-validation round (section F) and the contract-variation tests (G1–G8, F8–F14). **Not production-ready.** No provision in the knowledge base
 is legally verified. This list is the work still to do before anything here can reach customers.
 
 ## A. Requires review by a qualified Singapore lawyer
@@ -67,10 +67,30 @@ review is recorded per provision (`verification.lawyer_reviewed`: reviewer, date
 | T15 | The saved model run asked for 26 of the 34 fields; the replay fills the other 8 from the patterns | Ask for all 34 fields in the next model run |
 | T16 | A quote that occurs more than once is located at its first occurrence (logged) | Acceptable for evidence; revisit if positions are shown to users |
 
+### D1. Gaps found by the contract-variation tests (not fixed yet)
+
+Found on 16 Dec 2026 by running one-clause variations of the fictional contract through the current code
+(`scripts/sg/test/contract-variations.test.mjs`). Each gap's cases are in that file as `todo` tests with the
+expected result written out; they run and are reported, and become ordinary tests when the gap is fixed.
+Fixes need separate approval. None of them adds or changes a legal rule.
+
+| # | Gap | Cases (`todo`) | Today | Direction |
+|---|---|---|---|---|
+| G1 | A negative statement counts as stated: field rules check the subject, not whether the sentence says it is absent ("No rest day is provided", "Monthly deductions: none.", "not entitled to paid annual leave during probation") | R6a, R6b, D5, E8 | KET part `compliant` | **Unsafe** (false compliant) |
+| G2 | A quote from the wrong clause is accepted: the probation-period notice is taken as the notice after confirmation | N8b | KET 17 and notice check `compliant` | **Unsafe** |
+| G3 | Contradictory clauses are not detected: only the one quoted clause is checked, so the result depends on which clause the model picked | N9a, N9b, E7a, E7b | `compliant` or `risk` | **Unsafe** (inconsistent) |
+| G4 | A reference to the law counts as stated ("notice as provided in the Employment Act"); a reference to a policy is already `unverified` | N10 | KET 17 `compliant` | Legal reading assumed (F9) |
+| G5 | The same vague clause ("normal office hours", "times to be agreed", "a date to be confirmed") gives `needs_fact` if the model quotes it but `risk` if the model says "not stated" | W5b, W9b, M2b | `risk` | Inconsistent (F8) |
+| G6 | Field rules too narrow for common wording: "9am-6pm" (too short), "09:00 to 18:00", "between 9 am and 6 pm", "rest days" / "off-days" (plural), "SGD 9,200", "from either side" | W1, W2, W8, R7, R8, S4, N7 | `needs_fact` | Safe; extra questions for the customer |
+| G7 | Values lose detail: an annual salary is a bare number (period lost); only the first of several allowances is read. No rule uses these values yet | S2v, S5v | Value incomplete | Latent |
+| G8 | The deductions check says "No deduction clause found" when a fixed deduction is stated | D1r | Reason misleading (status `needs_fact`) | Wording |
+
 ## E. Test results, including failures
 
 `npm run test:sg` (same as `node --test "scripts/sg/test/*.test.mjs"`; log: [demo/test-results.txt](demo/test-results.txt)). The app's own tests run separately with `npm test`:
-**74 tests: 72 pass, 0 fail, 2 todo** (54 earlier tests plus 20 in `extraction-verification.test.mjs`, R1–R18).
+**144 tests: 119 pass, 0 fail, 25 todo** (54 earlier tests; 20 in `extraction-verification.test.mjs`, R1–R18; 70 in `contract-variations.test.mjs`). The 2 earlier `todo` tests are unchanged; the 23 new ones are the known gaps G1–G8 (section D1), each confirmed to fail its expected result today.
+
+Contract-variation round: one failure while writing the tests, M4 ("a rejected quote must not reach the results"). Cause: **a fault in the test**. Its marker "1 January 2027" also appears, correctly, in the CPF rate sources. The marker was changed to the fabricated date "15 March 2027", which appears nowhere else; no code changed.
 
 Deterministic-validation round, failures seen while making the change:
 
@@ -107,3 +127,10 @@ rule is read, it is listed here. Each is applied conservatively today (the uncer
 | F5 | Itemised payslips. The stored rule requires them for employees covered by the Employment Act; a contract need not mention them | With the pay date within 7 days, the check asks (`needs_fact`) unless the contract provides for itemised payslips; it is never `risk` for silence | `check-payslips-and-pay-timing`; R16 |
 | F6 | KET timing. The stored rule says KETs "should" be given no later than 14 days after the start, for employment of at least 14 days | Later than 14 days → `risk`; the 14-day employment condition is assumed met for a permanent hire; consequences (penalties) remain unverified (L9) | `check-kets` timing; R14 |
 | F7 | Leave stated only by reference to a policy. L4 covered outpatient sick leave; the same reading now applies to annual and hospitalisation leave | KET item 14 part `unverified` (lawyer review) | `kets.mjs`; L4 |
+| F8 | Whether vague terms satisfy a KET item: daily working hours given as "normal office hours" or "at times to be agreed" (item 6), or a start date "to be confirmed" (item 4) | Not assumed either way. Expected in the tests: `needs_fact` with a question, whatever the model answers (G5) | `contract-variations` W5, W9, M2 |
+| F9 | Whether a notice clause that only refers to the law ("as provided in the Employment Act") satisfies KET item 17 | Expected in the tests: `unverified` (lawyer review), the same reading as a policy reference (F7); today `compliant` (G4) | `contract-variations` N10 |
+| F10 | Whether a fixed deduction stated without an amount ("a fixed monthly deduction for staff loan repayment") satisfies KET item 10, or the amount must be stated | Current rule unchanged: `compliant` when a fixed deduction is stated; flagged, not assumed correct | `contract-variations` D2 |
+| F11 | When the contract says nothing about notice after confirmation, statutory notice applies. Whether the notice check should then be `risk` (as now) or another status | KET item 17 `risk` (item missing) is unchanged; the check's label is flagged, not changed | `check-probation-notice`; N8a |
+| F12 | A contract that says no rest day is provided. For a Part 4 employee the stored rule gives one rest day a week; whether the clause is a breach, void, or for consideration with the facts (e.g. work on the rest day paid as stated) is not settled here | Expected in the tests: never `compliant`; the KET part `unverified`, and the Part 4 rest-day check's status left to lawyer review (G1) | `contract-variations` R6a, R6b |
+| F13 | Which of two contradictory clauses prevails (notice in clause 11 vs a later clause; two pay dates, one "notwithstanding clause 4") | Not decided by the prototype. Expected in the tests: `needs_fact` with lawyer review, whichever clause the model quotes (G3) | `contract-variations` N9, E7 |
+| F14 | Annual leave excluded during probation ("not entitled to paid annual leave during probation"): how this relates to the statutory entitlement after 3 months' service | Expected in the tests: the KET annual-leave part and the annual-leave check `needs_fact`; not compared with the statute (G1) | `contract-variations` E8 |
