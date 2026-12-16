@@ -59,7 +59,7 @@ that does not match the employee's age band, and missing KET items).
 | 2 | Routing | Rules first; LLM may add, never remove | Engaged: employment terms, CPF and payroll (PR employee), PDPA, termination. **Not engaged:** work passes (internal rule; no stored provision says PRs need no work pass, a recorded gap) |
 | 3 | Facts | Rules | Known facts above; unknown facts stay `null` and become questions |
 | 4 | Document reading | LLM (prototype: patterns) | Per field only `{found, quote}`. The quote must be copied from the document; the LLM gives no status, value or opinion |
-| 4a | Intake check | Rules | Each field gets an evidence state (verified / reference_only / not_stated / possibly_stated / rejected) and values are read from the verified quote only (section 5.4). Evidence is not compliance |
+| 4a | Intake check | Rules | Each field gets an evidence state (verified / reference_only / not_stated / possibly_stated / rejected / negated) and values are read from the verified quote only (section 5.4). Evidence is not compliance |
 | 5 | Calculations | Rules | CPF per month with the age band, PR year, rate table, OW/AW ceilings (section 3); SDL; Part 4 coverage |
 | 6 | KET check | Rules | Each of MOM's 18 KET items: compliant / risk / needs_fact / not_applicable / unverified (section 4.1) |
 | 7 | Checklist evaluation | Rules | Exactly one result for each of the 61 checklist items of the 4 engaged packs, with `severity` and `status` separate (section 4.2) |
@@ -258,7 +258,7 @@ engaged packs (rules decide; LLM may add, never remove)
 
 ### 5.3 Tests (run)
 
-`npm run test:sg` (runs `node --test "scripts/sg/test/*.test.mjs"`; kept out of the app's `npm test` by `vitest.config.ts`): **144 tests, 119 pass, 0 fail, 25 todo** (23 of the todo tests are the contract-variation gaps G1–G8 in GAPS.md section D1; the other 2 are work-pass
+`npm run test:sg` (runs `node --test "scripts/sg/test/*.test.mjs"`; kept out of the app's `npm test` by `vitest.config.ts`): **155 tests, 134 pass, 0 fail, 21 todo** (19 of the todo tests are the open contract-variation gaps G2–G8 in GAPS.md section D1; the other 2 are work-pass
 evaluators; SHG amounts). Full log, including the two test-authoring failures found and fixed on the
 first run: [demo/test-results.txt](demo/test-results.txt) and [GAPS.md](GAPS.md).
 
@@ -273,7 +273,7 @@ first run: [demo/test-results.txt](demo/test-results.txt) and [GAPS.md](GAPS.md)
 | PDPA | Employee items from the contract; 16 organisation items never closed by default; condition false → not_applicable only for that item |
 | Release gate | Coverage, evidence, sources with verification levels, confidence, CPF refusal, unsupported year, tampered quote (rejected at intake), fail-closed, engaged pack without evaluators |
 | Extraction verification (R1–R18) | Word-for-word quotes and typographic tolerance; garbled, paraphrased and generic quotes; the item 6 / 10 / 14 false passes; ignored model judgements; replay of the saved Qwen output; value mismatch; possibly-stated text; sick leave, KET timing, notice durations, payslips; output backstop; every field rule has passing and failing examples |
-| Contract variations (70 cases) | One clause of the fictional contract changed at a time: working-hours formats, notice periods and wording, rest-day wording, salary, allowances and deductions, quote typography and fabrication, missing and vague information. Each case states the expected evidence state, value and status separately. 47 pass; 23 are `todo` for the known gaps G1–G8 (expected result written out, failing today) |
+| Contract variations (81 tests) | One clause of the fictional contract changed at a time: working-hours formats, notice periods and wording, rest-day wording, salary, allowances and deductions, quote typography and fabrication, missing and vague information. Each case states the expected evidence state, value and status separately. 62 pass, including G1-1 to G1-11 (negative statements); 19 are `todo` for the open gaps G2–G8 (expected result written out, failing today) |
 
 ### 5.4 Intake check for extracted evidence (scripts/sg/lib/verify-extraction.mjs)
 
@@ -288,6 +288,7 @@ never says whether a requirement is met.
 | `not_stated` | Extractor says not stated and the patterns agree | Existing rule for absence: `risk` if it applies, `needs_fact` if applicability unknown, `unverified` where the rule is unclear (L3) |
 | `possibly_stated` | Extractor says not stated (or gave no answer); patterns found possible text | `needs_fact`, with the candidate quote |
 | `rejected` | A quote was given but is not in the document, is too short, is about another subject, or is inconsistent | `needs_fact` with a question; never `risk`/"missing", never `compliant`, never `not_applicable`. Applicability facts still apply (fixed deductions stated as none → item 10 `not_applicable`). The rejected quote stays in the intake log only |
+| `negated` (G1) | The quote is in the document word for word and about the field, but states that the item is absent or excluded ("No rest day is provided", "Monthly deductions: none."). Checked only after the word-for-word check, so an invented "none" is `rejected`. A negation with an exception ("no deductions other than …") is `rejected` (not read either way). `qualified` when limited to a period ("during probation") | Never evidence that the item is provided, never `compliant`. KET part: `unverified` (lawyer review), or `needs_fact` when qualified. Checks: `needs_fact`, with the clause as evidence. Items 9, 10, 15, 16: an unqualified "none" records the stored applicability fact as false (source: the contract), only when the customer has not given it; the existing rule then gives `not_applicable`, as "not entitled to overtime pay" already does for items 11–12. Customer fact says otherwise, or the document also states the item: `needs_fact`. Part 4 rest-day check: `needs_fact` with lawyer review (F12); no legal consequence is drawn |
 
 Values (pay day, days of leave, notice durations, CPF rate, dates) are read from the verified quote by the
 field's parser; any value the extractor supplies is discarded (and logged if it contradicts the quote).

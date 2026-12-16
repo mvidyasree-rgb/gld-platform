@@ -14,7 +14,8 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { loadKb } from "../lib/kb.mjs";
 import { normalise, makeDocument, extractEmploymentContract } from "../lib/extract.mjs";
-import { verifyExtraction } from "../lib/verify-extraction.mjs";
+import { verifyExtraction, checkQuote } from "../lib/verify-extraction.mjs";
+import { FIELD_SPECS } from "../lib/field-specs.mjs";
 import { runHiringFlow } from "../lib/pipeline.mjs";
 import { DOCS, scenarioFor, COMPLETE } from "../llm-eval/documents.mjs";
 
@@ -82,8 +83,8 @@ const CASES = [
   { id: "R4", title: "'Sunday is your day off'", replace: [[REST, "Sunday is your day off."]], field: "rest_day", model: said("Sunday is your day off."), expect: { state: "verified", ket: { n: 6, part: "rest day", status: "compliant" } } },
   { id: "R5a", title: "no rest day, manager outside Part 4", replace: [[REST, ""]], field: "rest_day", model: notStated, expect: { state: "not_stated", ket: { n: 6, part: "rest day", status: "unverified" }, check: { id: "employment_terms/check-rest-day", status: "not_applicable" } } },
   { id: "R5b", title: "no rest day, Part 4 employee", replace: [[REST, ""]], field: "rest_day", model: notStated, facts: PART4, expect: { state: "not_stated", ket: { n: 6, part: "rest day", status: "risk" }, check: { id: "employment_terms/check-rest-day", status: "needs_fact" } } },
-  { id: "R6a", title: "'No rest day is provided', manager outside Part 4", replace: [[REST, "No rest day is provided."]], field: "rest_day", model: said("No rest day is provided."), expect: { state: "negated", ket: { n: 6, part: "rest day", status: "unverified" } }, todo: "G1: verified and compliant today; a negative statement is not a stated rest day (legal question F12)" },
-  { id: "R6b", title: "'No rest day is provided', Part 4 employee", replace: [[REST, "No rest day is provided."]], field: "rest_day", model: said("No rest day is provided."), facts: PART4, expect: { state: "negated", ket: { n: 6, part: "rest day", status: "unverified" }, check: { id: "employment_terms/check-rest-day", not: "compliant" } }, todo: "G1: compliant today; status for a Part 4 employee awaits legal review (F12), never compliant" },
+  { id: "R6a", title: "'No rest day is provided', manager outside Part 4", replace: [[REST, "No rest day is provided."]], field: "rest_day", model: said("No rest day is provided."), expect: { state: "negated", ket: { n: 6, part: "rest day", status: "unverified" } } }, // fixed by G1 (was todo: verified and compliant today; a negative statement is not a stated rest day (legal question F12))
+  { id: "R6b", title: "'No rest day is provided', Part 4 employee", replace: [[REST, "No rest day is provided."]], field: "rest_day", model: said("No rest day is provided."), facts: PART4, expect: { state: "negated", ket: { n: 6, part: "rest day", status: "unverified" }, check: { id: "employment_terms/check-rest-day", not: "compliant" } } }, // fixed by G1 (was todo: compliant today; status for a Part 4 employee awaits legal review (F12), never compliant)
   { id: "R7", title: "'rest days are Saturday and Sunday'", replace: [[REST, "Your rest days are Saturday and Sunday."]], field: "rest_day", model: said("Your rest days are Saturday and Sunday."), expect: { state: "verified", ket: { n: 6, part: "rest day", status: "compliant" } }, todo: "G6: plural 'rest days' not recognised" },
   { id: "R8", title: "'off-days'", replace: [[REST, "Your off-days are Saturdays and Sundays."]], field: "rest_day", model: said("Your off-days are Saturdays and Sundays."), expect: { state: "verified", ket: { n: 6, part: "rest day", status: "compliant" } }, todo: "G6: plural 'off-days' not recognised" },
 
@@ -102,7 +103,7 @@ const CASES = [
   { id: "D2", title: "fixed deduction without an amount", replace: [[DEDUCTION, "A fixed monthly deduction will be made for your staff loan repayment."]], field: "fixed_deductions", model: said("A fixed monthly deduction will be made for your staff loan repayment."), facts: { has_fixed_deductions: null }, expect: { state: "verified", ket: { n: 10, status: "compliant" } } }, // legal question F10: must the amount be stated?
   { id: "D3", title: "variable deduction offered as fixed", replace: [[DEDUCTION, "Deductions will be made for unpaid leave taken."]], field: "fixed_deductions", model: said("Deductions will be made for unpaid leave taken."), facts: { has_fixed_deductions: null }, expect: { state: "rejected", ket: { n: 10, status: "needs_fact" } } },
   { id: "D4", title: "'may deduct S$200 each month'", replace: [[DEDUCTION, "The Company may deduct S$200 each month for parking."]], field: "fixed_deductions", model: said("The Company may deduct S$200 each month for parking."), facts: { has_fixed_deductions: null }, expect: { state: "rejected", ket: { n: 10, status: "needs_fact" } } },
-  { id: "D5", title: "'Monthly deductions: none.'", replace: [[DEDUCTION, "Monthly deductions: none."]], field: "fixed_deductions", model: said("Monthly deductions: none."), facts: { has_fixed_deductions: null }, expect: { state: "negated", ket: { n: 10, status: "not_applicable" } }, todo: "G1: verified and compliant today; a stated 'none' should set the fact, as 'not entitled to overtime pay' does for items 11 and 12" },
+  { id: "D5", title: "'Monthly deductions: none.'", replace: [[DEDUCTION, "Monthly deductions: none."]], field: "fixed_deductions", model: said("Monthly deductions: none."), facts: { has_fixed_deductions: null }, expect: { state: "negated", ket: { n: 10, status: "not_applicable" } } }, // fixed by G1 (was todo: verified and compliant today; a stated 'none' should set the fact, as 'not entitled to overtime pay' does for items 11 and 12)
 
   // ------------------------------------------------------------------ 5. Evidence verification
   { id: "E1", title: "exact quote: evidence, not compliance", field: "pay_day", model: said(PAY), expect: { state: "verified", value: 10, check: { id: "employment_terms/check-payslips-and-pay-timing", status: "risk" } } },
@@ -113,7 +114,7 @@ const CASES = [
   { id: "E6", title: "quote stitched with '...'", field: "pay_day", model: said("Salary will be paid ... by the 10th of the following month."), expect: { state: "rejected", check: { id: "employment_terms/check-payslips-and-pay-timing", status: "needs_fact" } } },
   { id: "E7a", title: "two pay dates, model quotes the 7th", replace: [[LAW, `Notwithstanding clause 4, salary will be paid by the 7th of the following month. ${LAW}`]], field: "pay_day", model: said("salary will be paid by the 7th of the following month."), expect: { check: { id: "employment_terms/check-payslips-and-pay-timing", status: "needs_fact", reasonMatch: /different|conflict|contradict/i } }, todo: "G3: the conflict is not detected; the result depends on the quote (legal question F13)" },
   { id: "E7b", title: "two pay dates, model quotes the 10th", replace: [[LAW, `Notwithstanding clause 4, salary will be paid by the 7th of the following month. ${LAW}`]], field: "pay_day", model: said(PAY), expect: { check: { id: "employment_terms/check-payslips-and-pay-timing", status: "needs_fact" } }, todo: "G3: risk today; must match E7a (legal question F13)" },
-  { id: "E8", title: "negated annual leave during probation", replace: [[ANNUAL, "You are not entitled to paid annual leave during probation."]], field: "annual_leave", model: said("You are not entitled to paid annual leave during probation."), expect: { state: "negated", ket: { n: 14, part: "annual leave", status: "needs_fact" }, check: { id: "employment_terms/check-annual-leave", status: "needs_fact" } }, todo: "G1: annual-leave part compliant today; a negative statement is not stated leave (legal question F14)" },
+  { id: "E8", title: "negated annual leave during probation", replace: [[ANNUAL, "You are not entitled to paid annual leave during probation."]], field: "annual_leave", model: said("You are not entitled to paid annual leave during probation."), expect: { state: "negated", ket: { n: 14, part: "annual leave", status: "needs_fact" }, check: { id: "employment_terms/check-annual-leave", status: "needs_fact" } } }, // fixed by G1 (was todo: annual-leave part compliant today; a negative statement is not stated leave (legal question F14))
   { id: "E9", title: "quote with changed case", field: "pay_day", model: said("salary will be paid by the 10th of the following month."), expect: { state: "rejected", check: { id: "employment_terms/check-payslips-and-pay-timing", status: "needs_fact" } } },
   { id: "E10", title: "curly apostrophe and non-breaking space in the quote only", field: "annual_leave", model: said("You are entitled to 14 days of paid annual leave per calendar year, pro-rated in the year of joining."), expect: { state: "verified", value: 14, ket: { n: 14, part: "annual leave", status: "compliant" }, check: { id: "employment_terms/check-annual-leave", status: "compliant" } } },
   { id: "E11", title: "curly apostrophe in the quote, straight in the document", field: "notice_after_confirmation", model: said(NOTICE.replace(/'/g, "’")), expect: { state: "verified", check: { id: "employment_terms/check-probation-notice", status: "risk" } } },
@@ -176,6 +177,98 @@ for (const [prefix, name] of GROUPS) {
     }
   });
 }
+
+// ------------------------------------------------------------------ G1: negative statements (each new behaviour)
+const flow = (text, injected, factsPatch = {}) => {
+  const scenario = scenarioFor(DOCS[1]);
+  scenario.contract_text = text;
+  Object.assign(scenario.facts.employee, factsPatch);
+  return runHiringFlow(kb, scenario, { extract: (doc) => ({ ...extractEmploymentContract(doc), ...injected }) });
+};
+const ketOf = (out, n, part) => { const i = out.ket_check.items.find((x) => x.n === n); return part ? i.parts.find((p) => p.part === part) : i; };
+const NEGATABLE = { rest_day: [6, "rest day"], fixed_allowances: [9], fixed_deductions: [10], annual_leave: [14, "annual leave"], outpatient_sick_leave: [14, "outpatient sick leave"], hospitalisation_leave: [14, "hospitalisation leave"], medical_benefits: [15], probation: [16], notice_after_confirmation: [17], payslip: [] };
+
+describe("G1: negative statements", () => {
+  test("G1-1 every field with negative patterns has a negated example, classified as negated (never ok)", () => {
+    const withNeg = Object.entries(FIELD_SPECS).filter(([, s]) => s.negative);
+    assert.deepEqual(withNeg.map(([n]) => n).sort(), Object.keys(NEGATABLE).sort());
+    for (const [name, spec] of withNeg) {
+      const ex = spec.examples.negated;
+      const c = checkQuote(makeDocument(ex), name, ex);
+      assert.equal(c.ok, false, name);
+      assert.equal(c.negated, true, `${name}: "${ex}"`);
+      assert.notEqual(checkQuote(makeDocument(spec.examples.pass), name, spec.examples.pass).negated, true, `${name}: passing example read as negative`);
+    }
+  });
+  test("G1-2 a negative quote that is not in the document is rejected, not negated", () => {
+    const out = flow(BASE, { rest_day: said("No rest day is provided.") });
+    assert.equal(out.extraction_check.fields.rest_day.state, "rejected");
+    assert.equal(ketOf(out, 6, "rest day").status, "needs_fact");
+  });
+  test("G1-3 a field that is negative by nature is unaffected: 'not entitled to overtime pay' is still verified", () => {
+    const out = flow(BASE, {});
+    assert.equal(out.extraction_check.fields.overtime_excluded.state, "verified");
+    assert.equal(ketOf(out, 11).status, "not_applicable");
+  });
+  test("G1-4 'Monthly deductions: none.' against a customer fact that there are fixed deductions: needs_fact, with a question", () => {
+    const out = flow(BASE.replace(DEDUCTION, "Monthly deductions: none."), { fixed_deductions: said("Monthly deductions: none.") }, { has_fixed_deductions: true });
+    const k = ketOf(out, 10);
+    assert.equal(k.status, "needs_fact");
+    assert.ok(k.question);
+  });
+  test("G1-5 a negative statement with an exception is not read either way: rejected, KET item 10 needs_fact (not not_applicable)", () => {
+    const text = "There are no fixed deductions other than S$300 deducted each month for staff accommodation.";
+    const out = flow(BASE.replace(DEDUCTION, text), { fixed_deductions: said(text) }, { has_fixed_deductions: null });
+    assert.equal(out.extraction_check.fields.fixed_deductions.state, "rejected");
+    assert.equal(ketOf(out, 10).status, "needs_fact");
+  });
+  test("G1-6 for every negatable field, a negative quote never makes its KET item or part compliant, and no check cites it as compliant", () => {
+    for (const [name, [n, part]] of Object.entries(NEGATABLE)) {
+      const ex = FIELD_SPECS[name].examples.negated;
+      const out = flow(`${BASE} ${ex}`, { [name]: said(ex) }, { has_fixed_deductions: null, has_medical_benefits: null });
+      assert.equal(out.extraction_check.fields[name].state, "negated", name);
+      if (n) assert.notEqual(ketOf(out, n, part).status, "compliant", `${name}: KET item ${n}`);
+      for (const r of out.checklist) if (r.status === "compliant") assert.ok(!r.evidence.some((e) => e.text === ex), `${name}: ${r.item} compliant on a negative quote`);
+      assert.equal(out.validation.passed, true, name);
+    }
+  });
+  test("G1-7 a negative statement next to a positive one is not used as a fact: needs_fact with lawyer review", () => {
+    const ex = "You are not entitled to any housing allowance.";
+    const out = flow(`${BASE} ${ex}`, { fixed_allowances: said(ex) }, { has_fixed_allowances: null });
+    const f = out.extraction_check.fields.fixed_allowances;
+    assert.equal(f.state, "negated");
+    const k = ketOf(out, 9);
+    assert.equal(k.status, "needs_fact");
+    assert.equal(k.lawyer_review, true);
+  });
+  test("G1-8 Part 4 employee, 'No rest day is provided': rest-day check needs_fact with lawyer review and the clause as evidence; no conclusion drawn", () => {
+    const out = flow(BASE.replace(REST, "No rest day is provided."), { rest_day: said("No rest day is provided.") }, PART4);
+    const r = out.checklist.find((x) => x.item === "employment_terms/check-rest-day");
+    assert.equal(r.status, "needs_fact");
+    assert.equal(r.lawyer_review, true);
+    assert.ok(r.evidence.some((e) => e.text === "No rest day is provided."));
+    assert.doesNotMatch(r.reason, /breach|unlawful|void|illegal/i);
+  });
+  test("G1-9 'Monthly deductions: none.': the fact is recorded as read from the contract, with the quote", () => {
+    const out = flow(BASE.replace(DEDUCTION, "Monthly deductions: none."), { fixed_deductions: said("Monthly deductions: none.") }, { has_fixed_deductions: null });
+    const k = ketOf(out, 10);
+    assert.equal(k.status, "not_applicable");
+    assert.equal(k.quote, "Monthly deductions: none.");
+    assert.match(k.reason, /from the contract/);
+  });
+  test("G1-10 a model that answers 'not found' and quotes the negative clause is recorded as negated", () => {
+    const out = flow(BASE.replace(REST, "No rest day is provided."), { rest_day: { found: false, quote: "No rest day is provided." } });
+    assert.equal(out.extraction_check.fields.rest_day.state, "negated");
+    assert.equal(ketOf(out, 6, "rest day").status, "unverified");
+  });
+  test("G1-11 a negative annual-leave clause is needs_fact in the annual-leave check, never 'not stated' (risk)", () => {
+    const text = "You are not entitled to paid annual leave.";
+    const out = flow(BASE.replace(ANNUAL, text), { annual_leave: said(text) });
+    const r = out.checklist.find((x) => x.item === "employment_terms/check-annual-leave");
+    assert.equal(r.status, "needs_fact");
+    assert.equal(ketOf(out, 14, "annual leave").status, "unverified");
+  });
+});
 
 describe("Contract variations: the case table itself", () => {
   test("every case has a unique id, one field, and at least one expectation", () => {

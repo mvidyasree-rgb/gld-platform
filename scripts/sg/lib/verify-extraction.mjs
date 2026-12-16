@@ -9,17 +9,24 @@
 //   not_stated      the extractor says the document does not state it, and the deterministic patterns agree
 //   possibly_stated the extractor says "not stated", but the deterministic patterns found text that may state it
 //   rejected        a quote was given but failed a check (reasons recorded); it is never used as evidence
+//   negated         the quote is in the document and about this field, but says the item is absent or excluded
+//                   ("No rest day is provided"). Never evidence that the item is provided; qualified: true when the
+//                   negation is limited to a period ("during probation"). No legal consequence is drawn here.
 //
 // It never decides compliance. The rules in kets.mjs and pipeline.mjs decide every status from these states;
 // a verified quote is not "compliant", and a rejected quote is not "missing".
 import { normalise } from "./extract.mjs";
-import { FIELD_SPECS, DEFAULT_MIN_QUOTE, LEAVE_REFERENCE } from "./field-specs.mjs";
+import { FIELD_SPECS, DEFAULT_MIN_QUOTE, LEAVE_REFERENCE, NEGATION_QUALIFIER, NEGATION_EXCEPTION } from "./field-specs.mjs";
 
-export const EVIDENCE_STATE = Object.freeze({ VERIFIED: "verified", REFERENCE_ONLY: "reference_only", NOT_STATED: "not_stated", POSSIBLY_STATED: "possibly_stated", REJECTED: "rejected" });
+export const EVIDENCE_STATE = Object.freeze({ VERIFIED: "verified", REFERENCE_ONLY: "reference_only", NOT_STATED: "not_stated", POSSIBLY_STATED: "possibly_stated", REJECTED: "rejected", NEGATED: "negated" });
 const ALLOWED_KEYS = new Set(["found", "quote", "value"]);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-/** Checks one quote against the document and the field's rules. Returns { ok, reasons, location, value, reference_only }. */
+/**
+ * Checks one quote against the document and the field's rules.
+ * Returns { ok, reasons, location, value, reference_only } or, for a negative statement, { ok: false, negated: true,
+ * qualified, location, reasons }. Order: in the document word for word; long enough; negative statement; field rules.
+ */
 export function checkQuote(doc, name, quote) {
   const spec = FIELD_SPECS[name];
   const reasons = [];
@@ -28,6 +35,12 @@ export function checkQuote(doc, name, quote) {
   if (!location) reasons.push("not found word for word in the document");
   const q = normalise(quote);
   if (q.length < (spec.min ?? DEFAULT_MIN_QUOTE)) reasons.push(`too short to identify the clause (${q.length} characters)`);
+  // A negative statement is checked only once the quote is known to be in the document, so an invented "none" is
+  // rejected like any other invented quote. With an exception ("no deductions other than ...") it is not read.
+  if (!reasons.length && (spec.negative ?? []).some((re) => re.test(q))) {
+    if (NEGATION_EXCEPTION.test(q)) return { ok: false, reasons: ["a negative statement with an exception; not read either way"], location };
+    return { ok: false, negated: true, qualified: NEGATION_QUALIFIER.test(q), reasons: [`states that there is no ${spec.label.replace(/^(?:the|a) /, "")}`], location };
+  }
   if (!spec.must.every((re) => re.test(q))) reasons.push(`does not state ${spec.label}`);
   for (const [re, why] of spec.mustNot ?? []) if (re.test(q)) reasons.push(why);
   if (reasons.length) return { ok: false, reasons, location };
@@ -58,6 +71,8 @@ export function verifyExtraction(doc, raw, { detector = null } = {}) {
       // No answer at all is not "not stated": it is logged and treated like a "not stated" answer that the
       // deterministic patterns may contradict (so it can only lead to not_stated or possibly_stated).
       if (r === undefined || r === null) log.push({ field: name, event: "no_answer", note: "The extraction returned nothing for this field." });
+      const nc = quote ? checkQuote(doc, name, quote) : null;
+      if (nc?.negated) { fields[name] = negatedField(quote, nc, positiveElsewhere(doc, name, detector, nc.location)); log.push({ field: name, event: "negated", quote, qualified: nc.qualified, note: "Marked not found, with a quote that states the item is absent: recorded as a negative statement." }); continue; }
       if (quote) {
         fields[name] = { state: EVIDENCE_STATE.REJECTED, found: false, quote: null, value: null, offered_quote: quote, reasons: ["inconsistent answer: marked not found but a quote was given"] };
         log.push({ field: name, event: "rejected", reasons: fields[name].reasons, quote });
@@ -75,6 +90,12 @@ export function verifyExtraction(doc, raw, { detector = null } = {}) {
     }
 
     const c = checkQuote(doc, name, quote);
+    if (c.negated) {
+      fields[name] = negatedField(quote, c, positiveElsewhere(doc, name, detector, c.location));
+      if (fields[name].also_stated) log.push({ field: name, event: "negated_and_stated", quote, also_stated: fields[name].also_stated, note: "The document also contains a statement of this item; neither is used as a value." });
+      log.push({ field: name, event: "negated", quote, qualified: c.qualified, note: "The quote states that the item is absent or excluded; it is not evidence that the item is provided." });
+      continue;
+    }
     if (!c.ok) {
       fields[name] = { state: EVIDENCE_STATE.REJECTED, found: false, quote: null, value: null, offered_quote: quote, reasons: c.reasons };
       log.push({ field: name, event: "rejected", reasons: c.reasons, quote });
@@ -94,6 +115,24 @@ export function verifyExtraction(doc, raw, { detector = null } = {}) {
 
   const summary = Object.fromEntries(Object.values(EVIDENCE_STATE).map((s) => [s, Object.values(fields).filter((f) => f.state === s).length]));
   return { fields, log, summary };
+}
+
+/** A negative statement: in the document word for word, never evidence of the item, no value read. */
+function negatedField(quote, c, alsoStated = null) {
+  return { state: EVIDENCE_STATE.NEGATED, found: false, quote: normalise(quote), value: null, location: c.location, qualified: c.qualified, reasons: c.reasons, ...(alsoStated ? { also_stated: alsoStated } : {}) };
+}
+/**
+ * A positive statement of the same field found by the deterministic patterns (word for word, passing the field rules)
+ * somewhere else in the document. A fragment of the negative sentence itself ("rest day is provided." inside
+ * "No rest day is provided.") is not a separate statement and is ignored.
+ */
+function positiveElsewhere(doc, name, detector, negLocation) {
+  const det = detector?.[name];
+  if (!det?.found || typeof det.quote !== "string") return null;
+  const c = checkQuote(doc, name, det.quote);
+  if (!c.ok) return null;
+  const overlaps = negLocation && c.location.start < negLocation.end && negLocation.start < c.location.end;
+  return overlaps ? null : normalise(det.quote);
 }
 
 /** True if fields came from verifyExtraction (every field carries an evidence state). */

@@ -61,7 +61,7 @@ review is recorded per provision (`verification.lawyer_reviewed`: reviewer, date
 | T9 | Two items marked `todo` in the test suite: work-pass evaluators; SHG amounts | Open |
 | T10 | Link check proves URLs load (82 of 82 on 16 Dec 2026), not that page content is unchanged | Add content hashing to the scheduled re-check |
 | T11 | Facts the customer must supply are many (30 follow-up questions in the demo) | Group and prioritise questions in the existing follow-up screen; UX review |
-| T12 | Field rules (`field-specs.mjs`) are English-wording checks written for the synthetic contract. They prove a quote mentions the right subject, not that it means what the field needs: "No rest day is provided" would pass the rest-day rule. Other wording, languages, tables or scanned documents may be rejected (safe: `needs_fact`) | Extend with real contract samples; add negation checks; consider a second extraction pass or human confirmation for decisive fields |
+| T12 | Field rules (`field-specs.mjs`) are English-wording checks written for the synthetic contract. They prove a quote mentions the right subject, not that it means what the field needs: Negative statements are detected since G1 (state `negated`), with English patterns for ten fields only. Other wording, languages, tables or scanned documents may be rejected (safe: `needs_fact`) | Extend with real contract samples (including negative and exception wording); consider a second extraction pass or human confirmation for decisive fields |
 | T13 | The "possibly stated" cross-check uses the prototype's patterns, which only know the synthetic contract's wording. On other contracts a model's wrong "not stated" would usually not be caught and would become `risk` ("missing"): wrong in the cautious direction | A second, independent extraction pass for fields whose absence produces `risk` |
 | T14 | Value parsers are narrow: pay day only "by the Nth of the following month"; notice needs both parties in one quote; dates only "D Month YYYY"; leave takes the first number of days. Anything else is `needs_fact` | Widen with real samples; every parser fails closed |
 | T15 | The saved model run asked for 26 of the 34 fields; the replay fills the other 8 from the patterns | Ask for all 34 fields in the next model run |
@@ -76,7 +76,7 @@ Fixes need separate approval. None of them adds or changes a legal rule.
 
 | # | Gap | Cases (`todo`) | Today | Direction |
 |---|---|---|---|---|
-| G1 | A negative statement counts as stated: field rules check the subject, not whether the sentence says it is absent ("No rest day is provided", "Monthly deductions: none.", "not entitled to paid annual leave during probation") | R6a, R6b, D5, E8 | KET part `compliant` | **Unsafe** (false compliant) |
+| G1 | **Fixed (G1 commit).** A negative statement counted as stated: field rules check the subject, not whether the sentence says it is absent ("No rest day is provided", "Monthly deductions: none.", "not entitled to paid annual leave during probation") | R6a, R6b, D5, E8 (now real tests) and G1-1 to G1-11 | Was KET part `compliant`. Now state `negated`: never compliant; KET part `unverified` or `needs_fact`; checks `needs_fact`; "none" sets a stored applicability fact (items 9, 10, 15, 16) only when the customer has not given it and the document does not also state the item | Fixed |
 | G2 | A quote from the wrong clause is accepted: the probation-period notice is taken as the notice after confirmation | N8b | KET 17 and notice check `compliant` | **Unsafe** |
 | G3 | Contradictory clauses are not detected: only the one quoted clause is checked, so the result depends on which clause the model picked | N9a, N9b, E7a, E7b | `compliant` or `risk` | **Unsafe** (inconsistent) |
 | G4 | A reference to the law counts as stated ("notice as provided in the Employment Act"); a reference to a policy is already `unverified` | N10 | KET 17 `compliant` | Legal reading assumed (F9) |
@@ -88,7 +88,9 @@ Fixes need separate approval. None of them adds or changes a legal rule.
 ## E. Test results, including failures
 
 `npm run test:sg` (same as `node --test "scripts/sg/test/*.test.mjs"`; log: [demo/test-results.txt](demo/test-results.txt)). The app's own tests run separately with `npm test`:
-**144 tests: 119 pass, 0 fail, 25 todo** (54 earlier tests; 20 in `extraction-verification.test.mjs`, R1–R18; 70 in `contract-variations.test.mjs`). The 2 earlier `todo` tests are unchanged; the 23 new ones are the known gaps G1–G8 (section D1), each confirmed to fail its expected result today.
+**155 tests: 134 pass, 0 fail, 21 todo** (54 earlier tests; 20 in `extraction-verification.test.mjs`, R1–R18; 81 in `contract-variations.test.mjs`). The 2 earlier `todo` tests are unchanged; 19 are the open gaps G2–G8 (section D1), each confirmed to fail its expected result today. G1 turned 4 `todo` cases into real tests (expectations unchanged) and added G1-1 to G1-11.
+
+G1 round: R6a and R6b failed once after the guard "a negative statement next to a positive one is not used as a fact" was added. Cause: **a defect in the new guard**. The stand-in pattern for the rest day matched the fragment "rest day is provided." inside "No rest day is provided.", and the guard counted it as a separate positive statement. Fix: a candidate inside the negative sentence's own span is ignored. Expected results were not changed. Demo output and the Qwen replay: no status changed.
 
 Contract-variation round: one failure while writing the tests, M4 ("a rejected quote must not reach the results"). Cause: **a fault in the test**. Its marker "1 January 2027" also appears, correctly, in the CPF rate sources. The marker was changed to the fabricated date "15 March 2027", which appears nowhere else; no code changed.
 

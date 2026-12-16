@@ -39,13 +39,21 @@ const q = (field) => (field?.found ? [{ type: "quote", text: field.quote }] : []
 const fact = (name, value) => ({ type: "fact", name, value });
 const calcEv = (name, value) => ({ type: "calculation", name, value });
 
-/** Evidence exists in some form but could not be verified (a rejected quote, or text the extraction may have missed). */
-const unsure = (f) => f?.state === E.REJECTED || f?.state === E.POSSIBLY_STATED;
+/**
+ * Evidence that a rule cannot use as a value: a rejected quote, text the extraction may have missed, or a negative
+ * statement ("No rest day is provided"). Every check that tests unsure() first gives needs_fact for these, so none of
+ * them can become compliant or "not stated" (risk) by default.
+ */
+const unsure = (f) => f?.state === E.REJECTED || f?.state === E.POSSIBLY_STATED || f?.state === E.NEGATED;
 const unsureReason = (f, label) => (f.state === E.REJECTED
   ? `A quote was offered for ${label} but could not be verified (${f.reasons.join("; ")}), so it is not used as evidence.`
+  : f.state === E.NEGATED
+  ? `The contract states "${f.quote}"${f.qualified ? ", limited to a period or condition" : ""}: a negative statement, not a statement of ${label}.${f.also_stated ? ` The contract also states "${f.also_stated}".` : ""} No legal consequence is drawn from it here.`
   : `The extraction reported ${label} as not stated, but the document contains text that may state it.`);
 /** The rule for this check cannot be applied without verified evidence: needs_fact with a question. */
-const pendingEvidence = (f, label, refs, question) => ({ status: STATUS.NEEDS_FACT, reason: `${unsureReason(f, label)} The rule cannot be applied until this is confirmed.`, question: question ?? `Please confirm what the contract says about ${label}.`, evidence: [], refs });
+const pendingEvidence = (f, label, refs, question) => ({ status: STATUS.NEEDS_FACT, reason: `${unsureReason(f, label)} The rule cannot be applied until this is confirmed.`, question: question ?? `Please confirm what the contract says about ${label}.`, evidence: f.state === E.NEGATED ? [{ type: "quote", text: f.quote }, ...(f.also_stated ? [{ type: "quote", text: f.also_stated }] : [])] : [], refs });
+/** A negative statement in the contract sets an applicability fact to false only when the customer has not given it. */
+const negatedFact = (f) => f?.state === E.NEGATED && !f.qualified && !f.also_stated;
 const fmtDate = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 /** KETs in writing no later than 14 days after the start of employment (employment_terms/kets-in-writing). */
@@ -129,7 +137,8 @@ function employmentTerms(ctx) {
       ? { status: STATUS.RISK, reason: "Deduction for loss or damage is allowed only after an inquiry and is capped at 25% of one month's salary; the clause states neither limit.", evidence: q(fields.deduction_clause), refs: ["employment_terms/salary-deductions"], action: "Limit the clause to authorised deductions, with the inquiry requirement and the 25% cap." }
       : { status: STATUS.NEEDS_FACT, reason: "No deduction clause found; confirm no unauthorised deductions are made.", question: "Are any deductions made from salary other than CPF?", evidence: [], refs: ["employment_terms/salary-deductions"] },
     "check-hours-overtime": part4 !== false ? { status: STATUS.NEEDS_FACT, reason: "Part 4 applies; hours and overtime must be checked.", evidence: [], refs: ["employment_terms/hours-of-work", "employment_terms/overtime"] } : { status: STATUS.NOT_APPLICABLE, reason: "Part 4 does not apply (manager, basic salary above $2,600).", evidence: [fact("part4_covered", false), ...q(fields.overtime_excluded)], refs: ["employment_terms/ea-part4-thresholds", "employment_terms/overtime"] },
-    "check-rest-day": part4 !== false ? { status: STATUS.NEEDS_FACT, reason: "Part 4 applies; rest day must be checked.", evidence: [], refs: ["employment_terms/rest-days"] } : { status: STATUS.NOT_APPLICABLE, reason: "Part 4 rest-day entitlement does not apply to this employee.", evidence: [fact("part4_covered", false)], refs: ["employment_terms/ea-part4-thresholds", "employment_terms/rest-days"] },
+    "check-rest-day": part4 !== false && fields.rest_day.state === E.NEGATED ? { status: STATUS.NEEDS_FACT, reason: `${part4 === null ? "Part 4 coverage is not known. " : "Part 4 applies. "}The contract states "${fields.rest_day.quote}". The rest-day rule must be checked against how the employee actually works; no conclusion is drawn from the clause here.`, question: "Which day is the employee's rest day, and is the employee asked to work on it?", evidence: [{ type: "quote", text: fields.rest_day.quote }], refs: ["employment_terms/rest-days"], lawyer_review: true, lawyer_review_reason: "The contract states that no rest day is provided. What follows from such a clause for an employee covered by Part 4 is for lawyer review (GAPS F12)." }
+      : part4 !== false ? { status: STATUS.NEEDS_FACT, reason: "Part 4 applies; rest day must be checked.", evidence: [], refs: ["employment_terms/rest-days"] } : { status: STATUS.NOT_APPLICABLE, reason: "Part 4 rest-day entitlement does not apply to this employee.", evidence: [fact("part4_covered", false)], refs: ["employment_terms/ea-part4-thresholds", "employment_terms/rest-days"] },
     "check-annual-leave": unsure(fields.annual_leave) ? pendingEvidence(fields.annual_leave, "annual leave", ["employment_terms/annual-leave"], "How many days of annual leave does the employee get?")
       : fields.annual_leave.found && fields.annual_leave.value !== null
       ? { status: fields.annual_leave.value >= 7 ? STATUS.COMPLIANT : STATUS.RISK, reason: `${fields.annual_leave.value} days a year against the 7-day statutory minimum in year 1.`, evidence: q(fields.annual_leave), refs: ["employment_terms/annual-leave"] }
@@ -269,15 +278,19 @@ export function runHiringFlow(kb, scenario, options = {}) {
 
   const ketFacts = {
     fixed_term: facts.employee.employment_type ? facts.employee.employment_type === "fixed_term" : null,
-    has_fixed_allowances: fields.fixed_allowances.found ? true : facts.employee.has_fixed_allowances ?? null,
-    has_fixed_deductions: facts.employee.has_fixed_deductions ?? null,
+    has_fixed_allowances: fields.fixed_allowances.found ? true : facts.employee.has_fixed_allowances ?? (negatedFact(fields.fixed_allowances) ? false : null),
+    has_fixed_deductions: facts.employee.has_fixed_deductions ?? (negatedFact(fields.fixed_deductions) ? false : null),
     overtime_pay_applies: fields.overtime_excluded.found ? false : facts.employee.overtime_pay_applies ?? null,
     has_other_salary_components: fields.other_salary_components.found ? true : facts.employee.has_other_salary_components ?? null,
-    has_medical_benefits: facts.employee.has_medical_benefits ?? null,
-    has_probation: fields.probation.found ? true : facts.employee.has_probation ?? null,
+    has_medical_benefits: facts.employee.has_medical_benefits ?? (negatedFact(fields.medical_benefits) ? false : null),
+    has_probation: fields.probation.found ? true : facts.employee.has_probation ?? (negatedFact(fields.probation) ? false : null),
     part4_covered: null,
     _evidence: {
       overtime_pay_applies: fields.overtime_excluded.found ? { from: "the contract", quote: fields.overtime_excluded.quote } : undefined,
+      // A fact read from a negative statement in the contract, used only when the customer did not give it.
+      ...Object.fromEntries([["has_fixed_allowances", "fixed_allowances"], ["has_fixed_deductions", "fixed_deductions"], ["has_medical_benefits", "medical_benefits"], ["has_probation", "probation"]]
+        .filter(([k, fld]) => (facts.employee[k] ?? null) === null && negatedFact(fields[fld]) && !fields[fld].found)
+        .map(([k, fld]) => [k, { from: "the contract (a statement that there is none)", quote: fields[fld].quote }])),
       fixed_term: facts.employee.employment_type ? { from: `the customer (employment type: ${facts.employee.employment_type})` } : undefined,
     },
   };

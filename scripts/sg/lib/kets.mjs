@@ -35,6 +35,17 @@ function unconfirmed(f, label) {
 const isUnconfirmed = (f) => f?.state === E.REJECTED || f?.state === E.POSSIBLY_STATED;
 
 /**
+ * A negative statement ("No rest day is provided"). It is never "stated" for the KET item. Limited to a period
+ * ("during probation"), it leaves the rest unknown: needs_fact. Unlimited, whether a statement that there is none
+ * satisfies the item is not in the knowledge base: unverified (lawyer review). No legal consequence is drawn.
+ */
+function negatedResult(f, label, n) {
+  if (f.also_stated) return { status: STATUS.NEEDS_FACT, reason: `The contract states "${f.quote}" and also "${f.also_stated}". Neither is used; which applies is not decided here.`, question: `The contract contains both a statement of ${label} and a statement that there is none. Which applies to this employee?`, quote: f.quote, negated: true, lawyer_review: true };
+  if (f.qualified) return { status: STATUS.NEEDS_FACT, reason: `The contract states "${f.quote}", which is limited to a period or condition; what applies outside it is not stated.`, question: `What is the employee's ${label} entitlement outside the period stated in the contract?`, quote: f.quote, negated: true };
+  return { status: STATUS.UNVERIFIED, reason: `The contract states "${f.quote}": a negative statement, not a statement of ${label}. Whether this satisfies item ${n} is not stated in the knowledge base (lawyer review).`, quote: f.quote, negated: true };
+}
+
+/**
  * facts: { fixed_term, has_fixed_allowances, has_fixed_deductions, overtime_pay_applies, has_other_salary_components,
  *          has_medical_benefits, has_probation, part4_covered }  — true / false / null (unknown)
  * Returns { status, items: [...] }. One missing applicable item makes the whole KET result "risk".
@@ -47,6 +58,7 @@ export function evaluateKets(kb, fields, facts) {
     if (it.optional) {
       const f = fields[ITEM_FIELD[it.key]];
       if (f.state === E.VERIFIED) return { ...base, status: STATUS.COMPLIANT, reason: "Stated (optional item).", quote: f.quote };
+      if (f.state === E.NEGATED) return { ...base, status: STATUS.NOT_APPLICABLE, reason: `Optional item; the contract states "${f.quote}".`, quote: f.quote, negated: true };
       return { ...base, status: STATUS.NOT_APPLICABLE, reason: isUnconfirmed(f) ? "Optional item; a quote was offered but could not be verified, and the item is optional." : "Optional item; not stated.", quote: null };
     }
     if (it.applies_when) {
@@ -63,6 +75,7 @@ export function evaluateKets(kb, fields, facts) {
         const f = fields[PART_FIELDS[p].field];
         if (f.state === E.VERIFIED) return { part: label, status: STATUS.COMPLIANT, quote: f.quote };
         if (f.state === E.REFERENCE_ONLY) return { part: label, status: STATUS.UNVERIFIED, reason: `${label[0].toUpperCase() + label.slice(1)} is mentioned only by reference to a policy, with no entitlement stated. Whether a reference to a policy satisfies item ${it.n} is not stated in the knowledge base (lawyer review).`, quote: f.quote };
+        if (f.state === E.NEGATED) return { part: label, ...negatedResult(f, label, it.n) };
         if (isUnconfirmed(f)) return { part: label, ...unconfirmed(f, label) };
         if (p === "rest_day" && facts.part4_covered === false) return { part: label, status: STATUS.UNVERIFIED, reason: "Not stated. The employee is not covered by Part 4 (rest-day entitlement); whether MOM's rest-day item still applies to such an employee is not stated in the knowledge base (lawyer review)." };
         return { part: label, status: STATUS.RISK, reason: `Not stated, and it applies to this employee.` };
@@ -71,6 +84,12 @@ export function evaluateKets(kb, fields, facts) {
     }
     const f = fields[ITEM_FIELD[it.key]];
     if (f.state === E.VERIFIED || f.state === E.REFERENCE_ONLY) return { ...base, status: STATUS.COMPLIANT, quote: f.quote };
+    if (f.state === E.NEGATED) {
+      const label = it.item.replace(/ \(.*\)$/, "").toLowerCase();
+      // Reached only when the applicability fact is not false (false returns not_applicable above).
+      if (it.applies_when && facts[it.applies_when] === true) return { ...base, status: STATUS.NEEDS_FACT, reason: `The contract states "${f.quote}", but the facts provided say ${it.applies_when.replace(/_/g, " ")}. The two disagree.`, question: `The contract says there are no ${label}, but the facts provided say there are. Which is correct?`, quote: f.quote, negated: true };
+      return { ...base, ...negatedResult(f, label, it.n) };
+    }
     if (isUnconfirmed(f)) return { ...base, ...unconfirmed(f, it.item.replace(/ \(.*\)$/, "").toLowerCase()) };
     if (it.applies_when) {
       const fact = facts[it.applies_when];
