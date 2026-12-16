@@ -57,7 +57,7 @@ review is recorded per provision (`verification.lawyer_reviewed`: reviewer, date
 | T5 | Work-pass evaluators not built: a matter that engages work passes is **blocked** by the release gate (tested) | Build before any foreign-hire flow |
 | T6 | Termination items are all stage-based; only the restrictive covenant is assessed at contract stage | Termination-stage evaluators needed for termination matters |
 | T7 | Prototype is outside the app (`scripts/sg/`); nothing is wired into `src/gld` services, routes or UI | Phase 1 implementation, after review |
-| T8 | Tests run with `node --test`, separate from the app's vitest suite. `npm test` (vitest) also picks up the three files in `scripts/sg/test/` and lists them as failed files ("No test suite found"); this has been so since revision 3 for two of them. The app's own tests are unaffected (410 of 410 pass on 16 Dec 2026) | Exclude `scripts/sg/**` in the vitest config (an app config change, not made without approval), or move the tests into CI when the code moves into `src/` |
+| T8 | **Resolved 16 Dec 2026.** `npm test` (vitest, no config file) picked up the three `node:test` files in `scripts/sg/test/` and listed them as failed files, so it exited with code 1; the deploy workflow runs `npm test` on pushes to main, so merging would have blocked deploys. Now `vitest.config.ts` excludes `scripts/sg/**` (vitest defaults otherwise kept) and the prototype tests run with `npm run test:sg`. Still open: CI (`deploy.yml`) does not run `test:sg` | Decide whether CI should run `npm run test:sg` when the prototype moves into `src/` |
 | T9 | Two items marked `todo` in the test suite: work-pass evaluators; SHG amounts | Open |
 | T10 | Link check proves URLs load (82 of 82 on 16 Dec 2026), not that page content is unchanged | Add content hashing to the scheduled re-check |
 | T11 | Facts the customer must supply are many (30 follow-up questions in the demo) | Group and prioritise questions in the existing follow-up screen; UX review |
@@ -69,7 +69,7 @@ review is recorded per provision (`verification.lawyer_reviewed`: reviewer, date
 
 ## E. Test results, including failures
 
-`node --test "scripts/sg/test/*.test.mjs"` (log: [demo/test-results.txt](demo/test-results.txt)):
+`npm run test:sg` (same as `node --test "scripts/sg/test/*.test.mjs"`; log: [demo/test-results.txt](demo/test-results.txt)). The app's own tests run separately with `npm test`:
 **74 tests: 72 pass, 0 fail, 2 todo** (54 earlier tests plus 20 in `extraction-verification.test.mjs`, R1–R18).
 
 Deterministic-validation round, failures seen while making the change:

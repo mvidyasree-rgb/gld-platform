@@ -258,7 +258,7 @@ engaged packs (rules decide; LLM may add, never remove)
 
 ### 5.3 Tests (run)
 
-`node --test "scripts/sg/test/*.test.mjs"`: **74 tests, 72 pass, 0 fail, 2 todo** (work-pass
+`npm run test:sg` (runs `node --test "scripts/sg/test/*.test.mjs"`; kept out of the app's `npm test` by `vitest.config.ts`): **74 tests, 72 pass, 0 fail, 2 todo** (work-pass
 evaluators; SHG amounts). Full log, including the two test-authoring failures found and fixed on the
 first run: [demo/test-results.txt](demo/test-results.txt) and [GAPS.md](GAPS.md).
 
@@ -384,7 +384,7 @@ component was changed.
 
 ```bash
 node scripts/sg/demo-pr-hire.mjs                 # deterministic flow -> docs/sg/demo/demo-output.{json,md}
-node --test "scripts/sg/test/*.test.mjs"         # 74 tests
+npm run test:sg                                  # 74 prototype tests (node:test); the app's tests: npm test
 node scripts/sg/llm-eval/replay.mjs docs/sg/demo/llm-eval/qwen3-4b-instruct-2507-q4-K-M-raw.json   # saved model output through the rules (no model call)
 node scripts/sg/kb-evidence.mjs --write          # evidence report + live link check recorded per provision
 node scripts/sg/cost-model.mjs                   # estimated costs -> docs/sg/demo/cost-model-output.json

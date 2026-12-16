@@ -8,6 +8,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:sg": "node --test \"scripts/sg/test/*.test.mjs\"",
     "ask": "tsx scripts/ask.ts",
     "demo": "tsx src/cli/demo.ts",
     "web": "tsx src/gld/server.ts",
