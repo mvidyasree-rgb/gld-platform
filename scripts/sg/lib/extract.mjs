@@ -43,8 +43,13 @@ export function makeDocument(text) {
     const nexts = cuts.filter((c) => c >= Math.max(end, start + 1));
     return norm.slice(from, nexts.length ? Math.min(...nexts) : norm.length).trim();
   };
+  const spans = (cuts) => cuts.map((c, i) => ({ start: c, end: i + 1 < cuts.length ? cuts[i + 1] : norm.length }))
+    .map(({ start, end }) => { const raw = norm.slice(start, end); const lead = raw.length - raw.trimStart().length; const text = raw.trim(); return { text, start: start + lead, end: start + lead + text.length }; })
+    .filter((u) => u.text);
   return {
     text: norm,
+    /** Every sentence and clause part of the document, with positions (G3: whole-document scan). */
+    units() { return { sentences: spans(sentenceCuts), parts: spans(partCuts) }; },
     /**
      * Surrounding text of a located quote: { part, sentence, paragraph, paragraphs }. part ends at a semicolon or a
      * sentence end; paragraph includes the previous paragraph when that one ends with ":" (a lead-in to a list);

@@ -1,6 +1,6 @@
 # Prototype test results
 # Command: npm run test:sg (node --test --test-reporter=spec "scripts/sg/test/*.test.mjs")
-# Run on 2026-12-16T09:09Z, Node v24.14.0
+# Run on 2026-12-16T09:14Z, Node v24.14.0
 ▶ Contract variations: 1. Working hours
   ⚠ W1 '9am-6pm' # G6: rejected today as too short (7 characters); the time range is specific enough
   ⚠ W2 24-hour '09:00 to 18:00' # G6: the field rule requires am/pm
@@ -26,8 +26,8 @@
   ⚠ N7 'from either side' wording # G6: 'either side' not recognised, so the periods are not read (needs_fact today)
   ✔ N8a contract silent on notice after confirmation
   ✔ N8b silent, model quotes the probation notice instead
-  ⚠ N9a contradictory clauses, model quotes clause 11 # G3: risk today; two clauses give different notice, so needs_fact whichever is quoted (legal question F13)
-  ⚠ N9b contradictory clauses, model quotes the later clause # G3: compliant today; must match N9a (legal question F13)
+  ✔ N9a contradictory clauses, model quotes clause 11
+  ✔ N9b contradictory clauses, model quotes the later clause
   ⚠ N10 'as provided in the Employment Act' # G4: KET item 17 compliant today; a reference to the law is read like a policy reference (legal question F9)
   ✔ N11 employee 4 weeks, Company 1 month (not comparable without an assumption)
   ✔ N12 either party, 1 month or salary in lieu
@@ -70,8 +70,8 @@
   ✔ E4 annual leave by reference to a policy
   ✔ E5 fabricated quote
   ✔ E6 quote stitched with '...'
-  ⚠ E7a two pay dates, model quotes the 7th # G3: the conflict is not detected; the result depends on the quote (legal question F13)
-  ⚠ E7b two pay dates, model quotes the 10th # G3: risk today; must match E7a (legal question F13)
+  ✔ E7a two pay dates, model quotes the 7th
+  ✔ E7b two pay dates, model quotes the 10th
   ✔ E8 negated annual leave during probation
   ✔ E9 quote with changed case
   ✔ E10 curly apostrophe and non-breaking space in the quote only
@@ -111,6 +111,17 @@
   ✔ G2-11 a payment date that names neither salary nor anything else is not taken as the salary pay date
   ✔ G2-12 the existing notice and pay-date clauses are still accepted, in the original and the normalised text
 ✔ G2: clause context
+▶ G3: contradictory clauses
+  ✔ G3-1 the same value stated in two clauses is not a conflict (notice and pay date)
+  ✔ G3-2 two different annual-leave entitlements: KET part and annual-leave check needs_fact with lawyer review; both clauses kept with their values
+  ✔ G3-3 contradictory notice: KET 17 and notice check needs_fact with lawyer review, whichever clause the model quoted; all clauses and values kept
+  ✔ G3-4 unrelated clauses do not conflict: carry-forward days, a bonus date, a salary revision, the probation notice
+  ✔ G3-5 a negative statement is not a conflicting value
+  ✔ G3-6 the whole document is scanned even when the model says 'not stated'
+  ✔ G3-7 a semicolon sentence with a salary date and a bonus date is not a conflict
+  ✔ G3-8 two start dates: KET item 4 needs_fact with lawyer review
+  ✔ G3-9 the output check accepts conflict quotes that are in the document and blocks one that is not
+✔ G3: contradictory clauses
 ▶ Contract variations: the case table itself
   ✔ every case has a unique id, one field, and at least one expectation
 ✔ Contract variations: the case table itself
@@ -214,18 +225,18 @@
   ✔ work-pass agent evaluators (not built in this prototype; a foreign-hire matter is blocked, see previous test) # TODO
   ✔ SHG contribution amounts (tables held as unverified in the knowledge base) # TODO
 ✔ Statuses, coverage and the release gate
-ℹ tests 167
-ℹ suites 23
-ℹ pass 147
+ℹ tests 176
+ℹ suites 24
+ℹ pass 160
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
-ℹ todo 20
-ℹ duration_ms 920.4219
+ℹ todo 16
+ℹ duration_ms 1179.1837
 
 ✖ failing tests:
 
-test at scripts\sg\test\contract-variations.test.mjs:175:19
+test at scripts\sg\test\contract-variations.test.mjs:176:19
 ⚠ W1 '9am-6pm' # G6: rejected today as too short (7 characters); the time range is specific enough
   AssertionError [ERR_ASSERTION]: W1: evidence state
   + actual - expected
@@ -233,8 +244,8 @@ test at scripts\sg\test\contract-variations.test.mjs:175:19
   + 'rejected'
   - 'verified'
   
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:151:23)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:175:55)
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:152:23)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:176:55)
       at Test.runInAsyncScope (node:async_hooks:228:14)
       at Test.run (node:internal/test_runner/test:1118:25)
       at Test.start (node:internal/test_runner/test:1015:17)
@@ -251,7 +262,7 @@ test at scripts\sg\test\contract-variations.test.mjs:175:19
     diff: 'simple'
   }
 
-test at scripts\sg\test\contract-variations.test.mjs:175:19
+test at scripts\sg\test\contract-variations.test.mjs:176:19
 ⚠ W2 24-hour '09:00 to 18:00' # G6: the field rule requires am/pm
   AssertionError [ERR_ASSERTION]: W2: evidence state
   + actual - expected
@@ -259,8 +270,8 @@ test at scripts\sg\test\contract-variations.test.mjs:175:19
   + 'rejected'
   - 'verified'
   
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:151:23)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:175:55)
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:152:23)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:176:55)
       at Test.runInAsyncScope (node:async_hooks:228:14)
       at Test.run (node:internal/test_runner/test:1118:25)
       at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
@@ -277,7 +288,7 @@ test at scripts\sg\test\contract-variations.test.mjs:175:19
     diff: 'simple'
   }
 
-test at scripts\sg\test\contract-variations.test.mjs:175:19
+test at scripts\sg\test\contract-variations.test.mjs:176:19
 ⚠ W5b 'normal office hours', model says not stated # G5: risk today; the same contract must give needs_fact whatever the model answers (legal question F8)
   AssertionError [ERR_ASSERTION]: W5b: KET item 6 (daily working hours)
   + actual - expected
@@ -285,8 +296,8 @@ test at scripts\sg\test\contract-variations.test.mjs:175:19
   + 'risk'
   - 'needs_fact'
   
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:156:30)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:175:55)
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:157:30)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:176:55)
       at Test.runInAsyncScope (node:async_hooks:228:14)
       at Test.run (node:internal/test_runner/test:1118:25)
       at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
@@ -301,7 +312,7 @@ test at scripts\sg\test\contract-variations.test.mjs:175:19
     diff: 'simple'
   }
 
-test at scripts\sg\test\contract-variations.test.mjs:175:19
+test at scripts\sg\test\contract-variations.test.mjs:176:19
 ⚠ W8 'between 9 am and 6 pm' # G6: 'between ... and' not recognised
   AssertionError [ERR_ASSERTION]: W8: evidence state
   + actual - expected
@@ -309,8 +320,8 @@ test at scripts\sg\test\contract-variations.test.mjs:175:19
   + 'rejected'
   - 'verified'
   
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:151:23)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:175:55)
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:152:23)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:176:55)
       at Test.runInAsyncScope (node:async_hooks:228:14)
       at Test.run (node:internal/test_runner/test:1118:25)
       at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
@@ -325,7 +336,7 @@ test at scripts\sg\test\contract-variations.test.mjs:175:19
     diff: 'simple'
   }
 
-test at scripts\sg\test\contract-variations.test.mjs:175:19
+test at scripts\sg\test\contract-variations.test.mjs:176:19
 ⚠ W9b 'at times to be agreed', model says not stated # G5: risk today; must match W9a (legal question F8)
   AssertionError [ERR_ASSERTION]: W9b: KET item 6 (daily working hours)
   + actual - expected
@@ -333,8 +344,8 @@ test at scripts\sg\test\contract-variations.test.mjs:175:19
   + 'risk'
   - 'needs_fact'
   
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:156:30)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:175:55)
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:157:30)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:176:55)
       at Test.runInAsyncScope (node:async_hooks:228:14)
       at Test.run (node:internal/test_runner/test:1118:25)
       at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
@@ -349,7 +360,7 @@ test at scripts\sg\test\contract-variations.test.mjs:175:19
     diff: 'simple'
   }
 
-test at scripts\sg\test\contract-variations.test.mjs:175:19
+test at scripts\sg\test\contract-variations.test.mjs:176:19
 ⚠ N7 'from either side' wording # G6: 'either side' not recognised, so the periods are not read (needs_fact today)
   AssertionError [ERR_ASSERTION]: N7: value read from the quote
   + actual - expected
@@ -366,8 +377,8 @@ test at scripts\sg\test\contract-variations.test.mjs:175:19
   -   }
   - }
   
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:152:28)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:175:55)
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:153:28)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:176:55)
       at Test.runInAsyncScope (node:async_hooks:228:14)
       at Test.run (node:internal/test_runner/test:1118:25)
       at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
@@ -382,55 +393,7 @@ test at scripts\sg\test\contract-variations.test.mjs:175:19
     diff: 'simple'
   }
 
-test at scripts\sg\test\contract-variations.test.mjs:175:19
-⚠ N9a contradictory clauses, model quotes clause 11 # G3: risk today; two clauses give different notice, so needs_fact whichever is quoted (legal question F13)
-  AssertionError [ERR_ASSERTION]: N9a: employment_terms/check-probation-notice
-  + actual - expected
-  
-  + 'risk'
-  - 'needs_fact'
-  
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:161:32)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:175:55)
-      at Test.runInAsyncScope (node:async_hooks:228:14)
-      at Test.run (node:internal/test_runner/test:1118:25)
-      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
-      at Test.postRun (node:internal/test_runner/test:1247:19)
-      at Test.run (node:internal/test_runner/test:1175:12)
-      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
-    generatedMessage: false,
-    code: 'ERR_ASSERTION',
-    actual: 'risk',
-    expected: 'needs_fact',
-    operator: 'strictEqual',
-    diff: 'simple'
-  }
-
-test at scripts\sg\test\contract-variations.test.mjs:175:19
-⚠ N9b contradictory clauses, model quotes the later clause # G3: compliant today; must match N9a (legal question F13)
-  AssertionError [ERR_ASSERTION]: N9b: employment_terms/check-probation-notice
-  + actual - expected
-  
-  + 'compliant'
-  - 'needs_fact'
-  
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:161:32)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:175:55)
-      at Test.runInAsyncScope (node:async_hooks:228:14)
-      at Test.run (node:internal/test_runner/test:1118:25)
-      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
-      at Test.postRun (node:internal/test_runner/test:1247:19)
-      at Test.run (node:internal/test_runner/test:1175:12)
-      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
-    generatedMessage: false,
-    code: 'ERR_ASSERTION',
-    actual: 'compliant',
-    expected: 'needs_fact',
-    operator: 'strictEqual',
-    diff: 'simple'
-  }
-
-test at scripts\sg\test\contract-variations.test.mjs:175:19
+test at scripts\sg\test\contract-variations.test.mjs:176:19
 ⚠ N10 'as provided in the Employment Act' # G4: KET item 17 compliant today; a reference to the law is read like a policy reference (legal question F9)
   AssertionError [ERR_ASSERTION]: N10: KET item 17
   + actual - expected
@@ -438,8 +401,8 @@ test at scripts\sg\test\contract-variations.test.mjs:175:19
   + 'compliant'
   - 'unverified'
   
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:156:30)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:175:55)
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:157:30)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:176:55)
       at Test.runInAsyncScope (node:async_hooks:228:14)
       at Test.run (node:internal/test_runner/test:1118:25)
       at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
@@ -454,7 +417,7 @@ test at scripts\sg\test\contract-variations.test.mjs:175:19
     diff: 'simple'
   }
 
-test at scripts\sg\test\contract-variations.test.mjs:175:19
+test at scripts\sg\test\contract-variations.test.mjs:176:19
 ⚠ R7 'rest days are Saturday and Sunday' # G6: plural 'rest days' not recognised
   AssertionError [ERR_ASSERTION]: R7: evidence state
   + actual - expected
@@ -462,8 +425,8 @@ test at scripts\sg\test\contract-variations.test.mjs:175:19
   + 'rejected'
   - 'verified'
   
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:151:23)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:175:55)
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:152:23)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:176:55)
       at Test.runInAsyncScope (node:async_hooks:228:14)
       at Test.run (node:internal/test_runner/test:1118:25)
       at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
@@ -478,7 +441,7 @@ test at scripts\sg\test\contract-variations.test.mjs:175:19
     diff: 'simple'
   }
 
-test at scripts\sg\test\contract-variations.test.mjs:175:19
+test at scripts\sg\test\contract-variations.test.mjs:176:19
 ⚠ R8 'off-days' # G6: plural 'off-days' not recognised
   AssertionError [ERR_ASSERTION]: R8: evidence state
   + actual - expected
@@ -486,8 +449,8 @@ test at scripts\sg\test\contract-variations.test.mjs:175:19
   + 'rejected'
   - 'verified'
   
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:151:23)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:175:55)
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:152:23)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:176:55)
       at Test.runInAsyncScope (node:async_hooks:228:14)
       at Test.run (node:internal/test_runner/test:1118:25)
       at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
@@ -502,7 +465,7 @@ test at scripts\sg\test\contract-variations.test.mjs:175:19
     diff: 'simple'
   }
 
-test at scripts\sg\test\contract-variations.test.mjs:175:19
+test at scripts\sg\test\contract-variations.test.mjs:176:19
 ⚠ S2v annual basic salary: value keeps the period # G7: the value is a bare number today (110400); the period is lost
   AssertionError [ERR_ASSERTION]: S2v: value read from the quote
   + actual - expected
@@ -513,8 +476,8 @@ test at scripts\sg\test\contract-variations.test.mjs:175:19
   -   period: 'year'
   - }
   
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:152:28)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:175:55)
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:153:28)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:176:55)
       at Test.runInAsyncScope (node:async_hooks:228:14)
       at Test.run (node:internal/test_runner/test:1118:25)
       at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
@@ -529,7 +492,7 @@ test at scripts\sg\test\contract-variations.test.mjs:175:19
     diff: 'simple'
   }
 
-test at scripts\sg\test\contract-variations.test.mjs:175:19
+test at scripts\sg\test\contract-variations.test.mjs:176:19
 ⚠ S4 'SGD 9,200' # G6: 'SGD' currency not recognised
   AssertionError [ERR_ASSERTION]: S4: evidence state
   + actual - expected
@@ -537,8 +500,8 @@ test at scripts\sg\test\contract-variations.test.mjs:175:19
   + 'rejected'
   - 'verified'
   
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:151:23)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:175:55)
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:152:23)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:176:55)
       at Test.runInAsyncScope (node:async_hooks:228:14)
       at Test.run (node:internal/test_runner/test:1118:25)
       at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
@@ -553,7 +516,7 @@ test at scripts\sg\test\contract-variations.test.mjs:175:19
     diff: 'simple'
   }
 
-test at scripts\sg\test\contract-variations.test.mjs:175:19
+test at scripts\sg\test\contract-variations.test.mjs:176:19
 ⚠ S5v two fixed allowances: both values read # G7: only the first allowance is read today
   AssertionError [ERR_ASSERTION]: S5v: value read from the quote
   + actual - expected
@@ -573,8 +536,8 @@ test at scripts\sg\test\contract-variations.test.mjs:175:19
   -   }
   - ]
   
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:152:28)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:175:55)
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:153:28)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:176:55)
       at Test.runInAsyncScope (node:async_hooks:228:14)
       at Test.run (node:internal/test_runner/test:1118:25)
       at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
@@ -589,11 +552,11 @@ test at scripts\sg\test\contract-variations.test.mjs:175:19
     diff: 'simple'
   }
 
-test at scripts\sg\test\contract-variations.test.mjs:175:19
+test at scripts\sg\test\contract-variations.test.mjs:176:19
 ⚠ D1r fixed deduction with an amount: deductions check acknowledges it # G8: the reason says 'No deduction clause found' although a fixed deduction is stated
   AssertionError [ERR_ASSERTION]: D1r: employment_terms/check-deductions reason
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:163:35)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:175:55)
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:164:35)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:176:55)
       at Test.runInAsyncScope (node:async_hooks:228:14)
       at Test.run (node:internal/test_runner/test:1118:25)
       at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
@@ -610,50 +573,7 @@ test at scripts\sg\test\contract-variations.test.mjs:175:19
     diff: 'simple'
   }
 
-test at scripts\sg\test\contract-variations.test.mjs:175:19
-⚠ E7a two pay dates, model quotes the 7th # G3: the conflict is not detected; the result depends on the quote (legal question F13)
-  AssertionError [ERR_ASSERTION]: E7a: employment_terms/check-payslips-and-pay-timing reason
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:164:37)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:175:55)
-      at Test.runInAsyncScope (node:async_hooks:228:14)
-      at Test.run (node:internal/test_runner/test:1118:25)
-      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
-      at Test.postRun (node:internal/test_runner/test:1247:19)
-      at Test.run (node:internal/test_runner/test:1175:12)
-      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
-    generatedMessage: false,
-    code: 'ERR_ASSERTION',
-    actual: 'Salary paid by day 7 of the following month, within 7 days after the salary period. No payslip clause found in the contract. Itemised payslips must be issued with payment or within three working days; the contract does not show this.',
-    expected: /different|conflict|contradict/i,
-    operator: 'match',
-    diff: 'simple'
-  }
-
-test at scripts\sg\test\contract-variations.test.mjs:175:19
-⚠ E7b two pay dates, model quotes the 10th # G3: risk today; must match E7a (legal question F13)
-  AssertionError [ERR_ASSERTION]: E7b: employment_terms/check-payslips-and-pay-timing
-  + actual - expected
-  
-  + 'risk'
-  - 'needs_fact'
-  
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:161:32)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:175:55)
-      at Test.runInAsyncScope (node:async_hooks:228:14)
-      at Test.run (node:internal/test_runner/test:1118:25)
-      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
-      at Test.postRun (node:internal/test_runner/test:1247:19)
-      at Test.run (node:internal/test_runner/test:1175:12)
-      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
-    generatedMessage: false,
-    code: 'ERR_ASSERTION',
-    actual: 'risk',
-    expected: 'needs_fact',
-    operator: 'strictEqual',
-    diff: 'simple'
-  }
-
-test at scripts\sg\test\contract-variations.test.mjs:175:19
+test at scripts\sg\test\contract-variations.test.mjs:176:19
 ⚠ M2b start date 'to be confirmed', model says not stated # G5: risk today; the same contract must give needs_fact whatever the model answers (legal question F8)
   AssertionError [ERR_ASSERTION]: M2b: KET item 4
   + actual - expected
@@ -661,8 +581,8 @@ test at scripts\sg\test\contract-variations.test.mjs:175:19
   + 'risk'
   - 'needs_fact'
   
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:156:30)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:175:55)
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:157:30)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:176:55)
       at Test.runInAsyncScope (node:async_hooks:228:14)
       at Test.run (node:internal/test_runner/test:1118:25)
       at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)

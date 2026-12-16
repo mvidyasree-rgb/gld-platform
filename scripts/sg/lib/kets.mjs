@@ -35,6 +35,15 @@ function unconfirmed(f, label) {
 const isUnconfirmed = (f) => f?.state === E.REJECTED || f?.state === E.POSSIBLY_STATED;
 
 /**
+ * Contradictory clauses (G3): the field is stated in more than one clause with different values. needs_fact with
+ * lawyer review; every clause and value is kept; which clause prevails is not decided.
+ */
+function conflictResult(f, label) {
+  const list = f.conflicts.map((c) => `"${c.quote}"`).join("; ");
+  return { status: STATUS.NEEDS_FACT, reason: `The contract states ${label} in more than one clause, with different values: ${list}. Which clause applies is not decided here (lawyer review).`, question: `The contract gives different ${label} in different clauses. Which applies to this employee?`, conflicts: f.conflicts, lawyer_review: true };
+}
+
+/**
  * A negative statement ("No rest day is provided"). It is never "stated" for the KET item. Limited to a period
  * ("during probation"), it leaves the rest unknown: needs_fact. Unlimited, whether a statement that there is none
  * satisfies the item is not in the knowledge base: unverified (lawyer review). No legal consequence is drawn.
@@ -75,6 +84,7 @@ export function evaluateKets(kb, fields, facts) {
         const f = fields[PART_FIELDS[p].field];
         if (f.state === E.VERIFIED) return { part: label, status: STATUS.COMPLIANT, quote: f.quote };
         if (f.state === E.REFERENCE_ONLY) return { part: label, status: STATUS.UNVERIFIED, reason: `${label[0].toUpperCase() + label.slice(1)} is mentioned only by reference to a policy, with no entitlement stated. Whether a reference to a policy satisfies item ${it.n} is not stated in the knowledge base (lawyer review).`, quote: f.quote };
+        if (f.state === E.CONFLICTING) return { part: label, ...conflictResult(f, label) };
         if (f.state === E.NEGATED) return { part: label, ...negatedResult(f, label, it.n) };
         if (isUnconfirmed(f)) return { part: label, ...unconfirmed(f, label) };
         if (p === "rest_day" && facts.part4_covered === false) return { part: label, status: STATUS.UNVERIFIED, reason: "Not stated. The employee is not covered by Part 4 (rest-day entitlement); whether MOM's rest-day item still applies to such an employee is not stated in the knowledge base (lawyer review)." };
@@ -84,6 +94,7 @@ export function evaluateKets(kb, fields, facts) {
     }
     const f = fields[ITEM_FIELD[it.key]];
     if (f.state === E.VERIFIED || f.state === E.REFERENCE_ONLY) return { ...base, status: STATUS.COMPLIANT, quote: f.quote };
+    if (f.state === E.CONFLICTING) return { ...base, ...conflictResult(f, it.item.replace(/ \(.*\)$/, "").toLowerCase()) };
     if (f.state === E.NEGATED) {
       const label = it.item.replace(/ \(.*\)$/, "").toLowerCase();
       // Reached only when the applicability fact is not false (false returns not_applicable above).

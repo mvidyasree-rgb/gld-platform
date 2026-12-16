@@ -141,5 +141,23 @@ export const FIELD_SPECS = {
   letter_date: { label: "the date of the letter", must: [/\b(?:Date|Dated)\b/i, /\b\d{1,2} [A-Z][a-z]+ \d{4}\b/], parse: parseDate, examples: { pass: "Date: 20 November 2026", fail: "Your employment starts on 1 December 2026." } },
 };
 
+// Decisive fields (G3): their value drives a check, so the whole document is scanned for other clauses stating the
+// same field. A candidate must pass the same field rules as a quote (wording, context, not a negative statement) and
+// have a readable value; `require` / `exclude` keep it to the same employment context (an annual-leave entitlement
+// is not compared with a carry-forward limit; a salary on joining is not compared with a later revision). Values are
+// compared with `same`: equal values from several clauses are not a conflict. Wording rules only.
+const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const LEAVE_OTHER_CONTEXT = /\b(?:carr(?:y|ied|ies) (?:forward|over)|encash\w*|forfeit\w*|additional|increments?|for each (?:completed )?years? of service|maximum of)\b/i;
+export const DECISIVE = {
+  notice_after_confirmation: { same: (a, b) => compareDurations(a.employee, b.employee) === "equal" && compareDurations(a.company, b.company) === "equal" },
+  pay_day: { same: sameJson },
+  annual_leave: { same: sameJson, exclude: LEAVE_OTHER_CONTEXT },
+  outpatient_sick_leave: { same: sameJson, exclude: LEAVE_OTHER_CONTEXT },
+  hospitalisation_leave: { same: sameJson, exclude: LEAVE_OTHER_CONTEXT },
+  basic_salary: { same: sameJson, exclude: /\b(?:revis\w*|increase\w*|increments?|review\w*|adjust\w*|with effect|after confirmation)\b/i },
+  start_date: { same: sameJson, require: /\b(?:employment|appointment|you (?:will )?(?:start|commence|join|begin))\b/i },
+  probation: { same: (a, b) => compareDurations(a, b) === "equal", require: /\bperiod\b/i, exclude: /\b(?:notice|terminat\w*|extend\w*|extension)\b/i },
+};
+
 export const DEFAULT_MIN_QUOTE = 10;
 export { LEAVE_REFERENCE, NEGATION_QUALIFIER, NEGATION_EXCEPTION };

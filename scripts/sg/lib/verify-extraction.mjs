@@ -12,13 +12,16 @@
 //   negated         the quote is in the document and about this field, but says the item is absent or excluded
 //                   ("No rest day is provided"). Never evidence that the item is provided; qualified: true when the
 //                   negation is limited to a period ("during probation"). No legal consequence is drawn here.
+//   conflicting     (decisive fields) the document states the field in more than one clause, with different values.
+//                   Found by scanning the whole document, whatever the extractor quoted; every clause and its value is
+//                   kept in `conflicts`. Which clause prevails is never decided here.
 //
 // It never decides compliance. The rules in kets.mjs and pipeline.mjs decide every status from these states;
 // a verified quote is not "compliant", and a rejected quote is not "missing".
 import { normalise } from "./extract.mjs";
-import { FIELD_SPECS, DEFAULT_MIN_QUOTE, LEAVE_REFERENCE, NEGATION_QUALIFIER, NEGATION_EXCEPTION } from "./field-specs.mjs";
+import { FIELD_SPECS, DECISIVE, DEFAULT_MIN_QUOTE, LEAVE_REFERENCE, NEGATION_QUALIFIER, NEGATION_EXCEPTION } from "./field-specs.mjs";
 
-export const EVIDENCE_STATE = Object.freeze({ VERIFIED: "verified", REFERENCE_ONLY: "reference_only", NOT_STATED: "not_stated", POSSIBLY_STATED: "possibly_stated", REJECTED: "rejected", NEGATED: "negated" });
+export const EVIDENCE_STATE = Object.freeze({ VERIFIED: "verified", REFERENCE_ONLY: "reference_only", NOT_STATED: "not_stated", POSSIBLY_STATED: "possibly_stated", REJECTED: "rejected", NEGATED: "negated", CONFLICTING: "conflicting" });
 const ALLOWED_KEYS = new Set(["found", "quote", "value"]);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -115,6 +118,22 @@ export function verifyExtraction(doc, raw, { detector = null } = {}) {
     if (c.location.count > 1) log.push({ field: name, event: "quote_repeated", count: c.location.count, note: "The quote occurs more than once; the first occurrence is recorded." });
   }
 
+  // Whole-document scan of decisive fields (G3). Applies whether the extractor quoted a clause, said "not stated", or
+  // was contradicted by the patterns; rejected and negated fields are already needs_fact and keep their state.
+  for (const name of Object.keys(DECISIVE)) {
+    const f = fields[name];
+    if (![EVIDENCE_STATE.VERIFIED, EVIDENCE_STATE.NOT_STATED, EVIDENCE_STATE.POSSIBLY_STATED].includes(f.state)) continue;
+    const selected = f.state === EVIDENCE_STATE.VERIFIED && f.value !== null && f.value !== undefined ? [{ quote: f.quote, value: f.value, location: f.location, selected: true }] : [];
+    const others = scanField(doc, name).filter((c) => !selected.some((s) => s.location && c.location.start < s.location.end && s.location.start < c.location.end));
+    const entries = [...selected, ...others];
+    const groups = [];
+    for (const e of entries) { const g = groups.find((x) => DECISIVE[name].same(x[0].value, e.value)); if (g) g.push(e); else groups.push([e]); }
+    if (groups.length < 2) continue;
+    const conflicts = entries.map((e) => ({ quote: e.quote, value: e.value, ...(e.selected ? { selected_by_extraction: true } : {}) }));
+    fields[name] = { state: EVIDENCE_STATE.CONFLICTING, found: false, quote: null, value: null, conflicts, previous_state: f.state };
+    log.push({ field: name, event: "conflicting", conflicts, note: "The document states this field in more than one clause with different values. All are kept; which applies is not decided." });
+  }
+
   const summary = Object.fromEntries(Object.values(EVIDENCE_STATE).map((s) => [s, Object.values(fields).filter((f) => f.state === s).length]));
   return { fields, log, summary };
 }
@@ -141,6 +160,28 @@ function contextProblem(doc, location, quote, rule) {
     return lastWrong > lastRight ? rule.wrong : null;
   }
   return rule.requireRight ? rule.none : null;
+}
+
+/**
+ * Every clause of the document that states a decisive field with a readable value: the clause parts first (to a
+ * semicolon or sentence end), and whole sentences only where none of their parts qualified (a clause whose two halves
+ * are joined by a semicolon). Each candidate passes the same rules as an extracted quote, including context (G2) and
+ * negation (G1), plus the field's require/exclude wording for the same employment context.
+ */
+function scanField(doc, name) {
+  if (!doc.units) return [];
+  const rule = DECISIVE[name];
+  const { sentences, parts } = doc.units();
+  const read = (u) => {
+    if (rule.require && !rule.require.test(u.text)) return null;
+    if (rule.exclude && rule.exclude.test(u.text)) return null;
+    const c = checkQuote(doc, name, u.text);
+    if (!c.ok || c.reference_only || c.value === null || c.value === undefined) return null;
+    return { quote: u.text, value: c.value, location: { start: u.start, end: u.end } };
+  };
+  const fromParts = parts.map(read).filter(Boolean);
+  const fromSentences = sentences.filter((s) => !fromParts.some((p) => p.location.start >= s.start && p.location.end <= s.end)).map(read).filter(Boolean);
+  return [...fromParts, ...fromSentences];
 }
 
 /** A negative statement: in the document word for word, never evidence of the item, no value read. */

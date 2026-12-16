@@ -44,14 +44,17 @@ const calcEv = (name, value) => ({ type: "calculation", name, value });
  * statement ("No rest day is provided"). Every check that tests unsure() first gives needs_fact for these, so none of
  * them can become compliant or "not stated" (risk) by default.
  */
-const unsure = (f) => f?.state === E.REJECTED || f?.state === E.POSSIBLY_STATED || f?.state === E.NEGATED;
-const unsureReason = (f, label) => (f.state === E.REJECTED
+const unsure = (f) => f?.state === E.REJECTED || f?.state === E.POSSIBLY_STATED || f?.state === E.NEGATED || f?.state === E.CONFLICTING;
+const unsureReason = (f, label) => (f.state === E.CONFLICTING
+  ? `The contract states ${label} in more than one clause, with different values: ${f.conflicts.map((c) => `"${c.quote}"`).join("; ")}. These clauses contradict each other; which applies is not decided here.`
+  : f.state === E.REJECTED
   ? `A quote was offered for ${label} but could not be verified (${f.reasons.join("; ")}), so it is not used as evidence.`
   : f.state === E.NEGATED
   ? `The contract states "${f.quote}"${f.qualified ? ", limited to a period or condition" : ""}: a negative statement, not a statement of ${label}.${f.also_stated ? ` The contract also states "${f.also_stated}".` : ""} No legal consequence is drawn from it here.`
   : `The extraction reported ${label} as not stated, but the document contains text that may state it.`);
 /** The rule for this check cannot be applied without verified evidence: needs_fact with a question. */
-const pendingEvidence = (f, label, refs, question) => ({ status: STATUS.NEEDS_FACT, reason: `${unsureReason(f, label)} The rule cannot be applied until this is confirmed.`, question: question ?? `Please confirm what the contract says about ${label}.`, evidence: f.state === E.NEGATED ? [{ type: "quote", text: f.quote }, ...(f.also_stated ? [{ type: "quote", text: f.also_stated }] : [])] : [], refs });
+const pendingEvidence = (f, label, refs, question) => ({ status: STATUS.NEEDS_FACT, reason: `${unsureReason(f, label)} The rule cannot be applied until this is confirmed.`, question: question ?? `Please confirm what the contract says about ${label}.`, evidence: f.state === E.NEGATED ? [{ type: "quote", text: f.quote }, ...(f.also_stated ? [{ type: "quote", text: f.also_stated }] : [])] : f.state === E.CONFLICTING ? f.conflicts.map((c) => ({ type: "quote", text: c.quote })) : [], refs,
+  ...(f.state === E.CONFLICTING ? { lawyer_review: true, lawyer_review_reason: `Contradictory clauses about ${label}; which clause prevails is a question of contract interpretation (GAPS F13).` } : {}) });
 /** A negative statement in the contract sets an applicability fact to false only when the customer has not given it. */
 const negatedFact = (f) => f?.state === E.NEGATED && !f.qualified && !f.also_stated;
 const fmtDate = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -130,7 +133,7 @@ function employmentTerms(ctx) {
       evidence: [{ type: "ket_items", items: kets.items }, ...timing.evidence], refs: [...new Set([...kets.provisions, ...timing.refs])],
       question: timing.question,
       action: [ketRisk.length ? "Add the missing KET items to the letter or a KET schedule." : null, timing.action].filter(Boolean).join(" ") || undefined,
-      lawyer_review: kets.items.some((i) => i.status === STATUS.UNVERIFIED || i.parts?.some((p) => p.status === STATUS.UNVERIFIED)),
+      lawyer_review: kets.items.some((i) => i.status === STATUS.UNVERIFIED || i.lawyer_review || i.parts?.some((p) => p.status === STATUS.UNVERIFIED || p.lawyer_review)),
     },
     "check-payslips-and-pay-timing": payAndPayslips(fields),
     "check-deductions": unsure(fields.deduction_clause) ? pendingEvidence(fields.deduction_clause, "deductions from salary", ["employment_terms/salary-deductions"], "Are any deductions made from salary other than CPF?") : fields.deduction_clause.found
@@ -253,7 +256,7 @@ export function validateResults(doc, results, cpf) {
     if (!r.sources.length) validation.push(`${r.item}: no source cited`);
     if (r.status === STATUS.COMPLIANT && !r.evidence.length) validation.push(`${r.item}: compliant without evidence`);
     for (const e of r.evidence) if (e.type === "quote" && !doc.contains(e.text)) validation.push(`${r.item}: quote not found in the document`);
-    for (const e of r.evidence) if (e.type === "ket_items") for (const k of e.items) for (const qt of [k.quote, k.candidate_quote, ...(k.parts ?? []).flatMap((p) => [p.quote, p.candidate_quote])].filter(Boolean)) if (!doc.contains(qt)) validation.push(`${r.item}: KET quote not found in the document`);
+    for (const e of r.evidence) if (e.type === "ket_items") for (const k of e.items) for (const qt of [k.quote, k.candidate_quote, ...(k.conflicts ?? []).map((c) => c.quote), ...(k.parts ?? []).flatMap((p) => [p.quote, p.candidate_quote, ...(p.conflicts ?? []).map((c) => c.quote)])].filter(Boolean)) if (!doc.contains(qt)) validation.push(`${r.item}: KET quote not found in the document`);
     if (cpf.status !== CPF_STATUS.OK && r.evidence.some((e) => e.type === "calculation" && /cpf/.test(e.name))) validation.push(`${r.item}: shows a CPF figure although the calculation was refused`);
   }
   return validation;
@@ -283,7 +286,7 @@ export function runHiringFlow(kb, scenario, options = {}) {
     overtime_pay_applies: fields.overtime_excluded.found ? false : facts.employee.overtime_pay_applies ?? null,
     has_other_salary_components: fields.other_salary_components.found ? true : facts.employee.has_other_salary_components ?? null,
     has_medical_benefits: facts.employee.has_medical_benefits ?? (negatedFact(fields.medical_benefits) ? false : null),
-    has_probation: fields.probation.found ? true : facts.employee.has_probation ?? (negatedFact(fields.probation) ? false : null),
+    has_probation: fields.probation.found || fields.probation.state === E.CONFLICTING ? true : facts.employee.has_probation ?? (negatedFact(fields.probation) ? false : null),
     part4_covered: null,
     _evidence: {
       overtime_pay_applies: fields.overtime_excluded.found ? { from: "the contract", quote: fields.overtime_excluded.quote } : undefined,

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-16T09:01:25.006Z",
+  "generated_at": "2026-12-16T09:14:17.203Z",
   "source": "qwen3-4b-instruct-2507-q4-K-M-raw.json",
   "before": [
     {
@@ -431,7 +431,8 @@
           "not_stated": 6,
           "possibly_stated": 2,
           "rejected": 1,
-          "negated": 0
+          "negated": 0,
+          "conflicting": 0
         },
         "extraction_log": [
           {
@@ -592,7 +593,8 @@
           "not_stated": 3,
           "possibly_stated": 1,
           "rejected": 1,
-          "negated": 0
+          "negated": 0,
+          "conflicting": 0
         },
         "extraction_log": [
           {
@@ -753,7 +755,8 @@
           "not_stated": 4,
           "possibly_stated": 1,
           "rejected": 0,
-          "negated": 0
+          "negated": 0,
+          "conflicting": 0
         },
         "extraction_log": [
           {

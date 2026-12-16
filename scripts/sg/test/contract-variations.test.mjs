@@ -15,6 +15,7 @@ import assert from "node:assert/strict";
 import { loadKb } from "../lib/kb.mjs";
 import { normalise, makeDocument, extractEmploymentContract } from "../lib/extract.mjs";
 import { verifyExtraction, checkQuote } from "../lib/verify-extraction.mjs";
+import { validateResults } from "../lib/pipeline.mjs";
 import { FIELD_SPECS } from "../lib/field-specs.mjs";
 import { runHiringFlow } from "../lib/pipeline.mjs";
 import { DOCS, scenarioFor, COMPLETE } from "../llm-eval/documents.mjs";
@@ -70,8 +71,8 @@ const CASES = [
   { id: "N7", title: "'from either side' wording", replace: [[NOTICE, "After confirmation, one month's written notice is required from either side."]], field: "notice_after_confirmation", model: said("After confirmation, one month's written notice is required from either side."), expect: { state: "verified", value: { employee: { n: 1, unit: "month" }, company: { n: 1, unit: "month" } }, ket: { n: 17, status: "compliant" }, check: { id: "employment_terms/check-probation-notice", status: "compliant" } }, todo: "G6: 'either side' not recognised, so the periods are not read (needs_fact today)" },
   { id: "N8a", title: "contract silent on notice after confirmation", replace: [[NOTICE, ""]], field: "notice_after_confirmation", model: notStated, expect: { state: "not_stated", ket: { n: 17, status: "risk" }, check: { id: "employment_terms/check-probation-notice", status: "risk" } } }, // legal question F11 on the check's label
   { id: "N8b", title: "silent, model quotes the probation notice instead", replace: [[NOTICE, ""]], field: "notice_after_confirmation", model: said("During probation, either party may terminate this employment by giving one (1) day's notice."), expect: { state: "rejected", ket: { n: 17, status: "needs_fact" }, check: { id: "employment_terms/check-probation-notice", status: "needs_fact" } } }, // fixed by G2 (was todo: accepted today as the notice after confirmation (compliant); a probation clause must not be used for this field)
-  { id: "N9a", title: "contradictory clauses, model quotes clause 11", replace: [[LAW, `${bothParties("two (2) months'").replace("After confirmation, either", "Either")} ${LAW}`]], field: "notice_after_confirmation", model: said(NOTICE), expect: { ket: { n: 17, status: "compliant" }, check: { id: "employment_terms/check-probation-notice", status: "needs_fact" } }, todo: "G3: risk today; two clauses give different notice, so needs_fact whichever is quoted (legal question F13)" },
-  { id: "N9b", title: "contradictory clauses, model quotes the later clause", replace: [[LAW, `${bothParties("two (2) months'").replace("After confirmation, either", "Either")} ${LAW}`]], field: "notice_after_confirmation", model: said("Either party may terminate this employment by giving two (2) months' notice."), expect: { ket: { n: 17, status: "compliant" }, check: { id: "employment_terms/check-probation-notice", status: "needs_fact" } }, todo: "G3: compliant today; must match N9a (legal question F13)" },
+  { id: "N9a", title: "contradictory clauses, model quotes clause 11", replace: [[LAW, `${bothParties("two (2) months'").replace("After confirmation, either", "Either")} ${LAW}`]], field: "notice_after_confirmation", model: said(NOTICE), expect: { ket: { n: 17, status: "needs_fact" }, check: { id: "employment_terms/check-probation-notice", status: "needs_fact" } } }, // fixed by G3 (was todo: risk today; two clauses give different notice, so needs_fact whichever is quoted (legal question F13)). KET 17 changed from compliant to needs_fact by the user's G3 decision (conflicting values: the KET item is needs_fact with lawyer review, never compliant); the notice-check expectation is unchanged.
+  { id: "N9b", title: "contradictory clauses, model quotes the later clause", replace: [[LAW, `${bothParties("two (2) months'").replace("After confirmation, either", "Either")} ${LAW}`]], field: "notice_after_confirmation", model: said("Either party may terminate this employment by giving two (2) months' notice."), expect: { ket: { n: 17, status: "needs_fact" }, check: { id: "employment_terms/check-probation-notice", status: "needs_fact" } } }, // fixed by G3 (was todo: compliant today; must match N9a (legal question F13)). KET 17 changed from compliant to needs_fact by the user's G3 decision (conflicting values: the KET item is needs_fact with lawyer review, never compliant); the notice-check expectation is unchanged.
   { id: "N10", title: "'as provided in the Employment Act'", replace: [[NOTICE, "After confirmation, notice of termination shall be as provided in the Employment Act."]], field: "notice_after_confirmation", model: said("After confirmation, notice of termination shall be as provided in the Employment Act."), expect: { ket: { n: 17, status: "unverified" }, check: { id: "employment_terms/check-probation-notice", status: "needs_fact" } }, todo: "G4: KET item 17 compliant today; a reference to the law is read like a policy reference (legal question F9)" },
   { id: "N11", title: "employee 4 weeks, Company 1 month (not comparable without an assumption)", replace: [[NOTICE, "After confirmation, you may resign by giving four (4) weeks' notice, and the Company may terminate your employment by giving one (1) month's notice."]], field: "notice_after_confirmation", model: said("After confirmation, you may resign by giving four (4) weeks' notice, and the Company may terminate your employment by giving one (1) month's notice."), expect: { state: "verified", check: { id: "employment_terms/check-probation-notice", status: "needs_fact" } } },
   { id: "N12", title: "either party, 1 month or salary in lieu", replace: [[NOTICE, "After confirmation, either party may terminate this employment by giving one (1) month's notice or salary in lieu."]], field: "notice_after_confirmation", model: said("After confirmation, either party may terminate this employment by giving one (1) month's notice or salary in lieu."), expect: { state: "verified", check: { id: "employment_terms/check-probation-notice", status: "compliant" } } },
@@ -112,8 +113,8 @@ const CASES = [
   { id: "E4", title: "annual leave by reference to a policy", replace: [[ANNUAL, "Annual leave is granted under the Company's leave policy."]], field: "annual_leave", model: said("Annual leave is granted under the Company's leave policy."), expect: { state: "reference_only", value: null, ket: { n: 14, part: "annual leave", status: "unverified" }, check: { id: "employment_terms/check-annual-leave", status: "needs_fact" } } },
   { id: "E5", title: "fabricated quote", field: "pay_day", model: said("Salary will be paid by the 5th of the following month."), expect: { state: "rejected", check: { id: "employment_terms/check-payslips-and-pay-timing", status: "needs_fact" }, quoteAbsentFromOutput: "paid by the 5th of the following month" } },
   { id: "E6", title: "quote stitched with '...'", field: "pay_day", model: said("Salary will be paid ... by the 10th of the following month."), expect: { state: "rejected", check: { id: "employment_terms/check-payslips-and-pay-timing", status: "needs_fact" } } },
-  { id: "E7a", title: "two pay dates, model quotes the 7th", replace: [[LAW, `Notwithstanding clause 4, salary will be paid by the 7th of the following month. ${LAW}`]], field: "pay_day", model: said("salary will be paid by the 7th of the following month."), expect: { check: { id: "employment_terms/check-payslips-and-pay-timing", status: "needs_fact", reasonMatch: /different|conflict|contradict/i } }, todo: "G3: the conflict is not detected; the result depends on the quote (legal question F13)" },
-  { id: "E7b", title: "two pay dates, model quotes the 10th", replace: [[LAW, `Notwithstanding clause 4, salary will be paid by the 7th of the following month. ${LAW}`]], field: "pay_day", model: said(PAY), expect: { check: { id: "employment_terms/check-payslips-and-pay-timing", status: "needs_fact" } }, todo: "G3: risk today; must match E7a (legal question F13)" },
+  { id: "E7a", title: "two pay dates, model quotes the 7th", replace: [[LAW, `Notwithstanding clause 4, salary will be paid by the 7th of the following month. ${LAW}`]], field: "pay_day", model: said("salary will be paid by the 7th of the following month."), expect: { check: { id: "employment_terms/check-payslips-and-pay-timing", status: "needs_fact", reasonMatch: /different|conflict|contradict/i } } }, // fixed by G3 (was todo: the conflict is not detected; the result depends on the quote (legal question F13)).
+  { id: "E7b", title: "two pay dates, model quotes the 10th", replace: [[LAW, `Notwithstanding clause 4, salary will be paid by the 7th of the following month. ${LAW}`]], field: "pay_day", model: said(PAY), expect: { check: { id: "employment_terms/check-payslips-and-pay-timing", status: "needs_fact" } } }, // fixed by G3 (was todo: risk today; must match E7a (legal question F13)).
   { id: "E8", title: "negated annual leave during probation", replace: [[ANNUAL, "You are not entitled to paid annual leave during probation."]], field: "annual_leave", model: said("You are not entitled to paid annual leave during probation."), expect: { state: "negated", ket: { n: 14, part: "annual leave", status: "needs_fact" }, check: { id: "employment_terms/check-annual-leave", status: "needs_fact" } } }, // fixed by G1 (was todo: annual-leave part compliant today; a negative statement is not stated leave (legal question F14))
   { id: "E9", title: "quote with changed case", field: "pay_day", model: said("salary will be paid by the 10th of the following month."), expect: { state: "rejected", check: { id: "employment_terms/check-payslips-and-pay-timing", status: "needs_fact" } } },
   { id: "E10", title: "curly apostrophe and non-breaking space in the quote only", field: "annual_leave", model: said("You are entitled to 14 days of paid annual leave per calendar year, pro-rated in the year of joining."), expect: { state: "verified", value: 14, ket: { n: 14, part: "annual leave", status: "compliant" }, check: { id: "employment_terms/check-annual-leave", status: "compliant" } } },
@@ -365,6 +366,103 @@ describe("G2: clause context", () => {
       assert.equal(noticeCheck(out).status, "risk");
       assert.equal(payCheck(out).status, "risk");
     }
+  });
+});
+
+// ------------------------------------------------------------------ G3: contradictory clauses (each new behaviour)
+const annualCheck = (out) => out.checklist.find((x) => x.item === "employment_terms/check-annual-leave");
+const ketsCheck = (out) => out.checklist.find((x) => x.item === "employment_terms/check-kets");
+const add = (text, sentence) => text.replace(LAW, `${sentence} ${LAW}`);
+
+describe("G3: contradictory clauses", () => {
+  test("G3-1 the same value stated in two clauses is not a conflict (notice and pay date)", () => {
+    const once = BASE.replace(NOTICE, bothParties("one (1) month's"));
+    const out = flow(add(once, "After confirmation, either party may terminate this employment by giving one (1) month's notice."), { notice_after_confirmation: said(bothParties("one (1) month's")) });
+    assert.equal(out.extraction_check.fields.notice_after_confirmation.state, "verified");
+    assert.equal(noticeCheck(out).status, "compliant");
+    const pay = flow(add(BASE, "For clarity, salary will be paid by the 10th of the following month."), { pay_day: said(PAY) });
+    assert.equal(pay.extraction_check.fields.pay_day.state, "verified");
+    assert.equal(payCheck(pay).status, "risk");
+  });
+  test("G3-2 two different annual-leave entitlements: KET part and annual-leave check needs_fact with lawyer review; both clauses kept with their values", () => {
+    const other = "You are entitled to 18 days of paid annual leave per calendar year.";
+    const out = flow(add(BASE, other), { annual_leave: said(ANNUAL) });
+    const f = out.extraction_check.fields.annual_leave;
+    assert.equal(f.state, "conflicting");
+    const entry = out.extraction_check.log.find((e) => e.field === "annual_leave" && e.event === "conflicting");
+    assert.deepEqual(entry.conflicts.map((c) => c.value).sort((a, b) => a - b), [14, 18]);
+    const part = ketOf(out, 14, "annual leave");
+    assert.equal(part.status, "needs_fact");
+    assert.equal(part.lawyer_review, true);
+    const r = annualCheck(out);
+    assert.equal(r.status, "needs_fact");
+    assert.equal(r.lawyer_review, true);
+    // In text without paragraph breaks a clause heading can precede the scanned clause ("Governing law You are ...");
+    // the stored quote is still word for word in the document and contains the whole clause.
+    for (const q of [ANNUAL, other]) assert.ok(r.evidence.some((e) => e.text.includes(q)), q);
+    assert.equal(ketsCheck(out).lawyer_review, true);
+  });
+  test("G3-3 contradictory notice: KET 17 and notice check needs_fact with lawyer review, whichever clause the model quoted; all clauses and values kept", () => {
+    const other = "Either party may terminate this employment by giving two (2) months' notice.";
+    for (const quoted of [NOTICE, other]) {
+      const out = flow(add(BASE, other), { notice_after_confirmation: said(quoted) });
+      const k = ketOf(out, 17);
+      assert.equal(k.status, "needs_fact");
+      assert.equal(k.lawyer_review, true);
+      assert.equal(k.conflicts.length, 2);
+      for (const q of [NOTICE, other]) assert.ok(k.conflicts.some((c) => c.quote.includes(q)), q);
+      assert.ok(k.conflicts.every((c) => c.value?.employee && c.value?.company));
+      assert.ok(k.conflicts.find((c) => c.selected_by_extraction).quote.includes(quoted));
+      const r = noticeCheck(out);
+      assert.equal(r.status, "needs_fact");
+      assert.equal(r.lawyer_review, true);
+      assert.doesNotMatch(r.reason, /prevails|takes precedence|overrides/i);
+    }
+  });
+  test("G3-4 unrelated clauses do not conflict: carry-forward days, a bonus date, a salary revision, the probation notice", () => {
+    const text = [
+      "Up to 5 days of unused annual leave may be carried forward to the next year.",
+      "The sign-on bonus will be paid by the 5th of the following month.",
+      "After confirmation, your basic salary will be revised to S$9,800 per month.",
+    ].reduce(add, BASE);
+    const out = flow(text, { annual_leave: said(ANNUAL), pay_day: said(PAY), basic_salary: said(SALARY), notice_after_confirmation: said(NOTICE) });
+    for (const field of ["annual_leave", "pay_day", "basic_salary", "notice_after_confirmation"]) assert.equal(out.extraction_check.fields[field].state, "verified", field);
+    assert.equal(annualCheck(out).status, "compliant");
+  });
+  test("G3-5 a negative statement is not a conflicting value", () => {
+    const out = flow(add(BASE, "You are not entitled to paid annual leave during probation."), { annual_leave: said(ANNUAL) });
+    assert.equal(out.extraction_check.fields.annual_leave.state, "verified");
+    assert.equal(annualCheck(out).status, "compliant");
+  });
+  test("G3-6 the whole document is scanned even when the model says 'not stated'", () => {
+    const out = flow(add(BASE, "Notwithstanding clause 4, salary will be paid by the 7th of the following month."), { pay_day: { found: false, quote: null } });
+    assert.equal(out.extraction_check.fields.pay_day.state, "conflicting");
+    assert.equal(payCheck(out).status, "needs_fact");
+    assert.equal(payCheck(out).lawyer_review, true);
+  });
+  test("G3-7 a semicolon sentence with a salary date and a bonus date is not a conflict", () => {
+    const sentence = "Salary will be paid by the 7th of the following month; bonuses will be paid by the 20th of the following month.";
+    const out = flow(BASE.replace(PAY, sentence), { pay_day: said("Salary will be paid by the 7th of the following month;") });
+    assert.equal(out.extraction_check.fields.pay_day.state, "verified");
+    assert.match(payCheck(out).reason, /day 7/);
+  });
+  test("G3-8 two start dates: KET item 4 needs_fact with lawyer review", () => {
+    const out = flow(add(BASE, "Your employment will commence on 4 January 2027."), { start_date: said(START) });
+    assert.equal(out.extraction_check.fields.start_date.state, "conflicting");
+    const k = ketOf(out, 4);
+    assert.equal(k.status, "needs_fact");
+    assert.equal(k.lawyer_review, true);
+  });
+  test("G3-9 the output check accepts conflict quotes that are in the document and blocks one that is not", () => {
+    const text = add(BASE, "You are entitled to 18 days of paid annual leave per calendar year.");
+    const out = flow(text, { annual_leave: said(ANNUAL) });
+    assert.equal(out.validation.passed, true);
+    const doc = makeDocument(text);
+    assert.deepEqual(validateResults(doc, out.checklist, out.calculations.cpf), []);
+    const tampered = structuredClone(out.checklist);
+    const kets = tampered.find((r) => r.item === "employment_terms/check-kets").evidence.find((e) => e.type === "ket_items");
+    kets.items.find((i) => i.n === 14).parts.find((p) => p.part === "annual leave").conflicts[1].quote = "You are entitled to 30 days of paid annual leave per calendar year.";
+    assert.ok(validateResults(doc, tampered, out.calculations.cpf).some((m) => /KET quote not found/.test(m)));
   });
 });
 
