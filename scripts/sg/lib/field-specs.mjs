@@ -45,7 +45,8 @@ export function parseDate(text) {
   return `${m[3]}-${mm}-${String(m[1]).padStart(2, "0")}`;
 }
 
-const money = (text) => { const m = String(text).match(/S?\$\s?([\d,]+(?:\.\d{2})?)/); return m ? Number(m[1].replace(/,/g, "")) : null; };
+// G6: "SGD 9,200" as well as "S$9,200" / "$9,200". Another currency code is not read.
+const money = (text) => { const m = String(text).match(/(?:S?\$|\bSGD)\s?([\d,]+(?:\.\d{2})?)/); return m ? Number(m[1].replace(/,/g, "")) : null; };
 const leaveDays = (text) => {
   const m = String(text).match(new RegExp(`\\b(\\d+|${NUM_WORD})\\s*(?:\\(\\d+\\)\\s*)?(?:working\\s+)?days?\\b`, "i"));
   if (!m) return null;
@@ -56,7 +57,7 @@ const firstDuration = (text) => { const d = parseDurations(text)[0]; return d ? 
 /** Notice after confirmation: { employee, company } durations, or null if the two parties' periods cannot be told apart. */
 function parseNotice(text) {
   const ds = parseDurations(text);
-  if (ds.length === 1 && /\b(?:either party|both parties|each party)\b/i.test(text)) { const d = { n: ds[0].n, unit: ds[0].unit, text: ds[0].text }; return { employee: d, company: d }; }
+  if (ds.length === 1 && /\b(?:either party|both parties|each party|either side|both sides|each side)\b/i.test(text)) { const d = { n: ds[0].n, unit: ds[0].unit, text: ds[0].text }; return { employee: d, company: d }; }
   if (ds.length !== 2) return null;
   const resign = text.search(/\bresign/i), terminate = text.search(/\b(?:terminate|dismiss)/i);
   if (resign < 0 || terminate < 0) return null;
@@ -106,18 +107,26 @@ export const FIELD_SPECS = {
   job_title_duties: { label: "the job title and duties", must: [/\b(?:appointed|position|job title|role|duties|responsib)/i], examples: { pass: "You are appointed as Senior Operations Manager.", fail: "You report to the Chief Operating Officer." } },
   start_date: { label: "the start date", must: [/\b(?:start|commenc|begin|join)/i, /\b\d{1,2} [A-Z][a-z]+ \d{4}\b/], parse: parseDate, examples: { pass: "Your employment starts on 1 December 2026.", fail: "Date: 20 November 2026" } },
   fixed_term_end: { label: "the end date or duration of a fixed-term contract", must: [/\b(?:fixed[- ]term|ends on|end date|expire|until|for a period of)/i], examples: { pass: "This fixed-term contract ends on 30 November 2027.", fail: "Your employment starts on 1 December 2026." } },
-  daily_hours: { label: "the daily working hours", must: [/\b\d{1,2}(?:[.:]\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)?\s*(?:to|-|until)\s*\d{1,2}(?:[.:]\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)|\b\d+(?:\.\d+)? hours (?:a|per) day\b/i], examples: { pass: "9.00 am to 6.00 pm", fail: "Monday to Friday" } },
+  daily_hours: { label: "the daily working hours", must: [/\b\d{1,2}(?:[.:]\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)?\s*(?:to|-|until)\s*\d{1,2}(?:[.:]\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)|\b\d+(?:\.\d+)? hours (?:a|per) day\b|\b(?:[01]?\d|2[0-3]):[0-5]\d\s*(?:to|-|until|and)\s*(?:[01]?\d|2[0-3]):[0-5]\d\b|\bbetween\s+\d{1,2}(?:[.:]\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)?\s+and\s+\d{1,2}(?:[.:]\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)/i],
+    // G6: "09:00 to 18:00" (24-hour, with a colon) and "between 9 am and 6 pm" are read as daily hours. A quote shorter than
+    // the minimum is accepted only if it is a complete am/pm time range ("9am-6pm") in a clause part about working hours. A time range introduced by
+    // "overtime" in the clause part the quote sits in is not the normal daily working hours.
+    shortContext: /\b(?:working hours|work(?:ing)? time|hours of work|office hours|you will work|normal hours)\b/i,
+    shortOk: /^\s*\d{1,2}(?:[.:]\d{2})?\s*(?:am|pm)\s*(?:-|–|to)\s*\d{1,2}(?:[.:]\d{2})?\s*(?:am|pm)\s*$/i,
+    partMustNot: [[/\bovertime\b[^.;]*?\b\d{1,2}(?:[.:]\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)?\s*(?:to|-|until|and)\s*\d/i, "is about overtime hours, not the normal daily working hours"]], examples: { pass: "9.00 am to 6.00 pm", fail: "Monday to Friday" } },
   days_per_week: { label: "the number of working days per week", must: [/\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\s*(?:to|-)\s*(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b|\b\d(?:\.\d)? (?:working )?days (?:a|per) week\b|\b(?:five|six|5|6)[- ]day (?:work )?week\b/i], examples: { pass: "Monday to Friday", fail: "9.00 am to 6.00 pm" } },
-  rest_day: { label: "the rest day", must: [/\b(?:rest day|day off|off day|off-day)\b/i], negative: [/\bno (?:weekly )?rest days?\b(?!\s+(?:pay|work|allowance|rate))/i, /\bnot (?:be )?(?:entitled to|given|provided with|granted) (?:a |any )?(?:weekly )?rest days?\b/i, /\brest days?\b[^.]*\b(?:is|are) not (?:provided|given|granted|applicable|available)\b/i,
+  // G6: "rest days", "off-days", "days off" (plural) are read as the rest day; every negative and conditional pattern
+  // covers the same wordings, so a plural negative is never read as positive.
+  rest_day: { label: "the rest day", must: [/\b(?:rest[- ]days?|off[- ]?days?|days? off)\b/i], negative: [/\bno (?:weekly )?(?:rest[- ]days?|off[- ]?days?|days? off)\b(?!\s+(?:pay|work|allowance|rate))/i, /\bnot (?:be )?(?:entitled to|given|provided with|granted) (?:a |any )?(?:weekly )?(?:rest[- ]days?|off[- ]?days?|days? off)\b/i, /\b(?:rest[- ]days?|off[- ]?days?|days? off)\b[^.]*\b(?:is|are) not (?:provided|given|granted|applicable|available)\b/i,
     // G6 negation coverage: "Rest day: none." and "You will not have a rest day."
-    /\brest days?\s*[:–—-]\s*(?:none|nil|not applicable|n\/a)\b/i, /\b(?:not|never) (?:have|get|receive|be (?:entitled to|given|provided with|granted|allowed)) (?:a |any )?(?:weekly )?rest days?\b/i],
+    /\b(?:rest[- ]days?|off[- ]?days?|days? off)\s*[:–—-]\s*(?:none|nil|not applicable|n\/a)\b/i, /\b(?:not|never) (?:have|get|receive|be (?:entitled to|given|provided with|granted|allowed)) (?:a |any )?(?:weekly )?(?:rest[- ]days?|off[- ]?days?|days? off)\b/i],
     // A rest day stated only on a condition ("If a rest day is granted, it will be Sunday."): not evidence that one is
     // provided, and not a statement that there is none (G6).
-    conditional: [/\b(?:if|in the event that|should|where)\b[^.;]*\brest days?\b[^.;]*\b(?:is|are) (?:granted|given|provided|allowed|approved|available)\b/i],
+    conditional: [/\b(?:if|in the event that|should|where)\b[^.;]*\b(?:rest[- ]days?|off[- ]?days?|days? off)\b[^.;]*\b(?:is|are) (?:granted|given|provided|allowed|approved|available)\b/i],
     examples: { negated: "No rest day is provided.", pass: "Your rest day is Sunday.", fail: "Monday to Friday" } },
   place_of_work: { label: "the place of work", must: [/\b(?:place of work|workplace|work location|based at|located at|office at)\b/i], examples: { pass: "Your place of work is our office at Anson Road, Singapore.", fail: "Harbourline Analytics Pte. Ltd., Singapore" } },
   salary_period: { label: "the salary period", must: [/\b(?:salary period|pay period)\b/i], examples: { pass: "The salary period is the calendar month.", fail: "Salary will be paid by the 10th of the following month." } },
-  basic_salary: { label: "the basic salary", must: [/\b(?:basic (?:monthly )?(?:salary|pay)|base salary)\b/i, /\$\s?[\d,]+/], parse: money, examples: { pass: "Your basic salary is S$9,200 per month", fail: "a fixed monthly transport allowance of S$300" } },
+  basic_salary: { label: "the basic salary", must: [/\b(?:basic (?:monthly )?(?:salary|pay)|base salary)\b/i, /(?:\$|\bSGD)\s?[\d,]+/], parse: money, examples: { pass: "Your basic salary is S$9,200 per month", fail: "a fixed monthly transport allowance of S$300" } },
   fixed_allowances: { label: "a fixed allowance", must: [/\ballowance\b/i, /\$\s?[\d,]+/], parse: (t) => { const m = t.match(/fixed (?:monthly )?([a-z ]*allowance)/i); const a = money(t); return a === null ? null : { name: m ? m[1].trim() : "allowance", amount: a }; }, negative: [/\bno (?:\w+ )?allowances?\b/i, /\ballowances?\s*:\s*(?:none|nil|not applicable)\b/i, /\bnot (?:be )?entitled to (?:any )?(?:\w+ )?allowances?\b/i], examples: { negated: "You are not entitled to any housing allowance.", pass: "a fixed monthly transport allowance of S$300", fail: "Your basic salary is S$9,200 per month" } },
   fixed_deductions: {
     label: "a fixed deduction",

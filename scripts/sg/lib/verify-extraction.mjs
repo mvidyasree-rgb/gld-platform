@@ -37,7 +37,8 @@ export function checkQuote(doc, name, quote) {
   const location = doc.locate(quote);
   if (!location) reasons.push("not found word for word in the document");
   const q = normalise(quote);
-  if (q.length < (spec.min ?? DEFAULT_MIN_QUOTE)) reasons.push(`too short to identify the clause (${q.length} characters)`);
+  const shortAccepted = !!location && !!spec.shortOk?.test(q) && (!spec.shortContext || spec.shortContext.test(doc.contextOf?.(location)?.part ?? q));
+  if (q.length < (spec.min ?? DEFAULT_MIN_QUOTE) && !shortAccepted) reasons.push(`too short to identify the clause (${q.length} characters)`);
   // A negative statement is checked only once the quote is known to be in the document, so an invented "none" is
   // rejected like any other invented quote. With an exception ("no deductions other than ...") it is not read.
   if (!reasons.length && (spec.negative ?? []).some((re) => re.test(q))) {
@@ -52,6 +53,7 @@ export function checkQuote(doc, name, quote) {
   }
   if (!spec.must.every((re) => re.test(q))) reasons.push(`does not state ${spec.label}`);
   for (const [re, why] of spec.mustNot ?? []) if (re.test(q)) reasons.push(why);
+  if (!reasons.length && spec.partMustNot) { const part = doc.contextOf?.(location)?.part ?? q; for (const [re, why] of spec.partMustNot) if (re.test(q) || re.test(part)) reasons.push(why); }
   if (!reasons.length && spec.context) { const why = contextProblem(doc, location, q, spec.context); if (why) reasons.push(why); }
   if (reasons.length) return { ok: false, reasons, location, ...(spec.context && location ? { context: doc.contextOf(location) } : {}) };
   // G5: wording that does not establish the entitlement (annual leave). Discretionary or uncertain wording first (outside
@@ -223,6 +225,18 @@ export function verifyExtraction(doc, raw, { detector = null } = {}) {
     }
   }
 
+  // G6: for the fields whose wording G6 widened, a "not stated" answer is checked against the whole document with the
+  // same field rules (the deterministic detector knows only the template wording). A clause that passes them makes the
+  // field possibly stated (needs_fact), never verified: the existing rule for a clause the extraction missed.
+  for (const name of G6_SCANNED) {
+    const f = fields[name];
+    if (f.state !== EVIDENCE_STATE.NOT_STATED) continue;
+    const hit = DECISIVE[name] ? scanField(doc, name)[0] : scanUnits(doc, name)[0];
+    if (!hit) continue;
+    fields[name] = { state: EVIDENCE_STATE.POSSIBLY_STATED, found: false, quote: null, value: null, candidate: hit.quote, found_by: "whole_document_scan", previous_state: f.state };
+    log.push({ field: name, event: "possibly_stated", candidate: hit.quote, found_by: "whole_document_scan", note: "Extraction said not stated; a clause that passes the field rules was found in the document." });
+  }
+
   // Whole-document scan of decisive fields (G3, Fix B). Applies whatever the extractor did: quoted a clause, said "not
   // stated", gave a quote that was rejected, or quoted a negative clause. A conflict between the document's own clauses
   // is never hidden by the model's selection. A rejected quote is never put among the conflicts (it may not be in the
@@ -374,6 +388,17 @@ function scanLawReferences(doc, name) {
   if (!doc.units) return [];
   const { sentences, parts } = doc.units();
   const read = (u) => (checkQuote(doc, name, u.text).law_reference ? { quote: u.text, location: { start: u.start, end: u.end } } : null);
+  const fromParts = parts.map(read).filter(Boolean);
+  const fromSentences = sentences.filter((s) => !fromParts.some((p) => p.location.start >= s.start && p.location.end <= s.end)).map(read).filter(Boolean);
+  return [...fromParts, ...fromSentences];
+}
+
+const G6_SCANNED = ["daily_hours", "rest_day", "notice_after_confirmation", "basic_salary"];
+/** G6: clause parts (then sentences) that pass the field's rules as a positive statement (non-decisive fields). */
+function scanUnits(doc, name) {
+  if (!doc.units) return [];
+  const { sentences, parts } = doc.units();
+  const read = (u) => { const c = checkQuote(doc, name, u.text); return c.ok ? { quote: u.text, location: { start: u.start, end: u.end } } : null; };
   const fromParts = parts.map(read).filter(Boolean);
   const fromSentences = sentences.filter((s) => !fromParts.some((p) => p.location.start >= s.start && p.location.end <= s.end)).map(read).filter(Boolean);
   return [...fromParts, ...fromSentences];

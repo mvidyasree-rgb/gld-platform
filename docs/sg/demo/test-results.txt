@@ -1,16 +1,16 @@
 # Prototype test results
 # Command: npm run test:sg (node --test --test-reporter=spec "scripts/sg/test/*.test.mjs")
-# Run on 2026-12-16T10:27Z, Node v24.14.0
+# Run on 2026-12-16T10:37Z, Node v24.14.0
 ▶ Contract variations: 1. Working hours
-  ⚠ W1 '9am-6pm' # G6: rejected today as too short (7 characters); the time range is specific enough
-  ⚠ W2 24-hour '09:00 to 18:00' # G6: the field rule requires am/pm
+  ✔ W1 '9am-6pm'
+  ✔ W2 24-hour '09:00 to 18:00'
   ✔ W3 '8 hours a day'
   ✔ W4 weekly hours only ('44 hours a week')
   ✔ W5a 'normal office hours', model quotes it
   ⚠ W5b 'normal office hours', model says not stated # G5: risk today; the same contract must give needs_fact whatever the model answers (legal question F8)
   ✔ W6 hours missing
   ✔ W7 '9.00 a.m. to 6.00 p.m.'
-  ⚠ W8 'between 9 am and 6 pm' # G6: 'between ... and' not recognised
+  ✔ W8 'between 9 am and 6 pm'
   ✔ W9a 'at times to be agreed', model quotes it
   ⚠ W9b 'at times to be agreed', model says not stated # G5: risk today; must match W9a (legal question F8)
   ✔ W10 '9:00am to 6:00pm'
@@ -23,7 +23,7 @@
   ✔ N4 either party, 2 months
   ✔ N5 employee 30 days, Company 1 month (not comparable without an assumption)
   ✔ N6 employee 1 week, Company 1 month (certainly different)
-  ⚠ N7 'from either side' wording # G6: 'either side' not recognised, so the periods are not read (needs_fact today)
+  ✔ N7 'from either side' wording
   ✔ N8a contract silent on notice after confirmation
   ✔ N8b silent, model quotes the probation notice instead
   ✔ N9a contradictory clauses, model quotes clause 11
@@ -41,15 +41,15 @@
   ✔ R5b no rest day, Part 4 employee
   ✔ R6a 'No rest day is provided', manager outside Part 4
   ✔ R6b 'No rest day is provided', Part 4 employee
-  ⚠ R7 'rest days are Saturday and Sunday' # G6: plural 'rest days' not recognised
-  ⚠ R8 'off-days' # G6: plural 'off-days' not recognised
+  ✔ R7 'rest days are Saturday and Sunday'
+  ✔ R8 'off-days'
 ✔ Contract variations: 3. Rest day
 ▶ Contract variations: 4a. Salary and allowances
   ✔ S1 monthly basic salary
   ✔ S2 annual basic salary: status
   ⚠ S2v annual basic salary: value keeps the period # G7: the value is a bare number today (110400); the period is lost
   ✔ S3 'annual salary' without 'basic'
-  ⚠ S4 'SGD 9,200' # G6: 'SGD' currency not recognised
+  ✔ S4 'SGD 9,200'
   ✔ S5 two fixed allowances: status
   ⚠ S5v two fixed allowances: both values read # G7: only the first allowance is read today
   ✔ S6 allowances without an amount
@@ -223,6 +223,16 @@
   ✔ G5-8 the output check: a discretionary or carry-forward result relabelled compliant is caught
   ✔ G5-9 other leave fields are unaffected: 'Hospitalisation leave: up to 60 days a year' is still read as stated
 ✔ G5: annual-leave wording that does not establish the entitlement
+▶ G6 (remaining): common positive wording, without letting negative, conditional or partial wording through
+  ✔ G6R-1 hours '9am-6pm', '09:00 to 18:00', 'between 9 am and 6 pm': verified when quoted (fragment or clause); not stated gives needs_fact; an invented quote is rejected
+  ✔ G6R-2 hours safeguards: an overtime range (quoted or as a fragment) and a short range from a clause not about working hours are not the daily hours; short incomplete quotes stay too short
+  ✔ G6R-3 plural rest days, off-days and days off are read as stated for the clause quoted; not stated gives needs_fact
+  ✔ G6R-4 plural and off-day negatives and conditionals are never read as positive, whatever the model answered
+  ✔ G6R-5 a plural positive and an off-day negative in the same contract: needs_fact with lawyer review for both model choices (Fix A)
+  ✔ G6R-6 notice 'from either side': both periods read (KET 17 and the notice check compliant, for the clause or a fragment); not stated gives needs_fact; contradictory clauses keep the G3 conflict; 'no notice ... from either side' stays negated
+  ✔ G6R-7 salary 'SGD 9,200': read as 9,200 when quoted; not stated gives needs_fact; another currency code is not read; contradictory amounts keep the G3 conflict
+  ✔ G6R-8 the output check: an off-day negative or an overtime range relabelled compliant is caught
+✔ G6 (remaining): common positive wording, without letting negative, conditional or partial wording through
 ▶ Contract variations: the case table itself
   ✔ every case has a unique id, one field, and at least one expectation
 ✔ Contract variations: the case table itself
@@ -326,68 +336,16 @@
   ✔ work-pass agent evaluators (not built in this prototype; a foreign-hire matter is blocked, see previous test) # TODO
   ✔ SHG contribution amounts (tables held as unverified in the knowledge base) # TODO
 ✔ Statuses, coverage and the release gate
-ℹ tests 259
-ℹ suites 33
-ℹ pass 244
+ℹ tests 267
+ℹ suites 34
+ℹ pass 259
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
-ℹ todo 15
-ℹ duration_ms 6064.4645
+ℹ todo 8
+ℹ duration_ms 6865.1902
 
 ✖ failing tests:
-
-test at scripts\sg\test\contract-variations.test.mjs:176:19
-⚠ W1 '9am-6pm' # G6: rejected today as too short (7 characters); the time range is specific enough
-  AssertionError [ERR_ASSERTION]: W1: evidence state
-  + actual - expected
-  
-  + 'rejected'
-  - 'verified'
-  
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:152:23)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:176:55)
-      at Test.runInAsyncScope (node:async_hooks:228:14)
-      at Test.run (node:internal/test_runner/test:1118:25)
-      at Test.start (node:internal/test_runner/test:1015:17)
-      at node:internal/test_runner/test:1531:71
-      at node:internal/per_context/primordials:466:82
-      at new Promise (<anonymous>)
-      at new SafePromise (node:internal/per_context/primordials:435:3)
-      at node:internal/per_context/primordials:466:9 {
-    generatedMessage: false,
-    code: 'ERR_ASSERTION',
-    actual: 'rejected',
-    expected: 'verified',
-    operator: 'strictEqual',
-    diff: 'simple'
-  }
-
-test at scripts\sg\test\contract-variations.test.mjs:176:19
-⚠ W2 24-hour '09:00 to 18:00' # G6: the field rule requires am/pm
-  AssertionError [ERR_ASSERTION]: W2: evidence state
-  + actual - expected
-  
-  + 'rejected'
-  - 'verified'
-  
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:152:23)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:176:55)
-      at Test.runInAsyncScope (node:async_hooks:228:14)
-      at Test.run (node:internal/test_runner/test:1118:25)
-      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
-      at Test.postRun (node:internal/test_runner/test:1247:19)
-      at Test.run (node:internal/test_runner/test:1175:12)
-      at async Promise.all (index 0)
-      at async Suite.run (node:internal/test_runner/test:1533:7)
-      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
-    generatedMessage: false,
-    code: 'ERR_ASSERTION',
-    actual: 'rejected',
-    expected: 'verified',
-    operator: 'strictEqual',
-    diff: 'simple'
-  }
 
 test at scripts\sg\test\contract-variations.test.mjs:176:19
 ⚠ W5b 'normal office hours', model says not stated # G5: risk today; the same contract must give needs_fact whatever the model answers (legal question F8)
@@ -409,30 +367,6 @@ test at scripts\sg\test\contract-variations.test.mjs:176:19
     code: 'ERR_ASSERTION',
     actual: 'risk',
     expected: 'needs_fact',
-    operator: 'strictEqual',
-    diff: 'simple'
-  }
-
-test at scripts\sg\test\contract-variations.test.mjs:176:19
-⚠ W8 'between 9 am and 6 pm' # G6: 'between ... and' not recognised
-  AssertionError [ERR_ASSERTION]: W8: evidence state
-  + actual - expected
-  
-  + 'rejected'
-  - 'verified'
-  
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:152:23)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:176:55)
-      at Test.runInAsyncScope (node:async_hooks:228:14)
-      at Test.run (node:internal/test_runner/test:1118:25)
-      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
-      at Test.postRun (node:internal/test_runner/test:1247:19)
-      at Test.run (node:internal/test_runner/test:1175:12)
-      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
-    generatedMessage: false,
-    code: 'ERR_ASSERTION',
-    actual: 'rejected',
-    expected: 'verified',
     operator: 'strictEqual',
     diff: 'simple'
   }
@@ -462,87 +396,6 @@ test at scripts\sg\test\contract-variations.test.mjs:176:19
   }
 
 test at scripts\sg\test\contract-variations.test.mjs:176:19
-⚠ N7 'from either side' wording # G6: 'either side' not recognised, so the periods are not read (needs_fact today)
-  AssertionError [ERR_ASSERTION]: N7: value read from the quote
-  + actual - expected
-  
-  + null
-  - {
-  -   company: {
-  -     n: 1,
-  -     unit: 'month'
-  -   },
-  -   employee: {
-  -     n: 1,
-  -     unit: 'month'
-  -   }
-  - }
-  
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:153:28)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:176:55)
-      at Test.runInAsyncScope (node:async_hooks:228:14)
-      at Test.run (node:internal/test_runner/test:1118:25)
-      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
-      at Test.postRun (node:internal/test_runner/test:1247:19)
-      at Test.run (node:internal/test_runner/test:1175:12)
-      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
-    generatedMessage: false,
-    code: 'ERR_ASSERTION',
-    actual: null,
-    expected: { employee: { n: 1, unit: 'month' }, company: { n: 1, unit: 'month' } },
-    operator: 'deepStrictEqual',
-    diff: 'simple'
-  }
-
-test at scripts\sg\test\contract-variations.test.mjs:176:19
-⚠ R7 'rest days are Saturday and Sunday' # G6: plural 'rest days' not recognised
-  AssertionError [ERR_ASSERTION]: R7: evidence state
-  + actual - expected
-  
-  + 'rejected'
-  - 'verified'
-  
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:152:23)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:176:55)
-      at Test.runInAsyncScope (node:async_hooks:228:14)
-      at Test.run (node:internal/test_runner/test:1118:25)
-      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
-      at Test.postRun (node:internal/test_runner/test:1247:19)
-      at Test.run (node:internal/test_runner/test:1175:12)
-      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
-    generatedMessage: false,
-    code: 'ERR_ASSERTION',
-    actual: 'rejected',
-    expected: 'verified',
-    operator: 'strictEqual',
-    diff: 'simple'
-  }
-
-test at scripts\sg\test\contract-variations.test.mjs:176:19
-⚠ R8 'off-days' # G6: plural 'off-days' not recognised
-  AssertionError [ERR_ASSERTION]: R8: evidence state
-  + actual - expected
-  
-  + 'rejected'
-  - 'verified'
-  
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:152:23)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:176:55)
-      at Test.runInAsyncScope (node:async_hooks:228:14)
-      at Test.run (node:internal/test_runner/test:1118:25)
-      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
-      at Test.postRun (node:internal/test_runner/test:1247:19)
-      at Test.run (node:internal/test_runner/test:1175:12)
-      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
-    generatedMessage: false,
-    code: 'ERR_ASSERTION',
-    actual: 'rejected',
-    expected: 'verified',
-    operator: 'strictEqual',
-    diff: 'simple'
-  }
-
-test at scripts\sg\test\contract-variations.test.mjs:176:19
 ⚠ S2v annual basic salary: value keeps the period # G7: the value is a bare number today (110400); the period is lost
   AssertionError [ERR_ASSERTION]: S2v: value read from the quote
   + actual - expected
@@ -566,30 +419,6 @@ test at scripts\sg\test\contract-variations.test.mjs:176:19
     actual: 110400,
     expected: { amount: 110400, period: 'year' },
     operator: 'deepStrictEqual',
-    diff: 'simple'
-  }
-
-test at scripts\sg\test\contract-variations.test.mjs:176:19
-⚠ S4 'SGD 9,200' # G6: 'SGD' currency not recognised
-  AssertionError [ERR_ASSERTION]: S4: evidence state
-  + actual - expected
-  
-  + 'rejected'
-  - 'verified'
-  
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:152:23)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:176:55)
-      at Test.runInAsyncScope (node:async_hooks:228:14)
-      at Test.run (node:internal/test_runner/test:1118:25)
-      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
-      at Test.postRun (node:internal/test_runner/test:1247:19)
-      at Test.run (node:internal/test_runner/test:1175:12)
-      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
-    generatedMessage: false,
-    code: 'ERR_ASSERTION',
-    actual: 'rejected',
-    expected: 'verified',
-    operator: 'strictEqual',
     diff: 'simple'
   }
 

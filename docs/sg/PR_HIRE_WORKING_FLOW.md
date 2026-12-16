@@ -304,6 +304,8 @@ Negative and conditional wording (G6, first part): for the rest day, medical ben
 
 Annual-leave wording that does not establish the entitlement (G5): a carry-forward, encashment or forfeiture clause, or discretionary or not-fixed wording ("at the Company's discretion", "up to 14 days", "to be confirmed"), is `possibly_stated`, so KET item 14 (annual leave) and the annual-leave check need a fact, whatever the model answered. It is never compliant, and no entitlement is assumed.
 
+Common wording (G6, remaining): daily hours as "9am-6pm", "09:00 to 18:00" or "between 9 am and 6 pm"; rest days as "rest days", "off-days" or "days off"; notice "from either side"; salary in "SGD". The negative and conditional rest-day patterns cover the same wordings, an overtime time range is not the daily hours, and a "not stated" answer for these fields is checked against the whole contract (a clause that passes the rules gives needs_fact).
+
 Values (pay day, days of leave, notice durations, CPF rate, dates) are read from the verified quote by the
 field's parser; any value the extractor supplies is discarded (and logged if it contradicts the quote).
 `evaluateKets` refuses fields that have not been through this check.
