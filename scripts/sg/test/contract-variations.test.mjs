@@ -580,6 +580,114 @@ describe("Fix A: positive against negative statements", () => {
   });
 });
 
+// ------------------------------------------------------------------ Fix B: conflicts behind the model's selection
+// The G3 conflict scan runs whatever the model returned: a valid clause, a quote that is rejected (invented, or from the
+// wrong context), a negative clause, or "not stated". The conflict must not depend on that choice.
+const NOT_STATED = { found: false, quote: null };
+// The output summary gives each field's state; the clauses are in the intake log's "conflicting" entry.
+const conflictOf = (out, field) => ({ ...(out.extraction_check.log.findLast((e) => e.field === field && e.event === "conflicting") ?? {}), state: out.extraction_check.fields[field].state });
+const conflictQuotes = (field) => (field.conflicts ?? []).map((c) => c.quote);
+function expectConflict(out, field, quotes, { ket, check, label }) {
+  const fld = conflictOf(out, field);
+  assert.equal(fld.state, "conflicting", label);
+  for (const q of quotes) assert.ok(conflictQuotes(fld).some((c) => c.includes(q)), `${label}: clause kept: ${q}`);
+  if (ket) {
+    const k = ketOf(out, ...ket);
+    assert.equal(k.status, "needs_fact", label);
+    assert.equal(k.lawyer_review, true, label);
+    for (const q of quotes) assert.ok(k.conflicts.some((c) => c.quote.includes(q)), `${label}: KET keeps ${q}`);
+  }
+  const r = check(out);
+  assert.equal(r.status, "needs_fact", label);
+  assert.equal(r.lawyer_review, true, label);
+  for (const q of quotes) assert.ok(r.evidence.some((e) => e.text.includes(q)), `${label}: check evidence keeps ${q}`);
+  assert.ok(out.lawyer_review.some((x) => x.item === r.item), label);
+  assert.equal(out.release.status, "released_pending_facts", label);
+  assert.equal(out.validation.passed, true, label);
+  return fld;
+}
+
+describe("Fix B: conflicts are found whatever the model selected", () => {
+  // C1: annual leave. A qualified negative (probation) and two entitlements, 14 and 18 days.
+  const PROBATION_NONE = "You are not entitled to paid annual leave during probation.";
+  const EIGHTEEN = "You are entitled to 18 days of paid annual leave per calendar year.";
+  const C1 = add(add(BASE, PROBATION_NONE), EIGHTEEN);
+  const C1_MODEL = {
+    "valid (14 days)": said(ANNUAL), "valid (18 days)": said(EIGHTEEN), "negated (the probation clause)": said(PROBATION_NONE),
+    "rejected (invented clause)": said("You are entitled to 21 days of paid annual leave per year."), "not stated": NOT_STATED,
+  };
+  for (const [label, answer] of Object.entries(C1_MODEL)) {
+    test(`B-1 (review C1) annual leave 14 vs 18 days with a probation exclusion; model: ${label}`, () => {
+      const out = flow(C1, { annual_leave: answer });
+      const fld = expectConflict(out, "annual_leave", [ANNUAL, EIGHTEEN], { ket: [14, "annual leave"], check: annualCheck, label });
+      assert.deepEqual(fld.conflicts.filter((c) => c.value !== null).map((c) => c.value).sort(), [14, 18]);
+      if (label.startsWith("negated")) {
+        assert.equal(fld.previous_state, "negated");
+        assert.ok(fld.conflicts.some((c) => c.kind === "negative" && c.quote === PROBATION_NONE && c.selected_by_extraction));
+      }
+      if (label.startsWith("rejected")) {
+        assert.equal(fld.previous_state, "rejected");
+        assert.ok(!conflictQuotes(fld).some((q) => q.includes("21 days")), "a rejected quote is never kept as a conflict");
+        assert.equal(fld.rejected_quote, answer.quote);
+      }
+    });
+  }
+
+  // C2: notice. A probation notice clause and two contradictory post-confirmation clauses (clause 11 and a later one).
+  const PROBATION_NOTICE = "During probation, either party may terminate this employment by giving one (1) day's notice.";
+  const TWO_MONTHS = "Either party may terminate this employment by giving two (2) months' notice.";
+  const C2 = add(BASE, TWO_MONTHS);
+  const C2_MODEL = {
+    "valid (clause 11)": said(NOTICE), "valid (later clause)": said(TWO_MONTHS), "rejected (probation clause, wrong context)": said(PROBATION_NONE_NOTICE()),
+    "rejected (invented clause)": said("Either party may terminate this employment by giving three (3) months' notice."), "not stated": NOT_STATED,
+  };
+  function PROBATION_NONE_NOTICE() { return PROBATION_NOTICE; }
+  for (const [label, answer] of Object.entries(C2_MODEL)) {
+    test(`B-2 (review C2) post-confirmation notice in two contradictory clauses; model: ${label}`, () => {
+      const out = flow(C2, { notice_after_confirmation: answer });
+      const fld = expectConflict(out, "notice_after_confirmation", [TWO_MONTHS, "two (2) weeks' notice"], { ket: [17], check: noticeCheck, label });
+      assert.ok(!conflictQuotes(fld).some((q) => q === PROBATION_NOTICE), "the probation-period clause is a different context");
+      if (label.startsWith("rejected")) assert.equal(fld.previous_state, "rejected");
+    });
+  }
+  test("B-3 notice: a negative statement after confirmation plus two contradictory clauses; model quotes the negative", () => {
+    const negative = "After confirmation, no notice period applies.";
+    const out = flow(add(C2, negative), { notice_after_confirmation: said(negative) });
+    const fld = conflictOf(out, "notice_after_confirmation");
+    assert.equal(fld.state, "conflicting");
+    assert.equal(ketOf(out, 17).status, "needs_fact");
+    assert.equal(ketOf(out, 17).lawyer_review, true);
+    assert.equal(noticeCheck(out).lawyer_review, true);
+  });
+
+  // C6: pay date. A bonus date, salary by the 10th (clause 4) and salary by the 7th ("notwithstanding clause 4").
+  const BONUS = "The sign-on bonus will be paid by the 5th of the following month.";
+  const SEVENTH = "Notwithstanding clause 4, salary will be paid by the 7th of the following month.";
+  const C6 = add(add(BASE, BONUS), SEVENTH);
+  const C6_MODEL = {
+    "valid (clause 4)": said("by the 10th"), "valid (the 7th)": said(SEVENTH), "rejected (bonus clause, wrong context)": said(BONUS),
+    "rejected (invented clause)": said("Salary will be paid by the 1st of each month."), "not stated": NOT_STATED,
+  };
+  for (const [label, answer] of Object.entries(C6_MODEL)) {
+    test(`B-4 (review C6) salary pay date by the 10th vs by the 7th, with a bonus date; model: ${label}`, () => {
+      const out = flow(C6, { pay_day: answer });
+      const fld = expectConflict(out, "pay_day", ["10th", SEVENTH], { check: payCheck, label });
+      assert.ok(!conflictQuotes(fld).some((q) => q.includes("sign-on bonus")), "the bonus date is a different payment");
+    });
+  }
+
+  test("B-5 no conflict, no change: a single post-confirmation clause behind a rejected probation quote stays rejected (needs_fact, no lawyer review)", () => {
+    const out = flow(BASE, { notice_after_confirmation: said("During probation, either party may terminate this employment by giving one (1) day's notice.") });
+    assert.equal(conflictOf(out, "notice_after_confirmation").state, "rejected");
+    assert.equal(noticeCheck(out).status, "needs_fact");
+  });
+  test("B-6 no conflict, no change: repeated identical annual-leave clauses behind a negated quote stay negated", () => {
+    const out = flow(add(add(BASE, ANNUAL), "You are not entitled to paid annual leave during probation."), { annual_leave: said("You are not entitled to paid annual leave during probation.") });
+    assert.equal(conflictOf(out, "annual_leave").state, "negated");
+    assert.equal(ketOf(out, 14, "annual leave").status, "needs_fact");
+  });
+});
+
 describe("Contract variations: the case table itself", () => {
   test("every case has a unique id, one field, and at least one expectation", () => {
     assert.equal(new Set(CASES.map((c) => c.id)).size, CASES.length);

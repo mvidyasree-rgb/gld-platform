@@ -157,11 +157,14 @@ export function verifyExtraction(doc, raw, { detector = null } = {}) {
     }
   }
 
-  // Whole-document scan of decisive fields (G3). Applies whether the extractor quoted a clause, said "not stated", or
-  // was contradicted by the patterns; rejected and negated fields are already needs_fact and keep their state.
+  // Whole-document scan of decisive fields (G3, Fix B). Applies whatever the extractor did: quoted a clause, said "not
+  // stated", gave a quote that was rejected, or quoted a negative clause. A conflict between the document's own clauses
+  // is never hidden by the model's selection. A rejected quote is never put among the conflicts (it may not be in the
+  // document); it is kept, with its reasons, as extraction_rejected. A negated quote is word for word in the document
+  // and is kept among the conflicts as a negative statement (value null), marked as the model's selection.
   for (const name of Object.keys(DECISIVE)) {
     const f = fields[name];
-    if (![EVIDENCE_STATE.VERIFIED, EVIDENCE_STATE.NOT_STATED, EVIDENCE_STATE.POSSIBLY_STATED].includes(f.state)) continue;
+    if (![EVIDENCE_STATE.VERIFIED, EVIDENCE_STATE.NOT_STATED, EVIDENCE_STATE.POSSIBLY_STATED, EVIDENCE_STATE.REJECTED, EVIDENCE_STATE.NEGATED].includes(f.state)) continue;
     const selected = f.state === EVIDENCE_STATE.VERIFIED && f.value !== null && f.value !== undefined ? [{ quote: f.quote, value: f.value, location: f.location, selected: true }] : [];
     const others = scanField(doc, name).filter((c) => !selected.some((s) => s.location && c.location.start < s.location.end && s.location.start < c.location.end));
     const entries = [...selected, ...others];
@@ -169,8 +172,16 @@ export function verifyExtraction(doc, raw, { detector = null } = {}) {
     for (const e of entries) { const g = groups.find((x) => DECISIVE[name].same(x[0].value, e.value)); if (g) g.push(e); else groups.push([e]); }
     if (groups.length < 2) continue;
     const conflicts = entries.map((e) => ({ quote: e.quote, value: e.value, ...(e.selected ? { selected_by_extraction: true } : {}) }));
-    fields[name] = { state: EVIDENCE_STATE.CONFLICTING, found: false, quote: null, value: null, conflicts, previous_state: f.state };
-    log.push({ field: name, event: "conflicting", conflicts, note: "The document states this field in more than one clause with different values. All are kept; which applies is not decided." });
+    const overlapsAny = (loc) => loc && conflicts.length && entries.some((e) => e.location && e.location.start < loc.end && loc.start < e.location.end);
+    if (f.state === EVIDENCE_STATE.NEGATED && f.quote && !overlapsAny(f.location)) {
+      for (const q of [...new Set([f.quote, ...(f.statements ?? []).filter((x) => x.kind === "negative").map((x) => x.quote)])]) conflicts.push({ kind: "negative", quote: q, value: null, ...(q === f.quote ? { selected_by_extraction: true } : {}) });
+    }
+    fields[name] = {
+      state: EVIDENCE_STATE.CONFLICTING, found: false, quote: null, value: null, conflicts, previous_state: f.state,
+      ...(f.state === EVIDENCE_STATE.REJECTED ? { extraction_rejected: { quote: f.offered_quote ?? null, reasons: f.reasons ?? [] } } : {}),
+      ...(f.state === EVIDENCE_STATE.NEGATED ? { negated_statement: { quote: f.quote, qualified: !!f.qualified } } : {}),
+    };
+    log.push({ field: name, event: "conflicting", conflicts, previous_state: f.state, ...(f.state === EVIDENCE_STATE.REJECTED ? { rejected_quote: f.offered_quote ?? null } : {}), note: "The document states this field in more than one clause with different values. All are kept; which applies is not decided." });
   }
 
   const summary = Object.fromEntries(Object.values(EVIDENCE_STATE).map((s) => [s, Object.values(fields).filter((f) => f.state === s).length]));

@@ -1,6 +1,6 @@
 # Prototype test results
 # Command: npm run test:sg (node --test --test-reporter=spec "scripts/sg/test/*.test.mjs")
-# Run on 2026-12-16T09:29Z, Node v24.14.0
+# Run on 2026-12-16T09:33Z, Node v24.14.0
 ▶ Contract variations: 1. Working hours
   ⚠ W1 '9am-6pm' # G6: rejected today as too short (7 characters); the time range is specific enough
   ⚠ W2 24-hour '09:00 to 18:00' # G6: the field rule requires am/pm
@@ -133,6 +133,26 @@
   ✔ A-8 a fragment cut from a negative clause ('rest day is provided.') is read as the negative clause it comes from
   ✔ A-9 the final output keeps both clauses and their values, flags lawyer review and passes the output check
 ✔ Fix A: positive against negative statements
+▶ Fix B: conflicts are found whatever the model selected
+  ✔ B-1 (review C1) annual leave 14 vs 18 days with a probation exclusion; model: valid (14 days)
+  ✔ B-1 (review C1) annual leave 14 vs 18 days with a probation exclusion; model: valid (18 days)
+  ✔ B-1 (review C1) annual leave 14 vs 18 days with a probation exclusion; model: negated (the probation clause)
+  ✔ B-1 (review C1) annual leave 14 vs 18 days with a probation exclusion; model: rejected (invented clause)
+  ✔ B-1 (review C1) annual leave 14 vs 18 days with a probation exclusion; model: not stated
+  ✔ B-2 (review C2) post-confirmation notice in two contradictory clauses; model: valid (clause 11)
+  ✔ B-2 (review C2) post-confirmation notice in two contradictory clauses; model: valid (later clause)
+  ✔ B-2 (review C2) post-confirmation notice in two contradictory clauses; model: rejected (probation clause, wrong context)
+  ✔ B-2 (review C2) post-confirmation notice in two contradictory clauses; model: rejected (invented clause)
+  ✔ B-2 (review C2) post-confirmation notice in two contradictory clauses; model: not stated
+  ✔ B-3 notice: a negative statement after confirmation plus two contradictory clauses; model quotes the negative
+  ✔ B-4 (review C6) salary pay date by the 10th vs by the 7th, with a bonus date; model: valid (clause 4)
+  ✔ B-4 (review C6) salary pay date by the 10th vs by the 7th, with a bonus date; model: valid (the 7th)
+  ✔ B-4 (review C6) salary pay date by the 10th vs by the 7th, with a bonus date; model: rejected (bonus clause, wrong context)
+  ✔ B-4 (review C6) salary pay date by the 10th vs by the 7th, with a bonus date; model: rejected (invented clause)
+  ✔ B-4 (review C6) salary pay date by the 10th vs by the 7th, with a bonus date; model: not stated
+  ✔ B-5 no conflict, no change: a single post-confirmation clause behind a rejected probation quote stays rejected (needs_fact, no lawyer review)
+  ✔ B-6 no conflict, no change: repeated identical annual-leave clauses behind a negated quote stay negated
+✔ Fix B: conflicts are found whatever the model selected
 ▶ Contract variations: the case table itself
   ✔ every case has a unique id, one field, and at least one expectation
 ✔ Contract variations: the case table itself
@@ -236,14 +256,14 @@
   ✔ work-pass agent evaluators (not built in this prototype; a foreign-hire matter is blocked, see previous test) # TODO
   ✔ SHG contribution amounts (tables held as unverified in the knowledge base) # TODO
 ✔ Statuses, coverage and the release gate
-ℹ tests 185
-ℹ suites 25
-ℹ pass 169
+ℹ tests 203
+ℹ suites 26
+ℹ pass 187
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 16
-ℹ duration_ms 1854.863
+ℹ duration_ms 2974.6651
 
 ✖ failing tests:
 
