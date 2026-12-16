@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-16T10:15:06.468Z",
+  "generated_at": "2026-12-16T10:55:10.913Z",
   "scenario": "Singapore employer hires a Singapore PR (fictional parties)",
   "routing": {
     "engaged": [
@@ -336,7 +336,15 @@
         "item": "Fixed allowances",
         "field": "fixed_allowances",
         "status": "compliant",
-        "quote": "fixed monthly transport allowance of S$300"
+        "quote": "fixed monthly transport allowance of S$300",
+        "items": [
+          {
+            "name": "transport allowance",
+            "amount": 300,
+            "period": "month",
+            "quote": "fixed monthly transport allowance of S$300"
+          }
+        ]
       },
       {
         "n": 10,
@@ -585,7 +593,15 @@
               "item": "Fixed allowances",
               "field": "fixed_allowances",
               "status": "compliant",
-              "quote": "fixed monthly transport allowance of S$300"
+              "quote": "fixed monthly transport allowance of S$300",
+              "items": [
+                {
+                  "name": "transport allowance",
+                  "amount": 300,
+                  "period": "month",
+                  "quote": "fixed monthly transport allowance of S$300"
+                }
+              ]
             },
             {
               "n": 10,

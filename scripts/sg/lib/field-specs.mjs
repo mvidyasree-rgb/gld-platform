@@ -52,6 +52,57 @@ const leaveDays = (text) => {
   if (!m) return null;
   return /^\d+$/.test(m[1]) ? Number(m[1]) : WORD_NUM[m[1].toLowerCase()];
 };
+// G7: the payment period stated next to an amount. Looked for after the amount (up to the end of its clause segment),
+// then before it within the segment ("annual basic salary", "fixed monthly transport allowance"). null when not stated.
+const PERIOD_WORDS = [["year", /\b(?:per (?:annum|year)|a year|each year|annual(?:ly)?|yearly)\b|\bp\.\s?a\.?(?![a-z])/i], ["month", /\b(?:per (?:calendar )?month|a month|each month|monthly)\b/i], ["week", /\b(?:per week|a week|weekly)\b/i], ["day", /\b(?:per (?:working )?day|a day|daily)\b/i], ["hour", /\b(?:per hour|an hour|hourly)\b/i]];
+function periodAround(before, after) {
+  const firstIn = (t) => PERIOD_WORDS.map(([p, re]) => { const m = t.match(re); return m ? { p, i: m.index } : null; }).filter(Boolean).sort((a, b) => a.i - b.i)[0]?.p ?? null;
+  const lastIn = (t) => PERIOD_WORDS.map(([p, re]) => { const all = [...t.matchAll(new RegExp(re.source, "gi"))]; return all.length ? { p, i: all[all.length - 1].index } : null; }).filter(Boolean).sort((a, b) => b.i - a.i)[0]?.p ?? null;
+  return firstIn(after) ?? lastIn(before);
+}
+const AMOUNT = /(?:S?\$|\bSGD)\s?([\d,]+(?:\.\d{2})?)/;
+/** G7 basic salary: the amount; with a stated period other than a month, { amount, period } (a monthly or unstated period keeps the bare amount, as before). */
+export function salaryValue(text) {
+  const t = String(text);
+  const m = t.match(AMOUNT);
+  if (!m) return null;
+  const amount = Number(m[1].replace(/,/g, ""));
+  const end = m.index + m[0].length;
+  const cut = /;|\.(?=\s+[A-Z]|\s*$)/; // a sentence end, not the dot inside "p.a."
+  const period = periodAround(t.slice(0, m.index).split(cut).pop(), t.slice(end).split(cut)[0]);
+  return period && period !== "month" ? { amount, period } : amount;
+}
+const ALLOWANCE_STOP = /^(?:a|an|the|and|also|receive|be|paid|with|plus|of|your|you|will|is|are|as|or|to|per|in|addition)$/i;
+const ALLOWANCE_PERIOD_WORD = { monthly: "month", annual: "year", yearly: "year", weekly: "week", daily: "day" };
+/**
+ * G7 fixed allowances: every allowance with an amount in the text, in order, as { name, amount, period }; null if none.
+ * "a fixed monthly transport allowance of S$300 and a fixed housing allowance of S$500" gives two entries; the period is
+ * only the one stated for that allowance (null otherwise), and amounts are never added together.
+ */
+export function parseAllowances(text) {
+  const t = String(text);
+  const out = [];
+  const seg = (s) => s.split(/[.;,]|\band\b/i);
+  // "<name> allowance of S$300" and "S$300 (per month) as (a) <name> allowance".
+  for (const m of t.matchAll(/((?:[A-Za-z-]+\s+){0,4})allowances?\s+(?:of|amounting to|at|is|will be)\s+(?:S?\$|\bSGD)\s?([\d,]+(?:\.\d{2})?)/gi)) {
+    const words = m[1].trim().split(/\s+/).filter(Boolean);
+    let k = words.length; while (k > 0 && !ALLOWANCE_STOP.test(words[k - 1])) k--;
+    const own = words.slice(k);
+    const adjPeriod = own.map((w) => ALLOWANCE_PERIOD_WORD[w.toLowerCase()]).find(Boolean) ?? null;
+    const nameWords = own.filter((w) => !/^(?:fixed|monthly|annual|yearly|weekly|daily)$/i.test(w));
+    const end = m.index + m[0].length;
+    const period = adjPeriod ?? periodAround("", seg(t.slice(end))[0]);
+    out.push({ name: [...nameWords, "allowance"].join(" ").toLowerCase(), amount: Number(m[2].replace(/,/g, "")), period, at: m.index });
+  }
+  for (const m of t.matchAll(/(?:S?\$|\bSGD)\s?([\d,]+(?:\.\d{2})?)\s+((?:per (?:month|annum|year|week|day)|a (?:month|year)|monthly)\s+)?(?:as (?:an? )?|for (?:an? )?)?((?:(?!and\b|or\b)[a-z-]+\s+){1,2})allowances?\b/gi)) {
+    if (out.some((o) => Math.abs(o.at - m.index) < 60 && o.amount === Number(m[1].replace(/,/g, "")))) continue;
+    const nameWords = m[3].trim().split(/\s+/).filter((w) => !ALLOWANCE_STOP.test(w) && !/^(?:fixed|monthly|annual|yearly|weekly|daily)$/i.test(w));
+    if (!nameWords.length) continue;
+    const pw = (m[2] ?? "") + " " + m[3];
+    out.push({ name: [...nameWords, "allowance"].join(" ").toLowerCase(), amount: Number(m[1].replace(/,/g, "")), period: periodAround("", pw) ?? ALLOWANCE_PERIOD_WORD[m[3].trim().split(/\s+/)[0].toLowerCase()] ?? null, at: m.index });
+  }
+  return out.length ? out.sort((a, b) => a.at - b.at).map(({ at, ...x }) => x) : null;
+}
 const firstDuration = (text) => { const d = parseDurations(text)[0]; return d ? { n: d.n, unit: d.unit, text: d.text } : null; };
 
 /** Notice after confirmation: { employee, company } durations, or null if the two parties' periods cannot be told apart. */
@@ -132,8 +183,8 @@ export const FIELD_SPECS = {
     examples: { negated: "No rest day is provided.", pass: "Your rest day is Sunday.", fail: "Monday to Friday" } },
   place_of_work: { label: "the place of work", must: [/\b(?:place of work|workplace|work location|based at|located at|office at)\b/i], examples: { pass: "Your place of work is our office at Anson Road, Singapore.", fail: "Harbourline Analytics Pte. Ltd., Singapore" } },
   salary_period: { label: "the salary period", must: [/\b(?:salary period|pay period)\b/i], examples: { pass: "The salary period is the calendar month.", fail: "Salary will be paid by the 10th of the following month." } },
-  basic_salary: { label: "the basic salary", must: [/\b(?:basic (?:monthly )?(?:salary|pay)|base salary)\b/i, /(?:\$|\bSGD)\s?[\d,]+/], parse: money, examples: { pass: "Your basic salary is S$9,200 per month", fail: "a fixed monthly transport allowance of S$300" } },
-  fixed_allowances: { label: "a fixed allowance", must: [/\ballowance\b/i, /\$\s?[\d,]+/], parse: (t) => { const m = t.match(/fixed (?:monthly )?([a-z ]*allowance)/i); const a = money(t); return a === null ? null : { name: m ? m[1].trim() : "allowance", amount: a }; }, negative: [/\bno (?:\w+ )?allowances?\b/i, /\ballowances?\s*:\s*(?:none|nil|not applicable)\b/i, /\bnot (?:be )?entitled to (?:any )?(?:\w+ )?allowances?\b/i], examples: { negated: "You are not entitled to any housing allowance.", pass: "a fixed monthly transport allowance of S$300", fail: "Your basic salary is S$9,200 per month" } },
+  basic_salary: { label: "the basic salary", must: [/\b(?:basic (?:monthly )?(?:salary|pay)|base salary)\b/i, /(?:\$|\bSGD)\s?[\d,]+/], parse: salaryValue, examples: { pass: "Your basic salary is S$9,200 per month", fail: "a fixed monthly transport allowance of S$300" } },
+  fixed_allowances: { label: "a fixed allowance", must: [/\ballowance\b/i, /\$\s?[\d,]+/], parse: parseAllowances, collect: true, negative: [/\bno (?:\w+ )?allowances?\b/i, /\ballowances?\s*:\s*(?:none|nil|not applicable)\b/i, /\bnot (?:be )?entitled to (?:any )?(?:\w+ )?allowances?\b/i], examples: { negated: "You are not entitled to any housing allowance.", pass: "a fixed monthly transport allowance of S$300", fail: "Your basic salary is S$9,200 per month" } },
   fixed_deductions: {
     label: "a fixed deduction",
     must: [/\bdeduct/i, /\b(?:fixed|each month|every month|per month|monthly)\b/i],

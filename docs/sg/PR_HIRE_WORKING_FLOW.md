@@ -308,6 +308,8 @@ Common wording (G6, remaining): daily hours as "9am-6pm", "09:00 to 18:00" or "b
 
 Vague terms (W5, W9, M2): daily hours given as "normal office hours" or "at times to be agreed", or a start date "to be confirmed", are `possibly_stated`, so the KET item needs a fact (with a question and the clause kept), whatever the model answered. They are never compliant and never treated as missing; no hours or date are assumed.
 
+Salary period and allowances (G7): an annual basic salary keeps its period (`{ amount, period: "year" }`), and is never read as monthly. Every fixed allowance is read with its name, amount and stated period; with verified evidence, allowances in separate clauses are listed on KET item 9, each with its own clause, and the output check verifies each against the document.
+
 Values (pay day, days of leave, notice durations, CPF rate, dates) are read from the verified quote by the
 field's parser; any value the extractor supplies is discarded (and logged if it contradicts the quote).
 `evaluateKets` refuses fields that have not been through this check.

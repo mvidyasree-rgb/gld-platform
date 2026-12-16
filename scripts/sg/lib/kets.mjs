@@ -118,7 +118,7 @@ export function evaluateKets(kb, fields, facts) {
     }
     const f = fields[ITEM_FIELD[it.key]];
     if (f.state === E.LAW_REFERENCE) return { ...base, ...lawReferenceResult(f, it.item.replace(/ \(.*\)$/, "").toLowerCase(), it.n) };
-    if (f.state === E.VERIFIED || f.state === E.REFERENCE_ONLY) return { ...base, status: STATUS.COMPLIANT, quote: f.quote };
+    if (f.state === E.VERIFIED || f.state === E.REFERENCE_ONLY) return { ...base, status: STATUS.COMPLIANT, quote: f.quote, ...(f.items ? { items: f.items } : {}) };
     if (f.state === E.CONFLICTING) return { ...base, ...conflictResult(f, it.item.replace(/ \(.*\)$/, "").toLowerCase()) };
     if (f.state === E.NEGATED) {
       const label = it.item.replace(/ \(.*\)$/, "").toLowerCase();

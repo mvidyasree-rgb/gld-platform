@@ -365,6 +365,20 @@ export function verifyExtraction(doc, raw, { detector = null } = {}) {
     log.push({ field: name, event: "vague_term", quotes: vague.map((v) => v.quote), ...(specified.length ? { also_stated: specified[0].quote } : {}), found_by: "whole_document_scan", previous_state: f.state, note: specified.length ? "The contract specifies this item in one clause and mentions it without specifying it in another. Neither is used as the value; which applies is not decided." : "The contract mentions this item without specifying it. Not used as evidence of its value, nor as a statement that it is missing." });
   }
 
+  // G7: fields that can state several items (fixed allowances). With verified evidence, every clause of the contract
+  // that passes the field rules is read, so allowances in separate clauses are all listed, each with its own clause.
+  // Nothing is added together and no item is assumed. Only for verified evidence: other states are left as they are.
+  for (const name of Object.keys(FIELD_SPECS)) {
+    if (!FIELD_SPECS[name].collect) continue;
+    const f = fields[name];
+    if (f.state !== EVIDENCE_STATE.VERIFIED || !Array.isArray(f.value)) continue;
+    const own = f.value.map((v) => ({ ...v, quote: f.quote }));
+    const others = scanUnits(doc, name).filter((u) => !(f.location && u.location.start < f.location.end && f.location.start < u.location.end));
+    const extra = others.flatMap((u) => (checkQuote(doc, name, u.quote).value ?? []).map((v) => ({ ...v, quote: u.quote })));
+    f.items = [...own, ...extra];
+    if (extra.length) log.push({ field: name, event: "items_listed", count: f.items.length, quotes: [...new Set(f.items.map((i) => i.quote))], found_by: "whole_document_scan", note: "Every clause that states this item was read; each item is listed with its own clause. Values are not added together." });
+  }
+
   const summary = Object.fromEntries(Object.values(EVIDENCE_STATE).map((s) => [s, Object.values(fields).filter((f) => f.state === s).length]));
   return { fields, log, summary };
 }

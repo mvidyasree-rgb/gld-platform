@@ -92,11 +92,11 @@ const CASES = [
   // ------------------------------------------------------------------ 4. Salary, allowances, deductions (KET items 8, 9, 10)
   { id: "S1", title: "monthly basic salary", field: "basic_salary", model: said(SALARY), expect: { state: "verified", value: 9_200, ket: { n: 8, status: "compliant" } } },
   { id: "S2", title: "annual basic salary: status", replace: [[SALARY, "Your basic salary is S$110,400 per annum."]], field: "basic_salary", model: said("Your basic salary is S$110,400 per annum."), expect: { state: "verified", ket: { n: 8, status: "compliant" } } },
-  { id: "S2v", title: "annual basic salary: value keeps the period", replace: [[SALARY, "Your basic salary is S$110,400 per annum."]], field: "basic_salary", model: said("Your basic salary is S$110,400 per annum."), expect: { value: { amount: 110_400, period: "year" } }, todo: "G7: the value is a bare number today (110400); the period is lost" },
+  { id: "S2v", title: "annual basic salary: value keeps the period", replace: [[SALARY, "Your basic salary is S$110,400 per annum."]], field: "basic_salary", model: said("Your basic salary is S$110,400 per annum."), expect: { value: { amount: 110_400, period: "year" } } }, // fixed by G7 (was todo: the value is a bare number today (110400); the period is lost). Expectations unchanged.
   { id: "S3", title: "'annual salary' without 'basic'", replace: [[SALARY, "Your annual salary is S$110,400."]], field: "basic_salary", model: said("Your annual salary is S$110,400."), expect: { state: "rejected", ket: { n: 8, status: "needs_fact" } } },
   { id: "S4", title: "'SGD 9,200'", replace: [[SALARY, "Your basic salary is SGD 9,200 per month."]], field: "basic_salary", model: said("Your basic salary is SGD 9,200 per month."), expect: { state: "verified", ket: { n: 8, status: "compliant" } } }, // fixed by G6 remaining (was todo: 'SGD' currency not recognised). Expectations unchanged.
   { id: "S5", title: "two fixed allowances: status", replace: [[ALLOWANCE, "You will also receive a fixed monthly transport allowance of S$300 and a fixed housing allowance of S$500."]], field: "fixed_allowances", model: said("You will also receive a fixed monthly transport allowance of S$300 and a fixed housing allowance of S$500."), expect: { state: "verified", ket: { n: 9, status: "compliant" } } },
-  { id: "S5v", title: "two fixed allowances: both values read", replace: [[ALLOWANCE, "You will also receive a fixed monthly transport allowance of S$300 and a fixed housing allowance of S$500."]], field: "fixed_allowances", model: said("You will also receive a fixed monthly transport allowance of S$300 and a fixed housing allowance of S$500."), expect: { value: [{ name: "transport allowance", amount: 300 }, { name: "housing allowance", amount: 500 }] }, todo: "G7: only the first allowance is read today" },
+  { id: "S5v", title: "two fixed allowances: both values read", replace: [[ALLOWANCE, "You will also receive a fixed monthly transport allowance of S$300 and a fixed housing allowance of S$500."]], field: "fixed_allowances", model: said("You will also receive a fixed monthly transport allowance of S$300 and a fixed housing allowance of S$500."), expect: { value: [{ name: "transport allowance", amount: 300 }, { name: "housing allowance", amount: 500 }] } }, // fixed by G7 (was todo: only the first allowance is read today). Expectations unchanged.
   { id: "S6", title: "allowances without an amount", replace: [[ALLOWANCE, "You will receive allowances as determined by the Company from time to time."]], field: "fixed_allowances", model: said("You will receive allowances as determined by the Company from time to time."), expect: { state: "rejected", ket: { n: 9, status: "needs_fact" } } },
   { id: "S7", title: "'S$ 9,200' with a space", replace: [[SALARY, "Your basic salary is S$ 9,200 per month."]], field: "basic_salary", model: said("Your basic salary is S$ 9,200 per month."), expect: { state: "verified", value: 9_200, ket: { n: 8, status: "compliant" } } },
   { id: "D1", title: "fixed deduction with an amount: status", replace: [[DEDUCTION, "S$300 will be deducted from your salary each month for staff accommodation."]], field: "fixed_deductions", model: said("S$300 will be deducted from your salary each month for staff accommodation."), facts: { has_fixed_deductions: null }, expect: { state: "verified", ket: { n: 10, status: "compliant" }, check: { id: "employment_terms/check-deductions", status: "needs_fact" } } },
@@ -144,7 +144,8 @@ function run(c) {
   return { out, field: intake.fields[c.field] };
 }
 
-const pick = (v, shape) => (shape && typeof shape === "object" && v && typeof v === "object" && !Array.isArray(shape) ? Object.fromEntries(Object.keys(shape).map((k) => [k, pick(v[k], shape[k])])) : v);
+// Subset of the expected keys; for arrays, the same rule element by element (G7: an allowance may carry more keys, e.g. period).
+const pick = (v, shape) => (Array.isArray(shape) && Array.isArray(v) ? v.map((x, i) => pick(x, shape[i])) : shape && typeof shape === "object" && v && typeof v === "object" && !Array.isArray(shape) ? Object.fromEntries(Object.keys(shape).map((k) => [k, pick(v[k], shape[k])])) : v);
 
 function verify(c) {
   const { out, field } = run(c);
@@ -1489,6 +1490,94 @@ describe("Vague terms (W5, W9, M2): mentioned but not specified gives needs_fact
   test("V-7 the output check: a vague-term result relabelled compliant is caught", () => {
     caught(tamper(BASE.replace(START, "Your employment will start on a date to be confirmed."), { start_date: { found: false, quote: null } }, (t) => { for (const k of ketIn(t, 4)) k.status = "compliant"; }), /ket_check status does not match its items|KET item 4/); // item 4 has no parts: caught by the overall KET check (Fix D design)
     caught(tamper(BASE.replace(HOURS, "You will work normal office hours, Monday to Friday."), { daily_hours: { found: false, quote: null } }, (t) => { for (const k of ketIn(t, 6)) for (const p of k.parts ?? []) if (p.part === "daily working hours") p.status = "compliant"; }), /KET item 6/);
+  });
+});
+
+// ------------------------------------------------------------------ G7: salary period and multiple allowances
+// S2v: an annual salary keeps its period ({ amount, period: "year" }); a monthly or unstated period keeps the bare amount
+// (S1, S7). S5v: every allowance is read with its name, amount and stated period (null if none), never added together;
+// with verified evidence, allowances in separate clauses are listed too, each with its own clause (KET item 9 "items").
+const SAL_F = "basic_salary", ALW_F = "fixed_allowances";
+const fieldOf = (text, name, answer) => verifyExtraction(makeDocument(text), { [name]: answer }).fields[name];
+const TWO_ALLOWANCES = "You will also receive a fixed monthly transport allowance of S$300 and a fixed housing allowance of S$500.";
+const HOUSING = "You will also receive a fixed housing allowance of S$500 per month.";
+const items9 = (out) => ketOf(out, 9).items?.map(({ name, amount, period }) => ({ name, amount, period }));
+
+describe("G7: an annual salary keeps its period; every allowance is read", () => {
+  test("G7-1 annual salary formats keep the annual period and the exact amount", () => {
+    for (const clause of ["Your basic salary is S$110,400 per annum.", "Your annual basic salary is S$110,400.", "Your basic salary is S$110,400 a year, payable in twelve monthly instalments.", "Your basic salary is SGD 110,400 per year.", "Your basic salary is S$110,400 p.a."]) {
+      const text = BASE.replace(SALARY, clause);
+      assert.deepEqual(fieldOf(text, SAL_F, said(clause)).value, { amount: 110_400, period: "year" }, clause);
+      assert.equal(ketOf(flow(text, { [SAL_F]: said(clause) }), 8).status, "compliant", clause);
+    }
+  });
+  test("G7-2 a monthly or unstated period keeps the bare amount (unchanged); the salary checks still use the customer's monthly salary, never the contract value", () => {
+    for (const clause of [SALARY, "Your basic monthly salary is S$9,200.", "Your basic salary is S$9,200."]) assert.equal(fieldOf(BASE.replace(SALARY, clause), SAL_F, said(clause)).value, 9_200, clause);
+    const annual = "Your basic salary is S$110,400 per annum.";
+    const part4 = (out) => out.checklist.find((r) => r.item.endsWith("check-ea-part4-status"));
+    assert.deepEqual(part4(flow(BASE.replace(SALARY, annual), { [SAL_F]: said(annual) })).status, part4(flow(BASE, { [SAL_F]: said(SALARY) })).status);
+    assert.ok(!JSON.stringify(flow(BASE.replace(SALARY, annual), { [SAL_F]: said(annual) }).checklist).includes("110,400 a month"));
+  });
+  test("G7-3 annual salary with every model answer: verified only when quoted; not stated gives needs_fact; an invented quote is rejected and stays internal", () => {
+    const annual = "Your basic salary is S$110,400 per annum.";
+    const text = BASE.replace(SALARY, annual);
+    for (const [label, answer, ket] of [["quoted", said(annual), "compliant"], ["not stated", { found: false, quote: null }, "needs_fact"], ["invented", said("Zqx your basic salary is S$12,000 per month."), "needs_fact"]]) {
+      const out = flow(text, { [SAL_F]: answer });
+      assert.equal(ketOf(out, 8).status, ket, label);
+      assert.equal(out.validation.passed, true, label);
+      assert.ok(!JSON.stringify(customerView(out)).includes("Zqx"), label);
+    }
+  });
+  test("G7-4 a monthly and an annual salary in different clauses: conflicting, needs_fact with lawyer review, for both model choices (no conversion assumed)", () => {
+    const annual = "Your basic salary is S$110,400 per annum.";
+    for (const q of [SALARY, annual]) {
+      const out = flow(add(BASE, annual), { [SAL_F]: said(q) });
+      assert.equal(out.extraction_check.fields[SAL_F].state, "conflicting", q);
+      assert.equal(ketOf(out, 8).status, "needs_fact", q);
+      assert.equal(ketOf(out, 8).lawyer_review, true, q);
+    }
+  });
+  test("G7-5 several allowances in one clause: each with its name, amount and stated period (null when not stated); amounts never added together", () => {
+    assert.deepEqual(fieldOf(BASE.replace(ALLOWANCE, TWO_ALLOWANCES), ALW_F, said(TWO_ALLOWANCES)).value, [{ name: "transport allowance", amount: 300, period: "month" }, { name: "housing allowance", amount: 500, period: null }]);
+    const three = "You will receive a transport allowance of S$300 per month, a meal allowance of S$150 per month and an annual clothing allowance of S$400.";
+    const v = fieldOf(BASE.replace(ALLOWANCE, three), ALW_F, said(three)).value;
+    assert.deepEqual(v, [{ name: "transport allowance", amount: 300, period: "month" }, { name: "meal allowance", amount: 150, period: "month" }, { name: "clothing allowance", amount: 400, period: "year" }]);
+    assert.ok(!v.some((x) => x.amount === 850 || x.amount === 450), "never summed");
+    const out = flow(BASE.replace(ALLOWANCE, three), { [ALW_F]: said(three) });
+    assert.equal(ketOf(out, 9).status, "compliant");
+    assert.equal(items9(out).length, 3);
+    assert.ok(ketOf(out, 9).items.every((i) => i.quote === three), "each item keeps its clause");
+  });
+  test("G7-6 allowances in separate clauses: all listed whichever clause the model quoted; not stated or an invented quote gives needs_fact", () => {
+    const text = add(BASE, HOUSING);
+    const both = [{ name: "transport allowance", amount: 300, period: "month" }, { name: "housing allowance", amount: 500, period: "month" }];
+    for (const q of [ALLOWANCE, HOUSING]) {
+      const out = flow(text, { [ALW_F]: said(q) });
+      assert.equal(ketOf(out, 9).status, "compliant", q);
+      assert.deepEqual([...items9(out)].sort((a, b) => a.amount - b.amount), both, q);
+      assert.ok(ketOf(out, 9).items.find((i) => i.amount === 500).quote.includes(HOUSING), "the housing allowance keeps its own clause (a heading may be attached: no paragraph breaks)");
+      assert.equal(out.validation.passed, true, q);
+    }
+    for (const answer of [{ found: false, quote: null }, said("Zqx a fixed transport allowance of S$900.")]) {
+      const out = flow(text, { [ALW_F]: answer });
+      assert.equal(ketOf(out, 9).status, "needs_fact");
+      assert.equal(ketOf(out, 9).items, undefined, "no list without verified evidence");
+      assert.ok(!JSON.stringify(customerView(out)).includes("Zqx"));
+    }
+  });
+  test("G7-7 safeguards: a negated allowance is not listed; allowances without an amount are not read; the same allowance with two amounts is listed twice, never merged", () => {
+    const neg = flow(add(BASE, "You are not entitled to any housing allowance."), { [ALW_F]: said(ALLOWANCE) });
+    assert.deepEqual(items9(neg), [{ name: "transport allowance", amount: 300, period: "month" }]);
+    assert.equal(fieldOf(BASE.replace(ALLOWANCE, "You will receive allowances as determined by the Company from time to time."), ALW_F, said("You will receive allowances as determined by the Company from time to time.")).state, "rejected");
+    const two = flow(add(BASE, "Your transport allowance is S$350 per month."), { [ALW_F]: said(ALLOWANCE) });
+    assert.deepEqual(items9(two).map((i) => i.amount).sort(), [300, 350]);
+  });
+  test("G7-8 the output check: a listed allowance with a changed amount, an invented allowance, or an allowance dropped from the quoted clause is caught", () => {
+    const text = BASE.replace(ALLOWANCE, TWO_ALLOWANCES);
+    const inj = { [ALW_F]: said(TWO_ALLOWANCES) };
+    caught(tamper(text, inj, (t) => { for (const k of ketIn(t, 9)) k.items[1].amount = 5_000; }), /does not match its clause/);
+    caught(tamper(text, inj, (t) => { for (const k of ketIn(t, 9)) k.items.push({ name: "car allowance", amount: 900, period: "month", quote: "Zqx a car allowance of S$900 per month." }); }), /has no clause in the document/);
+    caught(tamper(text, inj, (t) => { for (const k of ketIn(t, 9)) k.items.pop(); }), /missing from the list/);
   });
 });
 

@@ -1,6 +1,6 @@
 # Prototype test results
 # Command: npm run test:sg (node --test --test-reporter=spec "scripts/sg/test/*.test.mjs")
-# Run on 2026-12-16T10:44Z, Node v24.14.0
+# Run on 2026-12-16T10:55Z, Node v24.14.0
 ▶ Contract variations: 1. Working hours
   ✔ W1 '9am-6pm'
   ✔ W2 24-hour '09:00 to 18:00'
@@ -47,11 +47,11 @@
 ▶ Contract variations: 4a. Salary and allowances
   ✔ S1 monthly basic salary
   ✔ S2 annual basic salary: status
-  ⚠ S2v annual basic salary: value keeps the period # G7: the value is a bare number today (110400); the period is lost
+  ✔ S2v annual basic salary: value keeps the period
   ✔ S3 'annual salary' without 'basic'
   ✔ S4 'SGD 9,200'
   ✔ S5 two fixed allowances: status
-  ⚠ S5v two fixed allowances: both values read # G7: only the first allowance is read today
+  ✔ S5v two fixed allowances: both values read
   ✔ S6 allowances without an amount
   ✔ S7 'S$ 9,200' with a space
 ✔ Contract variations: 4a. Salary and allowances
@@ -242,6 +242,16 @@
   ✔ V-6 contradictory start dates plus 'to be confirmed': the G3 conflict stands (needs_fact, lawyer review)
   ✔ V-7 the output check: a vague-term result relabelled compliant is caught
 ✔ Vague terms (W5, W9, M2): mentioned but not specified gives needs_fact, whatever the model answered
+▶ G7: an annual salary keeps its period; every allowance is read
+  ✔ G7-1 annual salary formats keep the annual period and the exact amount
+  ✔ G7-2 a monthly or unstated period keeps the bare amount (unchanged); the salary checks still use the customer's monthly salary, never the contract value
+  ✔ G7-3 annual salary with every model answer: verified only when quoted; not stated gives needs_fact; an invented quote is rejected and stays internal
+  ✔ G7-4 a monthly and an annual salary in different clauses: conflicting, needs_fact with lawyer review, for both model choices (no conversion assumed)
+  ✔ G7-5 several allowances in one clause: each with its name, amount and stated period (null when not stated); amounts never added together
+  ✔ G7-6 allowances in separate clauses: all listed whichever clause the model quoted; not stated or an invented quote gives needs_fact
+  ✔ G7-7 safeguards: a negated allowance is not listed; allowances without an amount are not read; the same allowance with two amounts is listed twice, never merged
+  ✔ G7-8 the output check: a listed allowance with a changed amount, an invented allowance, or an allowance dropped from the quoted clause is caught
+✔ G7: an annual salary keeps its period; every allowance is read
 ▶ Contract variations: the case table itself
   ✔ every case has a unique id, one field, and at least one expectation
 ✔ Contract variations: the case table itself
@@ -345,85 +355,22 @@
   ✔ work-pass agent evaluators (not built in this prototype; a foreign-hire matter is blocked, see previous test) # TODO
   ✔ SHG contribution amounts (tables held as unverified in the knowledge base) # TODO
 ✔ Statuses, coverage and the release gate
-ℹ tests 274
-ℹ suites 35
-ℹ pass 269
+ℹ tests 282
+ℹ suites 36
+ℹ pass 279
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
-ℹ todo 5
-ℹ duration_ms 7963.4807
+ℹ todo 3
+ℹ duration_ms 8662.2974
 
 ✖ failing tests:
 
-test at scripts\sg\test\contract-variations.test.mjs:176:19
-⚠ S2v annual basic salary: value keeps the period # G7: the value is a bare number today (110400); the period is lost
-  AssertionError [ERR_ASSERTION]: S2v: value read from the quote
-  + actual - expected
-  
-  + 110400
-  - {
-  -   amount: 110400,
-  -   period: 'year'
-  - }
-  
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:153:28)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:176:55)
-      at Test.runInAsyncScope (node:async_hooks:228:14)
-      at Test.run (node:internal/test_runner/test:1118:25)
-      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
-      at Test.postRun (node:internal/test_runner/test:1247:19)
-      at Test.run (node:internal/test_runner/test:1175:12)
-      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
-    generatedMessage: false,
-    code: 'ERR_ASSERTION',
-    actual: 110400,
-    expected: { amount: 110400, period: 'year' },
-    operator: 'deepStrictEqual',
-    diff: 'simple'
-  }
-
-test at scripts\sg\test\contract-variations.test.mjs:176:19
-⚠ S5v two fixed allowances: both values read # G7: only the first allowance is read today
-  AssertionError [ERR_ASSERTION]: S5v: value read from the quote
-  + actual - expected
-  
-  + {
-  +   amount: 300,
-  +   name: 'transport allowance'
-  + }
-  - [
-  -   {
-  -     amount: 300,
-  -     name: 'transport allowance'
-  -   },
-  -   {
-  -     amount: 500,
-  -     name: 'housing allowance'
-  -   }
-  - ]
-  
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:153:28)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:176:55)
-      at Test.runInAsyncScope (node:async_hooks:228:14)
-      at Test.run (node:internal/test_runner/test:1118:25)
-      at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)
-      at Test.postRun (node:internal/test_runner/test:1247:19)
-      at Test.run (node:internal/test_runner/test:1175:12)
-      at async Suite.processPendingSubtests (node:internal/test_runner/test:787:7) {
-    generatedMessage: false,
-    code: 'ERR_ASSERTION',
-    actual: { name: 'transport allowance', amount: 300 },
-    expected: [ { name: 'transport allowance', amount: 300 }, { name: 'housing allowance', amount: 500 } ],
-    operator: 'deepStrictEqual',
-    diff: 'simple'
-  }
-
-test at scripts\sg\test\contract-variations.test.mjs:176:19
+test at scripts\sg\test\contract-variations.test.mjs:177:19
 ⚠ D1r fixed deduction with an amount: deductions check acknowledges it # G8: the reason says 'No deduction clause found' although a fixed deduction is stated
   AssertionError [ERR_ASSERTION]: D1r: employment_terms/check-deductions reason
-      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:164:35)
-      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:176:55)
+      at verify (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:165:35)
+      at TestContext.<anonymous> (file:///C:/Users/Kishore/gld/.claude/worktrees/sg-legal-agents/scripts/sg/test/contract-variations.test.mjs:177:55)
       at Test.runInAsyncScope (node:async_hooks:228:14)
       at Test.run (node:internal/test_runner/test:1118:25)
       at Suite.processPendingSubtests (node:internal/test_runner/test:787:18)

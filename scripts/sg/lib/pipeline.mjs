@@ -9,7 +9,7 @@ import { computeCpf, sdl, CPF_STATUS } from "./cpf.mjs";
 import { makeDocument, extractEmploymentContract } from "./extract.mjs";
 import { evaluateKets } from "./kets.mjs";
 import { verifyExtraction, EVIDENCE_STATE as E } from "./verify-extraction.mjs";
-import { compareDurations } from "./field-specs.mjs";
+import { compareDurations, FIELD_SPECS } from "./field-specs.mjs";
 import { STATUS, STATUSES, SEVERITY, UI_MAPPING, worst } from "./status.mjs";
 
 const money = (n) => `$${Number(n).toLocaleString("en-SG", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2 })}`;
@@ -410,6 +410,17 @@ export function validateConsistency(doc, out) {
       if (e.field && negated.has(e.field) && e.status === STATUS.COMPLIANT) fail.push(`${where}: compliant on a negative statement`);
     }
     if (i.parts && i.status !== worst(i.parts.map((p) => p.status))) fail.push(`KET item ${i.n}: status does not match its parts`);
+    // G7: listed items (fixed allowances). Each must be read from its own clause, which is in the document, with the
+    // same name, amount and period; none of the quoted clause's items may be missing.
+    if (i.items) {
+      const parse = FIELD_SPECS[i.field]?.parse;
+      const sameItem = (a, b) => a.name === b.name && a.amount === b.amount && (a.period ?? null) === (b.period ?? null);
+      for (const it of i.items) {
+        if (!it.quote || !doc.locate(it.quote)) { fail.push(`KET item ${i.n}: listed item "${it.name}" has no clause in the document`); continue; }
+        if (!(parse?.(it.quote) ?? []).some((v) => sameItem(v, it))) fail.push(`KET item ${i.n}: listed item "${it.name}" does not match its clause`);
+      }
+      for (const v of (i.quote && parse?.(i.quote)) || []) if (!i.items.some((it) => sameItem(v, it))) fail.push(`KET item ${i.n}: an item stated in the quoted clause is missing from the list`);
+    }
   }
 
   // Checks: a check on a contradicted field keeps every clause, needs a fact and keeps lawyer review; no compliant
