@@ -44,6 +44,12 @@ export function checkQuote(doc, name, quote) {
     if (NEGATION_EXCEPTION.test(q)) return { ok: false, reasons: ["a negative statement with an exception; not read either way"], location };
     return { ok: false, negated: true, qualified: NEGATION_QUALIFIER.test(q), reasons: [`states that there is no ${spec.label.replace(/^(?:the|a) /, "")}`], location };
   }
+  // Conditional statement (G6): checked on the quote and on the clause part it sits in, so a fragment cut out of
+  // "If a rest day is granted, it will be Sunday." is read as the conditional clause it comes from.
+  if (!reasons.length && spec.conditional) {
+    const part = doc.contextOf?.(location)?.part ?? q;
+    if (spec.conditional.some((re) => re.test(q) || re.test(part))) return { ok: false, conditional: true, clause: part, reasons: [`states ${spec.label} only on a condition`], location };
+  }
   if (!spec.must.every((re) => re.test(q))) reasons.push(`does not state ${spec.label}`);
   for (const [re, why] of spec.mustNot ?? []) if (re.test(q)) reasons.push(why);
   if (!reasons.length && spec.context) { const why = contextProblem(doc, location, q, spec.context); if (why) reasons.push(why); }
@@ -100,6 +106,13 @@ export function verifyExtraction(doc, raw, { detector = null } = {}) {
       log.push({ field: name, event: "negated", quote, qualified: c.qualified, note: "The quote states that the item is absent or excluded; it is not evidence that the item is provided." });
       continue;
     }
+    if (c.conditional) {
+      // G6: a clause that states the item only on a condition is neither evidence that it is provided nor a statement
+      // that there is none: possibly stated, with the whole conditional clause as the candidate (it is in the document).
+      fields[name] = { state: EVIDENCE_STATE.POSSIBLY_STATED, found: false, quote: null, value: null, candidate: c.clause, conditional: true, reasons: c.reasons };
+      log.push({ field: name, event: "conditional", quote, clause: c.clause, note: "The quote states this item only on a condition. Not used as evidence that it is provided, nor that there is none." });
+      continue;
+    }
     if (!c.ok) {
       fields[name] = { state: EVIDENCE_STATE.REJECTED, found: false, quote: null, value: null, offered_quote: quote, reasons: c.reasons };
       // The original quote, the reasons and (for context rules) the sentence it was judged in are kept in the log.
@@ -150,6 +163,27 @@ export function verifyExtraction(doc, raw, { detector = null } = {}) {
       // The extractor quoted a fragment of a negative clause as if it stated the item.
       fields[name] = { state: EVIDENCE_STATE.NEGATED, found: false, quote: selected.quote, value: null, location: selected.location, qualified: selected.qualified, reasons: [`the quote is part of a clause stating that there is no ${FIELD_SPECS[name].label.replace(/^(?:the|a) /, "")}`], ...(selected.qualified && positivesAll.length ? { also_stated: positivesAll[0].quote } : {}), extracted_quote: f.quote, previous_state: f.state };
       log.push({ field: name, event: "negated", quote: f.quote, clause: selected.quote, note: "The extracted quote is part of a negative clause; recorded as a negative statement." });
+    } else if (f.state === EVIDENCE_STATE.VERIFIED && !negatives.length && scan.conditionals.some((c) => !positivesAll.some((p) => overlaps(p, c)))) {
+      // G6: the contract states the item and, in another clause, states it only on a condition. Which applies is not
+      // decided: possibly stated (needs_fact), whichever clause the model quoted.
+      const c = scan.conditionals.find((x) => !positivesAll.some((p) => overlaps(p, x)));
+      fields[name] = { state: EVIDENCE_STATE.POSSIBLY_STATED, found: false, quote: null, value: null, candidate: c.quote, conditional: true, also_stated: f.quote, reasons: [`states ${FIELD_SPECS[name].label} and, in another clause, only on a condition`], found_by: "whole_document_scan", previous_state: f.state };
+      log.push({ field: name, event: "conditional", quote: c.quote, also_stated: f.quote, found_by: "whole_document_scan", previous_state: f.state, note: "The contract states this item and also states it only on a condition. Neither is used as evidence; which applies is not decided." });
+    } else if ([EVIDENCE_STATE.NOT_STATED, EVIDENCE_STATE.POSSIBLY_STATED, EVIDENCE_STATE.REJECTED].includes(f.state) && !positivesAll.length && (negatives.length || scan.conditionals.length)) {
+      // G6: what the contract says does not depend on the model's answer. A "not stated" answer or a rejected quote,
+      // with an unqualified negative clause in the contract and no clause stating the item: negated, as if the model
+      // had quoted the negative clause. With only a conditional clause: possibly stated. A rejected quote stays in the
+      // internal log (Fix E) and is recorded as extraction_rejected.
+      const rejected = f.state === EVIDENCE_STATE.REJECTED ? { extraction_rejected: { quote: f.offered_quote ?? null, reasons: f.reasons ?? [] } } : {};
+      if (negatives.length) {
+        const n = negatives[0];
+        fields[name] = { state: EVIDENCE_STATE.NEGATED, found: false, quote: n.quote, value: null, location: n.location, qualified: false, reasons: [`states that there is no ${FIELD_SPECS[name].label.replace(/^(?:the|a) /, "")}`], found_by: "whole_document_scan", previous_state: f.state, ...rejected };
+        log.push({ field: name, event: "negated", quote: n.quote, found_by: "whole_document_scan", previous_state: f.state, note: "The contract states that there is none. Found by reading the whole contract, whatever the extraction answered." });
+      } else {
+        const c = scan.conditionals[0];
+        fields[name] = { state: EVIDENCE_STATE.POSSIBLY_STATED, found: false, quote: null, value: null, candidate: c.quote, conditional: true, reasons: [`states ${FIELD_SPECS[name].label} only on a condition`], found_by: "whole_document_scan", previous_state: f.state, ...rejected };
+        log.push({ field: name, event: "conditional", quote: c.quote, found_by: "whole_document_scan", previous_state: f.state, note: "The contract states this item only on a condition. Not used as evidence that it is provided, nor that there is none." });
+      }
     } else if (f.state === EVIDENCE_STATE.NEGATED && !f.also_stated) {
       // A qualified negative quote ("during probation") with a statement of the item elsewhere: kept as before (G1), now
       // found by reading the whole contract rather than only the stand-in patterns.
@@ -179,7 +213,7 @@ export function verifyExtraction(doc, raw, { detector = null } = {}) {
     }
     fields[name] = {
       state: EVIDENCE_STATE.CONFLICTING, found: false, quote: null, value: null, conflicts, previous_state: f.state,
-      ...(f.state === EVIDENCE_STATE.REJECTED ? { extraction_rejected: { quote: f.offered_quote ?? null, reasons: f.reasons ?? [] } } : {}),
+      ...(f.state === EVIDENCE_STATE.REJECTED ? { extraction_rejected: { quote: f.offered_quote ?? null, reasons: f.reasons ?? [] } } : f.extraction_rejected ? { extraction_rejected: f.extraction_rejected } : {}),
       ...(f.state === EVIDENCE_STATE.NEGATED ? { negated_statement: { quote: f.quote, qualified: !!f.qualified } } : {}),
     };
     log.push({ field: name, event: "conflicting", conflicts, previous_state: f.state, ...(f.state === EVIDENCE_STATE.REJECTED ? { rejected_quote: f.offered_quote ?? null } : {}), note: "The document states this field in more than one clause with different values. All are kept; which applies is not decided." });
@@ -241,7 +275,7 @@ function scanField(doc, name) {
  * candidates pass the field rules, including the G2 context rules, which negative clauses are also held to here.
  */
 function scanStatements(doc, name) {
-  if (!doc.units) return { positives: [], negatives: [] };
+  if (!doc.units) return { positives: [], negatives: [], conditionals: [] };
   const spec = FIELD_SPECS[name];
   const exclude = STATEMENT_SCOPE[name]?.exclude;
   const { sentences, parts } = doc.units();
@@ -249,6 +283,7 @@ function scanStatements(doc, name) {
     if (exclude && exclude.test(u.text)) return null;
     const c = checkQuote(doc, name, u.text);
     const location = { start: u.start, end: u.end };
+    if (c.conditional) return { kind: "conditional", quote: u.text, value: null, location };
     if (c.negated) {
       if (c.qualified) return null;
       if (spec.context && contextProblem(doc, location, u.text, spec.context)) return null;
@@ -259,7 +294,7 @@ function scanStatements(doc, name) {
   const fromParts = parts.map(read).filter(Boolean);
   const fromSentences = sentences.filter((s) => !fromParts.some((p) => p.location.start >= s.start && p.location.end <= s.end)).map(read).filter(Boolean);
   const all = [...fromParts, ...fromSentences];
-  return { positives: all.filter((x) => x.kind === "positive"), negatives: all.filter((x) => x.kind === "negative") };
+  return { positives: all.filter((x) => x.kind === "positive"), negatives: all.filter((x) => x.kind === "negative"), conditionals: all.filter((x) => x.kind === "conditional") };
 }
 
 /** The negative clause part that contains a located quote, if any: { kind: "negative", quote, location, qualified }. */

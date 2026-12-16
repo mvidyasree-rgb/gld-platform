@@ -967,6 +967,114 @@ describe("Fix E: rejected quotes are withheld from customer-facing output", () =
   });
 });
 
+// ------------------------------------------------------------------ G6 (first part): negation coverage
+// Negative wordings that were read as positive statements, and a conditional rest day. The classification must be the
+// same whatever the model answered: the clause quoted, "not stated", an invented (rejected) quote, or a fragment.
+const G6_POS = { rest_day: REST, medical_benefits: "You are covered by the Company's group insurance and medical benefits.", probation: "Your probation period is three (3) months." };
+const G6_KET = { rest_day: [6, "rest day"], medical_benefits: [15], probation: [16] };
+const G6_UNKNOWN = { has_medical_benefits: null, has_probation: null };
+const PROBATION_NOTICE_CLAUSE = "During probation, either party may terminate this employment by giving one (1) day's notice.";
+const g6Ket = (out, field) => ketOf(out, ...G6_KET[field]);
+const g6Answers = (clause) => ({
+  "the clause quoted": said(clause), "not stated": { found: false, quote: null },
+  "an invented quote (rejected)": said("Zqx invented clause for this item, never in the contract."),
+  "a fragment of the clause": said(clause.split(/[:,]/).pop().trim()),
+});
+// [field, wording, expected state, expected KET status, lawyer review, why]
+const G6_CASES = [
+  ["rest_day", "Rest day: none.", "negated", "unverified", false, "G1 rule: a negative statement is not a statement of the item; lawyer review"],
+  ["rest_day", "You will not have a rest day.", "negated", "unverified", false, "same"],
+  ["medical_benefits", "Medical benefits: none.", "negated", "not_applicable", false, "G1 rule: has_medical_benefits = false from the contract when no fact is given"],
+  ["medical_benefits", "You will not be covered by medical benefits.", "negated", "not_applicable", false, "same (already recognised before G6)"],
+  ["probation", "Probation: not applicable.", "negated", "needs_fact", true, "the contract also has a probation-period notice clause, a statement of probation: stated and negated (Fix A)"],
+  ["probation", "You will not serve a probation period.", "negated", "needs_fact", true, "same"],
+];
+
+describe("G6 (first part): negative wordings are never read as positive evidence", () => {
+  for (const [field, clause, state, ketStatus, lr, why] of G6_CASES) {
+    test(`G6N "${clause}": ${state}, KET ${ketStatus}, whatever the model answered (${why})`, () => {
+      const text = BASE.replace(G6_POS[field], clause);
+      for (const [label, answer] of Object.entries(g6Answers(clause))) {
+        const out = flow(text, { [field]: answer }, G6_UNKNOWN);
+        assert.equal(out.extraction_check.fields[field].state, state, label);
+        const k = g6Ket(out, field);
+        assert.equal(k.status, ketStatus, label);
+        assert.notEqual(k.status, "compliant", label);
+        if (lr) assert.equal(k.lawyer_review, true, label);
+        for (const r of out.checklist) if (r.status === "compliant") assert.ok(!r.evidence.some((e) => String(e.text).includes(clause)), `${label}: ${r.item} compliant on the negative clause`);
+        assert.equal(out.validation.passed, true, label);
+        assert.ok(!JSON.stringify(customerView(out)).includes("Zqx"), `${label}: rejected quote shown`);
+        if (label.startsWith("an invented")) assert.ok(out.internal_audit.extraction_log.some((e) => e.field === field && e.rejected_quote?.startsWith("Zqx")), "rejected quote kept internally");
+      }
+    });
+  }
+  test("G6N-7 with the contract's positive clause as well: stated and negated (Fix A), needs_fact with lawyer review, for both model choices", () => {
+    for (const [field, clause] of G6_CASES.map((c) => [c[0], c[1]])) {
+      for (const quoted of [clause, G6_POS[field]]) {
+        const out = flow(add(BASE.replace(G6_POS[field], clause), G6_POS[field]), { [field]: said(quoted) }, G6_UNKNOWN);
+        const k = g6Ket(out, field);
+        assert.equal(k.status, "needs_fact", `${clause} / ${quoted}`);
+        assert.equal(k.lawyer_review, true);
+        assert.ok(k.conflicts.some((c) => c.kind === "negative") && k.conflicts.some((c) => c.kind === "positive"));
+      }
+    }
+  });
+  test("G6N-8 probation negated in a contract without a probation-period notice clause: not_applicable by the existing G1 rule (fact has_probation = false from the contract); a customer fact of true gives needs_fact", () => {
+    const text = BASE.replace(PROBATION_NOTICE_CLAUSE, "");
+    for (const clause of ["Probation: not applicable.", "You will not serve a probation period."]) {
+      for (const answer of [said(clause), { found: false, quote: null }]) {
+        const out = flow(text.replace(G6_POS.probation, clause), { probation: answer }, G6_UNKNOWN);
+        assert.equal(ketOf(out, 16).status, "not_applicable", clause);
+        assert.match(ketOf(out, 16).reason, /has_probation = false, from the contract/);
+      }
+      const told = flow(text.replace(G6_POS.probation, clause), { probation: said(clause) }, { has_probation: true });
+      assert.equal(ketOf(told, 16).status, "needs_fact");
+    }
+  });
+  test("G6N-9 qualified or excepted negative wordings stay qualified or unread (G1 safeguards kept)", () => {
+    const q = flow(BASE.replace(REST, "During probation, you will not have a rest day."), { rest_day: said("During probation, you will not have a rest day.") });
+    assert.equal(ketOf(q, 6, "rest day").status, "needs_fact");
+    const e = flow(BASE.replace(G6_POS.medical_benefits, "Medical benefits: none other than the outpatient scheme."), { medical_benefits: said("Medical benefits: none other than the outpatient scheme.") }, G6_UNKNOWN);
+    assert.notEqual(e.extraction_check.fields.medical_benefits.state, "negated");
+    assert.notEqual(ketOf(e, 15).status, "compliant");
+  });
+  test("G6N-10 headed positive wordings are still read as positive ('Rest day: Sunday.', 'Probation: three (3) months.')", () => {
+    const out = flow(BASE.replace(REST, "Rest day: Sunday.").replace(G6_POS.probation, "Probation: three (3) months."), { rest_day: said("Rest day: Sunday."), probation: said("Probation: three (3) months.") });
+    assert.equal(out.extraction_check.fields.rest_day.state, "verified");
+    assert.equal(out.extraction_check.fields.probation.state, "verified");
+    assert.equal(ketOf(out, 6, "rest day").status, "compliant");
+  });
+});
+
+describe("G6 (first part): a rest day stated only on a condition", () => {
+  const COND = "If a rest day is granted, it will be Sunday.";
+  test("G6C-1 alone: possibly stated, KET rest day needs_fact with its own question, whatever the model answered", () => {
+    const text = BASE.replace(REST, COND);
+    for (const [label, answer] of Object.entries(g6Answers(COND))) {
+      const out = flow(text, { rest_day: answer });
+      assert.equal(out.extraction_check.fields.rest_day.state, "possibly_stated", label);
+      const p = ketOf(out, 6, "rest day");
+      assert.equal(p.status, "needs_fact", label);
+      assert.match(p.reason, /only on a condition/, label);
+      assert.equal(p.candidate_quote, COND, label);
+      assert.ok(out.follow_up_questions.some((q) => q.startsWith("KET item 6 (rest day)") && /only on a condition/.test(q)), label);
+      assert.equal(out.validation.passed, true, label);
+    }
+  });
+  test("G6C-2 with an unconditional 'Your rest day is Sunday.' as well: needs_fact for both model choices (which applies is not decided)", () => {
+    for (const quoted of [COND, REST]) {
+      const out = flow(add(BASE, COND), { rest_day: said(quoted) });
+      assert.equal(ketOf(out, 6, "rest day").status, "needs_fact", quoted);
+      assert.equal(out.validation.passed, true);
+    }
+  });
+  test("G6C-3 a rest-day clause that is not conditional on the rest day being granted is unaffected ('If you work on your rest day, ...')", () => {
+    const out = flow(add(BASE, "If you work on your rest day, you will be paid at the rest-day rate."), { rest_day: said(REST) });
+    assert.equal(out.extraction_check.fields.rest_day.state, "verified");
+    assert.equal(ketOf(out, 6, "rest day").status, "compliant");
+  });
+});
+
 describe("Contract variations: the case table itself", () => {
   test("every case has a unique id, one field, and at least one expectation", () => {
     assert.equal(new Set(CASES.map((c) => c.id)).size, CASES.length);

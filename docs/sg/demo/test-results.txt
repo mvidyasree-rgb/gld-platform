@@ -1,6 +1,6 @@
 # Prototype test results
 # Command: npm run test:sg (node --test --test-reporter=spec "scripts/sg/test/*.test.mjs")
-# Run on 2026-12-16T09:55Z, Node v24.14.0
+# Run on 2026-12-16T10:08Z, Node v24.14.0
 ▶ Contract variations: 1. Working hours
   ⚠ W1 '9am-6pm' # G6: rejected today as too short (7 characters); the time range is specific enough
   ⚠ W2 24-hour '09:00 to 18:00' # G6: the field rule requires am/pm
@@ -185,6 +185,23 @@
   ✔ E-6 the internal audit log is the intake check's log, unchanged
   ✔ E-7 the output check rejects a rejected quote planted in any customer-facing field
 ✔ Fix E: rejected quotes are withheld from customer-facing output
+▶ G6 (first part): negative wordings are never read as positive evidence
+  ✔ G6N "Rest day: none.": negated, KET unverified, whatever the model answered (G1 rule: a negative statement is not a statement of the item; lawyer review)
+  ✔ G6N "You will not have a rest day.": negated, KET unverified, whatever the model answered (same)
+  ✔ G6N "Medical benefits: none.": negated, KET not_applicable, whatever the model answered (G1 rule: has_medical_benefits = false from the contract when no fact is given)
+  ✔ G6N "You will not be covered by medical benefits.": negated, KET not_applicable, whatever the model answered (same (already recognised before G6))
+  ✔ G6N "Probation: not applicable.": negated, KET needs_fact, whatever the model answered (the contract also has a probation-period notice clause, a statement of probation: stated and negated (Fix A))
+  ✔ G6N "You will not serve a probation period.": negated, KET needs_fact, whatever the model answered (same)
+  ✔ G6N-7 with the contract's positive clause as well: stated and negated (Fix A), needs_fact with lawyer review, for both model choices
+  ✔ G6N-8 probation negated in a contract without a probation-period notice clause: not_applicable by the existing G1 rule (fact has_probation = false from the contract); a customer fact of true gives needs_fact
+  ✔ G6N-9 qualified or excepted negative wordings stay qualified or unread (G1 safeguards kept)
+  ✔ G6N-10 headed positive wordings are still read as positive ('Rest day: Sunday.', 'Probation: three (3) months.')
+✔ G6 (first part): negative wordings are never read as positive evidence
+▶ G6 (first part): a rest day stated only on a condition
+  ✔ G6C-1 alone: possibly stated, KET rest day needs_fact with its own question, whatever the model answered
+  ✔ G6C-2 with an unconditional 'Your rest day is Sunday.' as well: needs_fact for both model choices (which applies is not decided)
+  ✔ G6C-3 a rest-day clause that is not conditional on the rest day being granted is unaffected ('If you work on your rest day, ...')
+✔ G6 (first part): a rest day stated only on a condition
 ▶ Contract variations: the case table itself
   ✔ every case has a unique id, one field, and at least one expectation
 ✔ Contract variations: the case table itself
@@ -288,14 +305,14 @@
   ✔ work-pass agent evaluators (not built in this prototype; a foreign-hire matter is blocked, see previous test) # TODO
   ✔ SHG contribution amounts (tables held as unverified in the knowledge base) # TODO
 ✔ Statuses, coverage and the release gate
-ℹ tests 229
-ℹ suites 29
-ℹ pass 213
+ℹ tests 242
+ℹ suites 31
+ℹ pass 226
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 16
-ℹ duration_ms 4304.1683
+ℹ duration_ms 4948.0236
 
 ✖ failing tests:
 

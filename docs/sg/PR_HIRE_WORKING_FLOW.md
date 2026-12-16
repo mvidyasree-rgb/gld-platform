@@ -299,6 +299,8 @@ Output consistency (Fix D): before release, the output is checked against the in
 
 Rejected quotes (Fix E): a quote the intake check rejected may be invented text. It is kept only in `internal_audit.extraction_log` (`rejected_quote`, with its clause as `rejected_context`). The customer-facing intake log shows the field, the event and the reasons, with `rejected_quote_withheld: true`. Questions about such an item name the item and ask where the contract states it. `customerView(out)` is the output without the internal section; the output check blocks release if a rejected quote appears in it.
 
+Negative and conditional wording (G6, first part): for the rest day, medical benefits and probation, headed and "will not" negative wordings are recognised, and a negative clause found by reading the whole contract counts whatever the model answered. A rest day stated only on a condition ("If a rest day is granted, …") is `possibly_stated`, so the KET rest-day part needs a fact; it is never compliant.
+
 Values (pay day, days of leave, notice durations, CPF rate, dates) are read from the verified quote by the
 field's parser; any value the extractor supplies is discarded (and logged if it contradicts the quote).
 `evaluateKets` refuses fields that have not been through this check.

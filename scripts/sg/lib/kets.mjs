@@ -25,6 +25,7 @@ const ITEM_FIELD = {
 
 /** needs_fact for evidence that exists in some form but could not be verified (rejected or possibly stated). */
 function unconfirmed(f, label) {
+  if (f.conditional) return { status: STATUS.NEEDS_FACT, reason: `The contract states ${label} only on a condition ("${f.candidate}"). Whether the condition is met for this employee is not stated, so this is not evidence that it is provided.`, question: `The contract states ${label} only on a condition. Does it apply to this employee, and what is it?`, candidate_quote: f.candidate };
   const reason = f.state === E.REJECTED
     ? `A quote was offered for ${label} but could not be verified (${f.reasons.join("; ")}), so it is not used as evidence. Whether the document states it is not known.`
     : `The extraction reported ${label} as not stated, but the document contains text that may state it. Whether the document states it is not known.`;

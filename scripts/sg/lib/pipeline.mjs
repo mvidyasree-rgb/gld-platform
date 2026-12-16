@@ -51,6 +51,8 @@ const unsureReason = (f, label) => (f.state === E.CONFLICTING
   ? `A quote was offered for ${label} but could not be verified (${f.reasons.join("; ")}), so it is not used as evidence.`
   : f.state === E.NEGATED
   ? `The contract states "${f.quote}"${f.qualified ? ", limited to a period or condition" : ""}: a negative statement, not a statement of ${label}.${f.also_stated ? ` The contract also states "${f.also_stated}".` : ""} No legal consequence is drawn from it here.`
+  : f.conditional
+  ? `The contract states ${label} only on a condition ("${f.candidate}"); whether it applies to this employee is not stated.`
   : `The extraction reported ${label} as not stated, but the document contains text that may state it.`);
 /** The rule for this check cannot be applied without verified evidence: needs_fact with a question. */
 /**
