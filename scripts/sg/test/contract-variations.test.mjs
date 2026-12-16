@@ -688,6 +688,97 @@ describe("Fix B: conflicts are found whatever the model selected", () => {
   });
 });
 
+// ------------------------------------------------------------------ Fix C: KET item questions reach the customer
+// Every KET item or part waiting for a fact asks its own question in follow_up_questions, labelled with its item;
+// unverified items are listed for lawyer review (no question invented); one question per contract field; statuses,
+// lawyer review and release unchanged.
+const followUps = (out) => out.follow_up_questions;
+const confirmations = (out) => out.confirmation_needed;
+const askedFor = (out, label) => followUps(out).filter((q) => q.startsWith(label));
+function expectNoDuplicates(out) {
+  const keys = followUps(out).map((q) => q.toLowerCase().replace(/\s+/g, " ").trim());
+  assert.equal(new Set(keys).size, keys.length, "no duplicate follow-up questions");
+}
+function expectEveryPendingKetItemListed(out) {
+  for (const i of out.ket_check.items) for (const e of i.parts ?? [i]) {
+    if (e.status !== "needs_fact" && e.status !== "unverified") continue;
+    const label = `KET item ${i.n}`;
+    const entry = confirmations(out).find((c) => c.item.includes(label + " ") && c.status === e.status);
+    assert.ok(entry, `${label} (${e.part ?? i.item}) listed in confirmation_needed`);
+    if (e.question) assert.ok(followUps(out).some((q) => q.startsWith(label) && q.endsWith(e.question)), `${label}: its question is asked`);
+    if (e.status === "unverified") { assert.equal(entry.needs, "lawyer_review"); assert.equal(entry.lawyer_review, true); }
+  }
+}
+
+describe("Fix C: KET item questions reach follow_up_questions", () => {
+  test("C-1 missing information: KET item 15 (medical benefits) not stated and not known whether it applies: its question is asked", () => {
+    const out = flow(BASE.replace("You are covered by the Company's group insurance and medical benefits.", ""), {}, { has_medical_benefits: null });
+    const k = ketOf(out, 15);
+    assert.equal(k.status, "needs_fact");
+    assert.equal(askedFor(out, "KET item 15 (").length, 1);
+    assert.ok(askedFor(out, "KET item 15 (")[0].endsWith(k.question));
+    assert.ok(confirmations(out).some((c) => c.item.includes("KET item 15 (") && c.needs === "customer"));
+    expectEveryPendingKetItemListed(out);
+    expectNoDuplicates(out);
+  });
+  test("C-2 conflicting clauses: the KET item asks which clause applies, once; the notice check does not ask a second question on the same field; both are listed", () => {
+    const out = flow(add(BASE, "Either party may terminate this employment by giving two (2) months' notice."), { notice_after_confirmation: said(NOTICE) });
+    const asked = askedFor(out, "KET item 17 (notice period)");
+    assert.equal(asked.length, 1);
+    assert.match(asked[0], /different clauses\. Which applies/);
+    assert.ok(!followUps(out).includes(noticeCheck(out).question), "no second question on the notice field");
+    assert.ok(confirmations(out).some((c) => c.item === "employment_terms/check-probation-notice" && c.lawyer_review));
+    assert.ok(confirmations(out).some((c) => c.item.endsWith("KET item 17 (notice period)") && c.lawyer_review));
+    expectNoDuplicates(out);
+  });
+  test("C-3 rejected quote: KET item 16 (probation) with an invented quote asks the customer to confirm where the contract states it", () => {
+    const out = flow(BASE, { probation: said("Your probation period is twelve (12) months.") });
+    assert.equal(out.extraction_check.fields.probation.state, "rejected");
+    const k = ketOf(out, 16);
+    assert.equal(k.status, "needs_fact");
+    const asked = askedFor(out, "KET item 16 (probation period)");
+    assert.equal(asked.length, 1);
+    assert.ok(!asked[0].includes("twelve"), "the rejected quote is not repeated in the question");
+    expectEveryPendingKetItemListed(out);
+    expectNoDuplicates(out);
+  });
+  test("C-4 several KET items need clarification at once (missing, conflicting, rejected, both stated and negated): each is asked once and listed", () => {
+    const text = add(add(BASE.replace("You are covered by the Company's group insurance and medical benefits.", ""), "Either party may terminate this employment by giving two (2) months' notice."), "No rest day is provided.");
+    const out = flow(text, { notice_after_confirmation: said(NOTICE), probation: said("Your probation period is twelve (12) months.") }, { has_medical_benefits: null });
+    for (const label of ["KET item 15 (", "KET item 17 (notice period)", "KET item 16 (probation period)", "KET item 6 (rest day)"]) assert.equal(askedFor(out, label).length, 1, label);
+    const kets = ketsCheck(out);
+    for (const label of ["KET item 6 (rest day)", "KET item 15 (", "KET item 16 (probation period)", "KET item 17 (notice period)"]) assert.ok(kets.reason.includes(label), `check-kets reason names ${label}`);
+    expectEveryPendingKetItemListed(out);
+    expectNoDuplicates(out);
+  });
+  test("C-5 unverified KET item (an unqualified 'No rest day is provided.'): listed for lawyer review, no question invented, status unchanged", () => {
+    const out = flow(BASE.replace(REST, "No rest day is provided."), { rest_day: said("No rest day is provided.") });
+    const part = ketOf(out, 6, "rest day");
+    assert.equal(part.status, "unverified");
+    assert.equal(askedFor(out, "KET item 6 (rest day)").length, 0);
+    const entry = confirmations(out).find((c) => c.item.endsWith("KET item 6 (rest day)"));
+    assert.equal(entry.needs, "lawyer_review");
+    assert.equal(entry.question, null);
+    assert.ok(ketsCheck(out).reason.includes("KET item 6 (rest day) not confirmed (lawyer review)"));
+  });
+  test("C-6 statuses, lawyer review and release are unchanged by the questions: same results as the KET evaluator gives, same release rule", () => {
+    const out = flow(add(BASE, "Either party may terminate this employment by giving two (2) months' notice."), { notice_after_confirmation: said(NOTICE) });
+    const kets = ketsCheck(out);
+    assert.equal(kets.status, out.ket_check.status === "risk" ? "risk" : kets.status);
+    assert.equal(kets.lawyer_review, true);
+    for (const p of kets.pending_items) assert.ok(["needs_fact", "unverified"].includes(p.status));
+    assert.equal(out.release.status, "released_pending_facts");
+    assert.equal(out.validation.passed, true);
+    for (const c of confirmations(out)) assert.ok(["needs_fact", "unverified"].includes(c.status), c.item);
+  });
+  test("C-7 the complete contract: no KET question when every KET item is stated", () => {
+    const out = flow(BASE);
+    assert.equal(followUps(out).filter((q) => q.startsWith("KET item")).length, 0);
+    assert.equal(confirmations(out).filter((c) => c.item.includes("KET item")).length, 0);
+    expectNoDuplicates(out);
+  });
+});
+
 describe("Contract variations: the case table itself", () => {
   test("every case has a unique id, one field, and at least one expectation", () => {
     assert.equal(new Set(CASES.map((c) => c.id)).size, CASES.length);

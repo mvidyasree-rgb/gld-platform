@@ -53,7 +53,24 @@ const unsureReason = (f, label) => (f.state === E.CONFLICTING
   ? `The contract states "${f.quote}"${f.qualified ? ", limited to a period or condition" : ""}: a negative statement, not a statement of ${label}.${f.also_stated ? ` The contract also states "${f.also_stated}".` : ""} No legal consequence is drawn from it here.`
   : `The extraction reported ${label} as not stated, but the document contains text that may state it.`);
 /** The rule for this check cannot be applied without verified evidence: needs_fact with a question. */
-const pendingEvidence = (f, label, refs, question) => ({ status: STATUS.NEEDS_FACT, reason: `${unsureReason(f, label)} The rule cannot be applied until this is confirmed.`, question: question ?? `Please confirm what the contract says about ${label}.`, evidence: f.state === E.NEGATED ? (f.statements ? f.statements.map((s) => ({ type: "quote", text: s.quote })) : [{ type: "quote", text: f.quote }, ...(f.also_stated ? [{ type: "quote", text: f.also_stated }] : [])]) : f.state === E.CONFLICTING ? f.conflicts.map((c) => ({ type: "quote", text: c.quote })) : [], refs,
+/**
+ * Fix C: the KET items and parts still waiting for confirmation (needs_fact or unverified), each with its own question
+ * when it has one. A needs_fact item is a fact for the customer; an unverified item is not confirmed by the knowledge
+ * base and is for lawyer review (no question is invented for it). Nothing here changes a status.
+ */
+function pendingKetItems(items) {
+  const out = [];
+  for (const i of items) {
+    for (const e of i.parts ? i.parts : [i]) {
+      if (e.status !== STATUS.NEEDS_FACT && e.status !== STATUS.UNVERIFIED) continue;
+      const label = `KET item ${i.n} (${i.parts ? e.part : i.item.replace(/ \(.*\)$/, "").toLowerCase()})`;
+      out.push({ n: i.n, item: i.item, ...(i.parts ? { part: e.part } : {}), field: e.field ?? i.field ?? null, label, status: e.status, question: e.question ?? null, needs: e.question ? "customer" : "lawyer_review", lawyer_review: !!e.lawyer_review || e.status === STATUS.UNVERIFIED, reason: e.reason });
+    }
+  }
+  return out;
+}
+
+const pendingEvidence = (f, label, refs, question) => ({ about: f, status: STATUS.NEEDS_FACT, reason: `${unsureReason(f, label)} The rule cannot be applied until this is confirmed.`, question: question ?? `Please confirm what the contract says about ${label}.`, evidence: f.state === E.NEGATED ? (f.statements ? f.statements.map((s) => ({ type: "quote", text: s.quote })) : [{ type: "quote", text: f.quote }, ...(f.also_stated ? [{ type: "quote", text: f.also_stated }] : [])]) : f.state === E.CONFLICTING ? f.conflicts.map((c) => ({ type: "quote", text: c.quote })) : [], refs,
   ...(f.state === E.NEGATED && f.also_stated ? { lawyer_review: true, lawyer_review_reason: `The contract both states ${label} and states that there is none; which clause applies is a question of contract interpretation.` } : {}),
   ...(f.state === E.CONFLICTING ? { lawyer_review: true, lawyer_review_reason: `Contradictory clauses about ${label}; which clause prevails is a question of contract interpretation (GAPS F13).` } : {}) });
 /** A negative statement in the contract sets an applicability fact to false only when the customer has not given it. */
@@ -126,13 +143,15 @@ function employmentTerms(ctx) {
   const timing = ketTiming(fields, e.start_date);
   const ketStatus = worst([kets.status, timing.status]);
   const ketRisk = kets.items.filter((i) => i.status === STATUS.RISK);
+  const ketPending = pendingKetItems(kets.items);
   return {
     "check-ea-part4-status": part4 === null ? { status: STATUS.NEEDS_FACT, reason: "Role (manager or not) or basic salary not known, so Part 4 coverage cannot be decided.", question: "Is the employee a manager or executive, and what is the monthly basic salary?", evidence: [], refs: ["employment_terms/ea-part4-thresholds"] } : { status: STATUS.COMPLIANT, reason: `Determined: covered by the Employment Act; ${part4 ? "covered" : "not covered"} by Part 4 (${e.manager ? "manager" : "non-workman"}, basic salary ${money(e.basic_salary)}).`, evidence: [fact("role", e.role), fact("basic_salary", e.basic_salary), ...q(fields.job_title_duties)], refs: ["employment_terms/ea-coverage", "employment_terms/ea-part4-thresholds"] },
     "check-kets": {
       status: ketStatus,
-      reason: `${ketRisk.length ? `KETs not compliant: ${ketRisk.map((i) => `item ${i.n} (${i.parts ? i.parts.filter((p) => p.status === STATUS.RISK).map((p) => p.part).join(", ") : i.item})`).join("; ")} missing.` : `KET items: ${kets.status}.`} Timing: ${timing.reason}`,
+      reason: `${ketRisk.length ? `KETs not compliant: ${ketRisk.map((i) => `item ${i.n} (${i.parts ? i.parts.filter((p) => p.status === STATUS.RISK).map((p) => p.part).join(", ") : i.item})`).join("; ")} missing.` : `KET items: ${kets.status}.`}${ketPending.length ? ` Waiting for confirmation: ${ketPending.map((p) => `${p.label} ${p.status === STATUS.UNVERIFIED ? "not confirmed (lawyer review)" : "needs a fact"}`).join("; ")}.` : ""} Timing: ${timing.reason}`,
       evidence: [{ type: "ket_items", items: kets.items }, ...timing.evidence], refs: [...new Set([...kets.provisions, ...timing.refs])],
       question: timing.question,
+      ...(ketPending.length ? { pending_items: ketPending, questions: ketPending.filter((p) => p.question).map((p) => `${p.label}: ${p.question}`) } : {}),
       action: [ketRisk.length ? "Add the missing KET items to the letter or a KET schedule." : null, timing.action].filter(Boolean).join(" ") || undefined,
       lawyer_review: kets.items.some((i) => i.status === STATUS.UNVERIFIED || i.lawyer_review || i.parts?.some((p) => p.status === STATUS.UNVERIFIED || p.lawyer_review)),
     },
@@ -271,6 +290,7 @@ export function runHiringFlow(kb, scenario, options = {}) {
   // Intake check: only evidence states and values read from verified quotes reach the rules.
   const extraction = verifyExtraction(doc, raw, { detector: patterns });
   const fields = extraction.fields;
+  const fieldName = new Map(Object.entries(fields).map(([k, f]) => [f, k]));
   const facts = scenario.facts;
   const routing = route(facts, fields);
 
@@ -319,6 +339,8 @@ export function runHiringFlow(kb, scenario, options = {}) {
         item: `${topic}/${c.id}`, check: c.check, severity: c.severity, scope: c.scope ?? (c.applies_at ? `stage: ${c.applies_at.join(", ")}` : "employee"),
         status: r.status, reason: r.reason, evidence: r.evidence, question: r.question ?? null, action: r.action ?? null,
         lawyer_review: !!r.lawyer_review, lawyer_review_reason: r.lawyer_review_reason ?? null,
+        ...(r.pending_items ? { pending_items: r.pending_items, questions: r.questions } : {}),
+        ...(r.about && fieldName.has(r.about) ? { about_field: fieldName.get(r.about) } : {}),
         ui: UI_MAPPING[r.status] ?? null, sources,
       });
     }
@@ -330,7 +352,23 @@ export function runHiringFlow(kb, scenario, options = {}) {
 
   // ------------------------------------------------------------------ release gate
   const count = (s) => results.filter((r) => r.status === s).length;
-  const questions = [...new Set(results.filter((r) => r.question).map((r) => r.question))];
+  // Follow-up questions: each check's question and each KET item's own question (Fix C), labelled with its item. One
+  // question per contract field: where a KET item already asks about a field, a check waiting on the same field does
+  // not ask again (both stay in confirmation_needed). Exact duplicates are dropped (case and spacing ignored).
+  const ketAsked = new Set(results.flatMap((r) => (r.pending_items ?? []).filter((p) => p.question && p.field).map((p) => p.field)));
+  const seen = new Set();
+  const questions = results.flatMap((r) => [r.about_field && ketAsked.has(r.about_field) ? null : r.question, ...(r.questions ?? [])]).filter((q) => {
+    if (!q) return false;
+    const key = q.toLowerCase().replace(/\s+/g, " ").trim();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  // What needs confirmation, one entry per item: checks waiting for a fact or not confirmed, and KET items or parts.
+  const confirmationNeeded = results.flatMap((r) => [
+    ...((r.status === STATUS.NEEDS_FACT || r.status === STATUS.UNVERIFIED) && (r.question || !r.pending_items?.length) ? [{ item: r.item, status: r.status, question: r.question ?? null, needs: r.status === STATUS.UNVERIFIED ? "lawyer_review" : r.question ? "customer" : "review", lawyer_review: !!r.lawyer_review || r.status === STATUS.UNVERIFIED }] : []),
+    ...(r.pending_items ?? []).map((p) => ({ item: `${r.item} / ${p.label}`, status: p.status, question: p.question, needs: p.needs, lawyer_review: p.lawyer_review })),
+  ]);
   let release;
   if (validation.length) release = { status: "blocked", message: "Validation failed: no answer is released. The failures are logged.", reasons: validation };
   else if (cpf.status !== CPF_STATUS.OK && cpf.status !== CPF_STATUS.NOT_APPLICABLE) release = { status: "incomplete", message: "The CPF calculation was refused, so no CPF figures are shown anywhere in the answer. Confidence is set to low.", reasons: [cpf.reason ?? cpf.missing?.join("; ") ?? cpf.problems?.join("; ")] };
@@ -360,6 +398,7 @@ export function runHiringFlow(kb, scenario, options = {}) {
     validation: { passed: validation.length === 0, failures: validation },
     release,
     follow_up_questions: questions,
+    confirmation_needed: confirmationNeeded,
     lawyer_review: results.filter((r) => r.lawyer_review || r.status === STATUS.UNVERIFIED).map((r) => ({ item: r.item, status: r.status, why: r.lawyer_review_reason ?? r.reason })),
   };
 }

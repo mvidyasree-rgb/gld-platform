@@ -67,7 +67,8 @@ export function evaluateKets(kb, fields, facts) {
   if (!isVerified(fields)) throw new Error("evaluateKets needs fields from verifyExtraction: unverified extraction output cannot reach the rules.");
   const prov = kb.packs.employment_terms.provisions.find((p) => p.id === "kets-contents");
   const items = prov.ket_items.map((it) => {
-    const base = { n: it.n, item: it.item };
+    // field: the extraction field the item is read from (Fix C: lets follow-up questions be asked once per field).
+    const base = { n: it.n, item: it.item, ...(ITEM_FIELD[it.key] && !it.parts ? { field: ITEM_FIELD[it.key] } : {}) };
     if (it.optional) {
       const f = fields[ITEM_FIELD[it.key]];
       if (f.state === E.VERIFIED) return { ...base, status: STATUS.COMPLIANT, reason: "Stated (optional item).", quote: f.quote };
@@ -87,7 +88,7 @@ export function evaluateKets(kb, fields, facts) {
       }
     }
     if (it.parts) {
-      const parts = it.parts.map((p) => {
+      const parts = it.parts.map((p) => ({ field: PART_FIELDS[p].field, ...(() => {
         const label = PART_FIELDS[p].label;
         const f = fields[PART_FIELDS[p].field];
         if (f.state === E.VERIFIED) return { part: label, status: STATUS.COMPLIANT, quote: f.quote };
@@ -97,7 +98,7 @@ export function evaluateKets(kb, fields, facts) {
         if (isUnconfirmed(f)) return { part: label, ...unconfirmed(f, label) };
         if (p === "rest_day" && facts.part4_covered === false) return { part: label, status: STATUS.UNVERIFIED, reason: "Not stated. The employee is not covered by Part 4 (rest-day entitlement); whether MOM's rest-day item still applies to such an employee is not stated in the knowledge base (lawyer review)." };
         return { part: label, status: STATUS.RISK, reason: `Not stated, and it applies to this employee.` };
-      });
+      })() }));
       return { ...base, status: worst(parts.map((p) => p.status)), parts };
     }
     const f = fields[ITEM_FIELD[it.key]];

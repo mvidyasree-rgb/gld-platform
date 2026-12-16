@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-16T09:14:16.803Z",
+  "generated_at": "2026-12-16T09:40:25.791Z",
   "scenario": "Singapore employer hires a Singapore PR (fictional parties)",
   "routing": {
     "engaged": [
@@ -252,30 +252,35 @@
       {
         "n": 1,
         "item": "Full name of employer",
+        "field": "employer_name",
         "status": "compliant",
         "quote": "Employer: Harbourline Analytics Pte. Ltd. (fictional)"
       },
       {
         "n": 2,
         "item": "Full name of employee",
+        "field": "employee_name",
         "status": "compliant",
         "quote": "Employee: Mr Daniel Koh Wei Jie (fictional)"
       },
       {
         "n": 3,
         "item": "Job title, main duties and responsibilities",
+        "field": "job_title_duties",
         "status": "compliant",
         "quote": "You are appointed as Senior Operations Manager, reporting to the Chief Operating Officer. Your main duties are to manage the regional operations team, budgets and vendor relationships."
       },
       {
         "n": 4,
         "item": "Start date of employment",
+        "field": "start_date",
         "status": "compliant",
         "quote": "Your employment starts on 1 December 2026."
       },
       {
         "n": 5,
         "item": "Duration of employment (if employee is on fixed-term contract)",
+        "field": "fixed_term_end",
         "status": "not_applicable",
         "reason": "Not applicable (fact fixed_term = false, from the customer (employment type: permanent)).",
         "fact": "fixed_term",
@@ -287,16 +292,19 @@
         "status": "unverified",
         "parts": [
           {
+            "field": "daily_hours",
             "part": "daily working hours",
             "status": "compliant",
             "quote": "9.00 am to 6.00 pm"
           },
           {
+            "field": "days_per_week",
             "part": "number of working days per week",
             "status": "compliant",
             "quote": "Monday to Friday"
           },
           {
+            "field": "rest_day",
             "part": "rest day",
             "status": "unverified",
             "reason": "Not stated. The employee is not covered by Part 4 (rest-day entitlement); whether MOM's rest-day item still applies to such an employee is not stated in the knowledge base (lawyer review)."
@@ -306,24 +314,28 @@
       {
         "n": 7,
         "item": "Salary period",
+        "field": "salary_period",
         "status": "compliant",
         "quote": "The salary period is the calendar month."
       },
       {
         "n": 8,
         "item": "Basic salary (for hourly, daily or piece-rated workers, also the basic rate of pay)",
+        "field": "basic_salary",
         "status": "compliant",
         "quote": "Your basic salary is S$9,200 per month"
       },
       {
         "n": 9,
         "item": "Fixed allowances",
+        "field": "fixed_allowances",
         "status": "compliant",
         "quote": "fixed monthly transport allowance of S$300"
       },
       {
         "n": 10,
         "item": "Fixed deductions",
+        "field": "fixed_deductions",
         "status": "needs_fact",
         "reason": "Not stated. Whether it applies is unknown (has fixed deductions).",
         "question": "Are any fixed deductions made from this employee's salary every month (for example accommodation or loan repayments)? If so, the KETs must state them."
@@ -347,6 +359,7 @@
       {
         "n": 13,
         "item": "Other salary-related components, such as bonuses and incentives",
+        "field": "other_salary_components",
         "status": "compliant",
         "quote": "You will receive a one-time sign-on bonus of S$5,000, paid together with your December 2026 salary."
       },
@@ -356,17 +369,20 @@
         "status": "risk",
         "parts": [
           {
+            "field": "annual_leave",
             "part": "annual leave",
             "status": "compliant",
             "quote": "You are entitled to 14 days of paid annual leave per calendar year, pro-rated in the year of joining."
           },
           {
+            "field": "outpatient_sick_leave",
             "part": "outpatient sick leave",
             "status": "unverified",
             "reason": "Outpatient sick leave is mentioned only by reference to a policy, with no entitlement stated. Whether a reference to a policy satisfies item 14 is not stated in the knowledge base (lawyer review).",
             "quote": "Medical leave Medical leave is granted in accordance with the Company's policy."
           },
           {
+            "field": "hospitalisation_leave",
             "part": "hospitalisation leave",
             "status": "risk",
             "reason": "Not stated, and it applies to this employee."
@@ -376,6 +392,7 @@
       {
         "n": 15,
         "item": "Other medical benefits, such as insurance, medical benefits, dental benefits",
+        "field": "medical_benefits",
         "status": "needs_fact",
         "reason": "Not stated. Whether it applies is unknown (has medical benefits).",
         "question": "Does the company provide this employee with medical insurance, medical or dental benefits? If so, the KETs must state them."
@@ -383,18 +400,21 @@
       {
         "n": 16,
         "item": "Probation period",
+        "field": "probation",
         "status": "compliant",
         "quote": "Your probation period is three (3) months."
       },
       {
         "n": 17,
         "item": "Notice period",
+        "field": "notice_after_confirmation",
         "status": "compliant",
         "quote": "After confirmation, you may resign by giving one (1) month's written notice, and the Company may terminate your employment by giving two (2) weeks' notice or salary in lieu."
       },
       {
         "n": 18,
         "item": "(Optional) Place of work, if different from the employer's address",
+        "field": "place_of_work",
         "status": "compliant",
         "reason": "Stated (optional item).",
         "quote": "Your place of work is our office at Anson Road, Singapore."
@@ -473,7 +493,7 @@
       "severity": "required",
       "scope": "employee",
       "status": "risk",
-      "reason": "KETs not compliant: item 14 (hospitalisation leave) missing. Timing: Issued 20 November 2026, 11 days before the 1 December 2026 start: within the limit of 14 days after the start.",
+      "reason": "KETs not compliant: item 14 (hospitalisation leave) missing. Waiting for confirmation: KET item 6 (rest day) not confirmed (lawyer review); KET item 10 (fixed deductions) needs a fact; KET item 14 (outpatient sick leave) not confirmed (lawyer review); KET item 15 (other medical benefits, such as insurance, medical benefits, dental benefits) needs a fact. Timing: Issued 20 November 2026, 11 days before the 1 December 2026 start: within the limit of 14 days after the start.",
       "evidence": [
         {
           "type": "ket_items",
@@ -481,30 +501,35 @@
             {
               "n": 1,
               "item": "Full name of employer",
+              "field": "employer_name",
               "status": "compliant",
               "quote": "Employer: Harbourline Analytics Pte. Ltd. (fictional)"
             },
             {
               "n": 2,
               "item": "Full name of employee",
+              "field": "employee_name",
               "status": "compliant",
               "quote": "Employee: Mr Daniel Koh Wei Jie (fictional)"
             },
             {
               "n": 3,
               "item": "Job title, main duties and responsibilities",
+              "field": "job_title_duties",
               "status": "compliant",
               "quote": "You are appointed as Senior Operations Manager, reporting to the Chief Operating Officer. Your main duties are to manage the regional operations team, budgets and vendor relationships."
             },
             {
               "n": 4,
               "item": "Start date of employment",
+              "field": "start_date",
               "status": "compliant",
               "quote": "Your employment starts on 1 December 2026."
             },
             {
               "n": 5,
               "item": "Duration of employment (if employee is on fixed-term contract)",
+              "field": "fixed_term_end",
               "status": "not_applicable",
               "reason": "Not applicable (fact fixed_term = false, from the customer (employment type: permanent)).",
               "fact": "fixed_term",
@@ -516,16 +541,19 @@
               "status": "unverified",
               "parts": [
                 {
+                  "field": "daily_hours",
                   "part": "daily working hours",
                   "status": "compliant",
                   "quote": "9.00 am to 6.00 pm"
                 },
                 {
+                  "field": "days_per_week",
                   "part": "number of working days per week",
                   "status": "compliant",
                   "quote": "Monday to Friday"
                 },
                 {
+                  "field": "rest_day",
                   "part": "rest day",
                   "status": "unverified",
                   "reason": "Not stated. The employee is not covered by Part 4 (rest-day entitlement); whether MOM's rest-day item still applies to such an employee is not stated in the knowledge base (lawyer review)."
@@ -535,24 +563,28 @@
             {
               "n": 7,
               "item": "Salary period",
+              "field": "salary_period",
               "status": "compliant",
               "quote": "The salary period is the calendar month."
             },
             {
               "n": 8,
               "item": "Basic salary (for hourly, daily or piece-rated workers, also the basic rate of pay)",
+              "field": "basic_salary",
               "status": "compliant",
               "quote": "Your basic salary is S$9,200 per month"
             },
             {
               "n": 9,
               "item": "Fixed allowances",
+              "field": "fixed_allowances",
               "status": "compliant",
               "quote": "fixed monthly transport allowance of S$300"
             },
             {
               "n": 10,
               "item": "Fixed deductions",
+              "field": "fixed_deductions",
               "status": "needs_fact",
               "reason": "Not stated. Whether it applies is unknown (has fixed deductions).",
               "question": "Are any fixed deductions made from this employee's salary every month (for example accommodation or loan repayments)? If so, the KETs must state them."
@@ -576,6 +608,7 @@
             {
               "n": 13,
               "item": "Other salary-related components, such as bonuses and incentives",
+              "field": "other_salary_components",
               "status": "compliant",
               "quote": "You will receive a one-time sign-on bonus of S$5,000, paid together with your December 2026 salary."
             },
@@ -585,17 +618,20 @@
               "status": "risk",
               "parts": [
                 {
+                  "field": "annual_leave",
                   "part": "annual leave",
                   "status": "compliant",
                   "quote": "You are entitled to 14 days of paid annual leave per calendar year, pro-rated in the year of joining."
                 },
                 {
+                  "field": "outpatient_sick_leave",
                   "part": "outpatient sick leave",
                   "status": "unverified",
                   "reason": "Outpatient sick leave is mentioned only by reference to a policy, with no entitlement stated. Whether a reference to a policy satisfies item 14 is not stated in the knowledge base (lawyer review).",
                   "quote": "Medical leave Medical leave is granted in accordance with the Company's policy."
                 },
                 {
+                  "field": "hospitalisation_leave",
                   "part": "hospitalisation leave",
                   "status": "risk",
                   "reason": "Not stated, and it applies to this employee."
@@ -605,6 +641,7 @@
             {
               "n": 15,
               "item": "Other medical benefits, such as insurance, medical benefits, dental benefits",
+              "field": "medical_benefits",
               "status": "needs_fact",
               "reason": "Not stated. Whether it applies is unknown (has medical benefits).",
               "question": "Does the company provide this employee with medical insurance, medical or dental benefits? If so, the KETs must state them."
@@ -612,18 +649,21 @@
             {
               "n": 16,
               "item": "Probation period",
+              "field": "probation",
               "status": "compliant",
               "quote": "Your probation period is three (3) months."
             },
             {
               "n": 17,
               "item": "Notice period",
+              "field": "notice_after_confirmation",
               "status": "compliant",
               "quote": "After confirmation, you may resign by giving one (1) month's written notice, and the Company may terminate your employment by giving two (2) weeks' notice or salary in lieu."
             },
             {
               "n": 18,
               "item": "(Optional) Place of work, if different from the employer's address",
+              "field": "place_of_work",
               "status": "compliant",
               "reason": "Stated (optional item).",
               "quote": "Your place of work is our office at Anson Road, Singapore."
@@ -639,6 +679,58 @@
       "action": "Add the missing KET items to the letter or a KET schedule.",
       "lawyer_review": true,
       "lawyer_review_reason": null,
+      "pending_items": [
+        {
+          "n": 6,
+          "item": "Working arrangements: daily working hours, number of working days per week, rest day",
+          "part": "rest day",
+          "field": "rest_day",
+          "label": "KET item 6 (rest day)",
+          "status": "unverified",
+          "question": null,
+          "needs": "lawyer_review",
+          "lawyer_review": true,
+          "reason": "Not stated. The employee is not covered by Part 4 (rest-day entitlement); whether MOM's rest-day item still applies to such an employee is not stated in the knowledge base (lawyer review)."
+        },
+        {
+          "n": 10,
+          "item": "Fixed deductions",
+          "field": "fixed_deductions",
+          "label": "KET item 10 (fixed deductions)",
+          "status": "needs_fact",
+          "question": "Are any fixed deductions made from this employee's salary every month (for example accommodation or loan repayments)? If so, the KETs must state them.",
+          "needs": "customer",
+          "lawyer_review": false,
+          "reason": "Not stated. Whether it applies is unknown (has fixed deductions)."
+        },
+        {
+          "n": 14,
+          "item": "Type of leave, such as annual leave, outpatient sick leave, hospitalisation leave, maternity leave, childcare leave",
+          "part": "outpatient sick leave",
+          "field": "outpatient_sick_leave",
+          "label": "KET item 14 (outpatient sick leave)",
+          "status": "unverified",
+          "question": null,
+          "needs": "lawyer_review",
+          "lawyer_review": true,
+          "reason": "Outpatient sick leave is mentioned only by reference to a policy, with no entitlement stated. Whether a reference to a policy satisfies item 14 is not stated in the knowledge base (lawyer review)."
+        },
+        {
+          "n": 15,
+          "item": "Other medical benefits, such as insurance, medical benefits, dental benefits",
+          "field": "medical_benefits",
+          "label": "KET item 15 (other medical benefits, such as insurance, medical benefits, dental benefits)",
+          "status": "needs_fact",
+          "question": "Does the company provide this employee with medical insurance, medical or dental benefits? If so, the KETs must state them.",
+          "needs": "customer",
+          "lawyer_review": false,
+          "reason": "Not stated. Whether it applies is unknown (has medical benefits)."
+        }
+      ],
+      "questions": [
+        "KET item 10 (fixed deductions): Are any fixed deductions made from this employee's salary every month (for example accommodation or loan repayments)? If so, the KETs must state them.",
+        "KET item 15 (other medical benefits, such as insurance, medical benefits, dental benefits): Does the company provide this employee with medical insurance, medical or dental benefits? If so, the KETs must state them."
+      ],
       "ui": {
         "ui_status": "risk",
         "label": "Needs attention"
@@ -3209,6 +3301,8 @@
     "legal_status": "Not legally verified: the knowledge base has not been reviewed by a qualified Singapore lawyer."
   },
   "follow_up_questions": [
+    "KET item 10 (fixed deductions): Are any fixed deductions made from this employee's salary every month (for example accommodation or loan repayments)? If so, the KETs must state them.",
+    "KET item 15 (other medical benefits, such as insurance, medical benefits, dental benefits): Does the company provide this employee with medical insurance, medical or dental benefits? If so, the KETs must state them.",
     "Please provide the medical leave policy.",
     "Does the employee handbook cover public holidays?",
     "Please provide the leave section of the employee handbook.",
@@ -3240,11 +3334,251 @@
     "Please provide evidence for: Staff are trained on and told about data protection policies and practices",
     "Does the company use personal data for business improvement without consent?"
   ],
+  "confirmation_needed": [
+    {
+      "item": "employment_terms/check-kets / KET item 6 (rest day)",
+      "status": "unverified",
+      "question": null,
+      "needs": "lawyer_review",
+      "lawyer_review": true
+    },
+    {
+      "item": "employment_terms/check-kets / KET item 10 (fixed deductions)",
+      "status": "needs_fact",
+      "question": "Are any fixed deductions made from this employee's salary every month (for example accommodation or loan repayments)? If so, the KETs must state them.",
+      "needs": "customer",
+      "lawyer_review": false
+    },
+    {
+      "item": "employment_terms/check-kets / KET item 14 (outpatient sick leave)",
+      "status": "unverified",
+      "question": null,
+      "needs": "lawyer_review",
+      "lawyer_review": true
+    },
+    {
+      "item": "employment_terms/check-kets / KET item 15 (other medical benefits, such as insurance, medical benefits, dental benefits)",
+      "status": "needs_fact",
+      "question": "Does the company provide this employee with medical insurance, medical or dental benefits? If so, the KETs must state them.",
+      "needs": "customer",
+      "lawyer_review": false
+    },
+    {
+      "item": "employment_terms/check-sick-leave",
+      "status": "needs_fact",
+      "question": "Please provide the medical leave policy.",
+      "needs": "customer",
+      "lawyer_review": false
+    },
+    {
+      "item": "employment_terms/check-public-holidays",
+      "status": "needs_fact",
+      "question": "Does the employee handbook cover public holidays?",
+      "needs": "customer",
+      "lawyer_review": false
+    },
+    {
+      "item": "employment_terms/check-parental-leave",
+      "status": "needs_fact",
+      "question": "Please provide the leave section of the employee handbook.",
+      "needs": "customer",
+      "lawyer_review": false
+    },
+    {
+      "item": "employment_terms/check-fwa-policy",
+      "status": "needs_fact",
+      "question": "Does the company have a written process for flexible work arrangement requests?",
+      "needs": "customer",
+      "lawyer_review": false
+    },
+    {
+      "item": "employment_terms/check-fair-employment",
+      "status": "needs_fact",
+      "question": "Please provide the job advertisement used for this role.",
+      "needs": "customer",
+      "lawyer_review": false
+    },
+    {
+      "item": "cpf_payroll/chk-cpf-rate-age",
+      "status": "needs_fact",
+      "question": "Is the 17% employer CPF rate in clause 7 intended?",
+      "needs": "customer",
+      "lawyer_review": false
+    },
+    {
+      "item": "cpf_payroll/chk-ow-aw-ceilings",
+      "status": "needs_fact",
+      "question": "Please confirm payroll applies the OW cap and the AW ceiling as calculated.",
+      "needs": "customer",
+      "lawyer_review": true
+    },
+    {
+      "item": "cpf_payroll/chk-cpf-deadline",
+      "status": "needs_fact",
+      "question": "Is CPF payment (e.g. GIRO via CPF EZPay) set up for this employee?",
+      "needs": "customer",
+      "lawyer_review": false
+    },
+    {
+      "item": "cpf_payroll/chk-sdl",
+      "status": "needs_fact",
+      "question": "Is SDL paid with the monthly CPF submission?",
+      "needs": "customer",
+      "lawyer_review": false
+    },
+    {
+      "item": "cpf_payroll/chk-shg",
+      "status": "unverified",
+      "question": "Which Self-Help Group fund applies to the employee (by race or religion on the NRIC)?",
+      "needs": "lawyer_review",
+      "lawyer_review": true
+    },
+    {
+      "item": "cpf_payroll/chk-ir8a-ais",
+      "status": "needs_fact",
+      "question": "How many employees did the company have in 2026, and is it already in AIS?",
+      "needs": "customer",
+      "lawyer_review": false
+    },
+    {
+      "item": "cpf_payroll/chk-lqs-pwm",
+      "status": "needs_fact",
+      "question": "Does the company employ any Employment Pass, S Pass or Work Permit holders?",
+      "needs": "customer",
+      "lawyer_review": false
+    },
+    {
+      "item": "cpf_payroll/chk-fwl",
+      "status": "needs_fact",
+      "question": "Does the company employ any S Pass or Work Permit holders?",
+      "needs": "customer",
+      "lawyer_review": false
+    },
+    {
+      "item": "pdpa/privacy-policy-purposes",
+      "status": "needs_fact",
+      "question": "Please provide evidence for: Privacy policy or notice states the purposes for collection, use and disclosure, given on or before collection",
+      "needs": "customer",
+      "lawyer_review": false
+    },
+    {
+      "item": "pdpa/dpo-contact-published",
+      "status": "needs_fact",
+      "question": "Please provide evidence for: Business contact information of the DPO or designated individual is published (website or BizFile+), reachable from Singapore",
+      "needs": "customer",
+      "lawyer_review": false
+    },
+    {
+      "item": "pdpa/withdrawal-of-consent",
+      "status": "needs_fact",
+      "question": "Please provide evidence for: Explains how to withdraw consent and that consequences will be explained; does not prohibit withdrawal",
+      "needs": "customer",
+      "lawyer_review": false
+    },
+    {
+      "item": "pdpa/access-correction-procedure",
+      "status": "needs_fact",
+      "question": "Please provide evidence for: Explains how to make access and correction requests. Internal process: respond as soon as reasonably possible, and send a written notice within 30 days if the request cannot be met within 30 days",
+      "needs": "customer",
+      "lawyer_review": false
+    },
+    {
+      "item": "pdpa/complaints-process",
+      "status": "needs_fact",
+      "question": "Please provide evidence for: A complaints process exists and information on it is available on request",
+      "needs": "customer",
+      "lawyer_review": false
+    },
+    {
+      "item": "pdpa/legitimate-interests-disclosure",
+      "status": "needs_fact",
+      "question": "Does the company rely on the legitimate interests exception to use personal data without consent?",
+      "needs": "customer",
+      "lawyer_review": false
+    },
+    {
+      "item": "pdpa/deemed-consent-notification-assessment",
+      "status": "needs_fact",
+      "question": "Does the company rely on deemed consent by notification (opt-out)?",
+      "needs": "customer",
+      "lawyer_review": false
+    },
+    {
+      "item": "pdpa/marketing-opt-in",
+      "status": "needs_fact",
+      "question": "Does the company send direct marketing?",
+      "needs": "customer",
+      "lawyer_review": false
+    },
+    {
+      "item": "pdpa/dnc-check-process",
+      "status": "needs_fact",
+      "question": "Does the company send marketing calls, SMS or faxes to Singapore numbers?",
+      "needs": "customer",
+      "lawyer_review": false
+    },
+    {
+      "item": "pdpa/overseas-transfer-safeguards",
+      "status": "needs_fact",
+      "question": "Is any personal data (including HR or payroll data) stored or processed outside Singapore?",
+      "needs": "customer",
+      "lawyer_review": false
+    },
+    {
+      "item": "pdpa/dpa-intermediary-terms",
+      "status": "needs_fact",
+      "question": "Does the company use vendors that process personal data for it (e.g. payroll, HR system, cloud hosting)?",
+      "needs": "customer",
+      "lawyer_review": false
+    },
+    {
+      "item": "pdpa/retention-policy",
+      "status": "needs_fact",
+      "question": "Please provide evidence for: Retention schedule or policy exists, with deletion or anonymisation once purpose and legal or business need end",
+      "needs": "customer",
+      "lawyer_review": false
+    },
+    {
+      "item": "pdpa/security-arrangements",
+      "status": "needs_fact",
+      "question": "Please provide evidence for: Reasonable security arrangements are documented: access controls, encryption, protection of portable media",
+      "needs": "customer",
+      "lawyer_review": false
+    },
+    {
+      "item": "pdpa/breach-response-plan",
+      "status": "needs_fact",
+      "question": "Please provide evidence for: Breach response plan covers: assessing expeditiously (guidance: within 30 calendar days) and documenting steps; notifying PDPC within 3 calendar days of determining notifiability; notifying affected individuals where significant harm is likely; counting affected individuals against the 500 threshold",
+      "needs": "customer",
+      "lawyer_review": false
+    },
+    {
+      "item": "pdpa/nric-collection-justified",
+      "status": "needs_fact",
+      "question": "What is the legal basis for keeping a copy of the NRIC?",
+      "needs": "customer",
+      "lawyer_review": true
+    },
+    {
+      "item": "pdpa/staff-training",
+      "status": "needs_fact",
+      "question": "Please provide evidence for: Staff are trained on and told about data protection policies and practices",
+      "needs": "customer",
+      "lawyer_review": false
+    },
+    {
+      "item": "pdpa/business-improvement-scope",
+      "status": "needs_fact",
+      "question": "Does the company use personal data for business improvement without consent?",
+      "needs": "customer",
+      "lawyer_review": false
+    }
+  ],
   "lawyer_review": [
     {
       "item": "employment_terms/check-kets",
       "status": "risk",
-      "why": "KETs not compliant: item 14 (hospitalisation leave) missing. Timing: Issued 20 November 2026, 11 days before the 1 December 2026 start: within the limit of 14 days after the start."
+      "why": "KETs not compliant: item 14 (hospitalisation leave) missing. Waiting for confirmation: KET item 6 (rest day) not confirmed (lawyer review); KET item 10 (fixed deductions) needs a fact; KET item 14 (outpatient sick leave) not confirmed (lawyer review); KET item 15 (other medical benefits, such as insurance, medical benefits, dental benefits) needs a fact. Timing: Issued 20 November 2026, 11 days before the 1 December 2026 start: within the limit of 14 days after the start."
     },
     {
       "item": "cpf_payroll/chk-ow-aw-ceilings",

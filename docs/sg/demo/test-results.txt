@@ -1,6 +1,6 @@
 # Prototype test results
 # Command: npm run test:sg (node --test --test-reporter=spec "scripts/sg/test/*.test.mjs")
-# Run on 2026-12-16T09:33Z, Node v24.14.0
+# Run on 2026-12-16T09:40Z, Node v24.14.0
 ▶ Contract variations: 1. Working hours
   ⚠ W1 '9am-6pm' # G6: rejected today as too short (7 characters); the time range is specific enough
   ⚠ W2 24-hour '09:00 to 18:00' # G6: the field rule requires am/pm
@@ -153,6 +153,15 @@
   ✔ B-5 no conflict, no change: a single post-confirmation clause behind a rejected probation quote stays rejected (needs_fact, no lawyer review)
   ✔ B-6 no conflict, no change: repeated identical annual-leave clauses behind a negated quote stay negated
 ✔ Fix B: conflicts are found whatever the model selected
+▶ Fix C: KET item questions reach follow_up_questions
+  ✔ C-1 missing information: KET item 15 (medical benefits) not stated and not known whether it applies: its question is asked
+  ✔ C-2 conflicting clauses: the KET item asks which clause applies, once; the notice check does not ask a second question on the same field; both are listed
+  ✔ C-3 rejected quote: KET item 16 (probation) with an invented quote asks the customer to confirm where the contract states it
+  ✔ C-4 several KET items need clarification at once (missing, conflicting, rejected, both stated and negated): each is asked once and listed
+  ✔ C-5 unverified KET item (an unqualified 'No rest day is provided.'): listed for lawyer review, no question invented, status unchanged
+  ✔ C-6 statuses, lawyer review and release are unchanged by the questions: same results as the KET evaluator gives, same release rule
+  ✔ C-7 the complete contract: no KET question when every KET item is stated
+✔ Fix C: KET item questions reach follow_up_questions
 ▶ Contract variations: the case table itself
   ✔ every case has a unique id, one field, and at least one expectation
 ✔ Contract variations: the case table itself
@@ -256,14 +265,14 @@
   ✔ work-pass agent evaluators (not built in this prototype; a foreign-hire matter is blocked, see previous test) # TODO
   ✔ SHG contribution amounts (tables held as unverified in the knowledge base) # TODO
 ✔ Statuses, coverage and the release gate
-ℹ tests 203
-ℹ suites 26
-ℹ pass 187
+ℹ tests 210
+ℹ suites 27
+ℹ pass 194
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 16
-ℹ duration_ms 2974.6651
+ℹ duration_ms 3106.0963
 
 ✖ failing tests:
 
