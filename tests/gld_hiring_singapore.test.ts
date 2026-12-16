@@ -95,6 +95,19 @@ describe("Singapore hiring result (MVP scope)", () => {
       expect(r.checklist.map((c) => c.topic)).not.toContain("Worker classification");
     }
   });
+  it("in scope: no contractor / platform / Employer of Record comparison is shown, whatever engaging entity was chosen", () => {
+    for (const engaging_entity of ["Our company registered in Singapore", "Through an Employer of Record (EOR)", "Through a contractor management platform or agency", "Our company abroad (no local entity)"]) {
+      const r = hiring.result("Singapore", { ...CITIZEN, engaging_entity }, { description: "hire an engineer in Singapore" });
+      expect(r.engagement_options).toBeNull();
+    }
+  });
+  it("other countries keep their engagement routes", () => {
+    for (const c of ["Malaysia", "Philippines", "India", "United Kingdom"]) {
+      const r = hiring.result(c, { worker_type: "Employee", engaging_entity: "Through an Employer of Record (EOR)" }, { description: "hire someone" });
+      expect(r.engagement_options!.routes).toEqual(["Direct contractor", "Contractor platform / agency", "Employer of Record", "Own local entity"]);
+      expect(r.engagement_options!.suggested).toBe("Employer of Record");
+    }
+  });
   it("the checklist adds no CPF or SHG figure that depends on the residency answer", () => {
     const base = hiringChecklist("Singapore", EMPLOYEE);
     expect(hiringChecklist("Singapore", CITIZEN)).toEqual(base);
@@ -177,6 +190,9 @@ describe("Singapore hiring over HTTP", () => {
     expect(a.sample_contract.kind).toBe("employment");
     expect(a.compliance_checklist.length).toBeGreaterThan(0);
     expect(a.compliance_checklist.map((c: any) => c.topic)).not.toContain("Work permit");
+    expect(a.engagement_options).toBeNull();
+    expect(a.out_of_scope).toBeUndefined();
+    expect(m.triage.document_request.issue).toBe("hiring"); // the page titles the checklist "Compliance checklist" for hiring
   });
   it("a PR employee: the PR start month is asked (optional) and recorded as a fact", async () => {
     const { m, asked } = await run({ worker_type: "Employee", sg_residency: "Singapore Permanent Resident (PR)", pr_start_month: "March 2025", role: "Analyst", pay: "SGD 5,000 per month" });
@@ -202,5 +218,15 @@ describe("Singapore hiring over HTTP", () => {
     expect(a.executive_summary).toBe(a.short_answer);
     expect(a.next_steps).toEqual(["Consult a qualified Singapore advocate and solicitor about this hire."]);
     expect(JSON.stringify(a)).not.toMatch(/Employment Pass|S Pass|COMPASS/);
+    // Nothing was assessed: no research, sources, findings, contract review or clauses are reported.
+    expect(a.out_of_scope).toBe(true);
+    expect(a.applicable_laws).toEqual([]);
+    expect(a.legal_findings).toEqual([]);
+    expect(a.research).toBeNull();
+    expect(a.contract_review).toBeNull();
+    expect(a.contract_clauses).toEqual([]);
+    expect(a.limitations).toEqual(["This hire was not assessed: it is outside the scope of this service."]);
+    expect(a.attorney_recommended).toBe(true);
+    expect(a.attorney_reasons).toEqual(["This hire is outside the scope of this service."]);
   });
 });

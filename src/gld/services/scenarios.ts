@@ -106,7 +106,8 @@ const hiring: GuidedScenario = {
       short_answer: hiringShortAnswer(country, a),
       checklist,
       drafts,
-      engagement_options: engagementOptions(country, a),
+      // Singapore MVP: direct employment only, so the contractor / platform / EOR comparison is not shown.
+      engagement_options: country === "Singapore" ? null : engagementOptions(country, a),
       next_steps: [
         ...risks.map((c) => /^(minimum wage|pay compared with the minimum wage)$/i.test(c.topic) ? `Resolve first: ${c.topic.toLowerCase()}. ${c.detail.split(/(?<=\.) /)[0]}` : `Resolve first: ${c.topic.toLowerCase()}. ${c.detail.split(". ").slice(-1)[0]}`),
         ...checklist.filter((c) => c.status === "check").map((c) => `Check: ${c.topic.toLowerCase()}.`),

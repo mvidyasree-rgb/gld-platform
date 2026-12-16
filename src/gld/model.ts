@@ -249,6 +249,8 @@ export interface AnswerOutput {
   short_answer?: string | null;
   /** Hiring matters: the ways to engage someone in the country, side by side. */
   engagement_options?: EngagementOptions | null;
+  /** The matter is outside the service's scope (Singapore MVP hiring): nothing was assessed, reviewed or drafted. */
+  out_of_scope?: boolean;
   /** Indicative fee for consulting an attorney, shown before any commitment. */
   consult_fee: { total_minor: number; currency: string; sla_hours: number } | null;
 }

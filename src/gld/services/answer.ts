@@ -85,6 +85,8 @@ export class AIAnswerService {
     const hiringRisks = checklist.filter((c) => c.status === "risk");
     const shortAnswer = result?.short_answer ?? null;
     const routes = result?.engagement_options ?? null;
+    // Out of scope (Singapore MVP hiring): nothing is assessed, so no research, review or sources are reported.
+    const oos = !!result?.out_of_scope;
 
     // Risk: triage, raised by the contract review and by research gaps on high-stakes matters.
     let risk = t.risk_level;
@@ -178,15 +180,15 @@ export class AIAnswerService {
         ...(t.parties.length ? [{ label: "Parties", value: t.parties.map((p) => `${p.name} (${p.role})`).join(", ") }] : []),
       ],
       important_facts: t.facts.filter((f) => !["legal_area", "country"].includes(f.key)).map((f) => `${f.label}: ${f.value}`),
-      applicable_laws: laws,
-      legal_findings: findings,
+      applicable_laws: oos ? [] : laws,
+      legal_findings: oos ? [] : findings,
       risk: { level: risk, score: riskScore, reasons: riskReasons },
       confidence: { level: confLevel, score: conf, reasons: confReasons },
       next_steps: nextSteps,
       supporting_documents: input.documents.map((d) => ({ id: d.id, title: d.title, kind: d.doc_type })),
-      contract_review: review ? { recommendation: review.recommendation, overall: review.overall, summary: review.summary, top_issues: review.top_issues } : null,
-      research: r,
-      limitations: [
+      contract_review: !oos && review ? { recommendation: review.recommendation, overall: review.overall, summary: review.summary, top_issues: review.top_issues } : null,
+      research: oos ? null : r,
+      limitations: oos ? ["This hire was not assessed: it is outside the scope of this service."] : [
         ...(r?.limitations ?? ["No legal research was available for this matter."]),
         "Based only on the facts and documents provided. Missing or incorrect facts can change the answer.",
         ...(draft ? ["The draft is a starting template. Laws, rates and procedures change, so check current figures and requirements before use."] : []),
@@ -194,14 +196,15 @@ export class AIAnswerService {
         ...(summary.provenance.engine === "rules" ? ["The summary was written by rules, not an AI model."] : ["The summary was written by an AI model and has not been reviewed by a lawyer."]),
       ],
       disclaimer: disclaimerFor(country),
-      attorney_recommended: attorneyReasons.length > 0,
-      attorney_reasons: attorneyReasons,
+      attorney_recommended: oos || attorneyReasons.length > 0,
+      attorney_reasons: oos ? ["This hire is outside the scope of this service."] : attorneyReasons,
       attorney_message: result
         ? result.attorney_message
         : attorneyReasons.length ? attorneyMessage(t, review !== null, input.documents.length > 0) : null,
-      contract_clauses: (review?.findings ?? []).slice(0, 6).map((f) => ({ title: f.title, clause: f.clause, severity: f.severity, issue: f.issue })),
+      contract_clauses: oos ? [] : (review?.findings ?? []).slice(0, 6).map((f) => ({ title: f.title, clause: f.clause, severity: f.severity, issue: f.issue })),
       additional_documents: hiring ? [] : (t.document_request?.documents ?? []).filter((d) => !d.received).map((d) => d.label),
       ...(result ? { compliance_checklist: checklist, sample_contract: draft, additional_drafts: result.drafts.slice(1), short_answer: shortAnswer, engagement_options: routes } : {}),
+      ...(oos ? { out_of_scope: true } : {}),
       consult_fee: input.consult_fee,
       ai_error: summary.error,
     };

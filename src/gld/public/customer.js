@@ -269,7 +269,7 @@ route("ai/:id", async ({ id }) => {
 function matterView(data) {
   const m = data.matter;
   const stage = m.ticket_id || data.pending ? "attorney" : m.answer || m.status === "processing" ? "analysis" : data.documents.length ? "confirm" : "documents";
-  const head = pageHead(m.title, null, h("div", { class: "row" }, statusPill(m.status), m.answer ? riskPill(m.answer.risk.level === "critical" ? "high" : m.answer.risk.level) : null, h("span", { class: "pill plain mono" }, m.number)));
+  const head = pageHead(m.title, null, h("div", { class: "row" }, statusPill(m.status), m.answer && !m.answer.out_of_scope ? riskPill(m.answer.risk.level === "critical" ? "high" : m.answer.risk.level) : null, h("span", { class: "pill plain mono" }, m.number)));
   if (!m.answer) return h("div", null, steps(stage), head, intakeView(data));
   return h("div", null, steps(stage), head, answerView(data));
 }
@@ -458,6 +458,18 @@ function answerView(data) {
   const reload = reloadMatter(m.id);
   let n = 0;
   const sec = (title, body, id) => h("div", { class: "section", ...(id ? { id } : {}) }, h("h3", null, h("span", { class: "num" }, String(++n)), title), body);
+  // Out of scope (Singapore MVP hiring): say so plainly. Nothing was assessed, reviewed or drafted, so no
+  // contract clauses, upload prompts, sources, risk or confidence are shown.
+  if (a.out_of_scope) {
+    const answers = (t?.facts ?? []).filter((f) => !["legal_area", "country"].includes(f.key));
+    const card = h("section", { class: "card ai-card", id: "ai-answer" },
+      h("div", { class: "card-head" }, h("h2", null, "Not supported in this service")),
+      h("div", { class: "card-body" }, h("div", { class: "notice warn", role: "note", id: "out-of-scope" }, icon("scale"), h("div", null, h("b", null, "This hire is outside the Singapore service. "), a.short_answer ?? a.executive_summary))),
+      sec("Your answers", answers.length ? h("div", { class: "facts" }, answers.map((f) => h("div", { class: "fact" }, h("div", { class: "k" }, f.label), h("div", null, h("div", { class: "v" }, f.value)), h("span")))) : emptyInline("No answers were recorded.")),
+      sec("Recommended next steps", h("ol", { class: "steps-list" }, a.next_steps.map((x) => h("li", null, x)))),
+      sec("Disclaimer", h("p", { class: "small" }, a.disclaimer.startsWith(AI_DISCLAIMER) ? a.disclaimer : `${AI_DISCLAIMER} ${a.disclaimer}`)));
+    return h("div", { class: "stack", style: { gap: "18px" } }, card, decision(data));
+  }
   const research = a.research;
   const facts = (t?.facts ?? []).filter((f) => !["legal_area", "country"].includes(f.key));
   const srcLabel = { document: "From your documents", description: "From your description", answer: "Your answer", customer: "Edited by you" };
@@ -487,7 +499,7 @@ function answerView(data) {
     hiring && a.short_answer ? sec("Short answer", h("p", { class: "short-answer", id: "short-answer" }, a.short_answer)) : null,
     sec("Relevant facts extracted", facts.length ? h("div", { class: "facts" }, facts.map((f) => h("div", { class: "fact" }, h("div", { class: "k" }, f.label), h("div", null, h("div", { class: "v" }, f.value), h("div", { class: "src" }, srcLabel[f.source] ?? "")), h("span")))) : emptyInline("No specific facts were extracted. Upload the relevant documents for a more specific analysis.")),
     hiring && a.engagement_options ? sec("Ways to engage", engagementTable(a.engagement_options)) : null,
-    hiring ? sec(a.engagement_options ? "Compliance checklist" : "Points to check", a.compliance_checklist?.length ? complianceList(a.compliance_checklist) : emptyInline("No points were identified.")) : null,
+    hiring ? sec(a.engagement_options || t?.document_request?.issue === "hiring" ? "Compliance checklist" : "Points to check", a.compliance_checklist?.length ? complianceList(a.compliance_checklist) : emptyInline("No points were identified.")) : null,
     hiring && a.sample_contract ? sec(a.sample_contract.section ?? "Sample contract", sampleContractView(a.sample_contract)) : null,
     ...(hiring ? (a.additional_drafts ?? []).map((d, i) => sec(d.section ?? "Draft", sampleContractView(d, i + 1))) : []),
     hiring ? null : sec("Important contract clauses", clauses

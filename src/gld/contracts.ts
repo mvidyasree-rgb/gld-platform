@@ -278,6 +278,7 @@ export const AnswerOutputSchema = z
     additional_drafts: z.array(SampleContractSchema).optional(),
     short_answer: nullableString.optional(),
     engagement_options: z.object({ routes: z.array(s), rows: z.array(z.object({ label: s, values: z.array(s) }).strict()), suggested: nullableString, note: s }).strict().nullable().optional(),
+    out_of_scope: z.boolean().optional(),
     consult_fee: FeeSchema.nullable(),
   })
   .strict();
