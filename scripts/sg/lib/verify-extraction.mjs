@@ -19,7 +19,7 @@
 // It never decides compliance. The rules in kets.mjs and pipeline.mjs decide every status from these states;
 // a verified quote is not "compliant", and a rejected quote is not "missing".
 import { normalise } from "./extract.mjs";
-import { FIELD_SPECS, DECISIVE, DEFAULT_MIN_QUOTE, LEAVE_REFERENCE, NEGATION_QUALIFIER, NEGATION_EXCEPTION } from "./field-specs.mjs";
+import { FIELD_SPECS, DECISIVE, STATEMENT_SCOPE, sameItem, DEFAULT_MIN_QUOTE, LEAVE_REFERENCE, NEGATION_QUALIFIER, NEGATION_EXCEPTION } from "./field-specs.mjs";
 
 export const EVIDENCE_STATE = Object.freeze({ VERIFIED: "verified", REFERENCE_ONLY: "reference_only", NOT_STATED: "not_stated", POSSIBLY_STATED: "possibly_stated", REJECTED: "rejected", NEGATED: "negated", CONFLICTING: "conflicting" });
 const ALLOWED_KEYS = new Set(["found", "quote", "value"]);
@@ -118,6 +118,45 @@ export function verifyExtraction(doc, raw, { detector = null } = {}) {
     if (c.location.count > 1) log.push({ field: name, event: "quote_repeated", count: c.location.count, note: "The quote occurs more than once; the first occurrence is recorded." });
   }
 
+  // Positive against negative statements (Fix A): the whole contract is read for each field with negative patterns,
+  // whatever the extractor quoted. A clause stating the item and an unqualified clause stating there is none, about the
+  // same item and context, make the field "negated" with also_stated and every clause kept in `statements`: never
+  // evidence of the item, never a not-applicable fact. Which clause prevails is not decided.
+  for (const name of Object.keys(FIELD_SPECS)) {
+    if (!FIELD_SPECS[name].negative) continue;
+    const f = fields[name];
+    const scan = scanStatements(doc, name);
+    let selected = null;
+    if ((f.state === EVIDENCE_STATE.VERIFIED || f.state === EVIDENCE_STATE.REFERENCE_ONLY) && f.location) {
+      // A fragment cut out of a negative clause ("rest day is provided." from "No rest day is provided.") is negative.
+      const own = enclosingNegation(doc, name, f.location);
+      selected = own ? { ...own, selected_by_extraction: true, extracted_quote: f.quote } : { kind: "positive", quote: f.quote, value: f.value ?? null, location: f.location, selected_by_extraction: true };
+    } else if (f.state === EVIDENCE_STATE.NEGATED) {
+      selected = { kind: "negative", quote: f.quote, value: null, location: f.location, qualified: !!f.qualified, selected_by_extraction: true };
+    }
+    const overlaps = (a, b) => a.location && b.location && a.location.start < b.location.end && b.location.start < a.location.end;
+    const merge = (list, s) => (s && !list.some((x) => overlaps(x, s)) ? [s, ...list] : list.map((x) => (s && overlaps(x, s) ? { ...x, selected_by_extraction: true } : x)));
+    const negatives = merge(scan.negatives, selected?.kind === "negative" && !selected.qualified ? selected : null);
+    const positivesAll = merge(scan.positives, selected?.kind === "positive" ? selected : null);
+    const positives = positivesAll.filter((p) => negatives.some((n) => sameItem(name, p.quote, n.quote)));
+    const record = (x) => ({ kind: x.kind, quote: x.quote, value: x.value ?? null, ...(x.selected_by_extraction ? { selected_by_extraction: true } : {}), ...(x.extracted_quote && x.extracted_quote !== x.quote ? { extracted_quote: x.extracted_quote } : {}) });
+    if (negatives.length && positives.length) {
+      const neg = negatives.find((n) => n.selected_by_extraction) ?? negatives[0];
+      const statements = [...positives, ...negatives.filter((n) => positives.some((p) => sameItem(name, p.quote, n.quote)))].map(record);
+      fields[name] = { state: EVIDENCE_STATE.NEGATED, found: false, quote: neg.quote, value: null, location: neg.location, qualified: false, reasons: [`the contract both states ${FIELD_SPECS[name].label} and states that there is none`], also_stated: positives[0].quote, statements, conflict_type: "stated_and_negated", previous_state: f.state };
+      log.push({ field: name, event: "stated_and_negated", statements, note: "The contract states this item and also states that there is none. Neither is used; which applies is not decided." });
+    } else if (selected?.kind === "negative" && f.state !== EVIDENCE_STATE.NEGATED) {
+      // The extractor quoted a fragment of a negative clause as if it stated the item.
+      fields[name] = { state: EVIDENCE_STATE.NEGATED, found: false, quote: selected.quote, value: null, location: selected.location, qualified: selected.qualified, reasons: [`the quote is part of a clause stating that there is no ${FIELD_SPECS[name].label.replace(/^(?:the|a) /, "")}`], ...(selected.qualified && positivesAll.length ? { also_stated: positivesAll[0].quote } : {}), extracted_quote: f.quote, previous_state: f.state };
+      log.push({ field: name, event: "negated", quote: f.quote, clause: selected.quote, note: "The extracted quote is part of a negative clause; recorded as a negative statement." });
+    } else if (f.state === EVIDENCE_STATE.NEGATED && !f.also_stated) {
+      // A qualified negative quote ("during probation") with a statement of the item elsewhere: kept as before (G1), now
+      // found by reading the whole contract rather than only the stand-in patterns.
+      const pos = positivesAll.filter((p) => sameItem(name, p.quote, f.quote));
+      if (pos.length) { f.also_stated = pos[0].quote; log.push({ field: name, event: "negated_and_stated", quote: f.quote, also_stated: f.also_stated, note: "The document also contains a statement of this item; neither is used as a value." }); }
+    }
+  }
+
   // Whole-document scan of decisive fields (G3). Applies whether the extractor quoted a clause, said "not stated", or
   // was contradicted by the patterns; rejected and negated fields are already needs_fact and keep their state.
   for (const name of Object.keys(DECISIVE)) {
@@ -182,6 +221,42 @@ function scanField(doc, name) {
   const fromParts = parts.map(read).filter(Boolean);
   const fromSentences = sentences.filter((s) => !fromParts.some((p) => p.location.start >= s.start && p.location.end <= s.end)).map(read).filter(Boolean);
   return [...fromParts, ...fromSentences];
+}
+
+/**
+ * Fix A: every clause of the contract that states the item (positive) or states there is none (negative, unqualified
+ * only: "during probation" is a different context). Same unit rules as the G3 scan (clause parts, then sentences);
+ * candidates pass the field rules, including the G2 context rules, which negative clauses are also held to here.
+ */
+function scanStatements(doc, name) {
+  if (!doc.units) return { positives: [], negatives: [] };
+  const spec = FIELD_SPECS[name];
+  const exclude = STATEMENT_SCOPE[name]?.exclude;
+  const { sentences, parts } = doc.units();
+  const read = (u) => {
+    if (exclude && exclude.test(u.text)) return null;
+    const c = checkQuote(doc, name, u.text);
+    const location = { start: u.start, end: u.end };
+    if (c.negated) {
+      if (c.qualified) return null;
+      if (spec.context && contextProblem(doc, location, u.text, spec.context)) return null;
+      return { kind: "negative", quote: u.text, value: null, location };
+    }
+    return c.ok ? { kind: "positive", quote: u.text, value: c.value ?? null, location } : null;
+  };
+  const fromParts = parts.map(read).filter(Boolean);
+  const fromSentences = sentences.filter((s) => !fromParts.some((p) => p.location.start >= s.start && p.location.end <= s.end)).map(read).filter(Boolean);
+  const all = [...fromParts, ...fromSentences];
+  return { positives: all.filter((x) => x.kind === "positive"), negatives: all.filter((x) => x.kind === "negative") };
+}
+
+/** The negative clause part that contains a located quote, if any: { kind: "negative", quote, location, qualified }. */
+function enclosingNegation(doc, name, location) {
+  const ctx = doc.contextOf?.(location);
+  if (!ctx) return null;
+  const c = checkQuote(doc, name, ctx.part);
+  if (!c.negated) return null;
+  return { kind: "negative", quote: ctx.part, value: null, location: c.location, qualified: !!c.qualified };
 }
 
 /** A negative statement: in the document word for word, never evidence of the item, no value read. */

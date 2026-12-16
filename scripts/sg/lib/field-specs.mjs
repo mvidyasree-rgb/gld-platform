@@ -108,7 +108,7 @@ export const FIELD_SPECS = {
   fixed_term_end: { label: "the end date or duration of a fixed-term contract", must: [/\b(?:fixed[- ]term|ends on|end date|expire|until|for a period of)/i], examples: { pass: "This fixed-term contract ends on 30 November 2027.", fail: "Your employment starts on 1 December 2026." } },
   daily_hours: { label: "the daily working hours", must: [/\b\d{1,2}(?:[.:]\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)?\s*(?:to|-|until)\s*\d{1,2}(?:[.:]\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)|\b\d+(?:\.\d+)? hours (?:a|per) day\b/i], examples: { pass: "9.00 am to 6.00 pm", fail: "Monday to Friday" } },
   days_per_week: { label: "the number of working days per week", must: [/\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\s*(?:to|-)\s*(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b|\b\d(?:\.\d)? (?:working )?days (?:a|per) week\b|\b(?:five|six|5|6)[- ]day (?:work )?week\b/i], examples: { pass: "Monday to Friday", fail: "9.00 am to 6.00 pm" } },
-  rest_day: { label: "the rest day", must: [/\b(?:rest day|day off|off day|off-day)\b/i], negative: [/\bno (?:weekly )?rest days?\b/i, /\bnot (?:be )?(?:entitled to|given|provided with|granted) (?:a |any )?(?:weekly )?rest days?\b/i, /\brest days?\b[^.]*\b(?:is|are) not (?:provided|given|granted)\b/i], examples: { negated: "No rest day is provided.", pass: "Your rest day is Sunday.", fail: "Monday to Friday" } },
+  rest_day: { label: "the rest day", must: [/\b(?:rest day|day off|off day|off-day)\b/i], negative: [/\bno (?:weekly )?rest days?\b(?!\s+(?:pay|work|allowance|rate))/i, /\bnot (?:be )?(?:entitled to|given|provided with|granted) (?:a |any )?(?:weekly )?rest days?\b/i, /\brest days?\b[^.]*\b(?:is|are) not (?:provided|given|granted)\b/i], examples: { negated: "No rest day is provided.", pass: "Your rest day is Sunday.", fail: "Monday to Friday" } },
   place_of_work: { label: "the place of work", must: [/\b(?:place of work|workplace|work location|based at|located at|office at)\b/i], examples: { pass: "Your place of work is our office at Anson Road, Singapore.", fail: "Harbourline Analytics Pte. Ltd., Singapore" } },
   salary_period: { label: "the salary period", must: [/\b(?:salary period|pay period)\b/i], examples: { pass: "The salary period is the calendar month.", fail: "Salary will be paid by the 10th of the following month." } },
   basic_salary: { label: "the basic salary", must: [/\b(?:basic (?:monthly )?(?:salary|pay)|base salary)\b/i, /\$\s?[\d,]+/], parse: money, examples: { pass: "Your basic salary is S$9,200 per month", fail: "a fixed monthly transport allowance of S$300" } },
@@ -158,6 +158,29 @@ export const DECISIVE = {
   start_date: { same: sameJson, require: /\b(?:employment|appointment|you (?:will )?(?:start|commence|join|begin))\b/i },
   probation: { same: (a, b) => compareDurations(a, b) === "equal", require: /\bperiod\b/i, exclude: /\b(?:notice|terminat\w*|extend\w*|extension)\b/i },
 };
+
+// Positive against negative statements (Fix A). For fields with negative patterns the whole contract is read for
+// clauses that state the item and clauses that state there is none. Only statements about the same item and the same
+// employment context are compared: a housing allowance is not a transport allowance, dental cover is not medical
+// cover, and a carry-forward or encashment clause is not the leave entitlement. Wording rules only.
+const itemWords = (re) => (text) => new Set([...String(text).matchAll(re)].map((m) => m[1].toLowerCase()));
+const ALLOWANCE_TYPE = itemWords(/\b(?!fixed\b|monthly\b|any\b|an?\b|the\b|no\b|other\b|all\b|following\b)([a-z]+)(?:\s+and\s+[a-z]+)?\s+allowances?\b/gi);
+const COVER_TYPE = itemWords(/\b(medical|dental|insurance|health|hospitali[sz]ation)\b/gi);
+export const STATEMENT_SCOPE = {
+  fixed_allowances: { kinds: ALLOWANCE_TYPE },
+  medical_benefits: { kinds: COVER_TYPE },
+  annual_leave: { exclude: LEAVE_OTHER_CONTEXT },
+  outpatient_sick_leave: { exclude: LEAVE_OTHER_CONTEXT },
+  hospitalisation_leave: { exclude: LEAVE_OTHER_CONTEXT },
+};
+/** Same item: true unless both statements name a kind (housing, transport; dental, medical) and the kinds differ. */
+export function sameItem(name, a, b) {
+  const kinds = STATEMENT_SCOPE[name]?.kinds;
+  if (!kinds) return true;
+  const ka = kinds(a), kb = kinds(b);
+  if (!ka.size || !kb.size) return true;
+  return [...ka].some((k) => kb.has(k));
+}
 
 export const DEFAULT_MIN_QUOTE = 10;
 export { LEAVE_REFERENCE, NEGATION_QUALIFIER, NEGATION_EXCEPTION };

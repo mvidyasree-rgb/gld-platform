@@ -49,7 +49,11 @@ function conflictResult(f, label) {
  * satisfies the item is not in the knowledge base: unverified (lawyer review). No legal consequence is drawn.
  */
 function negatedResult(f, label, n) {
-  if (f.also_stated) return { status: STATUS.NEEDS_FACT, reason: `The contract states "${f.quote}" and also "${f.also_stated}". Neither is used; which applies is not decided here.`, question: `The contract contains both a statement of ${label} and a statement that there is none. Which applies to this employee?`, quote: f.quote, negated: true, lawyer_review: true };
+  if (f.also_stated) {
+    const conflicts = f.statements ?? [{ kind: "negative", quote: f.quote, value: null }, { kind: "positive", quote: f.also_stated, value: null }];
+    const list = (k) => conflicts.filter((c) => c.kind === k).map((c) => `"${c.quote}"`).join("; ");
+    return { status: STATUS.NEEDS_FACT, reason: `The contract states ${label} (${list("positive")}) and also states that there is none (${list("negative")}). Neither is used; which applies is not decided here (lawyer review).`, question: `The contract contains both a statement of ${label} and a statement that there is none. Which applies to this employee?`, quote: f.quote, negated: true, conflicts, lawyer_review: true };
+  }
   if (f.qualified) return { status: STATUS.NEEDS_FACT, reason: `The contract states "${f.quote}", which is limited to a period or condition; what applies outside it is not stated.`, question: `What is the employee's ${label} entitlement outside the period stated in the contract?`, quote: f.quote, negated: true };
   return { status: STATUS.UNVERIFIED, reason: `The contract states "${f.quote}": a negative statement, not a statement of ${label}. Whether this satisfies item ${n} is not stated in the knowledge base (lawyer review).`, quote: f.quote, negated: true };
 }
@@ -72,6 +76,10 @@ export function evaluateKets(kb, fields, facts) {
     }
     if (it.applies_when) {
       const fact = facts[it.applies_when];
+      // The contract both states the item and states there is none (Fix A): decided before any applicability fact, so
+      // a contradictory contract can never make the item not_applicable.
+      const own = ITEM_FIELD[it.key] ? fields[ITEM_FIELD[it.key]] : null;
+      if (own?.state === E.NEGATED && own.also_stated) return { ...base, ...negatedResult(own, it.item.replace(/ \(.*\)$/, "").toLowerCase(), it.n) };
       if (fact === false) { const ev = facts._evidence?.[it.applies_when]; return { ...base, status: STATUS.NOT_APPLICABLE, reason: `Not applicable (fact ${it.applies_when} = false, from ${ev?.from ?? "the stated facts"}).`, fact: it.applies_when, quote: ev?.quote ?? null }; }
       if (it.key === "overtime_period" || it.key === "overtime_rate") {
         if (fact === null || fact === undefined) return { ...base, status: STATUS.NEEDS_FACT, reason: "Whether overtime pay applies to this employee is not known.", question: "Does overtime pay apply to this employee?" };

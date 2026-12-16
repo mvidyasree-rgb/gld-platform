@@ -466,6 +466,120 @@ describe("G3: contradictory clauses", () => {
   });
 });
 
+// ------------------------------------------------------------------ Fix A: positive against negative statements
+// A clause stating the item and an unqualified clause stating there is none, about the same item and context:
+// needs_fact with lawyer review, both clauses kept with their values, never compliant or not_applicable, whichever
+// clause the model quoted.
+const statementsOf = (out, field) => out.extraction_check.log.find((e) => e.field === field && e.event === "stated_and_negated")?.statements;
+const kindsOf = (list) => [...new Set((list ?? []).map((c) => c.kind))].sort();
+const POSITIVE = {
+  rest_day: "Your rest day is Sunday.", fixed_allowances: "You will also receive a fixed monthly transport allowance of S$300.",
+  fixed_deductions: "A fixed deduction of S$200 for accommodation will be made each month.", annual_leave: "You are entitled to 14 days of paid annual leave per calendar year.",
+  outpatient_sick_leave: "Outpatient sick leave: 14 days a year after 3 months' service.", hospitalisation_leave: "Hospitalisation leave: up to 60 days a year, inclusive of outpatient sick leave.",
+  medical_benefits: "You are covered by the Company's group insurance and medical benefits.", probation: "Your probation period is three (3) months.",
+  notice_after_confirmation: NOTICE, payslip: "You will receive an itemised payslip each month.",
+};
+const NEGATIVE = { ...Object.fromEntries(Object.keys(POSITIVE).map((k) => [k, FIELD_SPECS[k].examples.negated])), fixed_allowances: "No allowances are payable." };
+const UNKNOWN_FACTS = { has_fixed_deductions: null, has_medical_benefits: null, has_fixed_allowances: null, has_probation: null };
+
+describe("Fix A: positive against negative statements", () => {
+  test("A-1 (review C3) 'Your rest day is Sunday.' and 'No rest day is provided.': needs_fact with lawyer review whichever clause the model quotes; both clauses kept", () => {
+    const text = add(BASE, "No rest day is provided.");
+    for (const quoted of [REST, "No rest day is provided."]) {
+      const out = flow(text, { rest_day: said(quoted) });
+      const part = ketOf(out, 6, "rest day");
+      assert.equal(part.status, "needs_fact", quoted);
+      assert.equal(part.lawyer_review, true);
+      assert.deepEqual(kindsOf(part.conflicts), ["negative", "positive"]);
+      for (const q of [REST, "No rest day is provided."]) assert.ok(part.conflicts.some((c) => c.quote.includes(q)), q);
+      assert.equal(part.conflicts.find((c) => c.selected_by_extraction).quote.includes(quoted), true);
+      assert.equal(out.validation.passed, true);
+    }
+  });
+  test("A-2 (review C4) 'Monthly deductions: none.' and an S$300 monthly deduction: KET item 10 needs_fact with lawyer review, never not_applicable, for both model choices and any customer fact", () => {
+    const deduction = "S$300 will be deducted from your salary each month for staff accommodation.";
+    const text = add(BASE.replace(DEDUCTION, "Monthly deductions: none."), deduction);
+    for (const quoted of ["Monthly deductions: none.", deduction]) {
+      for (const fact of [null, false, true]) {
+        const out = flow(text, { fixed_deductions: said(quoted) }, { has_fixed_deductions: fact });
+        const k = ketOf(out, 10);
+        assert.equal(k.status, "needs_fact", `${quoted} / fact ${fact}`);
+        assert.equal(k.lawyer_review, true);
+        assert.deepEqual(kindsOf(k.conflicts), ["negative", "positive"]);
+      }
+    }
+  });
+  test("A-3 every field with negative patterns: a positive and a negative clause give needs_fact (lawyer review), both kept, for both model choices", () => {
+    for (const [name, [n, part]] of Object.entries(NEGATABLE)) {
+      const text = `${BASE} ${POSITIVE[name]} ${NEGATIVE[name]}`;
+      for (const quoted of [POSITIVE[name], NEGATIVE[name]]) {
+        const out = flow(text, { [name]: said(quoted) }, UNKNOWN_FACTS);
+        const fld = out.extraction_check.fields[name];
+        assert.equal(fld.state, "negated", `${name} / ${quoted}`);
+        assert.deepEqual(kindsOf(statementsOf(out, name)), ["negative", "positive"], name);
+        if (n) {
+          const k = ketOf(out, n, part);
+          assert.equal(k.status, "needs_fact", `${name}: KET ${n}`);
+          assert.equal(k.lawyer_review, true, name);
+        }
+        for (const r of out.checklist) if (r.status === "compliant") assert.ok(!r.evidence.some((e) => [POSITIVE[name], NEGATIVE[name]].includes(e.text)), `${name}: ${r.item} compliant on a contradicted clause`);
+        assert.equal(out.validation.passed, true, name);
+      }
+    }
+  });
+  test("A-4 repeated negative statements with no positive one are not a conflict", () => {
+    const text = add(BASE.replace(REST, "No rest day is provided."), "No rest day is provided.");
+    const out = flow(text, { rest_day: said("No rest day is provided.") });
+    assert.equal(out.extraction_check.fields.rest_day.state, "negated");
+    assert.equal(statementsOf(out, "rest_day"), undefined);
+    assert.equal(ketOf(out, 6, "rest day").status, "unverified");
+  });
+  test("A-5 a qualified negative ('during probation') is a different context: with the positive clause quoted the entitlement stands", () => {
+    const text = add(BASE, "You are not entitled to paid annual leave during probation.");
+    const pos = flow(text, { annual_leave: said(ANNUAL) });
+    assert.equal(pos.extraction_check.fields.annual_leave.state, "verified");
+    assert.equal(ketOf(pos, 14, "annual leave").status, "compliant");
+    const neg = flow(text, { annual_leave: said("You are not entitled to paid annual leave during probation.") });
+    assert.equal(ketOf(neg, 14, "annual leave").status, "needs_fact");
+  });
+  test("A-6 different items are not compared: housing against transport allowance, dental against medical cover", () => {
+    const out = flow(add(add(BASE, "You are not entitled to any housing allowance."), "No dental benefits are provided."), { fixed_allowances: said("You will also receive a fixed monthly transport allowance of S$300."), medical_benefits: said(POSITIVE.medical_benefits) });
+    assert.equal(out.extraction_check.fields.fixed_allowances.state, "verified");
+    assert.equal(out.extraction_check.fields.medical_benefits.state, "verified");
+    assert.equal(ketOf(out, 9).status, "compliant");
+    assert.equal(ketOf(out, 15).status, "compliant");
+  });
+  test("A-7 different contexts are not compared: a carry-forward clause, a probation-period notice clause, 'no rest day pay'", () => {
+    const text = ["No annual leave may be carried forward to the next year.", "No notice is required in the probation period.", "No rest day pay is given for work on public holidays."].reduce(add, BASE);
+    const out = flow(text, { annual_leave: said(ANNUAL), notice_after_confirmation: said(NOTICE), rest_day: said(REST) });
+    for (const field of ["annual_leave", "notice_after_confirmation", "rest_day"]) assert.equal(out.extraction_check.fields[field].state, "verified", field);
+    assert.equal(ketOf(out, 6, "rest day").status, "compliant");
+  });
+  test("A-8 a fragment cut from a negative clause ('rest day is provided.') is read as the negative clause it comes from", () => {
+    const out = flow(BASE.replace(REST, "No rest day is provided."), { rest_day: said("rest day is provided.") });
+    assert.equal(out.extraction_check.fields.rest_day.state, "negated");
+    assert.notEqual(ketOf(out, 6, "rest day").status, "compliant");
+  });
+  test("A-9 the final output keeps both clauses and their values, flags lawyer review and passes the output check", () => {
+    const text = add(BASE, "You are not entitled to paid annual leave.");
+    const out = flow(text, { annual_leave: said(ANNUAL) });
+    const statements = statementsOf(out, "annual_leave");
+    assert.deepEqual(statements.map((s) => [s.kind, s.value]).sort(), [["negative", null], ["positive", 14]]);
+    const kets = ketsCheck(out);
+    assert.equal(kets.status, "needs_fact");
+    assert.equal(kets.lawyer_review, true);
+    const items = kets.evidence.find((e) => e.type === "ket_items").items;
+    assert.equal(items.find((i) => i.n === 14).parts.find((p) => p.part === "annual leave").conflicts.length, 2);
+    const r = annualCheck(out);
+    assert.equal(r.status, "needs_fact");
+    assert.equal(r.lawyer_review, true);
+    for (const q of [ANNUAL, "You are not entitled to paid annual leave."]) assert.ok(r.evidence.some((e) => e.text.includes(q)), q);
+    assert.ok(out.lawyer_review.some((x) => x.item === "employment_terms/check-annual-leave"));
+    assert.equal(out.release.status, "released_pending_facts");
+    assert.equal(out.validation.passed, true);
+  });
+});
+
 describe("Contract variations: the case table itself", () => {
   test("every case has a unique id, one field, and at least one expectation", () => {
     assert.equal(new Set(CASES.map((c) => c.id)).size, CASES.length);

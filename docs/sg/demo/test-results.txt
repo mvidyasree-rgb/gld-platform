@@ -1,6 +1,6 @@
 # Prototype test results
 # Command: npm run test:sg (node --test --test-reporter=spec "scripts/sg/test/*.test.mjs")
-# Run on 2026-12-16T09:14Z, Node v24.14.0
+# Run on 2026-12-16T09:29Z, Node v24.14.0
 ▶ Contract variations: 1. Working hours
   ⚠ W1 '9am-6pm' # G6: rejected today as too short (7 characters); the time range is specific enough
   ⚠ W2 24-hour '09:00 to 18:00' # G6: the field rule requires am/pm
@@ -122,6 +122,17 @@
   ✔ G3-8 two start dates: KET item 4 needs_fact with lawyer review
   ✔ G3-9 the output check accepts conflict quotes that are in the document and blocks one that is not
 ✔ G3: contradictory clauses
+▶ Fix A: positive against negative statements
+  ✔ A-1 (review C3) 'Your rest day is Sunday.' and 'No rest day is provided.': needs_fact with lawyer review whichever clause the model quotes; both clauses kept
+  ✔ A-2 (review C4) 'Monthly deductions: none.' and an S$300 monthly deduction: KET item 10 needs_fact with lawyer review, never not_applicable, for both model choices and any customer fact
+  ✔ A-3 every field with negative patterns: a positive and a negative clause give needs_fact (lawyer review), both kept, for both model choices
+  ✔ A-4 repeated negative statements with no positive one are not a conflict
+  ✔ A-5 a qualified negative ('during probation') is a different context: with the positive clause quoted the entitlement stands
+  ✔ A-6 different items are not compared: housing against transport allowance, dental against medical cover
+  ✔ A-7 different contexts are not compared: a carry-forward clause, a probation-period notice clause, 'no rest day pay'
+  ✔ A-8 a fragment cut from a negative clause ('rest day is provided.') is read as the negative clause it comes from
+  ✔ A-9 the final output keeps both clauses and their values, flags lawyer review and passes the output check
+✔ Fix A: positive against negative statements
 ▶ Contract variations: the case table itself
   ✔ every case has a unique id, one field, and at least one expectation
 ✔ Contract variations: the case table itself
@@ -225,14 +236,14 @@
   ✔ work-pass agent evaluators (not built in this prototype; a foreign-hire matter is blocked, see previous test) # TODO
   ✔ SHG contribution amounts (tables held as unverified in the knowledge base) # TODO
 ✔ Statuses, coverage and the release gate
-ℹ tests 176
-ℹ suites 24
-ℹ pass 160
+ℹ tests 185
+ℹ suites 25
+ℹ pass 169
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 16
-ℹ duration_ms 1179.1837
+ℹ duration_ms 1854.863
 
 ✖ failing tests:
 
