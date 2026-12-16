@@ -165,6 +165,9 @@ export class HiringQuestionPlanner {
       return { questions: sc.questions(input.country, input.answers).map((q) => ({ ...q, source: "rules" as const })), engine: "rules", error, key };
     };
     if (!this.ai) return rules(null);
+    // Singapore MVP hiring (Citizen or PR employees only): always the rules questions, so the scope
+    // questions come first and no contractor or work-permit question is asked.
+    if (hiring && input.country === "Singapore") return { questions: sc.questions(input.country, input.answers).map((q) => ({ ...q, source: "rules" as const })), engine: "rules", error: null, key };
     const answered = Object.keys(input.answers).filter((k) => !RESERVED.has(k));
     if (answered.length >= MAX_HIRING_QUESTIONS) return { questions: [], engine: this.ai.engine, error: null, key };
     try {

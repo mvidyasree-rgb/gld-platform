@@ -5,7 +5,7 @@
 
 import type { ComplianceItem, EngagementOptions, FollowUpQuestion, GldLegalArea, SampleContract, TriageOutput } from "../model.js";
 import { countryLaw } from "./country_law.js";
-import { classify, engagementOptions, hiringChecklist, hiringQuestions, HIRING_LABELS, hiringShortAnswer, inCountry, sampleContract, workerKind } from "./hiring.js";
+import { classify, engagementOptions, hiringChecklist, hiringQuestions, HIRING_LABELS, hiringShortAnswer, inCountry, sampleContract, singaporeOutOfScope, singaporeScopeMessage, workerKind } from "./hiring.js";
 
 export interface ScenarioResult {
   short_answer: string;
@@ -14,19 +14,27 @@ export interface ScenarioResult {
   next_steps: string[];
   attorney_message: string;
   engagement_options?: EngagementOptions | null;
+  /** The matter is outside the service's scope: the short answer says so, and nothing else is prepared. */
+  out_of_scope?: boolean;
 }
 
 export interface GuidedScenario {
   id: string;
   area: GldLegalArea;
   matter_type: TriageOutput["matter_type"];
-  /** Chat line once the questions are done. */
-  ready: string;
+  /** Chat line once the questions are done (a function when it depends on the answers). */
+  ready: string | ((country: string | null, a: Record<string, string>) => string);
   labels: Record<string, string>;
   questions(country: string | null, a: Record<string, string>): FollowUpQuestion[];
   /** For the AI question planner: what the scenario is about, and the answer keys the rules read. */
   ai: { brief: string; keys: Record<string, string>; first?: string };
   result(country: string | null, a: Record<string, string>, ctx: { description: string }): ScenarioResult;
+}
+
+/** The chat line once a scenario's questions are done (the generic line when there is no scenario). */
+export function scenarioReady(sc: GuidedScenario | null | undefined, country: string | null, a: Record<string, string>): string {
+  if (!sc) return "Thanks, that's everything I need. Check the details on the right, then confirm to run the analysis.";
+  return typeof sc.ready === "function" ? sc.ready(country, a) : sc.ready;
 }
 
 // ---------------------------------------------------------------- helpers
@@ -64,7 +72,10 @@ const hiring: GuidedScenario = {
   id: "hiring",
   area: "employment",
   matter_type: "drafting",
-  ready: "Thanks, that's everything I need. Check the details on the right, then confirm: I'll prepare your compliance checklist and a sample contract.",
+  ready: (country, a) => {
+    const out = singaporeOutOfScope(country, a);
+    return out ? `Thanks. ${singaporeScopeMessage(out)} You can confirm to record this matter.` : "Thanks, that's everything I need. Check the details on the right, then confirm: I'll prepare your compliance checklist and a sample contract.";
+  },
   labels: HIRING_LABELS,
   questions: hiringQuestions,
   ai: {
@@ -73,6 +84,19 @@ const hiring: GuidedScenario = {
     first: "worker_type",
   },
   result(country, a, ctx) {
+    // Singapore MVP: contractors and foreign nationals are out of scope. Nothing is prepared.
+    const outOfScope = singaporeOutOfScope(country, a);
+    if (outOfScope) {
+      return {
+        short_answer: singaporeScopeMessage(outOfScope),
+        checklist: [],
+        drafts: [],
+        engagement_options: null,
+        next_steps: ["Consult a qualified Singapore advocate and solicitor about this hire."],
+        attorney_message: "This hire is outside GLD's Singapore hiring service (Singapore Citizen or PR employees only). Please consult a qualified Singapore advocate and solicitor.",
+        out_of_scope: true,
+      };
+    }
     const contract: SampleContract = { ...sampleContract(country, a), section: "Sample contract" };
     const drafts = [contract];
     if (/\boffer/i.test(ctx.description)) drafts.push(offerLetter(country, a));

@@ -37,6 +37,8 @@ export const HIRING_LABELS: Record<string, string> = {
   personal_data: "Handles personal data",
   ip: "Creates work product",
   work_permit: "Right to work",
+  sg_residency: "Singapore Citizen or PR",
+  pr_start_month: "Singapore PR since",
 };
 
 /** Keys that ask the same thing: an answer to one answers the others. */
@@ -71,8 +73,65 @@ export function classify(a: Record<string, string>): { kind: "employee" | "contr
   return { kind: reasons.length ? "employee" : "contractor", reasons };
 }
 
+// ---------------------------------------------------------------- Singapore MVP scope
+// Singapore hiring covers employees who are Singapore Citizens or Permanent Residents only.
+// Contractors and foreign nationals (work passes, immigration) are outside it: the flow stops
+// with a message, and no checklist or contract is prepared. Other countries are unchanged.
+
+export const SG_RESIDENCY_OPTIONS = ["Singapore Citizen", "Singapore Permanent Resident (PR)", "Neither (foreign national)"] as const;
+export const SG_WORKER_OPTIONS = ["Employee", "Independent contractor / freelancer"] as const;
+const sgLocal = (v: string | null) => !!v && /\bcitizen\b|permanent resident|\bPR\b/i.test(v) && !/^neither\b|foreign/i.test(v);
+const sgPr = (v: string | null) => sgLocal(v) && /permanent resident|\bPR\b/i.test(v ?? "");
+
+/** Why a Singapore hiring matter is outside the MVP scope, or null when it is in scope (or not yet known). */
+export function singaporeOutOfScope(country: string | null, a: Record<string, string>): "contractor" | "unsure" | "foreign" | null {
+  if (country !== "Singapore") return null;
+  if (answered(a, "worker_type")) {
+    const kind = workerKind(a);
+    if (kind === "contractor") return "contractor";
+    if (kind === "unsure") return "unsure";
+  }
+  if (answered(a, "sg_residency") && !sgLocal(val(a, "sg_residency"))) return "foreign";
+  return null;
+}
+
+/** The customer-facing message for an out-of-scope Singapore hiring matter. */
+export function singaporeScopeMessage(reason: "contractor" | "unsure" | "foreign"): string {
+  const scope = "GLD's Singapore hiring service currently covers hiring employees who are Singapore Citizens or Singapore Permanent Residents (PRs) only.";
+  const why = reason === "foreign"
+    ? "Hiring someone who is neither a Singapore Citizen nor a PR is outside this service, including any work pass or immigration question."
+    : reason === "contractor"
+      ? "Engaging an independent contractor or freelancer is outside this service."
+      : "Whether the person should be engaged as an employee or as a contractor is outside this service.";
+  return `${scope} ${why} No compliance checklist or contract has been prepared. Please consult a qualified Singapore advocate and solicitor for this hire.`;
+}
+
+/** Singapore questions: employee, then Citizen or PR (and, for a PR, since when), then the employee questions. */
+function singaporeQuestions(a: Record<string, string>): FollowUpQuestion[] {
+  const qs: FollowUpQuestion[] = [];
+  const q = (id: string, required: boolean, question: string, why: string, options?: readonly string[]) => {
+    if (!answered(a, id)) qs.push({ id, field: "fact", required, question, why, ...(options ? { options: [...options] } : {}) });
+  };
+  q("worker_type", true, "Will this person be your employee?",
+    "GLD's Singapore hiring service covers employees only; engaging an independent contractor or freelancer is outside it.", SG_WORKER_OPTIONS);
+  if (!answered(a, "worker_type") || singaporeOutOfScope("Singapore", a)) return qs;
+  q("sg_residency", true, "Is the person a Singapore Citizen or a Singapore Permanent Resident (PR)?",
+    "GLD's Singapore hiring service covers Singapore Citizens and PRs only. CPF contributions apply to Citizens and PRs.", SG_RESIDENCY_OPTIONS);
+  if (!answered(a, "sg_residency") || singaporeOutOfScope("Singapore", a)) return qs;
+  if (sgPr(val(a, "sg_residency"))) q("pr_start_month", false, "In which month and year did they become a Singapore PR (for example, March 2025)?",
+    "Kept for later CPF guidance: CPF rates for Permanent Residents can depend on how long they have held PR status.");
+  // The employee questions as asked today for Singapore, without the work-permit question (out of scope here).
+  const rest = otherHiringQuestions("Singapore", { ...a, worker_type: "Employee" }).filter((x) => x.id !== "worker_type" && x.id !== "work_permit");
+  return [...qs, ...rest];
+}
+
 /** The questions still open, in the order they should be asked. */
 export function hiringQuestions(country: string | null, a: Record<string, string>): FollowUpQuestion[] {
+  return country === "Singapore" ? singaporeQuestions(a) : otherHiringQuestions(country, a);
+}
+
+/** The hiring questions for every country except Singapore (unchanged), also used for Singapore's employee questions. */
+function otherHiringQuestions(country: string | null, a: Record<string, string>): FollowUpQuestion[] {
   const ph = country === "Philippines";
   const law = countryLaw(country);
   const where = country ? inCountry(country) : "the country";

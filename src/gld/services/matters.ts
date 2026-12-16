@@ -15,7 +15,7 @@ import { AuditService, GldError, RunLogger, assertOrgAccess, parse, requireRole,
 import type { GldDatabase, Repo } from "../db.js";
 import { GLD_COUNTRIES, supportedCountry, type AiRun, type Matter, type Organisation } from "../model.js";
 import { HiringQuestionPlanner, planKey } from "./hiring_ai.js";
-import { scenarioFor } from "./scenarios.js";
+import { scenarioReady, scenarioFor } from "./scenarios.js";
 
 /** A country answer or correction must name a supported country; it is stored in canonical form. */
 function checkedCountry(value: string): string {
@@ -239,9 +239,7 @@ export class MatterService {
     const t = await this.#triage(ctx, m);
     m.chat.push({
       role: "assistant",
-      text: t.missing_info.length ? `Thanks. ${t.missing_info.filter((q) => q.required).length ? "One more thing:" : "Optional, but it helps:"} ${t.missing_info[0]!.question}` : scenarioFor(t.document_request?.issue)
-        ? scenarioFor(t.document_request?.issue)!.ready
-        : "Thanks, that's everything I need. Check the details on the right, then confirm to run the analysis.",
+      text: t.missing_info.length ? `Thanks. ${t.missing_info.filter((q) => q.required).length ? "One more thing:" : "Optional, but it helps:"} ${t.missing_info[0]!.question}` : scenarioReady(scenarioFor(t.document_request?.issue), t.country, m.answers),
       at: this.deps.now().toISOString(),
     });
     return this.#save(m);

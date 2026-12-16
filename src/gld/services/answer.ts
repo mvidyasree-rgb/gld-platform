@@ -154,7 +154,10 @@ export class AIAnswerService {
       ...laws.map((l) => `[${l.n}] ${l.citation}: ${l.title}`),
       ...input.documents.filter((d) => d.excerpt).map((d) => `Document "${d.title}" (extract):\n${d.excerpt}`),
     ].join("\n");
-    const summary = await this.ai.summarise({ question: input.question, country, context, fallback });
+    // Out of scope (Singapore MVP): the scope message is the summary; no model writes advice for it.
+    const summary = result?.out_of_scope
+      ? { text: result.short_answer, provenance: { engine: "rules" as const, label: "Outside the scope of this service", verified: false }, error: null }
+      : await this.ai.summarise({ question: input.question, country, context, fallback });
     // The AI may quote an old or wrong minimum wage: compare its figures with the checked rules.
     const typed = [...`${input.question} ${t.facts.map((f) => f.value).join(" ")}`.matchAll(/\d[\d,]*(?:\.\d+)?/g)].map((m) => Number(m[0].replace(/,/g, "")));
     const figureWarnings = summary.provenance.engine === "rules" ? [] : checkFigures(country, summary.text, typed);
