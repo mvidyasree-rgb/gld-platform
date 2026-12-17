@@ -204,8 +204,50 @@ function singaporeEmployeeItems(law: CountryLaw, a: Record<string, string>): Ite
     const detail = p.topic === "CPF contributions" ? singaporeCpf(p.detail, a) : p.topic === "Hours and overtime" ? p.detail + singaporePartIv(a) : p.detail;
     out.push(item(p.topic, detail, p.status ?? "required", p.basis));
     if (p.topic === "Hours and overtime") out.push(singaporeInjuryInsurance(a));
+    if (p.topic === "Written key employment terms") out.push(singaporeSalaryPayment());
+    if (p.topic === "Self-help group contributions") {
+      out.push(singaporeTaxReporting());
+      const ir21 = singaporeTaxClearance(a);
+      if (ir21) out.push(ir21);
+    }
   }
   return out;
+}
+
+// Step 7: salary payment (MOM "Paying salary" and "Salary deductions"), IRAS reporting (IR8A / AIS) and tax clearance (IR21).
+// Wording checked against the MOM and IRAS pages on 2026-12-17. Guidance only; not reviewed by a lawyer.
+function singaporeSalaryPayment(): Item {
+  return item("Salary payment", "If the employee is covered by the Employment Act, pay salary at least once a month and within 7 days after the end of the salary period, and pay overtime within 14 days after the end of the salary period. Deduct from salary only for the reasons the Employment Act allows, such as the employee's share of CPF contributions (from the correct month's salary) or purposes the employee agrees to in writing. Deductions generally may not exceed 50% of the total salary payable in a salary period.", "required", "Employment Act 1968 (salary payment and deductions, as described by MOM)");
+}
+
+function singaporeTaxReporting(): Item {
+  return item("Employment income reporting to IRAS", "Each year, prepare Form IR8A for the employee (with Appendix 8A for benefits-in-kind, or Appendix 8B for share option gains, where applicable) by 1 March of the year after the year the income is earned. If your company is in the Auto-Inclusion Scheme (AIS), submit this information to IRAS electronically by that date instead of giving the employee a hardcopy form. AIS is mandatory for employers with 5 or more employees in 2026, employers that received IRAS's notice to file electronically, and employers registered for AIS on or before 1 March 2026. Otherwise, give the employee the hardcopy Form IR8A by that date.", "required", "Income Tax Act 1947, s. 68(2) (as described by IRAS)");
+}
+
+/** IR21 applies to non-Singapore Citizen employees; in this MVP that means a Singapore PR. */
+function singaporeTaxClearance(a: Record<string, string>): Item | null {
+  if (!sgPr(val(a, "sg_residency"))) return null;
+  return item("Tax clearance (Form IR21)", "As the employee is a Singapore Permanent Resident, IRAS requires you to seek tax clearance if they stop working for you in Singapore, go on an overseas posting or plan to leave Singapore for more than three months: file Form IR21 and withhold all monies due to them for tax clearance purposes. Check IRAS's guidance for when to file and for the situations where tax clearance is not required. Tax clearance does not apply to Singapore Citizens.", "check", "IRAS guidance on tax clearance for foreign and Singapore Permanent Resident employees (Form IR21)");
+}
+
+type SgProbation = { state: "yes" | "no" | "unknown"; sentence: string };
+
+/** The probation clause from the customer's answer: the duration they gave, none, or a placeholder. */
+function singaporeProbation(base: string, answer: string | null | undefined): SgProbation {
+  if (!answer) return { state: "unknown", sentence: `[If there is a probation period:] ${base.replace("[3 / 6] months", "[probation period]")}` };
+  if (/^no\b/i.test(answer)) return { state: "no", sentence: "There is no probation period." };
+  const m = answer.match(/(\d+(?:\.\d+)?)\s*(day|week|month|year)s?\b/i);
+  const period = m ? `${m[1]} ${m[2]!.toLowerCase()}${m[1] === "1" ? "" : "s"}` : "[probation period]";
+  return { state: "yes", sentence: base.replace("[3 / 6] months", period) };
+}
+
+/** Termination wording that follows the answers: no "After probation" without probation, and no invented early-termination notice for a fixed term. */
+function singaporeTermination(base: string, state: SgProbation["state"], term: string): string {
+  const after = state === "yes" ? "After probation, " : state === "unknown" ? "After any probation period, " : "";
+  if (/fixed/i.test(term)) {
+    return `${after}${after ? "b" : "B"}efore the fixed term ends, either party may end employment early only as this contract allows: [state whether early termination is allowed and, if so, the written notice or salary in lieu required; to be confirmed by a Singapore lawyer]. The Employer may dismiss for misconduct after due inquiry.`;
+  }
+  return base.replace(/^After probation, either/, `${after}${after ? "either" : "Either"}`);
 }
 
 /** What the salary entered (and the manual-work answer) mean for Part IV. Thresholds only; no legal status is decided. */
@@ -398,9 +440,9 @@ export function hiringChecklist(country: string | null, a: Record<string, string
   }
 
   // Pay against the minimum wage: binding for employees, a warning sign for contractors.
-  if (wage && kind === "employee" && !ph) out.push(item("Minimum wage", wage.detail, wage.verdict === "below" ? "risk" : wage.verdict === "ok" ? "ok" : "check", wage.basis));
+  if (wage && kind === "employee" && !ph) out.push(item(country === "Singapore" ? "Progressive Wage Model and Local Qualifying Salary" : "Minimum wage", wage.detail, wage.verdict === "below" ? "risk" : wage.verdict === "ok" ? "ok" : "check", wage.basis));
   // Singapore without a salary: keep the Progressive Wage Model and Local Qualifying Salary reminder, with no result.
-  if (!wage && kind === "employee" && country === "Singapore" && law) out.push(item("Minimum wage", `${law.wageNote} No salary was given, so it has not been compared with the Local Qualifying Salary: check it once the salary is agreed.`, "check", law.wageBasis));
+  if (!wage && kind === "employee" && country === "Singapore" && law) out.push(item("Progressive Wage Model and Local Qualifying Salary", `${law.wageNote} No salary was given, so it has not been compared with the Local Qualifying Salary: check it once the salary is agreed.`, "check", law.wageBasis));
   if (wage && kind === "contractor" && (wage.verdict === "below" || wage.verdict === "maybe")) {
     out.push(item("Pay compared with the minimum wage", `${wage.detail.split(/(?<=\.) /)[0]} The minimum wage doesn't bind a genuine independent contractor, but pay below it, especially by the day or hour, makes the arrangement look like disguised employment. If it were treated as employment, you would owe the difference in wages and the statutory benefits.`, cls?.reasons.length || soft.length ? "risk" : "check", wage.basis));
   }
@@ -490,6 +532,9 @@ export function sampleContract(country: string | null, a: Record<string, string>
   const payPeriod = parsePay(val(a, "pay"))?.per ? "" : " [per milestone / per month]";
   // Singapore employees: an amount with no period is not assumed to be monthly; the contract asks for the period to be confirmed.
   const sgPay = country === "Singapore" && kind === "employee" && wage?.verdict !== "below" && (() => { const p = parsePay(val(a, "pay")); return !!p && !p.per; })();
+  // Singapore employee contract clauses (Step 7) follow the probation, term and hours answers.
+  const sgEmp = country === "Singapore" && kind === "employee" && !!lc;
+  const sgProb = sgEmp ? singaporeProbation(lc!.probation, val(a, "probation")) : null;
   // Never put an unlawful salary into an employment contract silently.
   const pay = kind === "employee" && wage?.verdict === "below"
     ? `[salary of at least ${wage.floor}, the minimum wage${wage.where ? ` for ${wage.where}` : ""}; the proposed ${wage.payText} is below it]`
@@ -509,7 +554,14 @@ export function sampleContract(country: string | null, a: Record<string, string>
     const probMonths = prob && !/^no\b/i.test(prob) ? Math.min(6, Number(prob.match(/(\d+)/)?.[1] ?? 6)) : 0;
     add("Parties", `This Employment Contract is made between ${employer}, ${companyLaw}, with its address at [address] (the "Employer"), and [employee full name], of [address] (the "Employee").`);
     add("Position and duties", `The Employee is employed as ${role}. The Employee reports to [manager's title] and will perform the duties in Annex A and other reasonable duties consistent with the position. Place of work: ${loc}.`);
-    add("Start date and employment status", [
+    const sgStart = sgProb ? [
+      `Employment starts on ${startText}.`,
+      /fixed/i.test(term) ? "The Employee is engaged for a fixed term from the start date until [end date]. Employment ends on that date unless renewed in writing."
+        : /project/i.test(term) ? "The Employee is engaged for the project [project name and scope], expected to be completed on or about [date]. Employment ends on completion of the project or of the phase for which the Employee was engaged."
+        : "",
+      sgProb.sentence,
+    ].filter(Boolean).join(" ") : null;
+    add("Start date and employment status", sgStart ?? [
       `Employment starts on ${startText}.`,
       /fixed/i.test(term) ? "The Employee is engaged for a fixed term from the start date until [end date], as knowingly and voluntarily agreed by both parties. Employment ends on that date unless renewed in writing."
         : /project/i.test(term) ? "The Employee is engaged for the project [project name and scope], expected to be completed on or about [date]. Employment ends on completion of the project or of the phase for which the Employee was engaged."
@@ -519,9 +571,12 @@ export function sampleContract(country: string | null, a: Record<string, string>
     ].join(" "));
     add("Working hours", ph
       ? `Normal working hours are [hours, e.g. 9:00 am to 6:00 pm with a one-hour meal break], ${or(val(a, "hours"), "[working days]")}, not exceeding eight (8) hours a day. Overtime requires prior approval and is paid at no less than the premium rates required by law. The Employee has a rest day of at least twenty-four (24) consecutive hours after every six (6) consecutive working days. Work between 10:00 pm and 6:00 am is paid a night-shift differential of at least ten percent (10%) of the regular wage for each hour worked.`
+      : sgEmp && val(a, "hours") ? lc!.hours.replace("Normal working hours are [hours and days].", `Normal working hours are as agreed: ${val(a, "hours")!.replace(/^[A-Z](?=[a-z])/, (ch) => ch.toLowerCase())} [state the daily start and end times, working days and rest day].`)
       : lc ? `${lc.hours}${val(a, "hours") ? ` Agreed pattern: ${val(a, "hours")}.` : ""}`
       : `Normal working hours are [hours and days] (${or(val(a, "hours"), "to be agreed")}), subject to the working-time rules of ${inCountry(c)}. Overtime and rest periods follow the law and [company policy].`);
-    add("Compensation", ph
+    add("Compensation", sgEmp
+      ? `The Employee is paid ${sgPay ? `a basic salary of ${pay} [per month – confirm the pay period]` : pay}, by bank transfer. Salary is paid at least once a month and within 7 days after the end of each salary period [state the salary period, e.g. each calendar month]. Where the Employee is a Singapore citizen or permanent resident, the Employer deducts the Employee's share of CPF contributions from the salary for the month concerned. The Employer makes no other deduction from salary except as the Employment Act 1968 permits [list any agreed deductions, such as those the Employee consents to in writing; deduction terms to be confirmed by a Singapore lawyer].`
+      : ph
       ? `The Employee is paid a basic salary of ${pay}, paid [semi-monthly] by bank transfer, at intervals of not more than sixteen (16) days. The Employer confirms the salary is not lower than the minimum wage under the wage order applicable to ${loc}. Deductions are made only as required or allowed by law, including withholding tax and the Employee's statutory contributions.`
       : `The Employee is paid ${sgPay ? `a basic salary of ${pay} [per month – confirm the pay period]` : pay}, by bank transfer, subject to the tax and social security deductions required by law. The salary is not lower than the statutory minimum wage applicable to the Employee.`);
     if (lc) add("Statutory contributions", lc.contributions);
@@ -556,6 +611,7 @@ export function sampleContract(country: string | null, a: Record<string, string>
   if (kind === "employee") {
     add("Termination", ph
       ? "The Employer may end employment only for a just cause or an authorised cause under the Labor Code, following the procedure required by law: for a just cause, a written notice of the charges, an opportunity to be heard and a written notice of decision; for an authorised cause, written notice to the Employee and to the Department of Labor and Employment at least thirty (30) days before the termination date, with separation pay where due. The Employee may resign by giving at least thirty (30) days' written notice, or without notice for a just cause recognised by law."
+      : sgProb ? singaporeTermination(lc!.termination, sgProb.state, val(a, "contract_term") ?? "")
       : lc ? lc.termination
       : `Either party may end employment by giving the notice required by law or [notice period], whichever is longer. The Employer may end employment only for a lawful reason and following the procedure required in ${inCountry(c)}.`);
     if (ph) add("Final pay and certificate of employment", "On separation, the Employer releases the Employee's final pay within thirty (30) days and issues a certificate of employment within three (3) days of the Employee's request.");
@@ -602,6 +658,14 @@ export function hiringShortAnswer(country: string | null, a: Record<string, stri
       : ` The main risk is misclassification: the label doesn't decide status, how the work is actually managed does${ph ? " (the four-fold test, control above all)" : ""}.`;
     const low = wage && (wage.verdict === "below" || wage.verdict === "maybe") ? ` Note that ${wage.payText} is below the minimum wage for employees (${wage.floor}${wage.where ? `, ${wage.where}` : ""}): that isn't unlawful for a genuine contractor, but it adds to the misclassification risk.` : "";
     return `${base}${risk}${low} The contractor handles their own tax${ph ? ", SSS, PhilHealth and Pag-IBIG" : law ? ` and ${law.contributions === "CPF" ? "MediSave" : "social security"}` : " and social contributions"}; ${ph ? "13th-month pay" : law ? law.statutoryExtras : "statutory benefits"} and statutory leave don't apply to a genuine contractor.`;
+  }
+  // Singapore MVP (Step 7): Singapore has no general minimum wage, and IRAS's employer pages describe annual IR8A / AIS reporting
+  // (withholding is mentioned only for IR21 tax clearance), so the generic wording is not used. Checked against CPF Board, IRAS and MOM pages on 2026-12-17.
+  if (country === "Singapore" && law && !abroad(entity) && !viaEor(entity)) {
+    const pr = sgPr(val(a, "sg_residency"))
+      ? " As the employee is a Singapore Permanent Resident, you must also seek tax clearance (Form IR21) if they stop working for you, go on an overseas posting or plan to leave Singapore for more than three months."
+      : "";
+    return `Yes, you can employ someone in ${where}. Your Singapore company employs them directly and needs a CPF Submission Number (CSN) to submit CPF contributions. As an employer you must contribute to CPF for Singapore Citizen and PR employees, pay the Skills Development Levy, report the employee's employment income to IRAS each year (Form IR8A by 1 March of the following year, or electronically under the Auto-Inclusion Scheme), check whether Progressive Wage Model wages or the Local Qualifying Salary apply to your company, and follow the Employment Act on salary payment, hours, leave and termination.${pr}`;
   }
   const route = abroad(entity)
     ? `Without a local entity, you would normally employ them through an Employer of Record, or set up a local entity first.`

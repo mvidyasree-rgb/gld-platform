@@ -156,20 +156,20 @@ const SG: CountryLaw = {
   currencyName: "SGD",
   lawyer: "advocate and solicitor",
   minWage: null,
-  wageNote: "Singapore has no general minimum wage. Progressive Wage Model rates apply in covered sectors (such as cleaning, security, landscape, lift and escalator, waste management, retail, food services and administration). If your company also employs foreign workers (Work Permit, S Pass or Employment Pass holders), MOM requires it to pay Progressive Wage Model wages to covered local employees and at least the Local Qualifying Salary to all other local employees: from 1 July 2026, S$1,800 a month full-time or S$10.50 an hour part-time.",
-  wageBasis: "Progressive Wage Model; MOM conditions for firms that hire foreign workers (Local Qualifying Salary from 1 July 2026)",
+  wageNote: "Singapore has no general minimum wage. Progressive Wage Model rates apply in covered sectors and occupations (such as cleaning, security, landscape, lift and escalator, waste management, retail, food services, administrators and drivers). If your company also employs foreign workers (Work Permit, S Pass or Employment Pass holders), MOM requires it to pay Progressive Wage Model wages to covered local employees and at least the Local Qualifying Salary to all other local employees: from 1 July 2026, S$1,800 gross a month for full-time employees (35 to 44 hours a week) or S$10.50 gross an hour for part-time employees (under 35 hours a week). MOM measures the Local Qualifying Salary on gross wages, so the basic salary alone does not decide it.",
+  wageBasis: "Progressive Wage Model; MOM conditions for firms that hire foreign workers (Local Qualifying Salary from 1 July 2026, measured on gross wages; which allowances count is pending lawyer review)",
   places: ["At our office in Singapore", "Remote, from home", "Hybrid"],
   payExample: "SGD 5,000 per month",
   employee: [
-    P("Written key employment terms", "Give Key Employment Terms in writing within 14 days of the start, keep employment records and issue itemised payslips.", "Employment Act 1968; Employment (Employment Records and Pay Slips) Regulations", "required"),
+    P("Written key employment terms", "Give the employee Key Employment Terms in writing; MOM lists the items to include, such as daily working hours, working days a week and the rest day. The deadline for issuing them is pending lawyer review. For employees covered by the Employment Act, issue an itemised payslip with each salary payment (or within three working days of payment), and keep employment records and payslips for the latest two years (for a former employee, the last two years, kept for one year after they leave).", "Employment Act 1968; Employment (Employment Records and Pay Slips) Regulations", "required"),
     // Singapore MVP (Citizen and PR employees only): CPF, SDL and SHG wording checked against CPF Board pages
     // on 2026-12-16. Guidance only: GLD does not calculate CPF, SDL or SHG amounts. Not reviewed by a lawyer.
-    P("CPF contributions", "For Singapore Citizen and PR employees whose total wages are above S$50 in a month, pay CPF contributions every month. CPF Board's rates from 1 January 2026, for monthly wages above S$750: age 55 and below, 17% from you and 20% from the employee; above 55 to 60, 16% and 18%; above 60 to 65, 12.5% and 12.5%; above 65 to 70, 9% and 7.5%; above 70, 7.5% and 5%. Rates for employees above 55 to 65 rise again from 1 January 2027 (above 55 to 60: 16.5% and 19%; above 60 to 65: 13% and 13%). Lower, phased-in rates apply to monthly wages up to S$750. Ordinary Wages attract CPF up to S$8,000 a month, and Additional Wages (such as bonuses) up to S$102,000 a year minus the Ordinary Wages subject to CPF. Use CPF Board's rate tables or contribution calculator for the amount: this checklist does not calculate it.", "Central Provident Fund Act 1953; CPF Board contribution rate tables from 1 January 2026 and 1 January 2027", "required"),
+    P("CPF contributions", "For Singapore Citizen and PR employees whose total wages are above S$50 in a month, pay CPF contributions every month. CPF Board's rates from 1 January 2026, for monthly wages above S$750: age 55 and below, 17% from you and 20% from the employee; above 55 to 60, 16% and 18%; above 60 to 65, 12.5% and 12.5%; above 65 to 70, 9% and 7.5%; above 70, 7.5% and 5%. Rates for employees above 55 to 65 rise again from 1 January 2027 (above 55 to 60: 16.5% and 19%; above 60 to 65: 13% and 13%). Lower, phased-in rates apply to monthly wages up to S$750. Ordinary Wages attract CPF up to S$8,000 a month, and Additional Wages (such as bonuses) up to S$102,000 a year minus the Ordinary Wages subject to CPF. Use CPF Board's rate tables or contribution calculator for the amount: this checklist does not calculate it. You need a CPF Submission Number (CSN) to submit contributions. CPF Board's due date is the last day of the calendar month, and it takes enforcement action, including late payment interest of 1.5% a month from the day after the due date, against employers who fail to pay by the 14th of the following month. You may recover the employee's share when paying the employee's wages for the month.", "Central Provident Fund Act 1953; CPF Board contribution rate tables from 1 January 2026 and 1 January 2027", "required"),
     P("Skills Development Levy (SDL)", "Pay the Skills Development Levy for every employee working in Singapore: 0.25% of each employee's monthly total wages, at least S$2 (wages below S$800) and at most S$11.25 (wages above S$4,500). CPF Board collects SDL on behalf of the Skills and Workforce Development Agency.", "CPF Board guidance on the Skills Development Levy (statutory basis to be confirmed by a Singapore lawyer)", "required"),
     P("Self-help group contributions", "CPF Board expects employers to deduct self-help group contributions (CDAC, ECF, MBMF or SINDA Fund) from employees' wages. Which fund applies depends on the employee's race as shown on the NRIC or, for MBMF, on religion. GLD does not ask for race or religion and does not work out the amount: check the fund and amount in CPF Board's guidance. An employee who does not wish to contribute, or wants to contribute a different amount, can contact the self-help group.", "CPF Board guidance on contributions to self-help groups (legal basis, and whether the deduction is mandatory, to be confirmed by a Singapore lawyer)", "check"),
     // Step 4: thresholds use basic monthly salary (MOM, checked 2026-12-17). hiring.ts adds a line for the salary entered.
-    P("Hours and overtime", "Part IV of the Employment Act (hours of work, overtime and rest days) covers a workman (someone whose work is mainly manual labour) earning a basic monthly salary of S$4,500 or less, and an employee who is not a workman earning a basic monthly salary of S$2,600 or less. Basic salary excludes overtime, bonuses, annual wage supplement, productivity incentive payments, reimbursements for special expenses and all allowances. Where Part IV applies, normal hours are generally up to 44 a week (MOM describes other permitted arrangements), overtime is limited to 72 hours a month, and overtime is paid at no less than 1.5 times the hourly basic rate. MOM's guidance indicates that managers and executives may be outside Part IV: check how this applies to the role.", "Employment Act 1968, Part IV (as described by MOM; the manager and executive wording is pending lawyer review)", "check"),
-    P("Leave and holidays", "Paid annual leave starts at 7 days after 3 months' service and rises with service; paid sick leave (up to 14 days outpatient and 60 days in hospital); 11 paid public holidays; and the government-paid parental leave schemes.", "Employment Act 1968, ss. 88A–89; Holidays Act 1998", "required"),
+    P("Hours and overtime", "Part IV of the Employment Act (hours of work, overtime and rest days) covers a workman (someone whose work is mainly manual labour) earning a basic monthly salary of S$4,500 or less, and an employee who is not a workman earning a basic monthly salary of S$2,600 or less. Basic salary excludes overtime, bonuses, annual wage supplement, productivity incentive payments, reimbursements for special expenses and all allowances. Where Part IV applies, normal hours are generally up to 44 a week (MOM describes other permitted arrangements), the employee gets 1 rest day a week, overtime is limited to 72 hours a month, and overtime is paid at no less than 1.5 times the hourly basic rate. MOM's guidance indicates that managers and executives may be outside Part IV: check how this applies to the role.", "Employment Act 1968, Part IV (as described by MOM; the manager and executive wording is pending lawyer review)", "check"),
+    P("Leave and holidays", "Paid annual leave starts at 7 days after 3 months' service and rises with service. Paid sick leave starts after 3 months' service: up to 14 days of outpatient sick leave and 60 days of hospitalisation leave (the 60 days include the 14), in full from 6 months' service and pro-rated before that. 11 paid public holidays; and the government-paid parental leave schemes.", "Employment Act 1968, ss. 88A–89; Holidays Act 1998", "required"),
     P("Ending employment", "Give the notice in the contract or, if none, the statutory minimum (1 day to 4 weeks by length of service), or pay in lieu. A dismissal without just cause or for a discriminatory reason can be challenged as wrongful at the Tripartite Alliance for Dispute Management and the Employment Claims Tribunals; the Workplace Fairness Act 2025 adds anti-discrimination duties.", "Employment Act 1968, ss. 10–11 and 14; Employment Claims Act 2016; Workplace Fairness Act 2025", "required"),
   ],
   employeeAbroad: "A foreign company without a Singapore entity can't easily run CPF, tax filing (IR8A) and work passes. Most register a Singapore company or use an Employer of Record.",
@@ -177,7 +177,7 @@ const SG: CountryLaw = {
   statutoryExtras: "statutory leave",
   workPermit: "A foreign national needs an MOM work pass (Employment Pass or S Pass).",
   contract: {
-    hours: "Normal working hours are [hours and days]. Where Part IV of the Employment Act 1968 applies, normal hours stay within the limits Part IV sets (generally up to 44 a week, or another arrangement Part IV permits), and overtime is paid at not less than 1.5 times the hourly basic rate.",
+    hours: "Normal working hours are [hours and days]. Where Part IV of the Employment Act 1968 applies, normal hours stay within the limits Part IV sets (generally up to 44 a week, or another arrangement Part IV permits), the Employee has 1 rest day a week, and overtime is paid at not less than 1.5 times the hourly basic rate.",
     leave: "The Employee is entitled to [number] days of paid annual leave a year (not less than the Employment Act minimum), paid sick and hospitalisation leave, paid public holidays and the statutory parental leave.",
     contributions: "Where the Employee is a Singapore citizen or permanent resident, the Employer makes CPF contributions as required by the Central Provident Fund Act 1953.",
     probation: "The Employee is on probation for [3 / 6] months, during which either party may end employment on [one week's] notice.",
@@ -627,7 +627,7 @@ export function checkMinimumWage(country: string | null, payText: string | null,
     if (country === "Singapore" && pay && (pay.currency === "SGD" || pay.currency === null)) {
       const monthly = pay.per && pay.per !== "month" ? pay.amount * ({ hour: 8 * 22, day: 22, week: 52 / 12, year: 1 / 12 } as Record<string, number>)[pay.per]! : pay.amount;
       const shown = `S$${pay.amount.toLocaleString("en-US", { maximumFractionDigits: 2 })}${pay.per ? ` ${pay.per === "hour" ? "an" : "a"} ${pay.per}` : ""}`;
-      if (monthly < 1_800) return { verdict: "maybe", floor: "S$1,800 a month", where: "Local Qualifying Salary", payText, detail: `${law.wageNote} The pay you entered (${shown}) is below the Local Qualifying Salary: check this if your company employs foreign workers. Whether the Local Qualifying Salary is measured on basic salary or on total monthly pay (including allowances) is pending lawyer review, so also check the employee's total monthly pay.`, basis: law.wageBasis };
+      if (monthly < 1_800) return { verdict: "maybe", floor: "S$1,800 a month", where: "Local Qualifying Salary", payText, detail: `${law.wageNote} The pay you entered (${shown}) is below S$1,800: if your company employs foreign workers, check the employee's gross monthly wages, not just the basic salary, against the Local Qualifying Salary. Which allowances count towards gross wages is pending lawyer review.`, basis: law.wageBasis };
     }
     const unread = country === "Singapore" && !(pay && (pay.currency === "SGD" || pay.currency === null));
     return { verdict: "unknown", floor: null, where: null, payText, detail: unread ? `${law.wageNote} The salary you entered (${payText}) could not be confirmed as a monthly amount in SGD, so it has not been compared with the Local Qualifying Salary: verify the salary.` : law.wageNote, basis: law.wageBasis };
@@ -681,11 +681,16 @@ export const LAW_CHECKED_ON = "2026-12-15";
 const LAW_CHECKED_ON_FOR: Record<string, string> = { Singapore: "2026-12-16" };
 /** Items whose wording was re-checked later than their country's date. */
 const TOPIC_CHECKED_ON: Record<string, Record<string, string>> = {
-  Singapore: { "Hours and overtime": "2026-12-17", "Work injury compensation insurance": "2026-12-17" },
+  Singapore: {
+    "Hours and overtime": "2026-12-17", "Work injury compensation insurance": "2026-12-17", "Written key employment terms": "2026-12-17",
+    // Step 7: re-checked against MOM, CPF Board and IRAS pages on 2026-12-17.
+    "Progressive Wage Model and Local Qualifying Salary": "2026-12-17", "Salary payment": "2026-12-17", "CPF contributions": "2026-12-17",
+    "Leave and holidays": "2026-12-17", "Employment income reporting to IRAS": "2026-12-17", "Tax clearance (Form IR21)": "2026-12-17",
+  },
 };
 
 export interface LawSource { title: string; url: string }
-type SourceKey = "wage" | "employment" | "hours" | "injury" | "contributions" | "levy" | "selfHelp" | "permit" | "contractor" | "tax" | "privacy" | "ip" | "recovery" | "court";
+type SourceKey = "wage" | "employment" | "salary" | "taxReporting" | "taxClearance" | "hours" | "injury" | "contributions" | "levy" | "selfHelp" | "permit" | "contractor" | "tax" | "privacy" | "ip" | "recovery" | "court";
 
 /** Official or reputable sources per country and topic (URLs checked on LAW_CHECKED_ON). */
 const SOURCES: Record<string, Partial<Record<SourceKey, LawSource>>> = {
@@ -713,7 +718,10 @@ const SOURCES: Record<string, Partial<Record<SourceKey, LawSource>>> = {
     court: { title: "India Code", url: "https://www.indiacode.nic.in/" },
   },
   Singapore: {
-    wage: { title: "MOM factsheet: Local Qualifying Salary from 1 July 2026", url: "https://www.mom.gov.sg/-/media/mom/documents/press-releases/2026/factsheet-on-lower-wage-workers-03032026.pdf" },
+    wage: { title: "MOM: Local Qualifying Salary", url: "https://www.mom.gov.sg/employment-practices/progressive-wage-model/local-qualifying-salary" },
+    salary: { title: "MOM: Paying salary", url: "https://www.mom.gov.sg/employment-practices/salary/paying-salary" },
+    taxReporting: { title: "IRAS: Filing employee earnings (Form IR8A and appendices)", url: "https://www.iras.gov.sg/taxes/individual-income-tax/employers/filing-employee-earnings-(ir8a-appendix-8a-appendix-8b-ir8s)" },
+    taxClearance: { title: "IRAS: Tax clearance for foreign and SPR employees (IR21)", url: "https://www.iras.gov.sg/taxes/individual-income-tax/employers/tax-clearance-for-foreign-spr-employees-(ir21)" },
     employment: { title: "MOM: Employment Act", url: "https://www.mom.gov.sg/employment-practices/employment-act" },
     contributions: { title: "CPF Board: how much CPF contributions to pay", url: "https://www.cpf.gov.sg/employer/employer-obligations/how-much-cpf-contributions-to-pay" },
     hours: { title: "MOM: Hours of work, overtime and rest days", url: "https://www.mom.gov.sg/employment-practices/hours-of-work-overtime-and-rest-days" },
@@ -775,7 +783,11 @@ const SOURCES: Record<string, Partial<Record<SourceKey, LawSource>>> = {
 /** The topic of a checklist item decides which source it links to. */
 function sourceKeyFor(topic: string): SourceKey {
   const t = topic.toLowerCase();
-  if (/minimum wage/.test(t)) return "wage";
+  if (/minimum wage|progressive wage model/.test(t)) return "wage";
+  // Singapore-only topics (Step 7); no other country uses these titles.
+  if (/^salary payment$/.test(t)) return "salary";
+  if (/^employment income reporting to iras$/.test(t)) return "taxReporting";
+  if (/^tax clearance \(form ir21\)$/.test(t)) return "taxClearance";
   if (/privacy|data,/.test(t)) return "privacy";
   if (/ownership|copyright|\bip\b|work product|their work/.test(t)) return "ip";
   if (/permit|right to work/.test(t)) return "permit";

@@ -124,7 +124,7 @@ describe("B1 over HTTP: Matter details, questions, checklist and contract use th
 describe("B3: Singapore contract hours", () => {
   it("uses the cautious Part IV wording, not a flat 44-hour cap; other countries are unchanged", () => {
     const sg = sampleContract("Singapore", { ...SG, pay: "SGD 3,000" }).text;
-    expect(sg).toContain("Where Part IV of the Employment Act 1968 applies, normal hours stay within the limits Part IV sets (generally up to 44 a week, or another arrangement Part IV permits), and overtime is paid at not less than 1.5 times the hourly basic rate.");
+    expect(sg).toContain("Where Part IV of the Employment Act 1968 applies, normal hours stay within the limits Part IV sets (generally up to 44 a week, or another arrangement Part IV permits), the Employee has 1 rest day a week, and overtime is paid at not less than 1.5 times the hourly basic rate."); // Step 7: MOM rest day
     expect(sg).not.toContain("hours do not exceed 44 a week");
     expect(countryLaw("Malaysia")!.contract!.hours).toContain("not exceeding 45 hours a week");
   });
@@ -137,8 +137,8 @@ describe("Singapore salary display", () => {
     expect(salaryClause("Singapore", { ...SG, pay: "SGD 6,000 per month" })).toMatch(/^The Employee is paid SGD 6,000 per month, by bank transfer/);
     expect(salaryClause("Singapore", { ...SG, pay: "S$72,000 a year" })).toMatch(/^The Employee is paid S\$72,000 a year, by bank transfer/);
     expect(salaryClause("Singapore", { ...SG, pay: "Not provided" })).toMatch(/^The Employee is paid \[amount, currency and frequency\], by bank transfer/);
-    // Pending legal review, so left exactly as it was.
-    expect(salaryClause("Singapore", { ...SG, pay: "SGD 6,000" })).toContain("subject to the tax and social security deductions required by law. The salary is not lower than the statutory minimum wage applicable to the Employee.");
+    // Step 7: the generic tax / social security / statutory minimum wage sentence is replaced for Singapore (see tests/gld_step7_sg_legal.test.ts).
+    expect(salaryClause("Singapore", { ...SG, pay: "SGD 6,000" })).not.toMatch(/social security|statutory minimum wage/);
     expect(salaryClause("Malaysia", { worker_type: "Employee", pay: "RM 3,000" })).toMatch(/^The Employee is paid RM 3,000, by bank transfer/);
   });
 
@@ -150,21 +150,21 @@ describe("Singapore salary display", () => {
     const wica = item("Singapore", a, "Work injury compensation insurance")!;
     expect(wica.status).toBe("check");
     expect(wica.detail).toContain("The salary you entered ($6,000) could not be confirmed as a basic monthly amount in SGD: verify the employee's basic monthly salary, and check whether the job is mainly manual work");
-    const wage = item("Singapore", a, "Minimum wage")!;
+    const wage = item("Singapore", a, "Progressive Wage Model and Local Qualifying Salary")!;
     expect(wage.status).toBe("check");
     expect(wage.detail).toContain("The salary you entered ($6,000) could not be confirmed as a monthly amount in SGD, so it has not been compared with the Local Qualifying Salary: verify the salary.");
-    expect(item("Singapore", { ...SG, pay: "around six thousand" }, "Minimum wage")!.detail).toContain("could not be confirmed as a monthly amount in SGD");
+    expect(item("Singapore", { ...SG, pay: "around six thousand" }, "Progressive Wage Model and Local Qualifying Salary")!.detail).toContain("could not be confirmed as a monthly amount in SGD");
     // A readable SGD amount at or above the LQS keeps the plain reminder.
-    expect(item("Singapore", { ...SG, pay: "SGD 3,000" }, "Minimum wage")!.detail).toBe(countryLaw("Singapore")!.wageNote);
+    expect(item("Singapore", { ...SG, pay: "SGD 3,000" }, "Progressive Wage Model and Local Qualifying Salary")!.detail).toBe(countryLaw("Singapore")!.wageNote);
   });
 
   it("a skipped salary keeps the PWM and LQS reminder, with no result", () => {
     const law = countryLaw("Singapore")!;
-    const wage = item("Singapore", { ...SG, pay: "Not provided" }, "Minimum wage")!;
+    const wage = item("Singapore", { ...SG, pay: "Not provided" }, "Progressive Wage Model and Local Qualifying Salary")!;
     expect(wage.status).toBe("check");
     expect(wage.detail).toBe(`${law.wageNote} No salary was given, so it has not been compared with the Local Qualifying Salary: check it once the salary is agreed.`);
     expect(wage.detail).not.toMatch(/is below|meets/);
-    expect(item("Singapore", { ...SG }, "Minimum wage")).toBeDefined();
+    expect(item("Singapore", { ...SG }, "Progressive Wage Model and Local Qualifying Salary")).toBeDefined();
     expect(item("Singapore", { ...SG, pay: "Not provided" }, "Hours and overtime")!.detail).toContain("No basic monthly salary was given: verify the employee's basic monthly salary");
     // Other countries: unchanged (no salary, no minimum wage item).
     expect(item("Malaysia", { worker_type: "Employee", pay: "Not provided" }, "Minimum wage")).toBeUndefined();
@@ -173,7 +173,7 @@ describe("Singapore salary display", () => {
   it("uses S$ for Singapore amounts in the LQS check; the threshold and verdict are unchanged", () => {
     const low = checkMinimumWage("Singapore", "SGD 1,500", null)!;
     expect(low).toMatchObject({ verdict: "maybe", floor: "S$1,800 a month", where: "Local Qualifying Salary", payText: "SGD 1,500" });
-    expect(low.detail).toContain("The pay you entered (S$1,500) is below the Local Qualifying Salary");
+    expect(low.detail).toContain("The pay you entered (S$1,500) is below S$1,800");
     expect(checkMinimumWage("Singapore", "SGD 10 an hour", null)!.detail).toContain("The pay you entered (S$10 an hour)");
     expect(checkMinimumWage("Singapore", "SGD 1,800", null)!.verdict).toBe("unknown");
     for (const it of hiringChecklist("Singapore", { ...SG, pay: "SGD 1,500", manual_work: "No", sg_age_band: "55 or below" })) expect(it.detail).not.toMatch(/\bSGD \d/);

@@ -120,7 +120,10 @@ describe("Singapore hiring result (MVP scope)", () => {
     // Step 3: a PR hire gets a note on graduated rates in the CPF item, with no rate or amount in it.
     const pr = hiringChecklist("Singapore", { ...PR, pr_start_month: "March 2025" });
     const cpf = (l: typeof base) => l.find((c) => c.topic === "CPF contributions")!;
-    expect(pr.filter((c) => c.topic !== "CPF contributions")).toEqual(base.filter((c) => c.topic !== "CPF contributions"));
+    // Step 7: a PR hire also gets the IR21 tax clearance reminder (IRAS: non-Singapore Citizen employees only).
+    expect(pr.filter((c) => c.topic !== "CPF contributions" && c.topic !== "Tax clearance (Form IR21)")).toEqual(base.filter((c) => c.topic !== "CPF contributions"));
+    expect(pr.map((c) => c.topic)).toContain("Tax clearance (Form IR21)");
+    expect(base.map((c) => c.topic)).not.toContain("Tax clearance (Form IR21)");
     expect(cpf(pr).detail.startsWith(cpf(base).detail)).toBe(true);
     const note = cpf(pr).detail.slice(cpf(base).detail.length);
     expect(note).toMatch(/first or second year of PR status.*graduated rates.*jointly apply/);
@@ -179,7 +182,7 @@ describe("Singapore hiring, Step 2: direct hiring by the customer's own Singapor
       expect(text.replace(/Skills and Workforce Development Agency/g, "")).not.toMatch(/Employer of Record|\bEOR\b|platform|agency/i);
       expect(r.checklist.map((c) => c.topic)).not.toContain("Engaging for a client");
       expect(r.checklist.map((c) => c.topic)).not.toContain("Engaging entity");
-      expect(hiringShortAnswer("Singapore", a)).toMatch(/Your local company employs them directly/);
+      expect(hiringShortAnswer("Singapore", a)).toMatch(/Your Singapore company employs them directly/); // Step 7 Singapore wording
       expect(sampleContract("Singapore", a).text).toMatch(/a company organised under the laws of Singapore/);
     }
   });
@@ -205,12 +208,13 @@ describe("Singapore checklist, Step 3: local employee items, CPF, SDL and SHG re
     expect(JSON.stringify(l)).not.toMatch(/COMPASS|S Pass \(from|minimum qualifying salary/i);
   });
   it("keeps the Local Qualifying Salary only as a condition for firms that also employ foreign workers", () => {
-    const wage = find(IN_SCOPE, "Minimum wage")!;
-    expect(wage.detail).toMatch(/If your company also employs foreign workers .*at least the Local Qualifying Salary to all other local employees: from 1 July 2026, S\$1,800 a month full-time or S\$10\.50 an hour part-time/);
-    expect(wage.source!.url).toMatch(/factsheet-on-lower-wage-workers-03032026\.pdf$/);
-    const low = find({ ...IN_SCOPE, pay: "SGD 1,500 per month" }, "Minimum wage")!;
+    // Step 7: renamed from "Minimum wage"; the LQS is stated on MOM's gross-wage basis; source is MOM's LQS page.
+    const wage = find(IN_SCOPE, "Progressive Wage Model and Local Qualifying Salary")!;
+    expect(wage.detail).toMatch(/If your company also employs foreign workers .*at least the Local Qualifying Salary to all other local employees: from 1 July 2026, S\$1,800 gross a month for full-time employees \(35 to 44 hours a week\) or S\$10\.50 gross an hour for part-time employees \(under 35 hours a week\)/);
+    expect(wage.source!.url).toBe("https://www.mom.gov.sg/employment-practices/progressive-wage-model/local-qualifying-salary");
+    const low = find({ ...IN_SCOPE, pay: "SGD 1,500 per month" }, "Progressive Wage Model and Local Qualifying Salary")!;
     expect(low.status).toBe("check"); // not "risk": it matters only if the firm employs foreign workers
-    expect(low.detail).toMatch(/below the Local Qualifying Salary: check this if your company employs foreign workers/);
+    expect(low.detail).toMatch(/is below S\$1,800: if your company employs foreign workers, check the employee's gross monthly wages, not just the basic salary, against the Local Qualifying Salary/);
   });
   it("CPF: 2026 rates by age (lower for older employees), the 2027 change, the wage ceilings, and no calculation", () => {
     const cpf = find(IN_SCOPE, "CPF contributions")!;
@@ -245,10 +249,11 @@ describe("Singapore checklist, Step 3: local employee items, CPF, SDL and SHG re
     expect(asked.join(" ")).not.toMatch(/race|religion|ethnic/i);
   });
   it("Singapore items carry the 2026-12-16 check date; other countries keep theirs", () => {
-    // Step 4: the hours and work injury items were re-checked on 2026-12-17.
-    const STEP4 = ["Hours and overtime", "Work injury compensation insurance"];
-    expect(new Set(list(IN_SCOPE).filter((c) => !STEP4.includes(c.topic)).map((c) => c.checked_on))).toEqual(new Set(["2026-12-16"]));
-    expect(list(IN_SCOPE).filter((c) => STEP4.includes(c.topic)).map((c) => c.checked_on)).toEqual(["2026-12-17", "2026-12-17"]);
+    // Step 4 re-checked hours and work injury on 2026-12-17; Step 7 re-checked or added the items below on 2026-12-17.
+    const RECHECKED = ["Hours and overtime", "Work injury compensation insurance", "Progressive Wage Model and Local Qualifying Salary", "Written key employment terms", "Salary payment", "CPF contributions", "Leave and holidays", "Employment income reporting to IRAS"];
+    expect(new Set(list(IN_SCOPE).filter((c) => !RECHECKED.includes(c.topic)).map((c) => c.checked_on))).toEqual(new Set(["2026-12-16"]));
+    expect(new Set(list(IN_SCOPE).filter((c) => RECHECKED.includes(c.topic)).map((c) => c.checked_on))).toEqual(new Set(["2026-12-17"]));
+    expect(list(IN_SCOPE).filter((c) => RECHECKED.includes(c.topic))).toHaveLength(RECHECKED.length);
     const my = attachSources("Malaysia", hiringChecklist("Malaysia", { worker_type: "Employee" }));
     expect(new Set(my.map((c) => c.checked_on))).toEqual(new Set([LAW_CHECKED_ON]));
   });
@@ -398,10 +403,12 @@ describe("Singapore employment inputs, Step 4: basic salary, manual work, CPF ag
     const low = checkMinimumWage("Singapore", "SGD 1,500", null)!;
     expect(low.verdict).toBe("maybe");
     expect(low.floor).toBe("S$1,800 a month"); // Step 5: S$ formatting; the threshold itself is unchanged
-    expect(low.detail).toContain("The pay you entered (S$1,500) is below the Local Qualifying Salary");
-    expect(low.detail).toMatch(/is below the Local Qualifying Salary: check this if your company employs foreign workers\. Whether the Local Qualifying Salary is measured on basic salary or on total monthly pay \(including allowances\) is pending lawyer review/);
+    // Step 7: MOM's LQS page states the LQS on gross wages; only the allowance components remain pending lawyer review.
+    expect(low.detail).toContain("The pay you entered (S$1,500) is below S$1,800: if your company employs foreign workers, check the employee's gross monthly wages, not just the basic salary, against the Local Qualifying Salary.");
+    expect(low.detail).toMatch(/Which allowances count towards gross wages is pending lawyer review\.$/);
+    expect(low.detail).not.toMatch(/measured on basic salary or on total monthly pay/);
     expect(checkMinimumWage("Singapore", "SGD 1,800", null)!.verdict).toBe("unknown");
-    expect(item({ ...BASE, pay: "SGD 1,500" }, "Minimum wage").status).toBe("check");
+    expect(item({ ...BASE, pay: "SGD 1,500" }, "Progressive Wage Model and Local Qualifying Salary").status).toBe("check");
   });
 });
 

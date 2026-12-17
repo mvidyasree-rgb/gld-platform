@@ -118,7 +118,7 @@ const hiring: GuidedScenario = {
         `Fill in the [bracketed] placeholders in the sample ${contract.kind === "employment" ? "employment contract" : "contractor agreement"}${drafts.length > 1 ? " and the offer letter" : ""}.`,
         `Have a qualified employment counsel in ${where(country)} review the documents before anyone signs them.`,
       ],
-      attorney_message: `Before you use this sample ${contract.kind === "employment" ? "employment contract" : "contractor agreement"}, have it checked by a qualified employment counsel in ${where(country)}. They can confirm ${contract.kind === "employment" ? "the current minimum wage, statutory benefits and probation terms" : "the classification, tax and IP points"} for your situation.`,
+      attorney_message: `Before you use this sample ${contract.kind === "employment" ? "employment contract" : "contractor agreement"}, have it checked by a qualified employment counsel in ${where(country)}. They can confirm ${contract.kind === "employment" ? (country === "Singapore" ? "whether Progressive Wage Model wages or the Local Qualifying Salary apply, the statutory benefits, and the probation, notice and deduction terms" : "the current minimum wage, statutory benefits and probation terms") : "the classification, tax and IP points"} for your situation.`,
     };
   },
 };
