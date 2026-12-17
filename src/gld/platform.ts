@@ -27,6 +27,7 @@ import { TicketService } from "./services/tickets.js";
 import { TriageService } from "./services/triage.js";
 import { DocumentVaultService } from "./services/vault.js";
 import { HiringQuestionPlanner } from "./services/hiring_ai.js";
+import { SourceWatchService, type SourceFetcher } from "./services/source_watch.js";
 import type { JsonCompleter } from "./ai.js";
 
 export interface PlatformOptions {
@@ -40,6 +41,8 @@ export interface PlatformOptions {
   research?: LegalResearchProvider | null;
   /** Override the AI JSON completer used to plan hiring questions (tests). null forces the rules questions. */
   json?: JsonCompleter | null;
+  /** Override how law sources are fetched by the source watcher (tests). */
+  sourceFetcher?: SourceFetcher;
 }
 
 export type Platform = ReturnType<typeof createPlatform>;
@@ -86,7 +89,16 @@ export function createPlatform(options: PlatformOptions = {}) {
   const research = new ResearchService([...(liveResearch ? [liveResearch] : []), new SampleLibraryProvider(now, RICH_SOURCES)], now);
   const triage = new TriageService(now);
   const review = new DraftReviewService();
-  const answer = new AIAnswerService(ai);
+  // Checks the official sources cited by the Singapore knowledge base for changes; answers citing
+  // a provision whose source changed (and is not reviewed yet) say it may be out of date.
+  const sourceWatch = new SourceWatchService(db, {
+    audit,
+    notifications,
+    admins: () => auth.users.list({ status: "admin" }),
+    now,
+    ...(options.sourceFetcher ? { fetcher: options.sourceFetcher } : {}),
+  });
+  const answer = new AIAnswerService(ai, { sourceAlerts: () => sourceWatch.alerts() });
   const planner = new HiringQuestionPlanner(ai.json);
   const matters = new MatterService(db, { triage, planner, research, review, answer, vault, rates, runs, audit, orgs, now, counter: () => db.next("matter") });
   // Attorneys read a matter's documents only while a paid ticket of theirs on it is open to them
@@ -136,6 +148,7 @@ export function createPlatform(options: PlatformOptions = {}) {
     matters,
     tickets,
     accounts,
+    sourceWatch,
     contracts,
     integrations: () => integrationCatalogue({ payments: runtime.payments, claudeConfigured: ai.claudeConfigured, geminiConfigured: ai.geminiConfigured, activeAi: ai.active, dbFile: dbFile === ":memory:" ? "memory (not persisted)" : dbFile, keySource: secrets.source, researchLive: research.providers.some((p) => p.kind === "live" && p.connected()) }),
     close: () => db.close(),

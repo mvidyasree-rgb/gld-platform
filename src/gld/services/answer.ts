@@ -65,7 +65,11 @@ export function attorneyMessage(t: ComposeInput["triage"], reviewed: boolean, ha
 
 export class AIAnswerService {
   readonly contract = ANSWER_CONTRACT;
-  constructor(private readonly ai: AiProvider) {}
+  constructor(
+    private readonly ai: AiProvider,
+    /** Open alerts from the law source watcher, by source URL (changed or unreachable, not yet reviewed). */
+    private readonly opts: { sourceAlerts?: () => Map<string, { note: string }> } = {},
+  ) {}
 
   /** The writer that will produce the summary: claude, gemini or rules. */
   get engine(): "claude" | "gemini" | "rules" {
@@ -91,6 +95,13 @@ export class AIAnswerService {
     // Singapore: the knowledge-base provisions relevant to the question, cited as [SG-n]. Only what
     // was retrieved is cited; with nothing relevant, the answer says it could not be verified.
     const sgMatches = country === "Singapore" && !oos ? searchSgKnowledge([input.question, ...t.facts.map((f) => `${f.label}: ${f.value}`)].join("\n"), input.now) : [];
+    // A provision whose official source changed (or broke) since it was checked is flagged as possibly out of date.
+    const alerts = sgMatches.length ? (this.opts.sourceAlerts?.() ?? new Map<string, { note: string }>()) : new Map<string, { note: string }>();
+    const statusOf = (m: (typeof sgMatches)[number]) => {
+      const a = alerts.get(m.provision.url);
+      return a ? `${a.note} ${m.provision.status_note}` : m.provision.status_note;
+    };
+    const outdated = sgMatches.map((m, i) => (alerts.has(m.provision.url) ? `SG-${i + 1}` : null)).filter((x): x is string => x !== null);
     const knowledgeSources = sgMatches.map((m, i) => ({
       ref: `SG-${i + 1}`,
       provision_id: m.provision.id,
@@ -100,12 +111,12 @@ export class AIAnswerService {
       section: m.provision.section_cited,
       url: m.provision.url,
       source_checked_on: m.provision.source_checked_on,
-      status: m.provision.status_note,
+      status: statusOf(m),
     }));
     const knowledgeNote = country !== "Singapore" || oos
       ? null
       : knowledgeSources.length
-        ? `Checked against ${knowledgeSources.length} provision${knowledgeSources.length === 1 ? "" : "s"} of GLD's Singapore knowledge base (${knowledgeSources.map((k) => k.ref).join(", ")}). These sources were checked against official publications but have not been reviewed by a qualified Singapore lawyer, so this is not confirmed legal advice.`
+        ? `Checked against ${knowledgeSources.length} provision${knowledgeSources.length === 1 ? "" : "s"} of GLD's Singapore knowledge base (${knowledgeSources.map((k) => k.ref).join(", ")}). These sources were checked against official publications but have not been reviewed by a qualified Singapore lawyer, so this is not confirmed legal advice.${outdated.length ? ` Warning: the official source behind ${outdated.join(", ")} changed recently and the change has not been reviewed yet, so ${outdated.length === 1 ? "that point" : "those points"} may be out of date.` : ""}`
         : "This answer could not be verified against the available Singapore knowledge base: no relevant provision was found. Treat it as general information, not as confirmed Singapore law.";
 
     // Risk: triage, raised by the contract review and by research gaps on high-stakes matters.
@@ -174,7 +185,7 @@ export class AIAnswerService {
       ...(draft ? [`A ${(draft.section ?? "draft").toLowerCase()} (${draft.title}) has been prepared from these answers for the customer to have checked by a lawyer.`] : []),
       ...findings.flatMap((f) => f.points.map((p) => `${f.jurisdiction}: ${p.text} ${p.citations.map((n) => `[${n}]`).join("")}`)),
       ...(knowledgeSources.length ? ["Singapore knowledge base extracts (cite them as [SG-n]; checked against official sources, not reviewed by a lawyer):"] : []),
-      ...sgMatches.map((m, i) => `[SG-${i + 1}] ${m.provision.title}: ${m.provision.rule} (Basis: ${m.provision.basis}${m.provision.section_cited ? `; ${m.provision.section_cited}` : ""}. ${m.provision.status_note})`),
+      ...sgMatches.map((m, i) => `[SG-${i + 1}] ${m.provision.title}: ${m.provision.rule} (Basis: ${m.provision.basis}${m.provision.section_cited ? `; ${m.provision.section_cited}` : ""}. ${statusOf(m)})`),
       ...(knowledgeNote && !knowledgeSources.length ? [`Note: no provision in GLD's Singapore knowledge base matched this question. Do not state Singapore law as confirmed.`] : []),
       ...laws.map((l) => `[${l.n}] ${l.citation}: ${l.title}`),
       ...input.documents.filter((d) => d.excerpt).map((d) => `Document "${d.title}" (extract):\n${d.excerpt}`),

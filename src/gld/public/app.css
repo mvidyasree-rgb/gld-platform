@@ -631,3 +631,9 @@ button.doc-name.link:hover { color: var(--ai-700); text-decoration: underline; }
 .table.routes .suggested { background: color-mix(in srgb, var(--ok) 8%, transparent); }
 .chip.static { cursor: default; }
 .chip.static:hover { background: var(--surface); }
+
+/* Law sources: sentences added to or removed from an official source */
+.src-diff { margin: 6px 0 0; padding-left: 18px; max-height: 220px; overflow: auto; }
+.src-diff li { margin: 3px 0; }
+.src-diff.add li { color: var(--ok); }
+.src-diff.del li { color: var(--risk); text-decoration: line-through; }

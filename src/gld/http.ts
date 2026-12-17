@@ -274,6 +274,21 @@ export async function handleGldApi(p: Platform, req: IncomingMessage, url: URL, 
     requireRole(ctx, "admin");
     // Singapore knowledge packs with each provision's verification status (review only; not used in answers).
     if (is("GET", "/admin/knowledge/sg")) return ok(loadSgKnowledge(p.now()));
+    // Law source watcher: what changed in the official sources, and the admin's review of each change.
+    if (is("GET", "/admin/source-watch")) return ok(p.sourceWatch.overview());
+    if (is("GET", "/admin/source-watch/:id")) {
+      const s = p.sourceWatch.sources.get(seg[2]!);
+      if (!s) throw new GldError("not_found", "No such source.");
+      return ok(s);
+    }
+    if (is("POST", "/admin/source-watch/run")) {
+      // Runs in the background (about a minute for every source); the page shows the result when done.
+      if (p.sourceWatch.running) return ok({ started: false, running: true }, 202);
+      p.audit.record(ctx, "source_watch.started", { type: "source_watch", id: "all", label: "Law sources" }, b.all ? "Check of every source started by an admin." : "Check of the sources due started by an admin.", null);
+      void p.sourceWatch.run({ all: b.all === true }).catch((e) => console.error("Source watch failed:", e));
+      return ok({ started: true, running: true }, 202);
+    }
+    if (is("POST", "/admin/source-watch/:id/review")) return ok(p.sourceWatch.review(ctx, seg[2]!, body));
     if (is("GET", "/admin/users")) {
       const orgName = new Map(p.orgs.list().map((o) => [o.id, o.name]));
       const users = p.auth

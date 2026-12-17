@@ -15,6 +15,7 @@ GLD.navs.admin = [
   { section: "Platform" },
   { href: "#/ai-services", label: "AI Services", icon: "cpu", layer: "ai" },
   { href: "#/rate-cards", label: "Rate Cards", icon: "tag" },
+  { href: "#/law-sources", label: "Law sources", icon: "eye", layer: "ai" },
   { href: "#/audit", label: "Audit Logs", icon: "list" },
   { href: "#/admin-settings", label: "Settings", icon: "gear" },
 ];
@@ -251,6 +252,70 @@ route("rate-cards", async () => {
       { label: "Updated", render: (c) => h("span", { class: "tiny muted" }, `${day(c.updated_at)} · ${c.updated_by}`) },
     ], cards, edit) : empty("No rate cards", "Add the first fixed fee.", null, { kind: "at", icon: "tag" })));
 }, { role: "admin", title: "Rate Cards" });
+
+// Law source watcher: the official pages and PDFs cited by the Singapore knowledge base, checked
+// weekly. A change is never applied automatically: an admin reviews it here, and until then answers
+// citing the affected provisions say they may be out of date.
+const SOURCE_STATUS = { changed: ["risk", "Changed, needs review"], broken: ["risk", "Not reachable"], unreadable: ["warn", "Check by hand"], new: ["plain", "Not checked yet"], ok: ["ok", "Up to date"] };
+const sourcePill = (st) => h("span", { class: `pill ${SOURCE_STATUS[st][0]}` }, SOURCE_STATUS[st][1]);
+const shortUrl = (u) => u.replace(/^https?:\/\/(www\.)?/, "").replace(/\?.*$/, "");
+const REVIEW_DECISIONS = [["knowledge_base_updated", "Knowledge base updated to match the new source"], ["no_legal_change", "No legal change (wording, layout or dates only)"], ["link_fixed", "Link corrected in the knowledge base"]];
+
+async function openSource(id) {
+  const s = await api(`/admin/source-watch/${id}`);
+  const c = s.change;
+  const lines = (title, list, count, kind) => count ? h("div", { style: { marginTop: "10px" } }, h("div", { class: "small" }, h("b", null, title), h("span", { class: "muted" }, ` (${count}${count > list.length ? `, first ${list.length} shown` : ""})`)),
+    h("ul", { class: `small src-diff ${kind}` }, list.map((l) => h("li", null, l)))) : null;
+  const body = h("div", null,
+    h("p", { class: "small" }, sourcePill(s.status), " ", h("a", { href: s.url, target: "_blank", rel: "noopener noreferrer" }, s.url)),
+    s.final_url ? h("p", { class: "tiny muted" }, `Redirects to ${s.final_url}`) : null,
+    h("p", { class: "tiny muted" }, `Last checked ${s.last_checked_at ? when(s.last_checked_at) : "never"} · ${s.last_result ?? "No result yet"}${s.baseline_at ? ` · Reviewed version from ${day(s.baseline_at)}` : ""}`),
+    h("div", { class: "small", style: { marginTop: "8px" } }, h("b", null, "Cited by"), h("ul", null, s.provisions.map((p) => h("li", null, `${p.title} `, h("span", { class: "tiny muted" }, `(${p.pack} · ${p.id})`))))),
+    c ? h("div", { class: "card-body", style: { background: "var(--warn-50)", borderRadius: "10px", marginTop: "10px" } },
+      h("div", { class: "small" }, h("b", null, `Change detected ${day(c.detected_at)}`)),
+      s.kind === "pdf" ? h("p", { class: "small" }, `The PDF file changed (${c.previous_size.toLocaleString()} to ${c.new_size.toLocaleString()} bytes). Open the link and compare it with the knowledge base.`) : null,
+      lines("Added", c.added, c.added_count, "add"),
+      lines("Removed", c.removed, c.removed_count, "del")) : null,
+    s.last_review ? h("p", { class: "tiny muted", style: { marginTop: "10px" } }, `Last review: ${human(s.last_review.decision)} by ${s.last_review.by}, ${when(s.last_review.at)}: ${s.last_review.note}`) : null);
+  if (s.status !== "changed" && s.status !== "broken") return modal("Law source", body, null, true);
+  const decisions = s.status === "broken" ? REVIEW_DECISIONS.filter(([v]) => v === "link_fixed") : REVIEW_DECISIONS.filter(([v]) => v !== "link_fixed");
+  const sel = h("select", { class: "select", name: "decision" }, decisions.map(([v, l]) => h("option", { value: v }, l)));
+  const note = h("textarea", { class: "textarea", name: "note", placeholder: "What you checked and what you changed (kept in the audit log)" });
+  body.append(h("div", { class: "grid", style: { marginTop: "12px" } }, h("label", { class: "field" }, h("span", null, "Outcome"), sel), h("label", { class: "field" }, h("span", null, "Note"), note)),
+    h("p", { class: "tiny muted" }, "Update the knowledge base first if the law changed. Marking this reviewed makes the current version the reviewed one and removes the warning from answers."));
+  const b = h("button", { class: "btn dark" }, "Mark reviewed");
+  const dlg = modal("Review law source change", body, [h("button", { class: "btn ghost", onclick: () => dlg.close() }, "Cancel"), b], true);
+  b.onclick = () => busy(b, async () => {
+    await api(`/admin/source-watch/${s.id}/review`, { body: { decision: sel.value, note: note.value.trim() } });
+    dlg.close(); toast("Review recorded."); GLD.renderRoute();
+  });
+}
+
+route("law-sources", async () => {
+  const o = await api("/admin/source-watch");
+  const run = (all) => (e) => busy(e.currentTarget, async () => {
+    const r = await api("/admin/source-watch/run", { body: { all } });
+    toast(r.started ? "Check started. It takes a minute or two; refresh this page to see the results." : "A check is already running.");
+    setTimeout(() => GLD.renderRoute(), 1500);
+  });
+  const lr = o.last_run;
+  return h("div", null,
+    pageHead("Law sources", `The official pages and PDFs cited by the Singapore knowledge base, checked every ${o.interval_days} days. A change is never applied automatically: review it here. Until then, answers citing it warn that it may be out of date.`,
+      [h("button", { class: "btn ghost", onclick: run(true), disabled: o.running }, icon("search"), "Check all now"), h("button", { class: "btn dark", onclick: run(false), disabled: o.running }, icon("clock"), o.running ? "Checking…" : "Check due sources")]),
+    h("div", { class: "grid g4", style: { marginBottom: "14px" } },
+      stat("Changed", o.counts.changed, "Need review", { kind: o.counts.changed ? "warn" : "", icon: "alert" }),
+      stat("Not reachable", o.counts.broken, "Link broken or page gone", { kind: o.counts.broken ? "warn" : "", icon: "link" }),
+      stat("Check by hand", o.counts.unreadable, "Text shown only with JavaScript", { kind: o.counts.unreadable ? "warn" : "", icon: "eye" }),
+      stat("Up to date", o.counts.ok, o.counts.new ? `${o.counts.new} not checked yet` : "Same as the reviewed version", { kind: "ai", icon: "check" })),
+    lr ? h("p", { class: "small muted", style: { margin: "0 0 10px" } }, `Last check ${when(lr.finished_at)}: ${lr.checked} checked, ${lr.unchanged} unchanged, ${lr.baselines} first versions recorded, ${lr.changed.length} changed, ${lr.broken.length} not reachable, ${lr.unreadable.length} to check by hand, ${lr.errors} temporary errors.`) : null,
+    h("section", { class: "card" }, table([
+      { label: "Status", render: (s) => sourcePill(s.status) },
+      { label: "Source", render: (s) => h("div", null, h("div", { class: "small" }, shortUrl(s.url)), h("div", { class: "tiny muted" }, s.kind ? s.kind.toUpperCase() : "")) },
+      { label: "Cited by", render: (s) => h("span", { class: "small", title: s.provisions.map((p) => p.title).join("\n") }, `${s.provisions.length} provision${s.provisions.length === 1 ? "" : "s"}`) },
+      { label: "Last checked", render: (s) => h("span", { class: "tiny muted" }, s.last_checked_at ? when(s.last_checked_at) : "Never") },
+      { label: "Result", render: (s) => h("span", { class: "tiny" }, s.last_result ?? "—") },
+    ], o.sources, (s) => openSource(s.id))));
+}, { role: "admin", title: "Law sources" });
 
 route("audit", async () => {
   const logs = await api("/admin/audit");

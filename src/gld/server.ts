@@ -146,6 +146,33 @@ export function bootstrapAdmin(p: Platform, env: NodeJS.ProcessEnv = process.env
   return email;
 }
 
+/**
+ * Whether the law source watcher runs on a timer: GLD_SOURCE_WATCH "on" or "off". Default: on in
+ * production mode (UAT and live), off for local development and tests. Admins can always start a
+ * check by hand from Law sources.
+ */
+export function sourceWatchEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  const v = env.GLD_SOURCE_WATCH?.trim().toLowerCase();
+  if (v === "on" || v === "off") return v === "on";
+  if (v) throw new Error(`GLD_SOURCE_WATCH="${v}" is not supported; use "on" or "off".`);
+  return env.GLD_MODE === "production";
+}
+
+/** Checks the sources that are due a few minutes after start, then once a day (each source weekly). */
+export function startSourceWatch(platform: Platform, log: (msg: string) => void = console.log): () => void {
+  const tick = () => {
+    platform.sourceWatch
+      .run()
+      .then((r) => { if (r.checked) log(`Law sources: ${r.checked} checked, ${r.changed.length} changed, ${r.broken.length} not reachable.`); })
+      .catch((e) => console.error("Law source check failed:", e));
+  };
+  const first = setTimeout(tick, 3 * 60_000);
+  const daily = setInterval(tick, 24 * 3_600_000);
+  first.unref();
+  daily.unref();
+  return () => { clearTimeout(first); clearInterval(daily); };
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2);
   const production = process.env.GLD_MODE === "production";
@@ -166,11 +193,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const created = bootstrapAdmin(platform);
     if (created) console.log(`Created the first admin account: ${created}`);
   }
+  const watching = sourceWatchEnabled(process.env);
+  if (watching) startSourceWatch(platform);
   const server = createGldServer({ platform, demo: !production, secureCookies: production && process.env.GLD_SECURE_COOKIES !== "0", trustProxy: process.env.GLD_TRUST_PROXY === "1", ...(production ? { bench: false as const } : {}) });
   server.listen(port, host, () => {
-    const ai = platform.ai.status()[0]!;
     console.log(`Global Legal Desk on http://${host}:${port}${production ? "  (production mode)" : "  (bench: /bench)"}`);
-    console.log(`Data: ${memory ? "in memory" : file}. AI: ${ai.configured ? "Claude configured" : "rules engine (Claude not configured)"}. Payments: ${platform.runtime.payments}.`);
+    console.log(`Data: ${memory ? "in memory" : file}. AI: ${platform.ai.active === "rules" ? "rules engine (no AI model configured)" : platform.ai.active === "gemini" ? "Gemini" : "Claude"}. Payments: ${platform.runtime.payments}. Law source watcher: ${watching ? "on (daily, each source weekly)" : "off"}.`);
   });
   const stop = () => server.close(() => { platform.close(); process.exit(0); });
   process.on("SIGTERM", stop);
