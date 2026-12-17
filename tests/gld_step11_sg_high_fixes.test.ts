@@ -42,14 +42,17 @@ describe("H1: Part IV working hours", () => {
   it("a Part IV employee does not get a 48-hour normal-hours clause", () => {
     const h = clause(PART_IV, "WORKING HOURS");
     expect(h).not.toMatch(/Normal working hours are as agreed: 8 hours a day, six days a week/);
-    expect(h).toMatch(/^Normal working hours are \[state the daily start and end times, working days and rest day, totalling no more than 44 hours a week\]\./);
-    expect(h).toContain("[The pattern given, 8 hours a day, six days a week, comes to 48 hours a week, above the 44-hour weekly limit on normal hours under Part IV of the Employment Act 1968: set normal hours within the limit, and treat any time worked beyond the normal-hours limit as overtime.]");
-    expect(contract(PART_IV).placeholders).toContain("[state the daily start and end times, working days and rest day, totalling no more than 44 hours a week]");
+    // Step 13 (M9): the placeholder also refers to the daily limits now stated in the clause.
+    expect(h).toMatch(/^Normal working hours are \[state the daily start and end times, working days and rest day, totalling no more than 44 hours a week and within the daily limits below\]\./);
+    expect(h).toContain("[The pattern given, 8 hours a day, six days a week, comes to 48 hours a week, above the 44-hour weekly limit on normal hours under Part IV of the Employment Act 1968: set normal hours within the limits, and treat any time worked beyond the normal-hours limits as overtime.]");
+    expect(contract(PART_IV).placeholders).toContain("[state the daily start and end times, working days and rest day, totalling no more than 44 hours a week and within the daily limits below]");
   });
   it("states the 44-hour weekly and 12-hour daily limits and overtime, not conditionally, when Part IV applies", () => {
     for (const a of [PART_IV, { ...PART_IV, hours: "8 hours a day, Monday to Friday" }, { ...BASE, pay: "SGD 2,000" }]) {
       const h = clause(a, "WORKING HOURS");
-      expect(h).toContain("Part IV of the Employment Act 1968 applies to the Employee [confirm that the role is not a managerial or executive position, which MOM's guidance treats as outside Part IV]: normal hours of work do not exceed 44 hours a week (or another arrangement Part IV permits), the Employee does not work more than 12 hours in any one day except in the circumstances the Employment Act 1968 allows, work beyond the normal hours is overtime, paid at not less than 1.5 times the hourly basic rate and limited to 72 hours a month, and the Employee has 1 rest day a week.");
+      // Step 13 (M9): daily normal-hours limits, breaks and rest-day pay (s. 37) are added; the 44-hour, 12-hour, 1.5x and 72-hour rules stay.
+      expect(h).toContain("Part IV of the Employment Act 1968 applies to the Employee [confirm that the role is not a managerial or executive position, which MOM's guidance treats as outside Part IV]: normal hours of work do not exceed 8 hours a day or 44 hours a week (the Employment Act 1968 allows up to 9 hours a day where the Employee works 5 days or fewer a week, or fewer than 8 hours on one or more days, and up to 48 hours in one week where the hours in every alternate week are less than 44, within 88 hours in any 2 weeks)");
+      for (const x of ["the Employee does not work more than 12 hours in any one day except in the circumstances the Employment Act 1968 allows", "paid at not less than 1.5 times the hourly basic rate and limited to 72 hours a month", "the Employee has 1 rest day a week [state the rest day]", "work on a rest day is paid as section 37 of the Employment Act 1968 requires"]) expect(h).toContain(x);
       expect(h).not.toContain("Where Part IV of the Employment Act 1968 applies");
       expect(h).not.toContain("PME");
       expect(h).toMatch(/\[Overtime: state the overtime rate of pay and, if different from the salary period, the overtime payment period\.\]$/);
@@ -59,9 +62,10 @@ describe("H1: Part IV working hours", () => {
   it("keeps the wording conditional, with a legal-review warning, only when Part IV status is unknown", () => {
     for (const a of [{ ...BASE, manual_work: "Not sure" }, { ...BASE, pay: "" }]) {
       const h = clause(a, "WORKING HOURS");
-      expect(h).toContain("Where Part IV of the Employment Act 1968 applies, normal hours of work do not exceed 44 hours a week");
+      expect(h).toContain("Where Part IV of the Employment Act 1968 applies, normal hours of work do not exceed 8 hours a day or 44 hours a week (the Employment Act 1968 allows up to 9 hours a day where the Employee works 5 days or fewer a week, or fewer than 8 hours on one or more days, and up to 48 hours in one week where the hours in every alternate week are less than 44, within 88 hours in any 2 weeks)");
       expect(h).toContain("more than 12 hours in any one day");
-      expect(h).toContain("[Confirm whether Part IV applies to the Employee: it depends on the basic monthly salary and whether the job is mainly manual work; for a role with mixed duties, have a Singapore lawyer confirm.]");
+      // Step 13 (M6): the review note follows the Employment Act's workman definition.
+      expect(h).toContain("[Confirm whether Part IV applies to the Employee: it depends on the basic monthly salary and on whether the Employee is a workman under the Employment Act 1968 (for example, where manual work takes up half or more of the working time in a salary period); for a role with mixed duties, a driver, or a role that supervises manual workers, have a Singapore lawyer confirm.]");
     }
     const over = clause({ ...BASE, manual_work: "Not sure", hours: "8 hours a day, six days a week" }, "WORKING HOURS");
     expect(over).toContain("above the 44-hour weekly limit on normal hours under Part IV of the Employment Act 1968 if Part IV applies");

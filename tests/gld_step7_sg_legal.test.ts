@@ -119,12 +119,16 @@ describe("Phase 2 and 4: Singapore checklist", () => {
     expect(cpf).toContain("CPF Board's due date is the last day of the calendar month");
     expect(cpf).toContain("fail to pay by the 14th of the following month");
     expect(cpf).toContain("You may recover the employee's share when paying the employee's wages for the month.");
-    expect(find(CITIZEN, "Hours and overtime")!.detail).toContain("Where Part IV applies, normal hours are generally up to 44 a week (MOM describes other permitted arrangements), the employee gets 1 rest day a week");
+    // Step 13 (M9): the Part IV limits are stated from the Employment Act text (ss. 36–38).
+    expect(find(CITIZEN, "Hours and overtime")!.detail).toContain("Where Part IV applies: normal hours may not exceed 8 a day or 44 a week (9 a day for a week of 5 days or fewer, and other arrangements the Act allows)");
+    expect(find(CITIZEN, "Hours and overtime")!.detail).toContain("the employee gets 1 rest day a week");
   });
   it("items still pending lawyer review keep their wording", () => {
     expect(find(CITIZEN, "Self-help group contributions")!.basis).toMatch(/to be confirmed by a Singapore lawyer/);
     expect(find(CITIZEN, "Skills Development Levy (SDL)")!.basis).toMatch(/statutory basis to be confirmed by a Singapore lawyer/);
-    expect(find(CITIZEN, "Ending employment")!.detail).toContain("the Workplace Fairness Act 2025 adds anti-discrimination duties");
+    // Step 13 (M1): the Workplace Fairness Act 2025 is described as not yet in force (MOM and TAFEP: expected by end-2027).
+    expect(find(CITIZEN, "Ending employment")!.detail).toContain("The Workplace Fairness Act 2025 is not yet in force: MOM and TAFEP say it is expected to take effect by end-2027.");
+    expect(find(CITIZEN, "Ending employment")!.detail).not.toContain("adds anti-discrimination duties");
   });
 });
 
@@ -132,7 +136,9 @@ describe("Phase 3: Singapore contract answer mapping", () => {
   it("uses the probation duration the customer gave", () => {
     for (const [answer, text] of [["3 months", "3 months"], ["6 months", "6 months"], ["2 months", "2 months"], ["4 weeks", "4 weeks"], ["1 month", "1 month"]]) {
       const c = clause({ ...CITIZEN, probation: answer }, "START DATE AND EMPLOYMENT STATUS");
-      expect(c).toContain(`The Employee is on probation for ${text}, during which either party may end employment on [one week's] notice.`);
+      // Step 13 (M7): probation notice is a neutral contractual placeholder, the same for both parties.
+      expect(c).toContain(`The Employee is on probation for ${text}, during which either party may end employment by giving [notice period during probation – the same for both parties] written notice or salary in lieu [to be confirmed by a Singapore lawyer].`);
+      expect(c).not.toContain("[one week's]");
       expect(c).not.toContain("[3 / 6]");
     }
     expect(clause({ ...CITIZEN, probation: "Yes, a probation period" }, "START DATE AND EMPLOYMENT STATUS")).toContain("on probation for [probation period]");
@@ -143,7 +149,8 @@ describe("Phase 3: Singapore contract answer mapping", () => {
     expect(clause(open, "TERMINATION")).toMatch(/^After any probation period, either party may end employment/);
     const none = { ...CITIZEN, probation: "No probation" };
     expect(clause(none, "START DATE AND EMPLOYMENT STATUS")).toBe("Employment starts on [start date]. There is no probation period.");
-    expect(clause(none, "TERMINATION")).toMatch(/^Either party may end employment by giving \[one month's\] written notice or salary in lieu/);
+    // Step 13 (M7): neutral notice placeholder; no "in any case not less than the notice required by the Employment Act".
+    expect(clause(none, "TERMINATION")).toMatch(/^Either party may end employment by giving \[notice period – the same for both parties\] written notice, or by paying salary in lieu of notice/);
     expect(sampleContract("Singapore", none).text).not.toMatch(/After probation/);
     expect(clause(CITIZEN, "TERMINATION")).toMatch(/^After probation, either party may end employment/);
   });

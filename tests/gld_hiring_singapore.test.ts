@@ -124,11 +124,12 @@ describe("Singapore hiring result (MVP scope)", () => {
     expect(pr.filter((c) => c.topic !== "CPF contributions" && c.topic !== "Tax clearance (Form IR21)")).toEqual(base.filter((c) => c.topic !== "CPF contributions"));
     expect(pr.map((c) => c.topic)).toContain("Tax clearance (Form IR21)");
     expect(base.map((c) => c.topic)).not.toContain("Tax clearance (Form IR21)");
-    expect(cpf(pr).detail.startsWith(cpf(base).detail)).toBe(true);
-    const note = cpf(pr).detail.slice(cpf(base).detail.length);
-    expect(note).toMatch(/first or second year of PR status.*graduated rates.*jointly apply/);
-    expect(note).toMatch(/became a PR in March 2025/);
-    expect(note).not.toMatch(/%|S?\$\s?\d/);
+    // Step 13 (M3): the year of PR status is worked out from the month given, so the rates part of the CPF item now differs
+    // (graduated rates first in years 1 and 2); the rest of the item is the same as for a Citizen. Rates, not amounts.
+    const tail = (d: string) => d.slice(d.indexOf("Lower, phased-in rates"));
+    expect(tail(cpf(pr).detail)).toBe(tail(cpf(base).detail));
+    expect(cpf(pr).detail).toMatch(/They became a PR in March 2025, so (on .* they are in year 2 of PR status|they have been in the third year of PR status)/);
+    expect(cpf(pr).detail).not.toMatch(/S\$\s?\d+(,\d{3})*(\.\d+)? (is|are) (payable|due)/);
   });
   it("the end-of-questions message matches the outcome", () => {
     const ready = hiring.ready as (c: string | null, a: Record<string, string>) => string;
@@ -228,8 +229,9 @@ describe("Singapore checklist, Step 3: local employee items, CPF, SDL and SHG re
   });
   it("CPF for a PR: graduated rates in the first two years, the joint application, and the PR month if given", () => {
     const pr = { ...IN_SCOPE, sg_residency: "Singapore Permanent Resident (PR)" };
-    expect(find(pr, "CPF contributions")!.detail).toMatch(/first or second year of PR status, CPF Board's lower graduated rates apply, unless you and the employee jointly apply.*Ask when they became a PR/);
-    expect(find({ ...pr, pr_start_month: "March 2025" }, "CPF contributions")!.detail).toMatch(/You said they became a PR in March 2025: check with CPF Board's rules which year of PR status applies\.$/);
+    // Step 13 (M3): no month means no guess; a month given is turned into the year of PR status (detailed tests in gld_step13_sg_medium_fixes).
+    expect(find(pr, "CPF contributions")!.detail).toMatch(/You did not give the month they became a PR, so GLD has not worked out which year of PR status, or which rate, applies\..*Confirm the date they became a PR\. You and the employee may jointly apply to CPF Board/);
+    expect(find({ ...pr, pr_start_month: "March 2025" }, "CPF contributions")!.detail).toMatch(/They became a PR in March 2025, so (on .* they are in year 2 of PR status|they have been in the third year of PR status)/);
   });
   it("SDL: a required reminder with the CPF Board figures and source, statute flagged for lawyer confirmation", () => {
     const sdl = find(IN_SCOPE, "Skills Development Levy (SDL)")!;
@@ -250,7 +252,8 @@ describe("Singapore checklist, Step 3: local employee items, CPF, SDL and SHG re
   });
   it("Singapore items carry the 2026-12-16 check date; other countries keep theirs", () => {
     // Step 4 re-checked hours and work injury on 2026-12-17; Step 7 re-checked or added the items below on 2026-12-17.
-    const RECHECKED = ["Hours and overtime", "Work injury compensation insurance", "Progressive Wage Model and Local Qualifying Salary", "Written key employment terms", "Salary payment", "CPF contributions", "Leave and holidays", "Employment income reporting to IRAS"];
+    // Step 13 re-checked "Ending employment" and "Self-help group contributions" on 2026-12-17.
+    const RECHECKED = ["Hours and overtime", "Work injury compensation insurance", "Progressive Wage Model and Local Qualifying Salary", "Written key employment terms", "Salary payment", "CPF contributions", "Leave and holidays", "Employment income reporting to IRAS", "Ending employment", "Self-help group contributions"];
     expect(new Set(list(IN_SCOPE).filter((c) => !RECHECKED.includes(c.topic)).map((c) => c.checked_on))).toEqual(new Set(["2026-12-16"]));
     expect(new Set(list(IN_SCOPE).filter((c) => RECHECKED.includes(c.topic)).map((c) => c.checked_on))).toEqual(new Set(["2026-12-17"]));
     expect(list(IN_SCOPE).filter((c) => RECHECKED.includes(c.topic))).toHaveLength(RECHECKED.length);
@@ -281,8 +284,9 @@ describe("Singapore employment inputs, Step 4: basic salary, manual work, CPF ag
     for (const pay of ["SGD 2,600", "SGD 1,800", "2600", "SGD 2,600 per month"]) expect(qids({ ...BASE, pay })).not.toContain("manual_work");
     for (const pay of ["SGD 2,601", "SGD 4,000", "SGD 9,000", "$6,000", "SGD 60,000 a year", "Not provided"]) {
       const q = hiringQuestions("Singapore", { ...BASE, pay }).find((x) => x.id === "manual_work")!;
-      expect(q.question).toBe("Will the job mainly involve manual work?");
-      expect(q.options).toEqual(["Yes", "No", "Not sure"]);
+      // Step 13 (M6): the question follows the Employment Act's one-half test, drivers and supervisors; "Not sure" routes to legal review.
+      expect(q.question).toMatch(/^Will manual work take up half or more of the employee's working time in any month\?/);
+      expect(q.options).toEqual(["Yes", "No", "Not sure (needs Singapore legal review)"]);
       expect(qids({ ...BASE, pay })[0]).toBe("manual_work"); // straight after the salary
     }
     expect(qids({ ...BASE, pay: "SGD 4,000", manual_work: "No" })).not.toContain("manual_work");
@@ -307,18 +311,20 @@ describe("Singapore employment inputs, Step 4: basic salary, manual work, CPF ag
     const h = (a: Record<string, string>) => item({ ...BASE, ...a }, "Hours and overtime");
     const base = h({});
     expect(base.status).toBe("check");
-    expect(base.detail).toMatch(/workman \(someone whose work is mainly manual labour\) earning a basic monthly salary of S\$4,500 or less, and an employee who is not a workman earning a basic monthly salary of S\$2,600 or less/);
+    // Step 13 (M6): the Employment Act's definition of a workman (s. 2), including the one-half proviso, replaces "mainly manual labour".
+    expect(base.detail).toMatch(/covers a workman earning a basic monthly salary of S\$4,500 or less, and an employee who is not a workman, and not in a managerial or executive position, earning a basic monthly salary of S\$2,600 or less/);
+    expect(base.detail).toMatch(/treated as a workman unless their work as a workman never amounts to half or more of their working time in a salary period/);
     expect(base.detail).toMatch(/Basic salary excludes overtime, bonuses, annual wage supplement, productivity incentive payments, reimbursements for special expenses and all allowances/);
-    expect(base.detail).toMatch(/MOM's guidance indicates that managers and executives may be outside Part IV: check how this applies to the role/);
+    expect(base.detail).toMatch(/MOM's guidance indicates that managers and executives are outside Part IV: check how this applies to the role/);
     expect(base.detail).not.toMatch(/limits normal hours to 44 a week/);
-    expect(base.basis).toMatch(/manager and executive wording is pending lawyer review/);
+    expect(base.basis).toMatch(/manager and executive wording, and how the workman definition applies to a role with mixed duties, are pending lawyer review/);
     expect(base.source!.url).toBe("https://www.mom.gov.sg/employment-practices/hours-of-work-overtime-and-rest-days");
     // Step 5: a missing salary is named as such, and the customer is asked to verify it.
     expect(base.detail).toMatch(/No basic monthly salary was given: verify the employee's basic monthly salary and check it against these thresholds\.$/);
     expect(h({ pay: "SGD 2,600" }).detail).toMatch(/\(S\$2,600\) is within both thresholds, so Part IV applies unless the role is a manager or executive role outside it\.$/);
-    expect(h({ pay: "SGD 4,000", manual_work: "Yes" }).detail).toMatch(/\(S\$4,000\) is within the S\$4,500 threshold for a workman: as you said the job is mainly manual work, Part IV applies/);
+    expect(h({ pay: "SGD 4,000", manual_work: "Yes" }).detail).toMatch(/\(S\$4,000\) is within the S\$4,500 threshold for a workman: as you said manual work takes up half or more of the working time \(or the role is otherwise a workman's\), Part IV applies/);
     expect(h({ pay: "SGD 4,000", manual_work: "No" }).detail).toMatch(/\(S\$4,000\) is above the S\$2,600 threshold .*Part IV does not apply/);
-    expect(h({ pay: "SGD 4,000", manual_work: "Not sure" }).detail).toMatch(/applies only if the employee is a workman \(mainly manual work\)\. Check whether the job is mainly manual work\.$/);
+    expect(h({ pay: "SGD 4,000", manual_work: "Not sure" }).detail).toMatch(/applies only if the employee is a workman under the Employment Act .*Needs Singapore legal review: GLD has not decided whether Part IV applies/);
     expect(h({ pay: "SGD 4,500", manual_work: "Yes" }).detail).toMatch(/within the S\$4,500 threshold for a workman/);
     for (const manual_work of ["Yes", "No", "Not sure"]) expect(h({ pay: "SGD 4,501", manual_work }).detail).toMatch(/\(S\$4,501\) is above both thresholds, so Part IV does not apply/);
     for (const x of [h({}), h({ pay: "SGD 4,000", manual_work: "Yes" }), h({ pay: "SGD 9,000", manual_work: "No" })]) expect(x.status).toBe("check");
@@ -332,7 +338,7 @@ describe("Singapore employment inputs, Step 4: basic salary, manual work, CPF ag
     const manual = w({ pay: "SGD 9,000", manual_work: "Yes" });
     expect(manual.status).toBe("required");
     expect(manual.detail).toMatch(rule);
-    expect(manual.detail).toMatch(/mainly manual work, buy this insurance/);
+    expect(manual.detail).toMatch(/manual work takes up half or more of the working time, buy this insurance/);
     expect(manual.source!.url).toBe("https://www.mom.gov.sg/workplace-safety-and-health/work-injury-compensation/work-injury-compensation-insurance");
     expect(manual.basis).toMatch(/meaning of manual work .* is pending lawyer review/);
     const low = w({ pay: "SGD 2,600" });
@@ -340,11 +346,12 @@ describe("Singapore employment inputs, Step 4: basic salary, manual work, CPF ag
     expect(low.detail).toMatch(/\(S\$2,600\), the insurance is compulsory whether or not the job is manual work/);
     const nonManual = w({ pay: "SGD 4,000", manual_work: "No" });
     expect(nonManual.status).toBe("check");
-    expect(nonManual.detail).toMatch(/not mainly manual work and the basic monthly salary you entered \(S\$4,000\) is above S\$2,600, this requirement does not cover the employee/);
+    // Step 13 (M6): a "No" answer no longer rules the insurance out outright; any manual work is flagged for a lawyer.
+    expect(nonManual.detail).toMatch(/will not take up half or more of the working time and the basic monthly salary you entered \(S\$4,000\) is above S\$2,600, this requirement may not cover the employee; if the role involves any manual work, check with a Singapore lawyer/);
     for (const a of [{ pay: "SGD 4,000", manual_work: "Not sure" }, { pay: "Not provided", manual_work: "Not sure" }, { pay: "SGD 4,000" }] as Record<string, string>[]) {
       const x = w(a);
       expect(x.status).toBe("check");
-      expect(x.detail).toMatch(/check whether the job is mainly manual work/i);
+      expect(x.detail).toMatch(/check whether the job involves manual work/i);
       expect(x.detail).not.toMatch(/buy this insurance|does not cover the employee/);
     }
     expect(w({ pay: "Not provided", manual_work: "No" }).detail).toMatch(/compulsory only if the basic monthly salary is S\$2,600 or less\. No basic monthly salary was given: verify the employee's basic monthly salary\./);
@@ -391,7 +398,8 @@ describe("Singapore employment inputs, Step 4: basic salary, manual work, CPF ag
   it("PR: the graduated-rate note stays, after the band and ceiling wording", () => {
     const pr = { ...PR, ...SG_CO, role: "Engineer", pay: "SGD 9,000", manual_work: "No", sg_age_band: "Above 55 to 60", pr_start_month: "March 2025" };
     const d = item(pr, "CPF contributions").detail;
-    expect(d).toMatch(/16% from you and 18% from the employee.*above the S\$8,000 Ordinary Wage ceiling.*For a PR in the first or second year of PR status, CPF Board's lower graduated rates apply, unless you and the employee jointly apply.*You said they became a PR in March 2025: check with CPF Board's rules which year of PR status applies\.$/);
+    // Step 13 (M3): the year of PR status comes first, with that band's graduated rate in years 1 and 2; the ceiling wording still follows.
+    expect(d).toMatch(/They became a PR in March 2025, so (on .* they are in year 2 of PR status.*\(above 55 to 60\).*the year 2 rate is 6% from you and 12\.5% from the employee|they have been in the third year of PR status.*16(\.5)?% from you and 1[89]% from the employee).*above the S\$8,000 Ordinary Wage ceiling/);
     // the optional PR month question is unchanged
     const month = hiringQuestions("Singapore", PR).find((q) => q.id === "pr_start_month")!;
     expect(month.required).toBe(false);
@@ -508,12 +516,13 @@ describe("Singapore hiring over HTTP", () => {
     const { m, asked } = await run({ worker_type: "Employee", sg_residency: "Singapore Permanent Resident (PR)", pr_start_month: "March 2025", engaging_entity: "Yes, our company is registered in Singapore", role: "Analyst", pay: "SGD 5,000 per month", manual_work: "No", sg_age_band: "55 or below" });
     expect(asked.slice(0, 3)).toEqual(["worker_type", "sg_residency", "pr_start_month"]);
     expect(m.triage.facts.find((f: any) => f.key === "pr_start_month")?.value).toBe("March 2025");
-    expect(m.triage.facts.find((f: any) => f.key === "manual_work")?.label).toBe("Mainly manual work");
+    expect(m.triage.facts.find((f: any) => f.key === "manual_work")?.label).toBe("Manual work half or more of the time");
     const a = (await call("POST", `/matters/${m.id}/analyse`)).body.answer;
     expect(a.sample_contract.kind).toBe("employment");
     // Step 4: band-specific CPF wording, the PR note, and the non-manual insurance outcome
     const by = (t: string) => a.compliance_checklist.find((c: any) => c.topic === t);
-    expect(by("CPF contributions").detail).toMatch(/\(55 or below\).*17% from you and 20% from the employee \(37% in total\).*graduated rates.*became a PR in March 2025/);
+    // Step 13 (M3): PR since March 2025 is in year 2 until 31 March 2027 (graduated 9% and 15%), then on full rates.
+    expect(by("CPF contributions").detail).toMatch(/became a PR in March 2025, so (on .* they are in year 2 of PR status.*\(55 or below\).*9% from you and 15% from the employee \(24% in total\).*17% from you and 20% from the employee \(37% in total\)|they have been in the third year of PR status.*17% from you and 20% from the employee \(37% in total\))/);
     expect(by("Work injury compensation insurance").status).toBe("check");
     expect(by("Hours and overtime").detail).toMatch(/Part IV does not apply/);
   });

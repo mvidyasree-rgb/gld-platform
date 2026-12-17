@@ -5,7 +5,7 @@
 
 import type { ComplianceItem, EngagementOptions, FollowUpQuestion, GldLegalArea, SampleContract, TriageOutput } from "../model.js";
 import { countryLaw } from "./country_law.js";
-import { classify, engagementOptions, hiringChecklist, hiringQuestions, HIRING_LABELS, hiringShortAnswer, inCountry, sampleContract, sgPlaceOfWork, singaporeOutOfScope, singaporeScopeMessage, workerKind } from "./hiring.js";
+import { classify, engagementOptions, hiringChecklist, hiringQuestions, HIRING_LABELS, hiringShortAnswer, inCountry, sampleContract, sgBasicMonthly, sgOfferHours, sgPlaceOfWork, singaporeOutOfScope, singaporeScopeMessage, workerKind } from "./hiring.js";
 
 export interface ScenarioResult {
   short_answer: string;
@@ -140,11 +140,17 @@ function offerLetter(country: string | null, a: Record<string, string>): SampleC
       ["Acceptance", "Please confirm by signing below and returning this letter by [date]."],
     ], ["Yours sincerely,", "", "[Name], [Title]", "[Company name]", "", "Accepted: ____________________  Name: [ ]  Date: [ ]"]);
   }
+  // Step 13 (M4, M9): Singapore only. The term, salary label and working hours follow the Singapore employment contract.
+  const sg = country === "Singapore";
+  const term = val(a, "contract_term") ?? "";
+  const sgTerm = !sg ? "" : /fixed/i.test(term) ? " This is fixed-term employment, from the start date until [end date], as set out in the employment contract; it ends on that date unless renewed in writing."
+    : /project/i.test(term) ? " This employment is for the project [project name and scope], expected to be completed on or about [date], as set out in the employment contract." : "";
+  const probationText = val(a, "probation") && !/^no\b/i.test(val(a, "probation")!) ? `You will be on probation for ${val(a, "probation")}${ph ? " (not more than six months). The standards for regular employment will be given to you in writing on your first day" : ""}.` : "There is no probationary period.";
   return draft("offer_letter", "Offer letter", `Job Offer Letter${ph ? " (Philippines)" : ""}`, country, "employment counsel", LETTER_HEAD, [
     ["Offer", `We are pleased to offer you employment as ${role}, reporting to [manager's title], at ${country === "Singapore" ? sgPlaceOfWork(val(a, "work_location")) : val(a, "work_location") ?? "[place of work]"}.`],
-    ["Salary", `${pay}${ph ? ", paid [semi-monthly], with 13th month pay and the statutory benefits required by law" : countryLaw(country) ? `, with ${countryLaw(country)!.contributions} contributions and the statutory benefits required by law` : ", with the statutory benefits required by law"}.`],
-    ["Start date and probation", `Start date: ${start}. ${val(a, "probation") && !/^no\b/i.test(val(a, "probation")!) ? `You will be on probation for ${val(a, "probation")}${ph ? " (not more than six months). The standards for regular employment will be given to you in writing on your first day" : ""}.` : "There is no probationary period."}`],
-    ["Working hours", `${val(a, "hours") ?? "[normal working hours and rest days]"}.`],
+    ["Salary", `${sg && sgBasicMonthly(a) !== null ? `Basic monthly salary: ${pay}` : pay}${ph ? ", paid [semi-monthly], with 13th month pay and the statutory benefits required by law" : countryLaw(country) ? `, with ${countryLaw(country)!.contributions} contributions and the statutory benefits required by law` : ", with the statutory benefits required by law"}.`],
+    [sgTerm ? "Start date, term and probation" : "Start date and probation", `Start date: ${start}.${sgTerm} ${probationText}`],
+    ["Working hours", sg ? sgOfferHours(a) : `${val(a, "hours") ?? "[normal working hours and rest days]"}.`],
     ["Conditions", `This offer is subject to [satisfactory references / pre-employment medical / required documents${ph ? ", including your TIN, SSS, PhilHealth and Pag-IBIG numbers" : ""}] and to signing your employment contract.`],
     ["Acceptance", "Please confirm by signing below and returning this letter by [date]."],
   ], ["Yours sincerely,", "", "[Name], [Title]", "[Company name]", "", "Accepted: ____________________  Name: [ ]  Date: [ ]"]);

@@ -125,7 +125,9 @@ describe("B3: Singapore contract hours", () => {
   it("uses the cautious Part IV wording, not a flat 44-hour cap; other countries are unchanged", () => {
     const sg = sampleContract("Singapore", { ...SG, pay: "SGD 3,000" }).text;
     // Step 11 (H1): S$3,000 with no manual-work answer leaves Part IV unknown, so the wording stays conditional and now states the 12-hour daily limit.
-    expect(sg).toContain("Where Part IV of the Employment Act 1968 applies, normal hours of work do not exceed 44 hours a week (or another arrangement Part IV permits), the Employee does not work more than 12 hours in any one day except in the circumstances the Employment Act 1968 allows");
+    // Step 13 (M9): the daily normal-hours limits (s. 38(1)) are stated as well.
+    expect(sg).toContain("Where Part IV of the Employment Act 1968 applies, normal hours of work do not exceed 8 hours a day or 44 hours a week (the Employment Act 1968 allows up to 9 hours a day where the Employee works 5 days or fewer a week, or fewer than 8 hours on one or more days, and up to 48 hours in one week where the hours in every alternate week are less than 44, within 88 hours in any 2 weeks)");
+    expect(sg).toContain("the Employee does not work more than 12 hours in any one day except in the circumstances the Employment Act 1968 allows");
     expect(sg).not.toContain("hours do not exceed 44 a week");
     expect(countryLaw("Malaysia")!.contract!.hours).toContain("not exceeding 45 hours a week");
   });
@@ -150,7 +152,7 @@ describe("Singapore salary display", () => {
     expect(hours.detail).toContain("The salary you entered ($6,000) could not be confirmed as a basic monthly amount in SGD: verify the employee's basic monthly salary and check it against these thresholds.");
     const wica = item("Singapore", a, "Work injury compensation insurance")!;
     expect(wica.status).toBe("check");
-    expect(wica.detail).toContain("The salary you entered ($6,000) could not be confirmed as a basic monthly amount in SGD: verify the employee's basic monthly salary, and check whether the job is mainly manual work");
+    expect(wica.detail).toContain("The salary you entered ($6,000) could not be confirmed as a basic monthly amount in SGD: verify the employee's basic monthly salary, and check whether the job involves manual work");
     const wage = item("Singapore", a, "Progressive Wage Model and Local Qualifying Salary")!;
     expect(wage.status).toBe("check");
     expect(wage.detail).toContain("The salary you entered ($6,000) could not be confirmed as a monthly amount in SGD, so it has not been compared with the Local Qualifying Salary: verify the salary.");

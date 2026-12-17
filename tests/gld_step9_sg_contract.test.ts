@@ -100,14 +100,18 @@ describe("Key Employment Terms placeholders (MOM's KET list)", () => {
   });
   it("leave names the leave types, with sick leave from 3 months' service", () => {
     expect(clause(CITIZEN, "HOLIDAYS AND LEAVE")).toBe(countryLaw("Singapore")!.contract!.leave);
-    expect(clause(CITIZEN, "HOLIDAYS AND LEAVE")).toContain("paid outpatient sick leave and hospitalisation leave from 3 months' service, paid public holidays, and the statutory maternity, childcare and other leave for which the Employee is eligible [state the leave types and days that apply]");
+    // Step 13 (M5): the medical consultation fee and the parental leave types are named.
+    expect(clause(CITIZEN, "HOLIDAYS AND LEAVE")).toContain("paid outpatient sick leave and hospitalisation leave from 3 months' service, and paid public holidays.");
+    expect(clause(CITIZEN, "HOLIDAYS AND LEAVE")).toContain("Where eligible, the Employee is also entitled to maternity, paternity, shared parental and childcare leave under the Employment Act 1968 and the government-paid leave schemes, as MOM describes them [state the leave types and days that apply].");
   });
   it("medical benefits are a placeholder, without duplication when medical benefits were chosen", () => {
-    expect(clause(CITIZEN, "BENEFITS")).toBe("The Employee receives the benefits required by law. Medical benefits: [state any medical benefits, such as medical insurance, or state none]. [Add any other company benefits.]");
+    // Step 13 (M5): optional medical insurance does not replace the statutory consultation fees and leave.
+    const MED = "Medical benefits: [state any medical benefits, such as medical insurance, or state none]. Any medical insurance is in addition to, and does not replace, the medical consultation fees and leave in the Holidays and leave clause.";
+    expect(clause(CITIZEN, "BENEFITS")).toBe(`The Employee receives the benefits required by law. ${MED} [Add any other company benefits.]`);
     expect(clause({ ...CITIZEN, benefits: "No" }, "BENEFITS")).toBe(clause(CITIZEN, "BENEFITS"));
-    expect(clause({ ...CITIZEN, benefits: "Extra paid leave" }, "BENEFITS")).toBe("In addition to statutory benefits, the Employee receives: Extra paid leave [give details, amounts and eligibility]. Medical benefits: [state any medical benefits, such as medical insurance, or state none].");
+    expect(clause({ ...CITIZEN, benefits: "Extra paid leave" }, "BENEFITS")).toBe(`In addition to statutory benefits, the Employee receives: Extra paid leave [give details, amounts and eligibility]. ${MED}`);
     const med = clause({ ...CITIZEN, benefits: "Medical insurance or other medical benefits" }, "BENEFITS");
-    expect(med).toBe("In addition to statutory benefits, the Employee receives: Medical insurance or other medical benefits [give details, amounts and eligibility].");
+    expect(med).toBe("In addition to statutory benefits, the Employee receives: Medical insurance or other medical benefits [give details, amounts and eligibility]. Any medical insurance is in addition to, and does not replace, the medical consultation fees and leave in the Holidays and leave clause.");
   });
   it("overtime rate and payment period are asked for, with MOM's PME exception, while Part IV stays conditional", () => {
     // Step 11 (H1): at S$2,000 Part IV applies, so that case moved to tests/gld_step11_sg_high_fixes.test.ts.

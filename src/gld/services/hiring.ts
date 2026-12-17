@@ -39,7 +39,7 @@ export const HIRING_LABELS: Record<string, string> = {
   work_permit: "Right to work",
   sg_residency: "Singapore Citizen or PR",
   pr_start_month: "Singapore PR since",
-  manual_work: "Mainly manual work",
+  manual_work: "Manual work half or more of the time",
   sg_age_band: "CPF age band",
 };
 
@@ -123,15 +123,51 @@ export function singaporeScopeMessage(reason: SingaporeScopeReason): string {
   return `${scope} ${why} No compliance checklist or contract has been prepared. Please consult a qualified Singapore advocate and solicitor for this hire.`;
 }
 
-/** Singapore questions: employee, then Citizen or PR (and, for a PR, since when), then the employee questions. */
-/** Singapore MVP: CPF wording for a PR hire (CPF Board, checked 2026-12-16). No rate or amount is worked out. */
-function singaporePrCpf(a: Record<string, string>): string {
-  if (!sgPr(val(a, "sg_residency"))) return "";
-  const since = val(a, "pr_start_month");
-  return " For a PR in the first or second year of PR status, CPF Board's lower graduated rates apply, unless you and the employee jointly apply to CPF Board to contribute at higher rates (full rates for you, and graduated or full rates for the employee). The full rates above apply from the third year of PR status."
-    + (since ? ` You said they became a PR in ${since}: check with CPF Board's rules which year of PR status applies.` : " Ask when they became a PR so you can check which year of PR status applies.");
+// Step 13 (M3): year of PR status and CPF Board's graduated rates. Rates from CPF Board's contribution rate tables from
+// 1 January 2026 and 1 January 2027 (Tables 2 and 3, monthly wages above S$750; CPF Board: no change to the graduated
+// rates in 2027). CPF Board's rule: year 1 starts on the day of PR conversion, year 2 on the first day of the month after
+// the first anniversary, and year 3 on the first day of the month after the second anniversary. No amounts are calculated.
+export const SG_PR_GRADUATED: Readonly<Record<string, { y1: [number, number]; y2: [number, number] }>> = {
+  "55 or below": { y1: [4, 5], y2: [9, 15] },
+  "Above 55 to 60": { y1: [4, 5], y2: [6, 12.5] },
+  "Above 60 to 65": { y1: [3.5, 5], y2: [3.5, 7.5] },
+  "Above 65 to 70": { y1: [3.5, 5], y2: [3.5, 5] },
+  "Above 70": { y1: [3.5, 5], y2: [3.5, 5] },
+};
+const SG_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+export type SgMonth = { y: number; m: number }; // m: 0 = January
+/** "March 2025", "Mar 2025", "03/2025" or "2025-03"; null when it can't be read. */
+export function sgParseMonth(s: string | null | undefined): SgMonth | null {
+  const t = (s ?? "").trim().toLowerCase();
+  let m = t.match(/^([a-z]+)\.?,?\s+(\d{4})$/);
+  if (m) {
+    const word = m[1]!;
+    const i = SG_MONTHS.findIndex((x) => x.toLowerCase() === word || (word.length >= 3 && x.toLowerCase().startsWith(word)));
+    return i === -1 ? null : { y: Number(m[2]), m: i };
+  }
+  m = t.match(/^(\d{1,2})\s*[/.-]\s*(\d{4})$/);
+  if (m && Number(m[1]) >= 1 && Number(m[1]) <= 12) return { y: Number(m[2]), m: Number(m[1]) - 1 };
+  m = t.match(/^(\d{4})\s*[/.-]\s*(\d{1,2})$/);
+  if (m && Number(m[2]) >= 1 && Number(m[2]) <= 12) return { y: Number(m[1]), m: Number(m[2]) - 1 };
+  return null;
+}
+const sgMonthIndex = (x: SgMonth) => x.y * 12 + x.m;
+const sgFromIndex = (i: number): SgMonth => ({ y: Math.floor(i / 12), m: i % 12 });
+/** "1 April 2026". */
+export const sgFirstOf = (x: SgMonth) => `1 ${SG_MONTHS[x.m]} ${x.y}`;
+const sgDate = (d: Date) => `${d.getDate()} ${SG_MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+/** The year of PR status on a date (3 means the third year onwards), with the months in which years 2 and 3 start.
+ *  null when the start month can't be read or is after the date. */
+export function sgPrYear(start: string | null | undefined, on: Date): { year: 1 | 2 | 3; year2From: SgMonth; year3From: SgMonth } | null {
+  const p = sgParseMonth(start);
+  if (!p) return null;
+  const now = on.getFullYear() * 12 + on.getMonth();
+  if (sgMonthIndex(p) > now) return null;
+  const year2From = sgFromIndex(sgMonthIndex(p) + 13), year3From = sgFromIndex(sgMonthIndex(p) + 25);
+  return { year: now < sgMonthIndex(year2From) ? 1 : now < sgMonthIndex(year3From) ? 2 : 3, year2From, year3From };
 }
 
+/** Singapore questions: employee, then Citizen or PR (and, for a PR, since when), then the employee questions. */
 function singaporeQuestions(a: Record<string, string>): FollowUpQuestion[] {
   const qs: FollowUpQuestion[] = [];
   const q = (id: string, required: boolean, question: string, why: string, options?: readonly string[]) => {
@@ -144,7 +180,7 @@ function singaporeQuestions(a: Record<string, string>): FollowUpQuestion[] {
     "GLD's Singapore hiring service covers Singapore Citizens and PRs only. CPF contributions apply to Citizens and PRs.", SG_RESIDENCY_OPTIONS);
   if (!answered(a, "sg_residency") || singaporeOutOfScope("Singapore", a)) return qs;
   if (sgPr(val(a, "sg_residency"))) q("pr_start_month", false, "In which month and year did they become a Singapore PR (for example, March 2025)?",
-    "Kept for later CPF guidance: CPF rates for Permanent Residents can depend on how long they have held PR status.");
+    "CPF Board's rates for a Permanent Resident depend on the year of PR status: lower graduated rates apply in the first two years. The checklist uses the month to work out which year applies; if you leave it blank, it shows the possible rates.");
   q("engaging_entity", true, "Will your own company, registered in Singapore, employ them directly?",
     "GLD's Singapore hiring service covers direct hiring by a company registered in Singapore.", SG_ENTITY_OPTIONS);
   if (!answered(a, "engaging_entity") || singaporeOutOfScope("Singapore", a)) return qs;
@@ -158,8 +194,8 @@ function singaporeQuestions(a: Record<string, string>): FollowUpQuestion[] {
   if (answered(a, "pay") && !answered(a, "manual_work")) {
     const basic = sgBasicMonthly(a);
     // At S$2,600 or less the answer doesn't change either rule, so it isn't asked.
-    if (basic === null || basic > SG_NON_WORKMAN_LIMIT) extra.push({ id: "manual_work", field: "fact", required: true, question: "Will the job mainly involve manual work?",
-      why: "Above a basic monthly salary of S$2,600, whether the job is mainly manual work decides if Part IV of the Employment Act and compulsory work injury insurance apply.", options: [...SG_MANUAL_OPTIONS] });
+    if (basic === null || basic > SG_NON_WORKMAN_LIMIT) extra.push({ id: "manual_work", field: "fact", required: true, question: "Will manual work take up half or more of the employee's working time in any month? (Answer Yes also if the job is operating or maintaining a vehicle that carries passengers for hire or for commercial purposes, or doing manual work while personally supervising manual workers.)",
+      why: "Above a basic monthly salary of S$2,600, Part IV of the Employment Act covers the employee only if they are a workman. The Employment Act treats someone employed partly as a workman as a workman unless their manual work never takes up half or more of their working time in a salary period; it also covers some drivers, people who do manual work while supervising workmen, and roles listed in its First Schedule. The answer also affects compulsory work injury insurance. It is a guide only: choose Not sure for a borderline role and have a Singapore lawyer confirm.", options: [...SG_MANUAL_OPTIONS] });
   }
   if (!answered(a, "sg_age_band")) extra.push({ id: "sg_age_band", field: "fact", required: false, question: "Which CPF age band will the employee be in?",
     why: "Optional. CPF rates depend on the employee's age band, so the checklist can show the rates for that band only. GLD does not ask for a date of birth or NRIC.", options: [...SG_AGE_BANDS] });
@@ -171,7 +207,7 @@ function singaporeQuestions(a: Record<string, string>): FollowUpQuestion[] {
 // ---------------------------------------------------------------- Singapore employment inputs (Step 4)
 
 export const SG_PAY_QUESTION = "What will the basic monthly salary be, in SGD (before allowances, overtime and bonuses)?";
-export const SG_MANUAL_OPTIONS = ["Yes", "No", "Not sure"] as const;
+export const SG_MANUAL_OPTIONS = ["Yes", "No", "Not sure (needs Singapore legal review)"] as const;
 export const SG_AGE_BANDS = ["55 or below", "Above 55 to 60", "Above 60 to 65", "Above 65 to 70", "Above 70", "Prefer not to say"] as const;
 /** MOM thresholds on basic monthly salary: Part IV for a non-workman, and compulsory work injury insurance for non-manual work. */
 const SG_NON_WORKMAN_LIMIT = 2_600;
@@ -231,9 +267,11 @@ function singaporeTaxReporting(): Item {
 
 /** IR21 applies to non-Singapore Citizen employees; in this MVP that means a Singapore PR. It depends on later events, so it is a conditional reminder, not a hiring-time requirement. */
 // Step 9: wording from IRAS's "Tax Clearance for Employees" page (updated 14 Aug 2026), including the PR Letter of Undertaking and overseas-posting exemptions.
+// Step 13 (M2): deemed exercise and the Tracking Option, from IRAS's "How to complete the Form IR21" page (updated 28 Apr 2026).
+export const SG_IR21_HOWTO_URL = "https://www.iras.gov.sg/taxes/individual-income-tax/employers/tax-clearance-for-foreign-spr-employees-(ir21)/filing-tax-clearance/how-to-complete-the-form-ir21";
 function singaporeTaxClearance(a: Record<string, string>): Item | null {
   if (!sgPr(val(a, "sg_residency"))) return null;
-  return item("Tax clearance (Form IR21)", "Not needed at hiring. Tax clearance may be needed later for a Singapore Permanent Resident employee: IRAS requires it for a non-Singapore Citizen employee who stops working for you in Singapore, goes on an overseas posting or plans to leave Singapore for more than three months, subject to its exemptions. For a PR who is not leaving Singapore permanently after leaving your employment, tax clearance is not required: obtain a Letter of Undertaking from the employee and keep it in your records (this concession does not cover an overseas posting). An overseas posting does not need tax clearance if the employee is away for no more than six months, returns to work for you in Singapore, and you continue to pay them during that time; IRAS also lists absences of three to six months for training, business purposes or an overseas posting as not requiring it. Where tax clearance is required, file Form IR21 at least one month before the employee stops working for you, starts the overseas posting or leaves Singapore, and withhold all monies due to them from the date you become aware of it. Check IRAS's guidance when the situation arises. Tax clearance does not apply to Singapore Citizens.", "check", "IRAS guidance on tax clearance for foreign and Singapore Permanent Resident employees (Form IR21)");
+  return item("Tax clearance (Form IR21)", `Not needed at hiring. Tax clearance may be needed later for a Singapore Permanent Resident employee: IRAS requires it for a non-Singapore Citizen employee who stops working for you in Singapore, goes on an overseas posting or plans to leave Singapore for more than three months, subject to its exemptions. For a PR who is not leaving Singapore permanently after leaving your employment, tax clearance is not required: obtain a Letter of Undertaking from the employee and keep it in your records (this concession does not cover an overseas posting). An overseas posting does not need tax clearance if the employee is away for no more than six months, returns to work for you in Singapore, and you continue to pay them during that time; IRAS also lists absences of three to six months for training, business purposes or an overseas posting as not requiring it. Where tax clearance is required, file Form IR21 at least one month before the employee stops working for you, starts the overseas posting or leaves Singapore, and withhold all monies due to them from the date you become aware of it. Share options and share awards: if the employee holds share options or share awards granted while employed in Singapore that are unexercised, unvested or still restricted when tax clearance is required because they leave Singapore permanently or are posted to work overseas, IRAS's "deemed exercise" rule may treat them as giving a taxable gain at that time, unless you apply to IRAS for, and qualify for, the Tracking Option, which reports the actual gains later (see IRAS's Form IR21 guidance: ${SG_IR21_HOWTO_URL}) [final tax wording to be confirmed by a tax adviser or Singapore lawyer]. Check IRAS's guidance when the situation arises. Tax clearance does not apply to Singapore Citizens.`, "check", "IRAS guidance on tax clearance for foreign and Singapore Permanent Resident employees (Form IR21)");
 }
 
 /** Singapore place of work, phrased from the answer; the address stays a placeholder. */
@@ -247,9 +285,11 @@ export function sgPlaceOfWork(answer: string | null | undefined): string {
 
 /** Singapore benefits clause: the answer given, plus the Key Employment Terms medical-benefits item as a placeholder. */
 function sgBenefitsClause(benefits: string | null | undefined): string {
-  const medical = "Medical benefits: [state any medical benefits, such as medical insurance, or state none].";
+  // Step 13 (M5): optional medical insurance never replaces the statutory consultation fees and leave.
+  const extra = "Any medical insurance is in addition to, and does not replace, the medical consultation fees and leave in the Holidays and leave clause.";
+  const medical = `Medical benefits: [state any medical benefits, such as medical insurance, or state none]. ${extra}`;
   return benefits && !/statutory only|^(no|none)\b/i.test(benefits)
-    ? `In addition to statutory benefits, the Employee receives: ${benefits} [give details, amounts and eligibility].${/medical/i.test(benefits) ? "" : ` ${medical}`}`
+    ? `In addition to statutory benefits, the Employee receives: ${benefits} [give details, amounts and eligibility]. ${/medical/i.test(benefits) ? extra : medical}`
     : `The Employee receives the benefits required by law. ${medical} [Add any other company benefits.]`;
 }
 
@@ -268,7 +308,7 @@ function singaporeProbation(base: string, answer: string | null | undefined): Sg
 function singaporeTermination(base: string, state: SgProbation["state"], term: string): string {
   const after = state === "yes" ? "After probation, " : state === "unknown" ? "After any probation period, " : "";
   if (/fixed/i.test(term)) {
-    return `${after}${after ? "b" : "B"}efore the fixed term ends, either party may end employment early only as this contract allows: [state whether early termination is allowed and, if so, the written notice or salary in lieu required; to be confirmed by a Singapore lawyer]. The Employer may dismiss for misconduct after due inquiry.`;
+    return `${after}${after ? "b" : "B"}efore the fixed term ends, either party may end employment early only as this contract allows: [state whether early termination is allowed and, if so, the written notice (the same for both parties) or salary in lieu required; to be confirmed by a Singapore lawyer]. The Employer may dismiss for misconduct after due inquiry.`;
   }
   return base.replace(/^After probation, either/, `${after}${after ? "either" : "Either"}`);
 }
@@ -284,37 +324,73 @@ export function sgPartIvStatus(a: Record<string, string>): "applies" | "not" | "
   return m === "yes" ? "applies" : m === "no" ? "not" : "unknown";
 }
 
+/** Daily hours from a pattern such as "8 hours a day"; null when not given. */
+export function sgDailyHours(h: string | null | undefined): number | null {
+  const d = (h ?? "").match(/(\d+(?:\.\d+)?)\s*hours?\s*(?:a|per)\s*day/i);
+  return d ? Number(d[1]) : null;
+}
+function sgDaysPerWeek(h: string | null | undefined): number | null {
+  const t = h ?? "";
+  return /\b(six|6) days\b|monday to saturday/i.test(t) ? 6 : /\b(seven|7) days\b|every day/i.test(t) ? 7
+    : /\b(five|5) days\b|monday to friday/i.test(t) ? 5 : /\b(four|4) days\b/i.test(t) ? 4 : null;
+}
 /** Weekly hours from a pattern such as "8 hours a day, six days a week"; null when it can't be worked out. */
 export function sgWeeklyHours(h: string | null | undefined): number | null {
-  const d = (h ?? "").match(/(\d+(?:\.\d+)?)\s*hours?\s*(?:a|per)\s*day/i);
-  if (!d) return null;
-  const days = /\b(six|6) days\b|monday to saturday/i.test(h!) ? 6 : /\b(seven|7) days\b|every day/i.test(h!) ? 7 : /\b(five|5) days\b|monday to friday/i.test(h!) ? 5 : null;
-  return days === null ? null : Number(d[1]) * days;
+  const d = sgDailyHours(h), days = sgDaysPerWeek(h);
+  return d === null || days === null ? null : d * days;
+}
+/** Step 13 (M9): why an hours pattern goes beyond the Part IV normal-hours limits (Employment Act 1968, s. 38(1)(b) and
+ *  provisos (d)-(e): 8 hours a day, or 9 in the cases allowed, and 44 hours a week); null when within them or unknown. */
+export function sgHoursPatternOver(h: string | null | undefined): string | null {
+  const weekly = sgWeeklyHours(h), daily = sgDailyHours(h);
+  if (weekly !== null && weekly > 44) return `comes to ${weekly} hours a week, above the 44-hour weekly limit on normal hours`;
+  if (daily !== null && daily > 9) return `is ${daily} hours a day, above the daily limit on normal hours (8 hours, or 9 where the Employment Act 1968 allows)`;
+  return null;
 }
 
 const lowerFirst = (s: string) => s.replace(/^[A-Z](?=[a-z])/, (ch) => ch.toLowerCase());
 
-/** Step 11 (H1): Singapore employee working-hours clause. Unchanged where Part IV does not apply; where it applies, the
- *  44-hour weekly and 12-hour daily limits (Employment Act 1968, s. 38(1)(b) and (8)) are stated; conditional only when unknown. */
+/** Step 13 (M9): the Part IV limits, read on SSO (Employment Act 1968, version in force from 5 Dec 2025): s. 38(1) (normal
+ *  hours, breaks and the 9-hour, 48-hour and 88-hour arrangements), s. 38(4)-(5) (overtime rate and 72-hour cap), s. 38(8)
+ *  (12-hour daily maximum), s. 36 (rest day) and s. 37 (rest-day work and pay). */
+const SG_PART_IV_LIMITS = "normal hours of work do not exceed 8 hours a day or 44 hours a week (the Employment Act 1968 allows up to 9 hours a day where the Employee works 5 days or fewer a week, or fewer than 8 hours on one or more days, and up to 48 hours in one week where the hours in every alternate week are less than 44, within 88 hours in any 2 weeks); the Employee does not work more than 6 consecutive hours without a period of leisure (or, for work that must be carried on continuously, 8 consecutive hours including at least 45 minutes in total for a meal); work beyond those normal-hours limits at the Employer's request is overtime, paid at not less than 1.5 times the hourly basic rate and limited to 72 hours a month; the Employee does not work more than 12 hours in any one day except in the circumstances the Employment Act 1968 allows; and the Employee has 1 rest day a week [state the rest day].";
+const SG_REST_DAY_PAY = "the Employer will not compel the Employee to work on a rest day except as the Employment Act 1968 allows, and work on a rest day is paid as section 37 of the Employment Act 1968 requires, which depends on who asked for the work and how long it lasts compared with the Employee's normal daily hours: at the Employer's request, 1 day's pay at the basic rate for work of up to half the normal daily hours, 2 days' pay for work of more than half and up to the normal daily hours, and, for longer work, 2 days' pay plus not less than 1.5 times the hourly basic rate for each extra hour or part of an hour; at the Employee's own request, half a day's pay, 1 day's pay, and 1 day's pay plus not less than 1.5 times the hourly basic rate for each extra hour or part of an hour, respectively.";
+
+/** Step 11 (H1), Step 13 (M9): Singapore employee working-hours clause. Unchanged where Part IV does not apply; where it applies,
+ *  the Part IV limits and rest-day pay are stated; conditional when it is not known whether Part IV applies. */
 function sgHoursClause(base: string, a: Record<string, string>): string {
   const hours = val(a, "hours");
   const agreed = hours ? `Normal working hours are as agreed: ${lowerFirst(hours)} [state the daily start and end times, working days and rest day].` : "Normal working hours are [hours and days].";
   const status = sgPartIvStatus(a);
   if (status === "not") return base.replace("Normal working hours are [hours and days].", agreed);
-  const weekly = sgWeeklyHours(hours);
-  const opening = weekly !== null && weekly > 44
-    ? `Normal working hours are [state the daily start and end times, working days and rest day, totalling no more than 44 hours a week]. [The pattern given, ${lowerFirst(hours!)}, comes to ${weekly} hours a week, above the 44-hour weekly limit on normal hours under Part IV of the Employment Act 1968${status === "unknown" ? " if Part IV applies" : ""}: set normal hours within the limit, and treat any time worked beyond the normal-hours limit as overtime.]`
+  const over = sgHoursPatternOver(hours);
+  const opening = over
+    ? `Normal working hours are [state the daily start and end times, working days and rest day, totalling no more than 44 hours a week and within the daily limits below]. [The pattern given, ${lowerFirst(hours!)}, ${over} under Part IV of the Employment Act 1968${status === "unknown" ? " if Part IV applies" : ""}: set normal hours within the limits, and treat any time worked beyond the normal-hours limits as overtime.]`
     : agreed;
-  const limits = "normal hours of work do not exceed 44 hours a week (or another arrangement Part IV permits), the Employee does not work more than 12 hours in any one day except in the circumstances the Employment Act 1968 allows, work beyond the normal hours is overtime, paid at not less than 1.5 times the hourly basic rate and limited to 72 hours a month, and the Employee has 1 rest day a week.";
-  if (status === "applies") return `${opening} Part IV of the Employment Act 1968 applies to the Employee [confirm that the role is not a managerial or executive position, which MOM's guidance treats as outside Part IV]: ${limits} [Overtime: state the overtime rate of pay and, if different from the salary period, the overtime payment period.]`;
-  return `${opening} Where Part IV of the Employment Act 1968 applies, ${limits} [Confirm whether Part IV applies to the Employee: it depends on the basic monthly salary and whether the job is mainly manual work; for a role with mixed duties, have a Singapore lawyer confirm.] [Overtime: state the overtime rate of pay and, if different from the salary period, the overtime payment period. MOM's guidance allows these to be left out of the Key Employment Terms only for a professional, manager or executive (PME) to whom overtime pay does not apply.]`;
+  if (status === "applies") return `${opening} Part IV of the Employment Act 1968 applies to the Employee [confirm that the role is not a managerial or executive position, which MOM's guidance treats as outside Part IV]: ${SG_PART_IV_LIMITS} In addition, ${SG_REST_DAY_PAY} [Overtime: state the overtime rate of pay and, if different from the salary period, the overtime payment period.]`;
+  return `${opening} Where Part IV of the Employment Act 1968 applies, ${SG_PART_IV_LIMITS} Where Part IV applies, ${SG_REST_DAY_PAY} [Confirm whether Part IV applies to the Employee: it depends on the basic monthly salary and on whether the Employee is a workman under the Employment Act 1968 (for example, where manual work takes up half or more of the working time in a salary period); for a role with mixed duties, a driver, or a role that supervises manual workers, have a Singapore lawyer confirm.] [Overtime: state the overtime rate of pay and, if different from the salary period, the overtime payment period. MOM's guidance allows these to be left out of the Key Employment Terms only for a professional, manager or executive (PME) to whom overtime pay does not apply.]`;
 }
 
-/** Step 11 (H1): checklist note when the hours given exceed 44 a week and Part IV applies or may apply. */
+/** Step 11 (H1), Step 13 (M9): checklist note when the hours given exceed the normal-hours limits and Part IV applies or may apply. */
 function sgHoursOverLimit(a: Record<string, string>): string {
-  const weekly = sgWeeklyHours(val(a, "hours"));
-  if (weekly === null || weekly <= 44 || sgPartIvStatus(a) === "not") return "";
-  return ` The hours you gave (${lowerFirst(val(a, "hours")!)}) come to ${weekly} hours a week: where Part IV applies, normal hours may not exceed 44 a week, so time worked beyond the normal-hours limit is overtime; the sample contract asks you to set normal hours within the limit.`;
+  const h = val(a, "hours");
+  if (!sgHoursPatternOver(h) || sgPartIvStatus(a) === "not") return "";
+  const weekly = sgWeeklyHours(h);
+  const what = weekly !== null && weekly > 44 ? `come to ${weekly} hours a week` : `are ${sgDailyHours(h)} hours a day`;
+  return ` The hours you gave (${lowerFirst(h!)}) ${what}: where Part IV applies, normal hours may not exceed 44 a week, or 8 a day (9 where the Employment Act allows), so time worked beyond the normal-hours limits is overtime. The sample contract and offer letter leave normal hours as a placeholder: correct the hours before using either document.`;
+}
+
+/** Step 13 (M9): the offer letter's working-hours line for a Singapore employee, consistent with the contract's hours clause.
+ *  A pattern beyond the Part IV normal-hours limits is never repeated where Part IV applies or may apply. */
+export function sgOfferHours(a: Record<string, string>): string {
+  const hours = val(a, "hours");
+  const status = sgPartIvStatus(a);
+  const given = hours ? `${hours}.` : "[normal working hours and rest days].";
+  if (status === "not") return given;
+  if (sgHoursPatternOver(hours)) return `[State the normal working hours and rest day, within the limits in the employment contract: no more than 44 hours a week, and 8 hours a day (or 9 where the Employment Act 1968 allows). The working pattern you entered is above these limits${status === "unknown" ? " if Part IV of the Employment Act 1968 applies" : " under Part IV of the Employment Act 1968"}: correct it before sending this letter.] Any work beyond normal hours is overtime, as set out in the employment contract.`;
+  return status === "applies"
+    ? `${given} Part IV of the Employment Act 1968 applies: work beyond normal hours is overtime, paid at not less than 1.5 times the hourly basic rate, and you have 1 rest day a week, as set out in the employment contract.`
+    : `${given} [If Part IV of the Employment Act 1968 applies, normal hours, overtime and rest days follow the limits in the employment contract.]`;
 }
 
 /** What the salary entered (and the manual-work answer) mean for Part IV. Thresholds only; no legal status is decided. */
@@ -328,9 +404,9 @@ function singaporePartIvText(a: Record<string, string>): string {
   if (basic <= SG_NON_WORKMAN_LIMIT) return ` ${s} is within both thresholds, so Part IV applies unless the role is a manager or executive role outside it.`;
   if (basic > SG_WORKMAN_LIMIT) return ` ${s} is above both thresholds, so Part IV does not apply; set the hours and any overtime terms in the contract.`;
   const m = manualAnswer(a);
-  return m === "yes" ? ` ${s} is within the S$4,500 threshold for a workman: as you said the job is mainly manual work, Part IV applies unless the role is a manager or executive role outside it.`
-    : m === "no" ? ` ${s} is above the S$2,600 threshold for an employee who is not a workman: as you said the job is not mainly manual work, Part IV does not apply; set the hours and any overtime terms in the contract.`
-    : ` ${s} is above S$2,600 but within S$4,500, so Part IV applies only if the employee is a workman (mainly manual work). Check whether the job is mainly manual work.`;
+  return m === "yes" ? ` ${s} is within the S$4,500 threshold for a workman: as you said manual work takes up half or more of the working time (or the role is otherwise a workman's), Part IV applies unless the role is a manager or executive role outside it. For a role with mixed duties, have a Singapore lawyer confirm.`
+    : m === "no" ? ` ${s} is above the S$2,600 threshold for an employee who is not a workman: as you said manual work will not take up half or more of the working time, Part IV does not apply on that answer; set the hours and any overtime terms in the contract. The employee may still be a workman if they operate or maintain a vehicle carrying passengers for hire or for commercial purposes, do manual work while supervising workmen, are in a role listed in the First Schedule to the Employment Act, or if manual work reaches half of their working time in any salary period: in those cases, have a Singapore lawyer confirm.`
+    : ` ${s} is above S$2,600 but within S$4,500, so Part IV applies only if the employee is a workman under the Employment Act (for example, where manual work takes up half or more of the working time in a salary period). Needs Singapore legal review: GLD has not decided whether Part IV applies, so have a Singapore lawyer confirm whether the employee is a workman before relying on the sample contract's hours clause.`;
 }
 
 /** Work injury compensation insurance (MOM): compulsory for manual work at any salary, and for non-manual work at S$2,600 basic or less. */
@@ -340,30 +416,76 @@ function singaporeInjuryInsurance(a: Record<string, string>): Item {
   const rule = "MOM requires work injury compensation insurance for all employees doing manual work, whatever their salary, and for employees doing non-manual work who earn S$2,600 or less a month (excluding overtime, bonus, annual wage supplement, productivity incentive payments and allowances).";
   const basic = sgBasicMonthly(a);
   const m = manualAnswer(a);
-  if (m === "yes") return item(topic, `${rule} As you said the job is mainly manual work, buy this insurance for the employee.`, "required", basis);
+  if (m === "yes") return item(topic, `${rule} As you said manual work takes up half or more of the working time, buy this insurance for the employee.`, "required", basis);
   if (basic !== null && basic <= SG_NON_WORKMAN_LIMIT) return item(topic, `${rule} With the basic monthly salary you entered (${sgd(basic)}), the insurance is compulsory whether or not the job is manual work, so buy it for the employee.`, "required", basis);
-  if (m === "no" && basic !== null) return item(topic, `${rule} As you said the job is not mainly manual work and the basic monthly salary you entered (${sgd(basic)}) is above S$2,600, this requirement does not cover the employee. Check this if the duties change.`, "check", basis);
-  if (m === "no") return item(topic, `${rule} As you said the job is not mainly manual work, the insurance is compulsory only if the basic monthly salary is S$2,600 or less. ${sgSalaryUnconfirmed(a)}: verify the employee's basic monthly salary.`, "check", basis);
-  if (basic === null) return item(topic, `${rule} ${sgSalaryUnconfirmed(a)}: verify the employee's basic monthly salary, and check whether the job is mainly manual work, to see whether the insurance is compulsory for this employee.`, "check", basis);
-  return item(topic, `${rule} Check whether the job is mainly manual work to see whether the insurance is compulsory for this employee.`, "check", basis);
+  if (m === "no" && basic !== null) return item(topic, `${rule} As you said manual work will not take up half or more of the working time and the basic monthly salary you entered (${sgd(basic)}) is above S$2,600, this requirement may not cover the employee; if the role involves any manual work, check with a Singapore lawyer how the Work Injury Compensation Act treats it. Check this again if the duties change.`, "check", basis);
+  if (m === "no") return item(topic, `${rule} As you said manual work will not take up half or more of the working time, the insurance is compulsory only if the basic monthly salary is S$2,600 or less. ${sgSalaryUnconfirmed(a)}: verify the employee's basic monthly salary.`, "check", basis);
+  if (basic === null) return item(topic, `${rule} ${sgSalaryUnconfirmed(a)}: verify the employee's basic monthly salary, and check whether the job involves manual work, to see whether the insurance is compulsory for this employee.`, "check", basis);
+  return item(topic, `${rule} Check whether the job involves manual work (for a role with mixed duties, have a Singapore lawyer confirm) to see whether the insurance is compulsory for this employee.`, "check", basis);
 }
 
-/** CPF wording: one age band's rates when a band is given, an Ordinary Wage ceiling reminder, and the PR note. No amounts. */
-function singaporeCpf(base: string, a: Record<string, string>): string {
-  let detail = base;
+const sgPct = (e: number, w: number) => `${e}% from you and ${w}% from the employee (${e + w}% in total)`;
+/** Graduated rates for every age band, for year 1 or 2 of PR status. */
+function sgGradAll(n: 1 | 2): string {
+  const g = (b: string) => SG_PR_GRADUATED[b]![n === 1 ? "y1" : "y2"];
+  const [a1, b1] = g("55 or below"), [a2, b2] = g("Above 55 to 60"), [a3, b3] = g("Above 60 to 65"), [a4, b4] = g("Above 65 to 70");
+  return `age 55 and below, ${a1}% from you and ${b1}% from the employee; above 55 to 60, ${a2}% and ${b2}%; above 60 to 65, ${a3}% and ${b3}%; above 65, ${a4}% and ${b4}%`;
+}
+const SG_PR_JOINT = "You and the employee may jointly apply to CPF Board to contribute at higher rates in the first two years of PR status (full rates for you, and graduated or full rates for the employee).";
+const SG_PR_RULE = "Year 2 of PR status starts on the first day of the month after the first anniversary of becoming a PR, and year 3 on the first day of the month after the second anniversary.";
+const sgEnd = (s: string) => `${s.trimEnd()} `;
+
+/** CPF wording: the rates for the age band given (or for all bands), with CPF Board's graduated rates first for a PR in the
+ *  first two years of PR status (Step 13, M3), an Ordinary Wage ceiling reminder, and no amounts. */
+export function singaporeCpf(base: string, a: Record<string, string>, on: Date = new Date()): string {
+  const all = /CPF Board's rates from 1 January 2026, for monthly wages above S\$750: .*?\. Rates for employees above 55 to 65 rise again from 1 January 2027 \([^)]*\)\. /;
+  const allText = base.match(all)?.[0] ?? "";
   const band = SG_CPF_BANDS.find((b) => b.band === val(a, "sg_age_band"));
+  const bandName = band ? band.band.charAt(0).toLowerCase() + band.band.slice(1) : "";
+  const next = band?.next ? `When the employee reaches their ${band.next} birthday, the next age band's rates apply from the first day of the month after that birthday. ` : "";
+  let fullOne = "";
   if (band) {
-    const all = /CPF Board's rates from 1 January 2026, for monthly wages above S\$750: .*?\. Rates for employees above 55 to 65 rise again from 1 January 2027 \([^)]*\)\. /;
     const [e26, w26] = band.y2026, [e27, w27] = band.y2027;
     const same = e26 === e27 && w26 === w27;
-    const one = `For the CPF age band you selected (${band.band.charAt(0).toLowerCase() + band.band.slice(1)}), CPF Board's rate from 1 January 2026, for monthly wages above S$750, is ${e26}% from you and ${w26}% from the employee (${e26 + w26}% in total)`
-      + (same ? "; CPF Board's 2027 rate table keeps the same rate. " : `. From 1 January 2027 it rises to ${e27}% from you and ${w27}% from the employee (${e27 + w27}% in total). `)
-      + (band.next ? `When the employee reaches their ${band.next} birthday, the next age band's rates apply from the first day of the month after that birthday. ` : "");
-    detail = detail.replace(all, one);
+    fullOne = `For the CPF age band you selected (${bandName}), CPF Board's rate from 1 January 2026, for monthly wages above S$750, is ${e26}% from you and ${w26}% from the employee (${e26 + w26}% in total)`
+      + (same ? "; CPF Board's 2027 rate table keeps the same rate. " : `. From 1 January 2027 it rises to ${e27}% from you and ${w27}% from the employee (${e27 + w27}% in total). `);
   }
+  let rates: string;
+  if (!sgPr(val(a, "sg_residency"))) rates = band ? fullOne + next : allText;
+  else {
+    const since = val(a, "pr_start_month");
+    const pr = sgPrYear(since, on);
+    const grad = band ? SG_PR_GRADUATED[band.band] : undefined;
+    if (pr && pr.year === 3) {
+      rates = `They became a PR in ${since}, so they have been in the third year of PR status since ${sgFirstOf(pr.year3From)} and the full rates apply. ${band ? fullOne + next : allText}`;
+    } else if (pr) {
+      const n = pr.year as 1 | 2;
+      const head = `They became a PR in ${since}, so on ${sgDate(on)} they are in year ${n} of PR status (${n === 1 ? `year 2 starts on ${sgFirstOf(pr.year2From)}` : `since ${sgFirstOf(pr.year2From)}`}; year 3 starts on ${sgFirstOf(pr.year3From)}), and CPF Board's lower graduated rates apply until year 3. CPF Board's 2026 and 2027 rate tables use the same graduated rates. `;
+      if (band && grad) {
+        const [e, w] = n === 1 ? grad.y1 : grad.y2;
+        const [f1, f2] = pr.year3From.y >= 2027 ? band.y2027 : band.y2026;
+        rates = `${head}For the CPF age band you selected (${bandName}), for monthly wages above S$750, the year ${n} rate is ${sgPct(e, w)}.`
+          + (n === 1 ? ` From ${sgFirstOf(pr.year2From)} (year 2) it is ${sgPct(grad.y2[0], grad.y2[1])}.` : "")
+          + ` From ${sgFirstOf(pr.year3From)} (year 3) the full rate applies: ${sgPct(f1, f2)}. ${next}`;
+      } else {
+        rates = `${head}For monthly wages above S$750, the year ${n} rates are: ${sgGradAll(n)}.`
+          + (n === 1 ? ` From ${sgFirstOf(pr.year2From)} (year 2): ${sgGradAll(2)}.` : "")
+          + ` From ${sgFirstOf(pr.year3From)} (year 3) the full rates apply. ${allText}`;
+      }
+      rates = `${sgEnd(rates)}${SG_PR_JOINT} `;
+    } else {
+      const parsed = sgParseMonth(since);
+      const head = `${!since ? "You did not give the month they became a PR" : parsed ? `The month they became a PR (${since}) is after ${sgDate(on)}` : `The month they became a PR ("${since}") could not be read`}, so GLD has not worked out which year of PR status, or which rate, applies. `;
+      rates = head + (band && grad
+        ? `For the CPF age band you selected (${bandName}), for monthly wages above S$750: in year 1 of PR status, ${sgPct(grad.y1[0], grad.y1[1])}; in year 2, ${sgPct(grad.y2[0], grad.y2[1])}; from year 3, the full rate. ${fullOne.replace(`For the CPF age band you selected (${bandName}), CPF Board's rate`, "CPF Board's full rate for that band")}${next}`
+        : `For monthly wages above S$750, year 1 of PR status: ${sgGradAll(1)}; year 2: ${sgGradAll(2)}; from year 3, the full rates. ${allText}`);
+      rates = `${sgEnd(rates)}${SG_PR_RULE} Confirm the date they became a PR. ${SG_PR_JOINT} `;
+    }
+  }
+  let detail = allText ? base.replace(all, sgEnd(rates)) : base;
   const basic = sgBasicMonthly(a);
   if (basic !== null && basic > SG_OW_CEILING) detail += ` The basic monthly salary you entered (${sgd(basic)}) is above the S$8,000 Ordinary Wage ceiling, so CPF on Ordinary Wages is payable only up to S$8,000 a month.`;
-  return detail + singaporePrCpf(a);
+  return detail;
 }
 
 /** The questions still open, in the order they should be asked. */
@@ -646,7 +768,7 @@ export function sampleContract(country: string | null, a: Record<string, string>
       : lc ? `${lc.hours}${val(a, "hours") ? ` Agreed pattern: ${val(a, "hours")}.` : ""}`
       : `Normal working hours are [hours and days] (${or(val(a, "hours"), "to be agreed")}), subject to the working-time rules of ${inCountry(c)}. Overtime and rest periods follow the law and [company policy].`);
     add("Compensation", sgEmp
-      ? `The Employee is paid ${sgPay ? `a basic salary of ${pay} [per month – confirm the pay period]` : pay}, by bank transfer. Salary is paid at least once a month and within 7 days after the end of each salary period [state the salary period, e.g. each calendar month]. Where the Employee is a Singapore citizen or permanent resident, the Employer deducts the Employee's share of CPF contributions from the salary for the month concerned. The Employer makes no other deduction from salary except as the Employment Act 1968 permits [list any agreed deductions, such as those the Employee consents to in writing; deduction terms to be confirmed by a Singapore lawyer]. Fixed allowances: [list any fixed allowances and amounts, or state none]. Bonuses and other salary-related components: [describe any bonus or incentive, or state none].`
+      ? `The Employee is paid ${sgPay ? `a basic salary of ${pay} [per month – confirm the pay period]` : pay}, by bank transfer. Salary is paid at least once a month and within 7 days after the end of each salary period [state the salary period, e.g. each calendar month]. Where the Employee is a Singapore citizen or permanent resident, the Employer deducts the Employee's share of CPF contributions from the salary for the month concerned. Where a self-help group contribution applies (CDAC, ECF, MBMF or SINDA Fund), the Employer deducts it from the Employee's salary as CPF Board's guidance describes, unless the Employee has arranged with the self-help group to stop or change it [the fund and amount follow CPF Board's guidance; whether to list it as a fixed deduction in the Key Employment Terms is to be confirmed by a Singapore lawyer]. The Employer makes no other deduction from salary except as the Employment Act 1968 permits [list any agreed deductions, such as those the Employee consents to in writing; deduction terms to be confirmed by a Singapore lawyer]. Fixed allowances: [list any fixed allowances and amounts, or state none]. Bonuses and other salary-related components: [describe any bonus or incentive, or state none].`
       : ph
       ? `The Employee is paid a basic salary of ${pay}, paid [semi-monthly] by bank transfer, at intervals of not more than sixteen (16) days. The Employer confirms the salary is not lower than the minimum wage under the wage order applicable to ${loc}. Deductions are made only as required or allowed by law, including withholding tax and the Employee's statutory contributions.`
       : `The Employee is paid ${sgPay ? `a basic salary of ${pay} [per month – confirm the pay period]` : pay}, by bank transfer, subject to the tax and social security deductions required by law. The salary is not lower than the statutory minimum wage applicable to the Employee.`);
