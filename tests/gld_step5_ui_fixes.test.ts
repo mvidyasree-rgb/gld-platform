@@ -124,7 +124,8 @@ describe("B1 over HTTP: Matter details, questions, checklist and contract use th
 describe("B3: Singapore contract hours", () => {
   it("uses the cautious Part IV wording, not a flat 44-hour cap; other countries are unchanged", () => {
     const sg = sampleContract("Singapore", { ...SG, pay: "SGD 3,000" }).text;
-    expect(sg).toContain("Where Part IV of the Employment Act 1968 applies, normal hours stay within the limits Part IV sets (generally up to 44 a week, or another arrangement Part IV permits), the Employee has 1 rest day a week, and overtime is paid at not less than 1.5 times the hourly basic rate."); // Step 7: MOM rest day
+    // Step 11 (H1): S$3,000 with no manual-work answer leaves Part IV unknown, so the wording stays conditional and now states the 12-hour daily limit.
+    expect(sg).toContain("Where Part IV of the Employment Act 1968 applies, normal hours of work do not exceed 44 hours a week (or another arrangement Part IV permits), the Employee does not work more than 12 hours in any one day except in the circumstances the Employment Act 1968 allows");
     expect(sg).not.toContain("hours do not exceed 44 a week");
     expect(countryLaw("Malaysia")!.contract!.hours).toContain("not exceeding 45 hours a week");
   });

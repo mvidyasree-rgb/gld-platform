@@ -110,7 +110,8 @@ describe("Key Employment Terms placeholders (MOM's KET list)", () => {
     expect(med).toBe("In addition to statutory benefits, the Employee receives: Medical insurance or other medical benefits [give details, amounts and eligibility].");
   });
   it("overtime rate and payment period are asked for, with MOM's PME exception, while Part IV stays conditional", () => {
-    for (const a of [CITIZEN, { ...CITIZEN, hours: "" }, { ...CITIZEN, pay: "SGD 2,000" }]) {
+    // Step 11 (H1): at S$2,000 Part IV applies, so that case moved to tests/gld_step11_sg_high_fixes.test.ts.
+    for (const a of [CITIZEN, { ...CITIZEN, hours: "" }, { ...CITIZEN, manual_work: "Not sure" }]) {
       const h = clause(a, "WORKING HOURS");
       expect(h).toContain("Where Part IV of the Employment Act 1968 applies");
       expect(h).toMatch(/\[Overtime: state the overtime rate of pay and, if different from the salary period, the overtime payment period\. MOM's guidance allows these to be left out of the Key Employment Terms only for a professional, manager or executive \(PME\) to whom overtime pay does not apply\.\]$/);

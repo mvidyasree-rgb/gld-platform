@@ -105,10 +105,10 @@ describe("Phase 2 and 4: Singapore checklist", () => {
     expect(pay.detail).toContain("generally may not exceed 50% of the total salary payable in a salary period");
     expect(pay.source!.url).toBe("https://www.mom.gov.sg/employment-practices/salary/paying-salary");
   });
-  it("KETs: no unconfirmed 14-day deadline; payslips and records as MOM states them", () => {
+  it("KETs: the 14-day deadline (EA s. 95A(2), read on SSO in Step 10); payslips and records as MOM states them", () => {
     const ket = find(CITIZEN, "Written key employment terms")!.detail;
-    expect(ket).not.toMatch(/14 days/);
-    expect(ket).toContain("The deadline for issuing them is pending lawyer review.");
+    expect(ket).toContain("no later than 14 days after the employee starts work (Employment Act 1968, s. 95A(2))");
+    expect(ket).not.toContain("The deadline for issuing them is pending lawyer review.");
     expect(ket).toContain("issue an itemised payslip with each salary payment (or within three working days of payment)");
     expect(ket).toContain("keep employment records and payslips for the latest two years");
   });

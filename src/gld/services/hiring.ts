@@ -273,8 +273,55 @@ function singaporeTermination(base: string, state: SgProbation["state"], term: s
   return base.replace(/^After probation, either/, `${after}${after ? "either" : "Either"}`);
 }
 
+/** Step 11 (H1): whether Part IV applies on the answers given. "applies" still leaves the manager/executive point to confirm;
+ *  "unknown" when the salary or the manual-work answer can't decide it. Employment Act 1968, s. 35 (read on SSO, 2026-12-17). */
+export function sgPartIvStatus(a: Record<string, string>): "applies" | "not" | "unknown" {
+  const basic = sgBasicMonthly(a);
+  if (basic === null) return "unknown";
+  if (basic > SG_WORKMAN_LIMIT) return "not";
+  if (basic <= SG_NON_WORKMAN_LIMIT) return "applies";
+  const m = manualAnswer(a);
+  return m === "yes" ? "applies" : m === "no" ? "not" : "unknown";
+}
+
+/** Weekly hours from a pattern such as "8 hours a day, six days a week"; null when it can't be worked out. */
+export function sgWeeklyHours(h: string | null | undefined): number | null {
+  const d = (h ?? "").match(/(\d+(?:\.\d+)?)\s*hours?\s*(?:a|per)\s*day/i);
+  if (!d) return null;
+  const days = /\b(six|6) days\b|monday to saturday/i.test(h!) ? 6 : /\b(seven|7) days\b|every day/i.test(h!) ? 7 : /\b(five|5) days\b|monday to friday/i.test(h!) ? 5 : null;
+  return days === null ? null : Number(d[1]) * days;
+}
+
+const lowerFirst = (s: string) => s.replace(/^[A-Z](?=[a-z])/, (ch) => ch.toLowerCase());
+
+/** Step 11 (H1): Singapore employee working-hours clause. Unchanged where Part IV does not apply; where it applies, the
+ *  44-hour weekly and 12-hour daily limits (Employment Act 1968, s. 38(1)(b) and (8)) are stated; conditional only when unknown. */
+function sgHoursClause(base: string, a: Record<string, string>): string {
+  const hours = val(a, "hours");
+  const agreed = hours ? `Normal working hours are as agreed: ${lowerFirst(hours)} [state the daily start and end times, working days and rest day].` : "Normal working hours are [hours and days].";
+  const status = sgPartIvStatus(a);
+  if (status === "not") return base.replace("Normal working hours are [hours and days].", agreed);
+  const weekly = sgWeeklyHours(hours);
+  const opening = weekly !== null && weekly > 44
+    ? `Normal working hours are [state the daily start and end times, working days and rest day, totalling no more than 44 hours a week]. [The pattern given, ${lowerFirst(hours!)}, comes to ${weekly} hours a week, above the 44-hour weekly limit on normal hours under Part IV of the Employment Act 1968${status === "unknown" ? " if Part IV applies" : ""}: set normal hours within the limit, and treat any time worked beyond the normal-hours limit as overtime.]`
+    : agreed;
+  const limits = "normal hours of work do not exceed 44 hours a week (or another arrangement Part IV permits), the Employee does not work more than 12 hours in any one day except in the circumstances the Employment Act 1968 allows, work beyond the normal hours is overtime, paid at not less than 1.5 times the hourly basic rate and limited to 72 hours a month, and the Employee has 1 rest day a week.";
+  if (status === "applies") return `${opening} Part IV of the Employment Act 1968 applies to the Employee [confirm that the role is not a managerial or executive position, which MOM's guidance treats as outside Part IV]: ${limits} [Overtime: state the overtime rate of pay and, if different from the salary period, the overtime payment period.]`;
+  return `${opening} Where Part IV of the Employment Act 1968 applies, ${limits} [Confirm whether Part IV applies to the Employee: it depends on the basic monthly salary and whether the job is mainly manual work; for a role with mixed duties, have a Singapore lawyer confirm.] [Overtime: state the overtime rate of pay and, if different from the salary period, the overtime payment period. MOM's guidance allows these to be left out of the Key Employment Terms only for a professional, manager or executive (PME) to whom overtime pay does not apply.]`;
+}
+
+/** Step 11 (H1): checklist note when the hours given exceed 44 a week and Part IV applies or may apply. */
+function sgHoursOverLimit(a: Record<string, string>): string {
+  const weekly = sgWeeklyHours(val(a, "hours"));
+  if (weekly === null || weekly <= 44 || sgPartIvStatus(a) === "not") return "";
+  return ` The hours you gave (${lowerFirst(val(a, "hours")!)}) come to ${weekly} hours a week: where Part IV applies, normal hours may not exceed 44 a week, so time worked beyond the normal-hours limit is overtime; the sample contract asks you to set normal hours within the limit.`;
+}
+
 /** What the salary entered (and the manual-work answer) mean for Part IV. Thresholds only; no legal status is decided. */
 function singaporePartIv(a: Record<string, string>): string {
+  return singaporePartIvText(a) + sgHoursOverLimit(a);
+}
+function singaporePartIvText(a: Record<string, string>): string {
   const basic = sgBasicMonthly(a);
   if (basic === null) return ` ${sgSalaryUnconfirmed(a)}: verify the employee's basic monthly salary and check it against these thresholds.`;
   const s = `The basic monthly salary you entered (${sgd(basic)})`;
@@ -528,10 +575,11 @@ export function hiringChecklist(country: string | null, a: Record<string, string
 
   // Singapore MVP: direct hiring for the customer's own company only, so no "for a client" point.
   if (country !== "Singapore" && /client/i.test(val(a, "purpose") ?? "")) out.push(item("Engaging for a client", "Decide who contracts with the worker: your client directly, your company (then a separate services agreement with the client covers fees, liability and IP pass-through), or an Employer of Record. Make sure the worker's IP and confidentiality terms flow through to the client.", "check"));
-  if (yes(val(a, "personal_data"))) out.push(item("Data privacy", ph ? "Include confidentiality and data-protection terms, give access only to the data needed, and train them on your privacy policies." : `Include confidentiality and data-protection terms${law ? ` that meet the ${law.privacy.law.replace(/ \(.*$/, "")}` : ""}, and give access only to the data needed.`, "required", law?.privacy.law ?? null));
+  if (country === "Singapore" && kind === "employee" && law) out.push(item("Data privacy", `${yes(val(a, "personal_data")) ? "Include confidentiality and information-security terms for the personal data the employee will handle, and give access only to the data needed. " : ""}Give the employee a privacy notice explaining how your company collects, uses and discloses the employee's own personal data. The contract clause alone does not make your company compliant with the Personal Data Protection Act 2012; the clause and the notice are pending lawyer review.`, "required", law.privacy.law));
+  else if (yes(val(a, "personal_data"))) out.push(item("Data privacy", ph ? "Include confidentiality and data-protection terms, give access only to the data needed, and train them on your privacy policies." : `Include confidentiality and data-protection terms${law ? ` that meet the ${law.privacy.law.replace(/ \(.*$/, "")}` : ""}, and give access only to the data needed.`, "required", law?.privacy.law ?? null));
   if (yes(val(a, "ip"))) out.push(item("Ownership of work product", kind === "contractor"
     ? (law ? `${law.ip.commissioned} The sample contract assigns all rights in the deliverables to you.` : "Without a written assignment, rights in a contractor's work may stay with them. The sample contract assigns them to you.")
-    : (ph ? "Work created as part of regular duties belongs to the employer, but the contract should confirm the assignment, including work outside regular duties that relates to your business." : "The contract should confirm that work created in the job belongs to you."),
+    : (ph ? "Work created as part of regular duties belongs to the employer, but the contract should confirm the assignment, including work outside regular duties that relates to your business." : country === "Singapore" ? "The contract should confirm that work created in the job belongs to you. The sample contract covers work created in the employee's duties or specifically assigned work, not unrelated personal projects; the clause is pending lawyer review." : "The contract should confirm that work created in the job belongs to you."),
     "required", law?.ip.basis ?? null));
   return out;
 }
@@ -594,7 +642,7 @@ export function sampleContract(country: string | null, a: Record<string, string>
     ].join(" "));
     add("Working hours", ph
       ? `Normal working hours are [hours, e.g. 9:00 am to 6:00 pm with a one-hour meal break], ${or(val(a, "hours"), "[working days]")}, not exceeding eight (8) hours a day. Overtime requires prior approval and is paid at no less than the premium rates required by law. The Employee has a rest day of at least twenty-four (24) consecutive hours after every six (6) consecutive working days. Work between 10:00 pm and 6:00 am is paid a night-shift differential of at least ten percent (10%) of the regular wage for each hour worked.`
-      : sgEmp && val(a, "hours") ? lc!.hours.replace("Normal working hours are [hours and days].", `Normal working hours are as agreed: ${val(a, "hours")!.replace(/^[A-Z](?=[a-z])/, (ch) => ch.toLowerCase())} [state the daily start and end times, working days and rest day].`)
+      : sgEmp ? sgHoursClause(lc!.hours, a)
       : lc ? `${lc.hours}${val(a, "hours") ? ` Agreed pattern: ${val(a, "hours")}.` : ""}`
       : `Normal working hours are [hours and days] (${or(val(a, "hours"), "to be agreed")}), subject to the working-time rules of ${inCountry(c)}. Overtime and rest periods follow the law and [company policy].`);
     add("Compensation", sgEmp
@@ -624,10 +672,14 @@ export function sampleContract(country: string | null, a: Record<string, string>
   }
 
   add("Confidentiality", `${kind === "employee" ? "The Employee" : "The Contractor"} keeps confidential all non-public information about the ${kind === "employee" ? "Employer" : "Client"}'s business, customers and staff, during and after ${kind === "employee" ? "employment" : "this Agreement"}, and uses it only to perform ${kind === "employee" ? "the job" : "the services"}.`);
-  if (yes(val(a, "personal_data"))) add("Data privacy", ph
+  if (yes(val(a, "personal_data"))) add("Data privacy", sgEmp
+    ? "The Employee uses personal data that the Employee accesses in the course of employment, including personal data of the Employer's customers and staff, only as needed to perform the job and in line with the Employer's data protection and information-security policies [name or attach the policies]; keeps it secure; does not disclose it except as authorised by the Employer; and reports any suspected data breach to the Employer immediately. [The Employer should also give the Employee a privacy notice explaining how the Employer collects, uses and discloses the Employee's own personal data. This clause alone does not make the Employer compliant with the Personal Data Protection Act 2012; have a Singapore lawyer review the clause and the notice.]"
+    : ph
     ? `${kind === "employee" ? "The Employee" : "The Contractor, as a personal information processor,"} processes personal data only on the ${kind === "employee" ? "Employer" : "Client"}'s instructions and in accordance with Republic Act No. 10173 (Data Privacy Act of 2012) and the ${kind === "employee" ? "Employer" : "Client"}'s privacy policies, keeps it secure, and reports any suspected personal data breach to the ${kind === "employee" ? "Employer" : "Client"} immediately and in any case within [24] hours. [${kind === "employee" ? "Attach the data privacy policy." : "Attach a data processing annex."}]`
     : `${kind === "employee" ? "The Employee" : "The Contractor"} processes personal data only on instructions, keeps it secure and reports any suspected breach immediately, in line with ${law ? `the ${law.privacy.law.replace(/ \(.*$/, "")}` : `the data-protection law of ${inCountry(c)}`}. [Attach a data processing annex.]`);
-  if (yes(val(a, "ip")) || kind === "employee") add("Intellectual property", kind === "employee"
+  if (yes(val(a, "ip")) || kind === "employee") add("Intellectual property", sgEmp
+    ? "Intellectual property in work, inventions, software, designs and content that the Employee creates in performing the Employee's employment duties, or in work the Employer specifically assigns to the Employee, belongs to the Employer. To the extent those rights do not vest in the Employer by law, the Employee assigns them to the Employer. This clause does not claim ownership of the Employee's personal inventions, works or projects created outside the Employee's employment duties and assigned work [list any existing personal projects the parties confirm are excluded]. [Singapore lawyer review required before use: confirm this clause against the Patents Act 1994 and the Copyright Act 2021, including how inventions made by employees are treated.]"
+    : kind === "employee"
     ? `All work, inventions, software, designs and content created by the Employee in the course of employment, or using the Employer's time or resources, belong to the Employer. The Employee assigns to the Employer any rights in them that do not vest in the Employer by law${ph ? ", including under Section 178 of the Intellectual Property Code" : ""}.`
     : `All rights in the deliverables and anything the Contractor creates for the Client under this Agreement, including copyright, pass to the Client on payment of the fee for them. The Contractor assigns those rights to the Client${ph ? " (so that the rule in the Intellectual Property Code that copyright in commissioned work remains with the creator does not apply)" : ""}${country === "Japan" ? ", including the rights under Articles 27 and 28 of the Copyright Act, agrees not to exercise moral rights against the Client or its licensees" : ", waives moral rights to the extent the law allows"}, and will sign any document needed to confirm the assignment.`);
 
