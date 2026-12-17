@@ -21,7 +21,7 @@ permissions:
 
 env:
   DEPLOY_HOST: 13.205.246.58
-  DEPLOY_URL: https://counsel.pynkworldwide.com
+  DEPLOY_URL: https://counsel.withpynk.com
   # The server's SSH host key, so the deploy can't be redirected to another machine.
   DEPLOY_KNOWN_HOST: "13.205.246.58 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGzVmNvHc9arLJ8tBN5Pg5GevZir4AHZZ+Xq59bho/A1"
 
