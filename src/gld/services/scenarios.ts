@@ -25,6 +25,8 @@ export interface GuidedScenario {
   /** Chat line once the questions are done (a function when it depends on the answers). */
   ready: string | ((country: string | null, a: Record<string, string>) => string);
   labels: Record<string, string>;
+  /** Labels that differ in one country, e.g. { Singapore: { pay: "Basic monthly salary" } }. */
+  countryLabels?: Record<string, Record<string, string>>;
   questions(country: string | null, a: Record<string, string>): FollowUpQuestion[];
   /** For the AI question planner: what the scenario is about, and the answer keys the rules read. */
   ai: { brief: string; keys: Record<string, string>; first?: string };
@@ -77,6 +79,8 @@ const hiring: GuidedScenario = {
     return out ? `Thanks. ${singaporeScopeMessage(out)} You can confirm to record this matter.` : "Thanks, that's everything I need. Check the details on the right, then confirm: I'll prepare your compliance checklist and a sample contract.";
   },
   labels: HIRING_LABELS,
+  // Singapore asks for the basic monthly salary (Step 4), so the answer is labelled that way there only.
+  countryLabels: { Singapore: { pay: "Basic monthly salary" } },
   questions: hiringQuestions,
   ai: {
     brief: "The customer wants to engage a new worker (an employee or an independent contractor). After the questions, the platform produces a compliance checklist, a comparison of engagement routes, a sample contract and, if they asked about an offer, an offer letter.",

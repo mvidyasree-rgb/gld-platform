@@ -98,23 +98,33 @@ const DOC_TYPE_LABEL: Record<string, string> = {
   court_notice: "court or tribunal notice", regulator_notice: "regulator's letter", demand_letter: "demand letter", contract: "contract", policy: "policy", other: "document", none: "question",
 };
 
+/** The answers with the customer's corrections applied: a correction ("Add or correct a fact") to an
+ *  answered question replaces that answer. Corrections to other facts are handled where those facts are read. */
+export function correctedAnswers(answers: Record<string, string>, overrides: Record<string, string>): Record<string, string> {
+  const out = { ...answers };
+  for (const k of Object.keys(answers)) if (overrides[k]) out[k] = overrides[k];
+  return out;
+}
+
 export class TriageService {
   readonly contract = TRIAGE_CONTRACT;
   constructor(private readonly now: () => Date = () => new Date()) {}
 
   analyse(input: TriageInput): TriageOutput {
     const data = parse(TriageInputSchema, input, "triage input");
-    const docText = data.documents.map((d) => d.text).join("\n\n");
-    const answerLines = Object.entries(data.answers).map(([k, v]) => `${k.replace(/_/g, " ")}: ${v}`);
-    const allText = [data.description, docText, ...answerLines].filter(Boolean).join("\n\n");
     const ov = data.overrides;
+    // A correction to an answered question replaces that answer everywhere: facts, questions and results.
+    const answers = correctedAnswers(data.answers, ov);
+    const docText = data.documents.map((d) => d.text).join("\n\n");
+    const answerLines = Object.entries(answers).map(([k, v]) => `${k.replace(/_/g, " ")}: ${v}`);
+    const allText = [data.description, docText, ...answerLines].filter(Boolean).join("\n\n");
 
     // Auto-fill from the documents (or the description when there are none).
     const ex = extractIntake({ text: docText || data.description, ...(data.documents[0] ? { filename: `${data.documents[0].title}.txt` } : {}), ourEntities: data.entities });
     const exDesc = docText ? extractIntake({ text: data.description || "-", ourEntities: data.entities }) : ex;
-    const country = (ov.country ?? data.answers.country ?? ex.country ?? exDesc.country)?.trim() || null;
+    const country = (ov.country ?? answers.country ?? ex.country ?? exDesc.country)?.trim() || null;
     const documentType = (ov.document_type as never) ?? (data.documents.length ? ex.document_type : exDesc.document_type === "none" ? "none" : exDesc.document_type);
-    const deadline = (ov.deadline ?? data.answers.deadline ?? ex.deadline ?? exDesc.deadline)?.trim() || null;
+    const deadline = (ov.deadline ?? answers.deadline ?? ex.deadline ?? exDesc.deadline)?.trim() || null;
     // Facts come from what the customer wrote or uploaded; answers are recorded separately.
     const facts0 = extractFacts([data.description, docText].filter(Boolean).join("\n\n"), this.now());
 
@@ -181,18 +191,18 @@ export class TriageService {
     for (const p of parties) add(`party_${p.role.toLowerCase().replace(/\W+/g, "_")}`, p.role, p.name, src);
     if (legal_area === "employment" && !scenario) {
       add("tenure", "Employee tenure", facts0.tenure, src);
-      add("notice_given", "Notice period", facts0.notice ?? data.answers.notice_given, facts0.notice ? src : "answer");
-      add("severance", "Severance", facts0.severance ?? data.answers.severance, facts0.severance ? src : "answer");
+      add("notice_given", "Notice period", facts0.notice ?? answers.notice_given, facts0.notice ? src : "answer");
+      add("severance", "Severance", facts0.severance ?? answers.severance, facts0.severance ? src : "answer");
     }
     for (const d of facts0.dates) add(`date_${d.label.toLowerCase().replace(/\W+/g, "_")}`, d.label, d.value, src);
     for (const a of facts0.amounts) add(`amount_${a.label.toLowerCase().replace(/\W+/g, "_")}`, a.label, a.value, src);
     add("deadline", "Deadline", deadline, ex.deadline ? src : "answer");
-    for (const [k, v] of Object.entries(data.answers)) {
-      if (!facts.some((f) => f.key === k) && !["country", "deadline"].includes(k)) facts.push({ key: k, label: scenario?.labels[k] ?? HIRING_LABELS[k] ?? data.questions?.find((q) => q.id === k)?.label ?? k.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase()), value: v, source: "answer", editable: true });
+    for (const [k, v] of Object.entries(answers)) {
+      if (!facts.some((f) => f.key === k) && !["country", "deadline"].includes(k)) facts.push({ key: k, label: scenario?.countryLabels?.[country ?? ""]?.[k] ?? scenario?.labels[k] ?? HIRING_LABELS[k] ?? data.questions?.find((q) => q.id === k)?.label ?? k.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase()), value: v, source: ov[k] ? "customer" : "answer", editable: true });
     }
 
     // Follow-up questions, most important first; never ask what we already know.
-    const known = new Set([...Object.keys(data.answers), ...facts.map((f) => f.key)]);
+    const known = new Set([...Object.keys(answers), ...facts.map((f) => f.key)]);
     const missing: FollowUpQuestion[] = [];
     const ask = (q: FollowUpQuestion) => { if (!known.has(q.id) && !missing.some((m) => m.id === q.id)) missing.push(q); };
     if (!country || tri.missing_info_questions.some((m) => /country|jurisdiction/i.test(m))) {
@@ -203,7 +213,7 @@ export class TriageService {
     }
     // Hiring: nothing to upload yet, so the facts come from questions, asked one at a time.
     // The AI's plan when the matter service supplied one; the rules otherwise.
-    if (scenario) for (const q of data.questions ?? scenario.questions(country, data.answers)) if (data.answers[q.id] === undefined && !(q.id === "bir_registered" && data.answers.tax_registration !== undefined) && !(q.id === "tax_registration" && data.answers.bir_registered !== undefined)) ask(q);
+    if (scenario) for (const q of data.questions ?? scenario.questions(country, answers)) if (answers[q.id] === undefined && !(q.id === "bir_registered" && answers.tax_registration !== undefined) && !(q.id === "tax_registration" && answers.bir_registered !== undefined)) ask(q);
     // Fact questions only once documents are in: the documents usually answer them.
     const hasDocs = data.documents.length > 0;
     if (!scenario && hasDocs && legal_area === "employment" && /terminat|dismiss|let go|redundan|retrench|last working day/i.test(allText)) {

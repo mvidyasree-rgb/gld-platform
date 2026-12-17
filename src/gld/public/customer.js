@@ -276,6 +276,25 @@ function matterView(data) {
 
 const reloadMatter = (id) => async () => clear($("#page")).append(matterView(await api(`/matters/${id}`)));
 
+/** A skipped question is recorded as "Not provided": show it as skipped, not as a value (the row stays, so it can be filled in). */
+const isSkipped = (f) => f.value === "Not provided" && f.source === "answer";
+const factValue = (f) => (isSkipped(f) ? h("span", { class: "muted" }, "Skipped") : f.value);
+
+/** Bring the current question into view when it changes, and only when it isn't already fully on screen. */
+let shownQuestion = null;
+function revealQuestion(key) {
+  if (shownQuestion === key) return;
+  shownQuestion = key;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const el = document.getElementById("followup");
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const top = document.querySelector(".top")?.getBoundingClientRect().bottom ?? 0;
+    if (r.top >= top && r.bottom <= innerHeight) return;
+    el.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: r.height > innerHeight - top ? "start" : "center" });
+  }));
+}
+
 function intakeView(data) {
   const m = data.matter;
   const t = m.triage;
@@ -288,12 +307,14 @@ function intakeView(data) {
     const other = h("input", { class: "input", placeholder: "Or type your answer", "aria-label": next.question });
     const otherBtn = h("button", { class: "btn ai sm", onclick: () => other.value.trim() && sendAnswer(otherBtn, next.id, other.value.trim()) }, "Send");
     chatBox.append(h("div", { class: "followup", id: "followup" },
-      h("div", { class: "q" }, next.question),
+      // Singapore marks optional questions as well as offering Skip.
+      h("div", { class: "q" }, next.question, !next.required && t.country === "Singapore" ? h("span", { class: "pill plain", style: { marginLeft: "8px", verticalAlign: "middle" } }, "Optional") : null),
       h("div", { class: "why" }, "Why I'm asking: ", next.why),
       next.source === "ai" ? h("div", { class: "tiny muted", style: { marginTop: "4px" } }, "AI-generated question · not reviewed by a lawyer") : null,
       next.options ? h("div", { class: "chips" }, next.options.map((o) => { const b = h("button", { class: "chip", onclick: () => sendAnswer(b, next.id, o) }, o); return b; })) : null,
       h("div", { class: "row" }, h("div", { style: { flex: 1 } }, other), otherBtn,
         next.required ? null : (() => { const s = h("button", { class: "btn ghost sm", onclick: () => sendAnswer(s, next.id, "Not provided") }, "Skip"); return s; })())));
+    revealQuestion(`${m.id}:${next.id}`);
   }
   const free = h("input", { class: "input", placeholder: next ? "Add anything else relevant…" : "Add more detail, or confirm to continue", "aria-label": "Add detail" });
   const freeBtn = h("button", { class: "btn ai-soft", "aria-label": "Send", onclick: () => free.value.trim() && busy(freeBtn, async () => { await api(`/matters/${m.id}/answers`, { body: { answers: { additional_detail: free.value.trim() } } }); await reload(); }) }, icon("send"));
@@ -327,7 +348,7 @@ function factsCard(m) {
   for (const f of t.facts) {
     const row = h("div", { class: "fact" },
       h("div", { class: "k" }, f.label),
-      h("div", null, h("div", { class: "v" }, f.value), h("div", { class: "src" }, { document: "From document", description: "From description", answer: "Your answer", customer: "Edited by you" }[f.source])),
+      h("div", null, h("div", { class: "v" }, factValue(f)), h("div", { class: "src" }, { document: "From document", description: "From description", answer: "Your answer", customer: "Edited by you" }[f.source])),
       m.confirmed_at ? h("span") : h("button", { class: "btn ghost sm edit", "aria-label": `Edit ${f.label}`, onclick: () => editFact(m, f) }, icon("pencil")));
     facts.append(row);
   }
@@ -343,7 +364,7 @@ function factsCard(m) {
 function editFact(m, f) {
   const known = [["country", "Country"], ["deadline", "Deadline"], ["tenure", "Employee tenure"], ["notice_given", "Notice period"], ["severance", "Severance"], ["document_type", "Document"]];
   const key = h("select", { class: "select" }, known.map(([k, l]) => h("option", { value: k, selected: k === f.key }, l)), f.key && !known.some(([k]) => k === f.key) ? h("option", { value: f.key, selected: true }, f.label) : null);
-  const text = h("input", { class: "input", value: f.value || "", "aria-label": "Value" });
+  const text = h("input", { class: "input", value: isSkipped(f) ? "" : f.value || "", "aria-label": "Value" });
   // A country must be one GLD covers, so it's picked from the list rather than typed.
   const countrySel = h("select", { class: "select", "aria-label": "Country" }, h("option", { value: "" }, "Choose…"), GLD.COUNTRIES.map((c) => h("option", { value: c, selected: c === f.value }, c)));
   const val = { get value() { return key.value === "country" ? countrySel.value : text.value; } };
@@ -465,7 +486,7 @@ function answerView(data) {
     const card = h("section", { class: "card ai-card", id: "ai-answer" },
       h("div", { class: "card-head" }, h("h2", null, "Not supported in this service")),
       h("div", { class: "card-body" }, h("div", { class: "notice warn", role: "note", id: "out-of-scope" }, icon("scale"), h("div", null, h("b", null, "This hire is outside the Singapore service. "), a.short_answer ?? a.executive_summary))),
-      sec("Your answers", answers.length ? h("div", { class: "facts" }, answers.map((f) => h("div", { class: "fact" }, h("div", { class: "k" }, f.label), h("div", null, h("div", { class: "v" }, f.value)), h("span")))) : emptyInline("No answers were recorded.")),
+      sec("Your answers", answers.length ? h("div", { class: "facts" }, answers.map((f) => h("div", { class: "fact" }, h("div", { class: "k" }, f.label), h("div", null, h("div", { class: "v" }, factValue(f))), h("span")))) : emptyInline("No answers were recorded.")),
       sec("Recommended next steps", h("ol", { class: "steps-list" }, a.next_steps.map((x) => h("li", null, x)))),
       sec("Disclaimer", h("p", { class: "small" }, a.disclaimer.startsWith(AI_DISCLAIMER) ? a.disclaimer : `${AI_DISCLAIMER} ${a.disclaimer}`)));
     return h("div", { class: "stack", style: { gap: "18px" } }, card, decision(data));
@@ -497,7 +518,7 @@ function answerView(data) {
       h("div", null, h("dt", null, "Urgency"), h("dd", null, cap(t?.urgency ?? "—"))))),
     newDocs.length && canUpload ? h("div", { class: "card-body" }, h("div", { class: "notice ai", id: "rerun-notice" }, icon("spark"), h("div", { style: { flex: 1 } }, h("b", null, `${newDocs.length} new document${newDocs.length === 1 ? "" : "s"} since this analysis. `), "Run it again to include ", newDocs.map((d) => d.filename).join(", "), "."), rerunBtn)) : null,
     hiring && a.short_answer ? sec("Short answer", h("p", { class: "short-answer", id: "short-answer" }, a.short_answer)) : null,
-    sec("Relevant facts extracted", facts.length ? h("div", { class: "facts" }, facts.map((f) => h("div", { class: "fact" }, h("div", { class: "k" }, f.label), h("div", null, h("div", { class: "v" }, f.value), h("div", { class: "src" }, srcLabel[f.source] ?? "")), h("span")))) : emptyInline("No specific facts were extracted. Upload the relevant documents for a more specific analysis.")),
+    sec("Relevant facts extracted", facts.length ? h("div", { class: "facts" }, facts.map((f) => h("div", { class: "fact" }, h("div", { class: "k" }, f.label), h("div", null, h("div", { class: "v" }, factValue(f)), h("div", { class: "src" }, srcLabel[f.source] ?? "")), h("span")))) : emptyInline("No specific facts were extracted. Upload the relevant documents for a more specific analysis.")),
     hiring && a.engagement_options ? sec("Ways to engage", engagementTable(a.engagement_options)) : null,
     hiring ? sec(a.engagement_options || t?.document_request?.issue === "hiring" ? "Compliance checklist" : "Points to check", a.compliance_checklist?.length ? complianceList(a.compliance_checklist) : emptyInline("No points were identified.")) : null,
     hiring && a.sample_contract ? sec(a.sample_contract.section ?? "Sample contract", sampleContractView(a.sample_contract)) : null,

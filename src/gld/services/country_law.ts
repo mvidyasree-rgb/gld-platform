@@ -177,7 +177,7 @@ const SG: CountryLaw = {
   statutoryExtras: "statutory leave",
   workPermit: "A foreign national needs an MOM work pass (Employment Pass or S Pass).",
   contract: {
-    hours: "Normal working hours are [hours and days]. Where Part IV of the Employment Act 1968 applies, hours do not exceed 44 a week and overtime is paid at not less than 1.5 times the hourly basic rate.",
+    hours: "Normal working hours are [hours and days]. Where Part IV of the Employment Act 1968 applies, normal hours stay within the limits Part IV sets (generally up to 44 a week, or another arrangement Part IV permits), and overtime is paid at not less than 1.5 times the hourly basic rate.",
     leave: "The Employee is entitled to [number] days of paid annual leave a year (not less than the Employment Act minimum), paid sick and hospitalisation leave, paid public holidays and the statutory parental leave.",
     contributions: "Where the Employee is a Singapore citizen or permanent resident, the Employer makes CPF contributions as required by the Central Provident Fund Act 1953.",
     probation: "The Employee is on probation for [3 / 6] months, during which either party may end employment on [one week's] notice.",
@@ -626,9 +626,11 @@ export function checkMinimumWage(country: string | null, payText: string | null,
     // Singapore: no general minimum wage, but firms that also employ foreign workers must pay locals at least the LQS.
     if (country === "Singapore" && pay && (pay.currency === "SGD" || pay.currency === null)) {
       const monthly = pay.per && pay.per !== "month" ? pay.amount * ({ hour: 8 * 22, day: 22, week: 52 / 12, year: 1 / 12 } as Record<string, number>)[pay.per]! : pay.amount;
-      if (monthly < 1_800) return { verdict: "maybe", floor: "SGD 1,800 a month", where: "Local Qualifying Salary", payText, detail: `${law.wageNote} The pay you entered (${payText}) is below the Local Qualifying Salary: check this if your company employs foreign workers. Whether the Local Qualifying Salary is measured on basic salary or on total monthly pay (including allowances) is pending lawyer review, so also check the employee's total monthly pay.`, basis: law.wageBasis };
+      const shown = `S$${pay.amount.toLocaleString("en-US", { maximumFractionDigits: 2 })}${pay.per ? ` ${pay.per === "hour" ? "an" : "a"} ${pay.per}` : ""}`;
+      if (monthly < 1_800) return { verdict: "maybe", floor: "S$1,800 a month", where: "Local Qualifying Salary", payText, detail: `${law.wageNote} The pay you entered (${shown}) is below the Local Qualifying Salary: check this if your company employs foreign workers. Whether the Local Qualifying Salary is measured on basic salary or on total monthly pay (including allowances) is pending lawyer review, so also check the employee's total monthly pay.`, basis: law.wageBasis };
     }
-    return { verdict: "unknown", floor: null, where: null, payText, detail: law.wageNote, basis: law.wageBasis };
+    const unread = country === "Singapore" && !(pay && (pay.currency === "SGD" || pay.currency === null));
+    return { verdict: "unknown", floor: null, where: null, payText, detail: unread ? `${law.wageNote} The salary you entered (${payText}) could not be confirmed as a monthly amount in SGD, so it has not been compared with the Local Qualifying Salary: verify the salary.` : law.wageNote, basis: law.wageBasis };
   }
   const placeText = place ?? "";
   const region = w.headline.match.test(placeText) ? w.headline : w.regions.find((r) => r.match.test(placeText)) ?? null;

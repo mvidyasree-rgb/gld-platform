@@ -308,7 +308,8 @@ describe("Singapore employment inputs, Step 4: basic salary, manual work, CPF ag
     expect(base.detail).not.toMatch(/limits normal hours to 44 a week/);
     expect(base.basis).toMatch(/manager and executive wording is pending lawyer review/);
     expect(base.source!.url).toBe("https://www.mom.gov.sg/employment-practices/hours-of-work-overtime-and-rest-days");
-    expect(base.detail).toMatch(/Check the employee's basic monthly salary against these thresholds\.$/);
+    // Step 5: a missing salary is named as such, and the customer is asked to verify it.
+    expect(base.detail).toMatch(/No basic monthly salary was given: verify the employee's basic monthly salary and check it against these thresholds\.$/);
     expect(h({ pay: "SGD 2,600" }).detail).toMatch(/\(S\$2,600\) is within both thresholds, so Part IV applies unless the role is a manager or executive role outside it\.$/);
     expect(h({ pay: "SGD 4,000", manual_work: "Yes" }).detail).toMatch(/\(S\$4,000\) is within the S\$4,500 threshold for a workman: as you said the job is mainly manual work, Part IV applies/);
     expect(h({ pay: "SGD 4,000", manual_work: "No" }).detail).toMatch(/\(S\$4,000\) is above the S\$2,600 threshold .*Part IV does not apply/);
@@ -338,10 +339,10 @@ describe("Singapore employment inputs, Step 4: basic salary, manual work, CPF ag
     for (const a of [{ pay: "SGD 4,000", manual_work: "Not sure" }, { pay: "Not provided", manual_work: "Not sure" }, { pay: "SGD 4,000" }] as Record<string, string>[]) {
       const x = w(a);
       expect(x.status).toBe("check");
-      expect(x.detail).toMatch(/Check whether the job is mainly manual work/);
+      expect(x.detail).toMatch(/check whether the job is mainly manual work/i);
       expect(x.detail).not.toMatch(/buy this insurance|does not cover the employee/);
     }
-    expect(w({ pay: "Not provided", manual_work: "No" }).detail).toMatch(/compulsory only if the basic monthly salary is S\$2,600 or less: check the salary/);
+    expect(w({ pay: "Not provided", manual_work: "No" }).detail).toMatch(/compulsory only if the basic monthly salary is S\$2,600 or less\. No basic monthly salary was given: verify the employee's basic monthly salary\./);
     for (const c of ["Malaysia", "Philippines", "India"]) expect(hiringChecklist(c, { worker_type: "Employee", pay: "9,000 per month" }).map((x) => x.topic)).not.toContain("Work injury compensation insurance");
   });
 
@@ -396,7 +397,8 @@ describe("Singapore employment inputs, Step 4: basic salary, manual work, CPF ag
   it("LQS: same threshold and status as before, read from the salary entered, with the basis flagged for lawyer review", () => {
     const low = checkMinimumWage("Singapore", "SGD 1,500", null)!;
     expect(low.verdict).toBe("maybe");
-    expect(low.floor).toBe("SGD 1,800 a month");
+    expect(low.floor).toBe("S$1,800 a month"); // Step 5: S$ formatting; the threshold itself is unchanged
+    expect(low.detail).toContain("The pay you entered (S$1,500) is below the Local Qualifying Salary");
     expect(low.detail).toMatch(/is below the Local Qualifying Salary: check this if your company employs foreign workers\. Whether the Local Qualifying Salary is measured on basic salary or on total monthly pay \(including allowances\) is pending lawyer review/);
     expect(checkMinimumWage("Singapore", "SGD 1,800", null)!.verdict).toBe("unknown");
     expect(item({ ...BASE, pay: "SGD 1,500" }, "Minimum wage").status).toBe("check");

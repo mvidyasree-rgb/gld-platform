@@ -186,6 +186,12 @@ export function sgBasicMonthly(a: Record<string, string>): number | null {
 }
 
 const sgd = (n: number) => `S$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+/** When the salary can't be used for the Singapore thresholds: the opening of the sentence that says so (null when it can). */
+function sgSalaryUnconfirmed(a: Record<string, string>): string | null {
+  if (sgBasicMonthly(a) !== null) return null;
+  const pay = val(a, "pay");
+  return pay ? `The salary you entered (${pay}) could not be confirmed as a basic monthly amount in SGD` : "No basic monthly salary was given";
+}
 const manualAnswer = (a: Record<string, string>): "yes" | "no" | "unsure" => {
   const m = val(a, "manual_work") ?? "";
   return /^yes\b/i.test(m) ? "yes" : /^no\b/i.test(m) ? "no" : "unsure";
@@ -205,7 +211,7 @@ function singaporeEmployeeItems(law: CountryLaw, a: Record<string, string>): Ite
 /** What the salary entered (and the manual-work answer) mean for Part IV. Thresholds only; no legal status is decided. */
 function singaporePartIv(a: Record<string, string>): string {
   const basic = sgBasicMonthly(a);
-  if (basic === null) return " Check the employee's basic monthly salary against these thresholds.";
+  if (basic === null) return ` ${sgSalaryUnconfirmed(a)}: verify the employee's basic monthly salary and check it against these thresholds.`;
   const s = `The basic monthly salary you entered (${sgd(basic)})`;
   if (basic <= SG_NON_WORKMAN_LIMIT) return ` ${s} is within both thresholds, so Part IV applies unless the role is a manager or executive role outside it.`;
   if (basic > SG_WORKMAN_LIMIT) return ` ${s} is above both thresholds, so Part IV does not apply; set the hours and any overtime terms in the contract.`;
@@ -225,8 +231,9 @@ function singaporeInjuryInsurance(a: Record<string, string>): Item {
   if (m === "yes") return item(topic, `${rule} As you said the job is mainly manual work, buy this insurance for the employee.`, "required", basis);
   if (basic !== null && basic <= SG_NON_WORKMAN_LIMIT) return item(topic, `${rule} With the basic monthly salary you entered (${sgd(basic)}), the insurance is compulsory whether or not the job is manual work, so buy it for the employee.`, "required", basis);
   if (m === "no" && basic !== null) return item(topic, `${rule} As you said the job is not mainly manual work and the basic monthly salary you entered (${sgd(basic)}) is above S$2,600, this requirement does not cover the employee. Check this if the duties change.`, "check", basis);
-  if (m === "no") return item(topic, `${rule} As you said the job is not mainly manual work, the insurance is compulsory only if the basic monthly salary is S$2,600 or less: check the salary.`, "check", basis);
-  return item(topic, `${rule} Check whether the job is mainly manual work${basic === null ? " and what the basic monthly salary is" : ""} to see whether the insurance is compulsory for this employee.`, "check", basis);
+  if (m === "no") return item(topic, `${rule} As you said the job is not mainly manual work, the insurance is compulsory only if the basic monthly salary is S$2,600 or less. ${sgSalaryUnconfirmed(a)}: verify the employee's basic monthly salary.`, "check", basis);
+  if (basic === null) return item(topic, `${rule} ${sgSalaryUnconfirmed(a)}: verify the employee's basic monthly salary, and check whether the job is mainly manual work, to see whether the insurance is compulsory for this employee.`, "check", basis);
+  return item(topic, `${rule} Check whether the job is mainly manual work to see whether the insurance is compulsory for this employee.`, "check", basis);
 }
 
 /** CPF wording: one age band's rates when a band is given, an Ordinary Wage ceiling reminder, and the PR note. No amounts. */
@@ -392,6 +399,8 @@ export function hiringChecklist(country: string | null, a: Record<string, string
 
   // Pay against the minimum wage: binding for employees, a warning sign for contractors.
   if (wage && kind === "employee" && !ph) out.push(item("Minimum wage", wage.detail, wage.verdict === "below" ? "risk" : wage.verdict === "ok" ? "ok" : "check", wage.basis));
+  // Singapore without a salary: keep the Progressive Wage Model and Local Qualifying Salary reminder, with no result.
+  if (!wage && kind === "employee" && country === "Singapore" && law) out.push(item("Minimum wage", `${law.wageNote} No salary was given, so it has not been compared with the Local Qualifying Salary: check it once the salary is agreed.`, "check", law.wageBasis));
   if (wage && kind === "contractor" && (wage.verdict === "below" || wage.verdict === "maybe")) {
     out.push(item("Pay compared with the minimum wage", `${wage.detail.split(/(?<=\.) /)[0]} The minimum wage doesn't bind a genuine independent contractor, but pay below it, especially by the day or hour, makes the arrangement look like disguised employment. If it were treated as employment, you would owe the difference in wages and the statutory benefits.`, cls?.reasons.length || soft.length ? "risk" : "check", wage.basis));
   }
@@ -479,6 +488,8 @@ export function sampleContract(country: string | null, a: Record<string, string>
   const wage = wageCheck(country, a);
   // Ask for the pay period only when the amount given doesn't state one.
   const payPeriod = parsePay(val(a, "pay"))?.per ? "" : " [per milestone / per month]";
+  // Singapore employees: an amount with no period is not assumed to be monthly; the contract asks for the period to be confirmed.
+  const sgPay = country === "Singapore" && kind === "employee" && wage?.verdict !== "below" && (() => { const p = parsePay(val(a, "pay")); return !!p && !p.per; })();
   // Never put an unlawful salary into an employment contract silently.
   const pay = kind === "employee" && wage?.verdict === "below"
     ? `[salary of at least ${wage.floor}, the minimum wage${wage.where ? ` for ${wage.where}` : ""}; the proposed ${wage.payText} is below it]`
@@ -512,7 +523,7 @@ export function sampleContract(country: string | null, a: Record<string, string>
       : `Normal working hours are [hours and days] (${or(val(a, "hours"), "to be agreed")}), subject to the working-time rules of ${inCountry(c)}. Overtime and rest periods follow the law and [company policy].`);
     add("Compensation", ph
       ? `The Employee is paid a basic salary of ${pay}, paid [semi-monthly] by bank transfer, at intervals of not more than sixteen (16) days. The Employer confirms the salary is not lower than the minimum wage under the wage order applicable to ${loc}. Deductions are made only as required or allowed by law, including withholding tax and the Employee's statutory contributions.`
-      : `The Employee is paid ${pay}, by bank transfer, subject to the tax and social security deductions required by law. The salary is not lower than the statutory minimum wage applicable to the Employee.`);
+      : `The Employee is paid ${sgPay ? `a basic salary of ${pay} [per month – confirm the pay period]` : pay}, by bank transfer, subject to the tax and social security deductions required by law. The salary is not lower than the statutory minimum wage applicable to the Employee.`);
     if (lc) add("Statutory contributions", lc.contributions);
     if (ph) add("13th month pay", "The Employee receives 13th month pay of not less than one-twelfth (1/12) of the total basic salary earned within the calendar year, paid no later than 24 December, as required by Presidential Decree No. 851.");
     if (ph) add("Statutory contributions", "The Employer registers the Employee with the Social Security System (SSS), PhilHealth and the Home Development Mutual Fund (Pag-IBIG), deducts the Employee's share of the contributions and remits it, with the Employer's share, as required by law.");

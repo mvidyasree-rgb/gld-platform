@@ -29,7 +29,7 @@ import type { AIAnswerService, ComposeInput } from "./answer.js";
 import type { DraftReviewService } from "./draft_review.js";
 import type { RateCardService } from "./rate_cards.js";
 import type { ResearchService } from "./research.js";
-import { TriageService } from "./triage.js";
+import { correctedAnswers, TriageService } from "./triage.js";
 import type { DocumentVaultService } from "./vault.js";
 
 export const MatterDocumentSchema = z.object({ title: z.string().trim().min(1).max(300), filename: z.string().trim().min(1).max(255), text: z.string().max(400_000), mime_type: z.string().max(150).optional() }).strict();
@@ -122,9 +122,10 @@ export class MatterService {
     const planner = this.deps.planner;
     const scenario = scenarioFor(out.document_request?.issue);
     if (planner && scenario && !m.confirmed_at) {
-      const key = planKey(m.description, out.country, m.answers);
+      const answers = correctedAnswers(m.answers, m.fact_overrides);
+      const key = planKey(m.description, out.country, answers);
       if (m.question_plan?.key !== key) {
-        const plan = await planner.plan({ description: m.description, country: out.country, answers: m.answers, previous: m.question_plan?.questions ?? [], scenario });
+        const plan = await planner.plan({ description: m.description, country: out.country, answers, previous: m.question_plan?.questions ?? [], scenario });
         m.question_plan = { key: plan.key, engine: plan.engine, error: plan.error, questions: plan.questions };
       }
       out = await run({ ...input, questions: m.question_plan!.questions });
