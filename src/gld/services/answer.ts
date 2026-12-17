@@ -9,7 +9,7 @@ import type { AnswerOutput, GldRiskLevel } from "../model.js";
 import { attachSources, checkFigures } from "./country_law.js";
 import { inCountry } from "./hiring.js";
 import { scenarioFor } from "./scenarios.js";
-import { searchSgKnowledge } from "../knowledge/sg_kb.js";
+import { keywordRetriever, type KnowledgeRetriever } from "../agents/sg_research.js";
 
 import { ANSWER_CONTRACT, ANSWER_VERSION, type ComposeInput } from "../contracts.js";
 export { ANSWER_CONTRACT, ANSWER_VERSION };
@@ -68,7 +68,11 @@ export class AIAnswerService {
   constructor(
     private readonly ai: AiProvider,
     /** Open alerts from the law source watcher, by source URL (changed or unreachable, not yet reviewed). */
-    private readonly opts: { sourceAlerts?: () => Map<string, { note: string }> } = {},
+    private readonly opts: {
+      sourceAlerts?: () => Map<string, { note: string }>;
+      /** How Singapore sources are found: the research agent when it is on, otherwise the keyword search. */
+      retriever?: KnowledgeRetriever;
+    } = {},
   ) {}
 
   /** The writer that will produce the summary: claude, gemini or rules. */
@@ -94,7 +98,8 @@ export class AIAnswerService {
     const oos = !!result?.out_of_scope;
     // Singapore: the knowledge-base provisions relevant to the question, cited as [SG-n]. Only what
     // was retrieved is cited; with nothing relevant, the answer says it could not be verified.
-    const sgMatches = country === "Singapore" && !oos ? searchSgKnowledge([input.question, ...t.facts.map((f) => `${f.label}: ${f.value}`)].join("\n"), input.now) : [];
+    const retrieval = country === "Singapore" && !oos ? await (this.opts.retriever ?? keywordRetriever)([input.question, ...t.facts.map((f) => `${f.label}: ${f.value}`)].join("\n"), input.now) : null;
+    const sgMatches = retrieval?.matches ?? [];
     // A provision whose official source changed (or broke) since it was checked is flagged as possibly out of date.
     const alerts = sgMatches.length ? (this.opts.sourceAlerts?.() ?? new Map<string, { note: string }>()) : new Map<string, { note: string }>();
     const statusOf = (m: (typeof sgMatches)[number]) => {
@@ -243,6 +248,7 @@ export class AIAnswerService {
         : attorneyReasons.length ? attorneyMessage(t, review !== null, input.documents.length > 0) : null,
       contract_clauses: oos ? [] : (review?.findings ?? []).slice(0, 6).map((f) => ({ title: f.title, clause: f.clause, severity: f.severity, issue: f.issue })),
       ...(knowledgeNote ? { knowledge_sources: knowledgeSources, knowledge_note: knowledgeNote } : {}),
+      ...(retrieval ? { knowledge_retrieval: { method: retrieval.method, engine: retrieval.engine, fallback_reason: retrieval.fallback_reason, ms: retrieval.ms, steps: retrieval.steps.map((s) => ({ tool: s.tool, args: JSON.stringify(s.args).slice(0, 200), ok: s.ok })) } } : {}),
       additional_documents: hiring ? [] : (t.document_request?.documents ?? []).filter((d) => !d.received).map((d) => d.label),
       ...(result ? { compliance_checklist: checklist, sample_contract: draft, additional_drafts: result.drafts.slice(1), short_answer: shortAnswer, engagement_options: routes } : {}),
       ...(oos ? { out_of_scope: true } : {}),

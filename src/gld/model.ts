@@ -267,6 +267,8 @@ export interface AnswerOutput {
   knowledge_sources?: KnowledgeSource[];
   /** Singapore matters: whether the answer could be checked against the knowledge base, in plain words. */
   knowledge_note?: string | null;
+  /** Singapore matters: how the sources were found (research agent or keyword search), with the agent's steps. */
+  knowledge_retrieval?: { method: "agent" | "keyword"; engine: string | null; fallback_reason: string | null; ms: number; steps: { tool: string; args: string; ok: boolean }[] };
   /** Hiring matters: what the law requires for this engagement, from the customer's answers. */
   compliance_checklist?: ComplianceItem[];
   /** Hiring matters: a sample contract to start from, to be checked by counsel before use. */

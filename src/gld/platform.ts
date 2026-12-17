@@ -28,6 +28,7 @@ import { TriageService } from "./services/triage.js";
 import { DocumentVaultService } from "./services/vault.js";
 import { HiringQuestionPlanner } from "./services/hiring_ai.js";
 import { SourceWatchService, type SourceFetcher } from "./services/source_watch.js";
+import { researchAgentFromEnv, type KnowledgeRetriever } from "./agents/sg_research.js";
 import type { JsonCompleter } from "./ai.js";
 
 export interface PlatformOptions {
@@ -43,6 +44,8 @@ export interface PlatformOptions {
   json?: JsonCompleter | null;
   /** Override how law sources are fetched by the source watcher (tests). */
   sourceFetcher?: SourceFetcher;
+  /** Override how Singapore sources are found (tests). Default: GLD_RESEARCH_AGENT, else the keyword search. */
+  knowledgeRetriever?: KnowledgeRetriever;
 }
 
 export type Platform = ReturnType<typeof createPlatform>;
@@ -98,7 +101,9 @@ export function createPlatform(options: PlatformOptions = {}) {
     now,
     ...(options.sourceFetcher ? { fetcher: options.sourceFetcher } : {}),
   });
-  const answer = new AIAnswerService(ai, { sourceAlerts: () => sourceWatch.alerts() });
+  // The Singapore research agent (open-weight model on Ollama) when GLD_RESEARCH_AGENT=ollama.
+  const agent = options.knowledgeRetriever ? { retriever: options.knowledgeRetriever, label: "injected" } : researchAgentFromEnv(env);
+  const answer = new AIAnswerService(ai, { sourceAlerts: () => sourceWatch.alerts(), ...(agent ? { retriever: agent.retriever } : {}) });
   const planner = new HiringQuestionPlanner(ai.json);
   const matters = new MatterService(db, { triage, planner, research, review, answer, vault, rates, runs, audit, orgs, now, counter: () => db.next("matter") });
   // Attorneys read a matter's documents only while a paid ticket of theirs on it is open to them
@@ -149,6 +154,7 @@ export function createPlatform(options: PlatformOptions = {}) {
     tickets,
     accounts,
     sourceWatch,
+    researchAgent: agent?.label ?? null,
     contracts,
     integrations: () => integrationCatalogue({ payments: runtime.payments, claudeConfigured: ai.claudeConfigured, geminiConfigured: ai.geminiConfigured, activeAi: ai.active, dbFile: dbFile === ":memory:" ? "memory (not persisted)" : dbFile, keySource: secrets.source, researchLive: research.providers.some((p) => p.kind === "live" && p.connected()) }),
     close: () => db.close(),
