@@ -12,6 +12,7 @@ import { HiringQuestionPlanner } from "../src/gld/services/hiring_ai.js";
 import { hiringChecklist, hiringQuestions, hiringShortAnswer, sampleContract, sgBasicMonthly, singaporeOutOfScope, singaporeScopeMessage, SG_AGE_BANDS, SG_ENTITY_OPTIONS, SG_PAY_QUESTION, SG_RESIDENCY_OPTIONS } from "../src/gld/services/hiring.js";
 import { SCENARIOS } from "../src/gld/services/scenarios.js";
 import { attachSources, checkMinimumWage, countryLaw, LAW_CHECKED_ON, SG_CPF_BANDS } from "../src/gld/services/country_law.js";
+import { createTestCustomer } from "./helpers/accounts.js";
 
 const PW = "a long test password";
 const ids = (country: string | null, a: Record<string, string>) => hiringQuestions(country, a).map((q) => q.id);
@@ -470,7 +471,7 @@ describe("Singapore hiring over HTTP", () => {
     server = createGldServer({ platform: p, demo: false, bench: false, signup: true });
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    await p.accounts.signUpBusiness({ organisation: "SG Hiring Org", country: "Singapore", name: "SG Hirer", email: "sghire@org.example", password: PW });
+    createTestCustomer(p, { organisation: "SG Hiring Org", country: "Singapore", name: "SG Hirer", email: "sghire@org.example", password: PW });
     expect((await call("POST", "/auth/login", { email: "sghire@org.example", password: PW })).status).toBe(200);
   });
   afterAll(async () => {

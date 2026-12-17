@@ -9,6 +9,7 @@ import { createGldServer } from "../src/gld/server.js";
 import { extractIntake, isHiringRequest } from "../src/triage/index.js";
 import { TriageService } from "../src/gld/services/triage.js";
 import { engagementOptions, hiringChecklist, hiringShortAnswer, sampleContract } from "../src/gld/services/hiring.js";
+import { createTestCustomer } from "./helpers/accounts.js";
 
 const PW = "a long test password";
 const triage = (description: string, answers: Record<string, string> = {}) =>
@@ -116,7 +117,7 @@ describe("hiring over HTTP", () => {
     server = createGldServer({ platform: p, demo: false, bench: false, signup: true });
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    await p.accounts.signUpBusiness({ organisation: "Hiring Org", country: "Singapore", name: "Hire Person", email: "hire@org.example", password: PW });
+    createTestCustomer(p, { organisation: "Hiring Org", country: "Singapore", name: "Hire Person", email: "hire@org.example", password: PW });
     expect((await call("POST", "/auth/login", { email: "hire@org.example", password: PW })).status).toBe(200);
   });
   afterAll(async () => {

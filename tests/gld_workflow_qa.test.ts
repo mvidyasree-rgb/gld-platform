@@ -6,6 +6,7 @@ import { EscalationError } from "../src/attorney_escalation/index.js";
 import { createPlatform, type Platform } from "../src/gld/platform.js";
 import { seedNetwork } from "../src/gld/seed.js";
 import { asGldError, createGldServer } from "../src/gld/server.js";
+import { createTestCustomer } from "./helpers/accounts.js";
 
 const PW = "a long test password";
 
@@ -56,7 +57,7 @@ describe("end-to-end workflow regressions", () => {
   async function customer() {
     // Created through the service: the sign-up endpoint is rate-limited per address.
     n++;
-    await p.accounts.signUpBusiness({ organisation: `QA Org ${n}`, country: "India", name: "QA Person", email: `qa${n}@org.example`, password: PW });
+    createTestCustomer(p, { organisation: `QA Org ${n}`, country: "India", name: "QA Person", email: `qa${n}@org.example`, password: PW });
     return new Client(base).login(`qa${n}@org.example`);
   }
   /** A customer with an analysed employment matter in India and a fixed-fee quote. */

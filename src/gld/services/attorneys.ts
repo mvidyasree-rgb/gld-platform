@@ -127,6 +127,9 @@ export class AttorneyMatchingService {
     if (!ctx.system) requireRole(ctx, "admin");
     const d = parse(ProfileInputSchema, input, "attorney profile");
     if (this.profiles.get(d.id)) throw new GldError("conflict", `Attorney ${d.id} already exists.`);
+    // One profile per email, whichever path adds it (Add attorney, Create user, CLI, data loaders).
+    const same = this.profiles.list().find((a) => a.email.toLowerCase() === d.email.toLowerCase());
+    if (same) throw new GldError("conflict", `A lawyer profile already exists for ${d.email.toLowerCase()}: ${same.name} (${same.id}, verification ${same.verification.status}). No profile was created. Review the existing profile in Attorneys instead of adding another.`);
     const profile: AttorneyProfile = {
       id: d.id,
       name: d.name,

@@ -22,6 +22,11 @@ export function verifyPassword(password: string, stored: string): boolean {
 }
 export const tokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
 
+/** A random temporary password for an account a PYNK Admin creates: 24 URL-safe characters (144 bits). Shown once, never stored. */
+export const temporaryPassword = (): string => randomBytes(18).toString("base64url");
+/** Days a temporary password works before the user must ask a PYNK Admin for a reset link. */
+export const TEMP_PASSWORD_DAYS = 7;
+export const TEMP_PASSWORD_EXPIRED = "Your temporary password has expired. Contact your PYNK Admin for a password reset link.";
 /** Password rule for every account: 12+ characters, not the email address. */
 export const PasswordSchema = z.string().min(12, "Use at least 12 characters.").max(200, "Use at most 200 characters.");
 export const publicUser = ({ password_hash: _p, ...u }: User): PublicUser => u;
@@ -49,6 +54,8 @@ export class AuthService {
     const user = this.users.list({ ref: email.toLowerCase() })[0];
     // Same message whether the email or the password is wrong.
     if (!user || !verifyPassword(password, user.password_hash)) throw new GldError("unauthenticated", "Email or password is incorrect.");
+    // Checked only after the password is right, so it tells a guesser nothing.
+    if (this.#temporaryExpired(user)) throw new GldError("forbidden", TEMP_PASSWORD_EXPIRED);
     const token = randomBytes(32).toString("base64url");
     const expires_at = new Date(this.now().getTime() + SESSION_HOURS * 3_600_000).toISOString();
     this.sessions.put({ id: tokenHash(token), user_id: user.id, expires_at, created_at: this.now().toISOString() });
@@ -65,6 +72,11 @@ export class AuthService {
       return { user: null };
     }
     const user = this.users.get(session.user_id);
+    // A session opened with a temporary password ends when that password expires.
+    if (user && this.#temporaryExpired(user)) {
+      this.sessions.delete(session.id);
+      return { user: null };
+    }
     return { user: user ? publicUser(user) : null };
   }
 
@@ -76,9 +88,16 @@ export class AuthService {
   setPassword(userId: string, password: string, keepToken?: string): void {
     const user = this.users.get(userId);
     if (!user) throw new GldError("not_found", "User not found.");
-    this.users.put({ ...user, password_hash: hashPassword(password) });
+    // A password the user chose themselves ends the temporary-password state.
+    const { must_change_password: _temporary, temporary_password_expires_at: _expiry, ...rest } = user;
+    this.users.put({ ...rest, password_hash: hashPassword(password) });
     const keep = keepToken ? tokenHash(keepToken) : null;
     for (const s of this.sessions.list({ owner_id: userId })) if (s.id !== keep) this.sessions.delete(s.id);
+  }
+
+  /** A temporary password (set by a PYNK Admin) that the user did not replace in time. Other accounts never expire. */
+  #temporaryExpired(user: User): boolean {
+    return !!user.must_change_password && !!user.temporary_password_expires_at && Date.parse(user.temporary_password_expires_at) <= this.now().getTime();
   }
 
   checkPassword(userId: string, password: string): boolean {

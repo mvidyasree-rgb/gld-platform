@@ -258,6 +258,7 @@ function match(hash) {
 let renderSeq = 0;
 async function renderRoute() {
   if (!GLD.state.me) return renderLogin();
+  if (GLD.state.me.user.must_change_password) return renderFirstLogin();
   const hash = location.hash || "#/";
   const m = match(hash) || match("#/");
   const seq = ++renderSeq;
@@ -471,10 +472,7 @@ function signInView(cfg) {
     }
   } },
     h("div", { class: "login-head" }, h("h1", { id: "login-title" }, "Welcome back"), h("p", null, "Sign in to your Pynk Counsel workspace.")),
-    alert, emailF.wrap, pwF.wrap, submit,
-    cfg.signup ? h("div", { class: "login-alt" },
-      h("div", null, "New to Pynk Counsel? ", h("a", { href: "#/signup", id: "signup-link" }, "Create a business account")),
-      h("div", null, "Are you a lawyer? ", h("a", { href: "#/apply", id: "apply-link" }, "Apply to join as an attorney"))) : null);
+    alert, emailF.wrap, pwF.wrap, submit);
   return { node: form, focus: email };
 }
 
@@ -500,56 +498,6 @@ function accountForm(title, lead, fields, submitLabel, onSubmit) {
     });
   } }, h("div", null, h("h1", null, title), h("p", { class: "muted", style: { marginTop: "4px" } }, lead)), ...fields, err, submit, backToSignIn());
   return form;
-}
-
-function signUpView(cfg) {
-  if (!cfg.signup) return { node: h("div", { class: "login-box" }, h("h1", null, "Sign-up is closed"), h("p", { class: "muted" }, "Ask GLD for an account."), backToSignIn()) };
-  const org = input({ required: true, autocomplete: "organization", id: "su-org" });
-  const country = h("select", { class: "select", id: "su-country", required: true }, h("option", { value: "" }, "Choose…"), COUNTRIES.map((c) => h("option", null, c)));
-  const name = input({ required: true, autocomplete: "name", id: "su-name" });
-  const title = input({ autocomplete: "organization-title", id: "su-title", placeholder: "Optional, e.g. Head of HR" });
-  const email = input({ type: "email", required: true, autocomplete: "email", id: "su-email" });
-  const pw = passwordPair(cfg);
-  const node = accountForm("Create a business account", "Your organisation gets its own private workspace. The AI legal engine is included in a 14-day trial.",
-    [field("Organisation name", org), field("Country", country, "Where your organisation is based. You can ask about other jurisdictions."), field("Your name", name), field("Job title", title), field("Work email", email), ...pw.nodes],
-    "Create account",
-    async (err) => {
-      const problem = pw.check();
-      if (problem) return err.append(errorBox(problem));
-      await api("/auth/signup/business", { body: { organisation: org.value, country: country.value, name: name.value, ...(title.value.trim() ? { title: title.value } : {}), email: email.value, password: pw.value() } });
-      location.hash = "#/";
-      announceSession();
-      await boot();
-      toast("Welcome to GLD. Start by describing a legal issue.");
-    });
-  return { node, focus: org };
-}
-
-function applyView(cfg) {
-  if (!cfg.signup) return { node: h("div", { class: "login-box" }, h("h1", null, "Applications are closed"), h("p", { class: "muted" }, "Contact GLD to join the attorney network."), backToSignIn()) };
-  const name = input({ required: true, autocomplete: "name", id: "ap-name", placeholder: "e.g. Adv. Priya Sharma" });
-  const email = input({ type: "email", required: true, autocomplete: "email", id: "ap-email" });
-  const countries = h("select", { class: "select", id: "ap-country", required: true }, h("option", { value: "" }, "Choose…"), COUNTRIES.map((c) => h("option", null, c)));
-  const areas = h("div", { class: "row", style: { flexWrap: "wrap", gap: "8px" } }, (GLD.state.meta?.legal_areas ?? []).map((a) => h("label", { class: "row small" }, h("input", { type: "checkbox", value: a.id }), a.label)));
-  const bar = input({ required: true, id: "ap-bar", placeholder: "e.g. Enrolled, Bar Council of Delhi" });
-  const year = input({ type: "number", required: true, min: "1950", max: String(new Date().getFullYear()), id: "ap-year" });
-  const headline = input({ id: "ap-headline", placeholder: "Optional, e.g. Employment disputes, Mumbai" });
-  const pw = passwordPair(cfg);
-  const node = accountForm("Apply as an attorney", "GLD checks your bar admission before matching you with clients. Until then you can sign in and complete your profile.",
-    [field("Full name", name), field("Email", email), field("Jurisdiction you're admitted in", countries), h("div", { class: "field" }, h("span", null, "Practice areas"), areas), field("Bar admission", bar), field("Year admitted", year), field("Headline", headline), ...pw.nodes],
-    "Submit application",
-    async (err) => {
-      const problem = pw.check();
-      if (problem) return err.append(errorBox(problem));
-      const practice = $$("input:checked", areas).map((c) => c.value);
-      if (!practice.length) return err.append(errorBox("Choose at least one practice area."));
-      await api("/auth/signup/attorney", { body: { name: name.value, email: email.value, password: pw.value(), countries: [countries.value], practice_areas: practice, bar_admission: bar.value, year_admitted: Number(year.value), headline: headline.value } });
-      location.hash = "#/profile";
-      announceSession();
-      await boot();
-      toast("Application received. GLD will verify your bar admission.");
-    });
-  return { node, focus: name };
 }
 
 function forgotView() {
@@ -589,11 +537,10 @@ async function renderLogin() {
   const cfg = GLD.state.authConfig;
   const hash = location.hash || "#/";
   const view = hash.startsWith("#/reset/") ? resetView(cfg, decodeURIComponent(hash.slice(8)))
-    : hash === "#/signup" ? signUpView(cfg)
-    : hash === "#/apply" ? applyView(cfg)
     : hash === "#/forgot" ? forgotView()
     : signInView(cfg);
-  const signingIn = !(hash.startsWith("#/reset/") || ["#/signup", "#/apply", "#/forgot"].includes(hash));
+  // Old #/signup and #/apply links show sign-in: only a PYNK Admin creates accounts.
+  const signingIn = !(hash.startsWith("#/reset/") || hash === "#/forgot");
   document.title = `${signingIn ? "Sign in" : "Account"} · Pynk Counsel`;
   clear(root).append(h("div", { class: "login" },
     h("aside", { class: "login-art", "aria-label": "About Pynk Counsel" },
@@ -608,8 +555,46 @@ async function renderLogin() {
       h("div", { class: "login-top" }, loginBrand(), themeSwitch({ labels: true })),
       h("div", { class: "login-center" },
         h("div", { class: "login-card" }, view.node),
-        signingIn && !cfg.signup ? h("p", { class: "login-note" }, "Need access? Your Pynk Counsel administrator can create an account for you.") : null))));
+        signingIn ? h("p", { class: "login-note", id: "login-access-note" }, "Need access? Your Pynk Counsel administrator can create an account for you.") : null))));
   view.focus?.focus();
+}
+
+/**
+ * First sign-in of an account a PYNK Admin created: the temporary password must be replaced before
+ * anything else (the API refuses other requests until then). Uses the normal password change.
+ */
+async function renderFirstLogin() {
+  const root = $("#root");
+  if (!GLD.state.authConfig) GLD.state.authConfig = await api("/auth/config", { allow401: true }).catch(() => ({ signup: false, password_min: 12 }));
+  const cfg = GLD.state.authConfig;
+  const me = GLD.state.me.user;
+  const current = input({ type: "password", autocomplete: "current-password", required: true, id: "fl-current" });
+  const pw = passwordPair(cfg, "New password");
+  const err = h("div");
+  const submit = h("button", { class: "btn dark lg", type: "submit", id: "fl-submit" }, "Set password and continue");
+  const form = h("form", { class: "login-box", id: "first-login-form", onsubmit: async (e) => {
+    e.preventDefault();
+    clear(err);
+    const problem = pw.check();
+    if (problem) return err.append(errorBox(problem));
+    await busy(submit, async () => {
+      try {
+        await api("/me/password", { body: { current_password: current.value, new_password: pw.value() } });
+        await boot();
+        toast("Password changed. Welcome to Pynk Counsel.");
+      } catch (x) { err.append(errorBox(x)); }
+    });
+  } },
+    h("div", null, h("h1", null, "Choose your own password"),
+      h("p", { class: "muted", style: { marginTop: "4px" } }, `Welcome, ${me.name}. Your account (${me.email}) was created by a PYNK Admin with a temporary password. Enter it below, then choose your own password to continue.${me.temporary_password_expires_at ? ` The temporary password works until ${new Date(me.temporary_password_expires_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}.` : ""}`)),
+    field("Temporary password", current), ...pw.nodes, err, submit,
+    h("button", { type: "button", class: "btn ghost sm", id: "fl-signout", onclick: () => signOut() }, "Sign out"));
+  document.title = "Choose your password · Pynk Counsel";
+  clear(root).append(h("div", { class: "login login-single" },
+    h("main", { class: "login-main" },
+      h("div", { class: "login-top" }, loginBrand(), themeSwitch({ labels: true })),
+      h("div", { class: "login-center" }, h("div", { class: "login-card" }, form)))));
+  current.focus();
 }
 
 function loginBrand() {
@@ -661,6 +646,7 @@ async function boot() {
   try { GLD.state.me = (await api("/session", { allow401: true })).signed_in ? await api("/me", { allow401: true }) : null; }
   catch { GLD.state.me = null; }
   if (!GLD.state.me) return renderLogin();
+  if (GLD.state.me.user.must_change_password) return renderFirstLogin();
   if (!GLD.state.meta) GLD.state.meta = await api("/meta");
   renderShell();
 }

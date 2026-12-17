@@ -9,6 +9,7 @@ import { AI_DISCLAIMER } from "../src/gld/services/answer.js";
 import { extractText, legacyDocText } from "../src/gld/services/extract.js";
 import { documentRequests, extractIntake } from "../src/triage/index.js";
 import { TriageService } from "../src/gld/services/triage.js";
+import { createTestCustomer } from "./helpers/accounts.js";
 
 const PW = "a long test password";
 
@@ -103,7 +104,7 @@ describe("document-first workspace over HTTP", () => {
 
   async function customer(country = "India") {
     n++;
-    await p.accounts.signUpBusiness({ organisation: `Doc Org ${n}`, country, name: "Doc Person", email: `doc${n}@org.example`, password: PW });
+    createTestCustomer(p, { organisation: `Doc Org ${n}`, country, name: "Doc Person", email: `doc${n}@org.example`, password: PW });
     const c = new Client(base);
     expect((await c.post("/auth/login", { email: `doc${n}@org.example`, password: PW })).status).toBe(200);
     return c;

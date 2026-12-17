@@ -12,6 +12,7 @@ import { createGldServer } from "../src/gld/server.js";
 import { hiringChecklist, sampleContract } from "../src/gld/services/hiring.js";
 import { checkMinimumWage, countryLaw } from "../src/gld/services/country_law.js";
 import { correctedAnswers } from "../src/gld/services/triage.js";
+import { createTestCustomer } from "./helpers/accounts.js";
 
 const PW = "a long test password";
 const SG = { worker_type: "Employee", sg_residency: "Singapore Citizen", engaging_entity: "Yes, our company is registered in Singapore", role: "Office clerk", work_location: "At our office in Singapore" };
@@ -61,7 +62,7 @@ describe("B1 over HTTP: Matter details, questions, checklist and contract use th
     server = createGldServer({ platform: p, demo: false, bench: false, signup: true });
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    await p.accounts.signUpBusiness({ organisation: "Step Five Test Pte Ltd", country: "Singapore", name: "Step Five", email: "stepfive@org.example", password: PW });
+    createTestCustomer(p, { organisation: "Step Five Test Pte Ltd", country: "Singapore", name: "Step Five", email: "stepfive@org.example", password: PW });
     expect((await call("POST", "/auth/login", { email: "stepfive@org.example", password: PW })).status).toBe(200);
   });
   afterAll(async () => {

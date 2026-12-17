@@ -50,6 +50,9 @@ try {
     const user = p.auth.users.list({ ref: email })[0] ?? fail(`No user ${email}.`);
     p.auth.users.put({ ...user, password_hash: hashPassword(password) });
     for (const s of p.auth.sessions.list({ owner_id: user.id })) p.auth.sessions.delete(s.id);
+  } else if (p.auth.findByEmail(email)) {
+    // Checked first, so a duplicate never leaves an organisation or a lawyer profile behind.
+    fail(`An account with ${email} already exists. Use the password command to reset it.`);
   } else if (command === "admin") {
     p.auth.createUser({ email, name: need("name"), role: "admin", org_id: null, org_role: null, attorney_id: null, title: o.title ?? "GLD Operations", password });
   } else if (command === "customer") {

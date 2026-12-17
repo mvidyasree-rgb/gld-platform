@@ -119,12 +119,13 @@ The deployment runs in **production mode** (`GLD_MODE=production`):
 - `GLD_DATA_KEY` and `GLD_URL_SECRET` are required. The script generates them on the server, and re-running it keeps them.
 - On the first start, the first admin account is created from `GLD_ADMIN_EMAIL` and `GLD_ADMIN_PASSWORD`.
 
-Accounts are self-service:
+Only a PYNK Admin creates accounts. There is no self-service sign-up:
 
-- **Sign-up.** Businesses use "Create a business account" on the sign-in page. This creates their organisation, makes them its owner and starts a 14-day trial. Lawyers use "Apply to join as an attorney". Their profile stays pending, and they aren't matched to customers until an admin verifies them in **Attorneys**. Admin accounts can't be created by signing up.
+- **Create user.** In **Users & access**, an admin creates a customer (with a new organisation on a 14-day trial, the customer as its owner), a lawyer (profile pending; not matched to customers until an admin verifies it in **Attorneys**) or another PYNK Admin. No second approval is needed, and every creation is recorded in the audit log. A temporary password is shown once; the user must replace it at first sign-in within 7 days, after which only a reset link helps. Email isn't connected, so the admin shares the credentials.
+- **One profile per lawyer.** **Add attorney** (a profile without a login) and the command line refuse an email that already has a lawyer profile. Create user → Lawyer with that email instead gives the existing profile-only lawyer a login linked to their profile, which is kept as it is, verification status included. A profile that already has a login is refused. All of an account's records are written together, so a failure leaves nothing behind.
 - **Change password.** In **Settings**, for every role. It needs the current password and signs out the user's other sessions.
 - **Forgot password.** The sign-in page gives the same reply whether or not the email has an account. The request appears under **Users & access**, where an admin creates a one-time reset link (valid for 1 hour) and sends it to the user. Admins can also create a link for any user from that page. Email isn't connected yet, so links aren't emailed automatically.
-- **Limits.** Sign-up is limited to 5 attempts per hour per IP address. Forgot and reset password are limited per IP address too. Set `GLD_SIGNUP=closed` in `deploy/.env` to turn sign-up off. `GLD_TRUST_PROXY=1` is set in the compose file so the limits see the real client address behind Caddy.
+- **Limits.** Forgot and reset password are limited per IP address. (`GLD_SIGNUP` is no longer used: sign-up was removed.) `GLD_TRUST_PROXY=1` is set in the compose file so the limits see the real client address behind Caddy.
 
 Admins can also create accounts and reset passwords from the server's command line:
 

@@ -55,7 +55,7 @@ function throttle(email: string, now: number): void {
   if (recent.length >= 8) throw new GldError("forbidden", "Too many attempts. Try again in a few minutes.");
 }
 
-/** Per-IP limits for public account endpoints (sign-up, forgot and reset password). */
+/** Per-IP limits for public account endpoints (forgot and reset password). */
 const ipHits = new Map<string, number[]>();
 function limitIp(key: string, max: number, windowMs: number): void {
   const now = Date.now();
@@ -73,7 +73,7 @@ function clientIp(req: IncomingMessage, trustProxy: boolean): string {
 export interface ApiOptions {
   demo: boolean;
   secureCookies: boolean;
-  /** Allow self-service sign-up (GLD_SIGNUP=closed turns it off). */
+  /** @deprecated Self-service sign-up was removed (accounts are created by a PYNK Admin); ignored. */
   signup?: boolean;
   trustProxy?: boolean;
 }
@@ -105,17 +105,14 @@ export async function handleGldApi(p: Platform, req: IncomingMessage, url: URL, 
   const b = body as Record<string, unknown>;
   const sessionCookie = (t: string) => `${COOKIE}=${encodeURIComponent(t)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${12 * 3600}${options.secureCookies ? "; Secure" : ""}`;
   const ip = () => clientIp(req, options.trustProxy ?? false);
-  const signupOpen = options.signup ?? true;
 
   // ---------------------------------------------------------------- self-service accounts
-  if (is("GET", "/auth/config")) return ok({ signup: signupOpen, email_connected: false, password_min: 12 });
+  // `signup` stays in the reply (always false) for older pages: there is no self-service sign-up.
+  if (is("GET", "/auth/config")) return ok({ signup: false, email_connected: false, password_min: 12 });
+  // Self-service sign-up was removed: only a signed-in PYNK Admin creates accounts (POST /admin/users).
+  // The old addresses answer clearly instead of falling through to a sign-in error.
   if (is("POST", "/auth/signup/business") || is("POST", "/auth/signup/attorney")) {
-    if (!signupOpen) throw new GldError("forbidden", "Sign-up is closed. Ask GLD for an account.");
-    limitIp(`signup:${ip()}`, 5, 60 * 60_000);
-    const password = String(b.password ?? "");
-    const created = seg[2] === "business" ? await p.accounts.signUpBusiness(body) : await p.accounts.applyAttorney(body);
-    const s = p.auth.signIn({ email: created.email, password });
-    return { status: 201, body: { user: s.user }, headers: { "set-cookie": sessionCookie(s.token) } };
+    throw new GldError("forbidden", "Accounts are created by a PYNK Admin. Ask your Pynk Counsel administrator for access.");
   }
   if (is("POST", "/auth/forgot")) {
     limitIp(`forgot:${ip()}`, 5, 15 * 60_000);
@@ -152,6 +149,11 @@ export async function handleGldApi(p: Platform, req: IncomingMessage, url: URL, 
   if (is("GET", "/session")) return ok({ signed_in: !!ctx.user });
 
   const user = requireUser(ctx);
+  // An account created by a PYNK Admin has a temporary password: until the user chooses their own,
+  // only their profile and the password change are available (sign-out is handled above).
+  if (user.must_change_password && !is("GET", "/me") && !is("POST", "/me/password")) {
+    throw new GldError("forbidden", "Change your temporary password to continue.");
+  }
 
   if (is("POST", "/extract")) {
     const d = parse(ExtractSchema, body, "file");
@@ -273,8 +275,10 @@ export async function handleGldApi(p: Platform, req: IncomingMessage, url: URL, 
         .listUsers()
         .sort((x, y) => y.created_at.localeCompare(x.created_at))
         .map((u) => ({ ...u, organisation: u.org_id ? (orgName.get(u.org_id) ?? null) : null, verification: u.attorney_id ? (p.matching.profiles.get(u.attorney_id)?.verification.status ?? null) : null }));
-      return ok({ users, requests: p.accounts.listRequests(ctx), signup: signupOpen });
+      return ok({ users, requests: p.accounts.listRequests(ctx) });
     }
+    // Create a customer, attorney or admin login with a temporary password, returned once (responses are no-store).
+    if (is("POST", "/admin/users")) return ok(p.accounts.createUserByAdmin(ctx, body), 201);
     if (is("POST", "/admin/users/:id/reset-link")) return ok(p.accounts.issueResetLink(ctx, seg[2]!), 201);
     if (is("POST", "/admin/reset-requests/:id/dismiss")) return ok(p.accounts.dismissRequest(ctx, seg[2]!));
     if (is("GET", "/admin/customers")) {

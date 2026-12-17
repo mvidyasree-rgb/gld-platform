@@ -3,6 +3,7 @@ import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createPlatform, type Platform } from "../src/gld/platform.js";
 import { createGldServer } from "../src/gld/server.js";
+import { createTestCustomer } from "./helpers/accounts.js";
 
 const ADMIN_PW = "admin-password-for-tests";
 const BUSINESS = { organisation: "Kestrel Robotics", country: "India", name: "Meera Rao", title: "Head of HR", email: "meera@kestrel.example", password: "a long test password" };
@@ -35,7 +36,7 @@ async function start(p: Platform, signup = true) {
   return { server, base: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
 }
 
-describe("self-service accounts", () => {
+describe("accounts: no self-service sign-up, password change and reset", () => {
   let clock = new Date("2026-12-14T09:00:00Z");
   let p: Platform;
   let server: Server;
@@ -45,62 +46,54 @@ describe("self-service accounts", () => {
   beforeAll(async () => {
     p = createPlatform({ now: () => clock, claude: null, research: null });
     p.auth.createUser({ email: "admin@gld.example", name: "GLD Admin", role: "admin", org_id: null, org_role: null, attorney_id: null, title: null, password: ADMIN_PW });
-    ({ server, base } = await start(p));
+    // The customer the password tests use, created directly (as the CLI or an admin would).
+    const { password: _pw, ...business } = BUSINESS;
+    createTestCustomer(p, { ...business, password: BUSINESS.password });
+    ({ server, base } = await start(p)); // still passes the legacy signup: true option
   });
   afterAll(async () => {
     await new Promise((r) => server.close(r));
     p.close();
   });
 
-  it("publishes the sign-up settings without sign-in", async () => {
-    expect((await new Client(base).get("/auth/config")).body).toEqual({ signup: true, email_connected: false, password_min: 12 });
+  it("publishes the sign-in settings: sign-up is always off", async () => {
+    expect((await new Client(base).get("/auth/config")).body).toEqual({ signup: false, email_connected: false, password_min: 12 });
   });
 
-  it("lets a business sign up as the owner of a new organisation on a trial", async () => {
-    const c = new Client(base);
-    const r = await c.post("/auth/signup/business", BUSINESS);
-    expect(r.status).toBe(201);
-    expect(c.cookie).toMatch(/^gld_session=/);
-    const me = (await c.get("/me")).body;
-    expect(me.user).toMatchObject({ email: BUSINESS.email, role: "customer", org_role: "owner", title: "Head of HR" });
-    expect(me.user.password_hash).toBeUndefined();
-    expect(me.organisation).toMatchObject({ name: "Kestrel Robotics", country: "India", type: "business", sample: false });
-    expect(p.subscriptions.list({ org_id: me.organisation.id })[0]).toMatchObject({ status: "trialing" });
-    // A real workspace: the new owner can open a matter straight away.
-    expect((await c.post("/matters", { description: "Our contractor says we owe them notice pay after ending their contract early." })).status).toBe(201);
-    // Admins hear about it and it is audited.
-    expect(p.audit.list({}).some((l) => l.action === "account.signed_up")).toBe(true);
+  it("refuses self-service sign-up for businesses and lawyers, signed in or not, and creates nothing", async () => {
+    const users = p.auth.listUsers().length, orgs = p.orgs.list().length, profiles = p.matching.profiles.list().length;
+    const customer = new Client(base);
+    expect(await customer.login(BUSINESS.email, BUSINESS.password)).toBe(200);
+    const lawyer = new Client(base);
+    const lawyerId = (await (await admin()).post("/admin/users", { account_type: "attorney", name: "Adv. Existing", email: "existing@law.example", countries: ["India"], practice_areas: ["employment"], bar_admission: "Bar Council of Delhi", year_admitted: 2010 })).body;
+    expect(await lawyer.login("existing@law.example", lawyerId.temporary_password)).toBe(200);
+    const after = { users: p.auth.listUsers().length, orgs: p.orgs.list().length, profiles: p.matching.profiles.list().length };
+    for (const c of [new Client(base), customer, lawyer]) {
+      for (const [path, body] of [["/auth/signup/business", { ...BUSINESS, email: "new@kestrel.example" }], ["/auth/signup/attorney", { ...ATTORNEY, email: "new@law.example" }], ["/auth/signup/business", { ...BUSINESS, email: "x@kestrel.example", role: "admin" }]] as const) {
+        const r = await c.post(path, body);
+        expect(r.status).toBe(403);
+        expect(r.body.error).toBe("Accounts are created by a PYNK Admin. Ask your Pynk Counsel administrator for access.");
+      }
+    }
+    for (const e of ["new@kestrel.example", "new@law.example", "x@kestrel.example"]) expect(p.auth.findByEmail(e)).toBeUndefined();
+    expect({ users: p.auth.listUsers().length, orgs: p.orgs.list().length, profiles: p.matching.profiles.list().length }).toEqual(after);
+    expect(after).toEqual({ users: users + 1, orgs, profiles: profiles + 1 }); // only the admin-created lawyer
+    // The sign-in page offers no sign-up or application links.
+    const core = await (await fetch(`${base}/assets/core.js`)).text();
+    expect(core).not.toContain("/auth/signup");
+    expect(core).not.toContain("Create a business account");
+    expect(core).not.toContain("Apply to join as an attorney");
+    expect(core).toContain("Your Pynk Counsel administrator can create an account for you.");
+  });
+
+  it("creates lawyers only through an admin: pending, and never matched until verified", async () => {
     const a = await admin();
-    expect((await a.get("/notifications")).body.some((n: any) => n.kind === "account.signed_up")).toBe(true);
-  });
-
-  it("rejects duplicate emails, weak passwords and attempts to pick a role", async () => {
-    const c = new Client(base);
-    expect((await c.post("/auth/signup/business", { ...BUSINESS, email: "MEERA@kestrel.example" })).status).toBe(409);
-    const weak = await c.post("/auth/signup/business", { ...BUSINESS, email: "new@kestrel.example", password: "short" });
-    expect(weak.status).toBe(400);
-    expect(JSON.stringify(weak.body)).toContain("12 characters");
-    expect((await c.post("/auth/signup/business", { ...BUSINESS, email: "x@kestrel.example", role: "admin" })).status).toBe(400);
-    expect(p.auth.findByEmail("x@kestrel.example")).toBeUndefined();
-  });
-
-  it("takes attorney applications as pending and never matches them until verified", async () => {
-    const c = new Client(base);
-    const r = await c.post("/auth/signup/attorney", ATTORNEY);
+    const r = await a.post("/admin/users", { account_type: "attorney", ...(({ password: _p, ...x }) => x)(ATTORNEY) });
     expect(r.status).toBe(201);
-    const me = (await c.get("/me")).body;
-    expect(me.user.role).toBe("attorney");
-    const profile = p.matching.profiles.get(me.user.attorney_id)!;
+    const profile = p.matching.profiles.get(r.body.user.attorney_id)!;
     expect(profile.verification.status).toBe("pending");
     expect(profile.credentials[0]).toMatchObject({ kind: "bar_admission", detail: "Bar Council of Delhi", year: 2012 });
-    expect((await p.matching.directory.list()).some((a) => a.id === profile.id && a.active)).toBe(false);
-  });
-
-  it("limits sign-ups per network address", async () => {
-    // Five sign-up calls have come from 127.0.0.1 in this hour (including the failed ones).
-    const r = await new Client(base).post("/auth/signup/business", { ...BUSINESS, email: "sixth@kestrel.example" });
-    expect(r.status).toBe(403);
-    expect(r.body.error).toMatch(/Too many requests/);
+    expect((await p.matching.directory.list()).some((x) => x.id === profile.id && x.active)).toBe(false);
   });
 
   it("changes a password only with the current one, and signs out other sessions", async () => {
@@ -164,17 +157,20 @@ describe("self-service accounts", () => {
     expect((await new Client(base).post("/auth/reset", { token: late.token, password: "too late password" })).status).toBe(400);
   });
 
-  it("can close sign-up", async () => {
-    const q = createPlatform({ claude: null, research: null });
-    const s = await start(q, false);
-    try {
-      const c = new Client(s.base);
-      expect((await c.get("/auth/config")).body.signup).toBe(false);
-      expect((await c.post("/auth/signup/business", { ...BUSINESS, email: "closed@kestrel.example" })).status).toBe(403);
-      expect((await c.post("/auth/signup/attorney", { ...ATTORNEY, email: "closed@law.example" })).status).toBe(403);
-    } finally {
-      await new Promise((r) => s.server.close(r));
-      q.close();
+  it("keeps sign-up closed whatever the legacy server option says", async () => {
+    for (const signup of [true, false]) {
+      const q = createPlatform({ claude: null, research: null });
+      const s = await start(q, signup);
+      try {
+        const c = new Client(s.base);
+        expect((await c.get("/auth/config")).body.signup).toBe(false);
+        expect((await c.post("/auth/signup/business", { ...BUSINESS, email: "closed@kestrel.example" })).status).toBe(403);
+        expect((await c.post("/auth/signup/attorney", { ...ATTORNEY, email: "closed@law.example" })).status).toBe(403);
+        expect(q.auth.listUsers()).toHaveLength(0);
+      } finally {
+        await new Promise((r) => s.server.close(r));
+        q.close();
+      }
     }
   });
 });

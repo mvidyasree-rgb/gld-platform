@@ -8,6 +8,7 @@ import { createGldServer } from "../src/gld/server.js";
 import type { JsonCompleter } from "../src/gld/ai.js";
 import { HiringQuestionPlanner, MAX_HIRING_QUESTIONS, parseJson } from "../src/gld/services/hiring_ai.js";
 import { hiringQuestions } from "../src/gld/services/hiring.js";
+import { createTestCustomer } from "./helpers/accounts.js";
 
 const PW = "a long test password";
 const writer = { generate: async () => "AI summary." };
@@ -96,7 +97,7 @@ describe("AI-planned intake over HTTP", () => {
       if (set) cookie = set.split(";")[0]!;
       return { status: res.status, body: (await res.json()) as any };
     };
-    await p.accounts.signUpBusiness({ organisation: "AI Hire Org", country: "Singapore", name: "AI Hire", email: "aihire@org.example", password: PW });
+    createTestCustomer(p, { organisation: "AI Hire Org", country: "Singapore", name: "AI Hire", email: "aihire@org.example", password: PW });
     await call("POST", "/auth/login", { email: "aihire@org.example", password: PW });
     return call;
   }

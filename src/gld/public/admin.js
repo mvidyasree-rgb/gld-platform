@@ -124,6 +124,7 @@ function addAttorney() {
   const areas = GLD.state.meta.legal_areas;
   const areaBoxes = h("div", { class: "row" }, areas.map((a) => h("label", { class: "row small" }, h("input", { type: "checkbox", value: a.id }), a.label)));
   const form = h("div", { class: "stack" }, f("name", "Full name"), f("email", "Email", { type: "email" }), f("headline", "Headline"), f("countries", "Jurisdictions (comma-separated)"), h("div", { class: "field" }, h("span", null, "Practice areas"), areaBoxes), f("credential", "Bar admission (e.g. Enrolled, Bar Council of Delhi)"), f("year", "Year admitted", { type: "number", min: "1950", max: "2100" }), h("p", { class: "help" }, "New attorneys start as pending and are not matched until verified."));
+  form.prepend(h("p", { class: "tiny muted" }, "Adds a directory profile without a sign-in. To give this lawyer a login later, use Users & access → Create user → Lawyer with the same email: the login is linked to this profile. An email that already has a profile is refused."));
   const b = h("button", { class: "btn at" }, "Add attorney");
   const dlg = modal("Add attorney", form, [h("button", { class: "btn ghost", onclick: () => dlg.close() }, "Cancel"), b]);
   b.onclick = () => busy(b, async () => {
@@ -304,6 +305,88 @@ function resetLinkDialog(u) {
   });
 }
 
+/** Create user: a customer (with its organisation), attorney (pending verification) or PYNK Admin login. */
+function createUserDialog() {
+  const f = (name, label, attrs = {}, help) => h("label", { class: "field" }, h("span", null, label), h("input", { class: "input", name, id: `cu-${name}`, ...attrs }), help ? h("span", { class: "help" }, help) : null);
+  const type = h("select", { class: "select", name: "account_type", id: "cu-type" },
+    h("option", { value: "customer" }, "Customer"), h("option", { value: "attorney" }, "Lawyer"), h("option", { value: "admin" }, "PYNK Admin"));
+  const country = h("select", { class: "select", name: "country", id: "cu-country" }, h("option", { value: "" }, "Choose…"), COUNTRIES.map((c) => h("option", null, c)));
+  const areas = h("div", { class: "row", style: { flexWrap: "wrap", gap: "8px" } }, (GLD.state.meta?.legal_areas ?? []).map((a) => h("label", { class: "row small" }, h("input", { type: "checkbox", value: a.id }), a.label)));
+  const groups = {
+    customer: h("div", { class: "stack", "data-type": "customer" },
+      f("organisation", "Organisation name", { required: true }),
+      h("label", { class: "field" }, h("span", null, "Country"), country),
+      f("title", "Job title", { placeholder: "Optional" })),
+    attorney: h("div", { class: "stack", "data-type": "attorney" },
+      f("countries", "Jurisdictions (comma-separated)", { required: true, placeholder: "e.g. Singapore" }),
+      h("div", { class: "field" }, h("span", null, "Practice areas"), areas),
+      f("bar_admission", "Bar admission", { required: true, placeholder: "e.g. Advocate & Solicitor, Supreme Court of Singapore" }),
+      f("year_admitted", "Year admitted", { type: "number", required: true, min: "1950", max: String(new Date().getFullYear()) }),
+      f("headline", "Headline", { placeholder: "Optional" }),
+      h("p", { class: "tiny muted" }, "A new lawyer profile starts as pending. Verify it in Attorneys before the lawyer can be matched."),
+      h("p", { class: "tiny muted", id: "cu-link-note" }, "If a profile already exists for this email (added under Attorneys without a login), the login is linked to that profile and the details above aren't needed: the profile, including its verification status, is kept as it is.")),
+    admin: h("div", { class: "stack", "data-type": "admin" },
+      f("admin_title", "Job title", { placeholder: "Optional, e.g. GLD Operations" }),
+      h("p", { class: "tiny muted" }, "A PYNK Admin has full access to the admin portal and is not linked to any organisation.")),
+  };
+  const show = () => { for (const [k, g] of Object.entries(groups)) g.hidden = k !== type.value; };
+  type.onchange = show;
+  show();
+  const body = h("div", { class: "stack" },
+    f("name", "Full name", { required: true, autocomplete: "off" }),
+    f("email", "Email address", { type: "email", required: true, autocomplete: "off" }, "This is the username."),
+    h("label", { class: "field" }, h("span", null, "Account type"), type),
+    ...Object.values(groups),
+    h("p", { class: "tiny muted" }, "A temporary password is generated and shown once. The user must change it at first sign-in."));
+  const err = h("div");
+  body.append(err);
+  const b = h("button", { class: "btn dark", id: "cu-submit" }, "Create user");
+  const cancel = h("button", { class: "btn ghost", onclick: () => dlg.close() }, "Cancel");
+  const dlg = modal("Create user", body, [cancel, b]);
+  b.onclick = () => busy(b, async () => {
+    clear(err);
+    const v = (n) => $(`[name=${n}]`, body).value.trim();
+    const t = type.value;
+    const payload = { account_type: t, name: v("name"), email: v("email") };
+    if (t === "customer") Object.assign(payload, { organisation: v("organisation"), country: country.value, ...(v("title") ? { title: v("title") } : {}) });
+    if (t === "attorney") {
+      // Only filled-in fields are sent: for a lawyer who already has a profile none are needed.
+      const countries = v("countries").split(",").map((x) => x.trim()).filter(Boolean);
+      const practice = $$("input[type=checkbox]:checked", areas).map((c) => c.value);
+      Object.assign(payload, {
+        ...(countries.length ? { countries } : {}), ...(practice.length ? { practice_areas: practice } : {}),
+        ...(v("bar_admission") ? { bar_admission: v("bar_admission") } : {}), ...(v("year_admitted") ? { year_admitted: Number(v("year_admitted")) } : {}),
+        ...(v("headline") ? { headline: v("headline") } : {}),
+      });
+    }
+    if (t === "admin" && v("admin_title")) payload.title = v("admin_title");
+    let r;
+    try { r = await api("/admin/users", { body: payload }); } catch (x) { err.append(errorBox(x)); return; }
+    credentialsView(r, body);
+    b.remove();
+    cancel.textContent = "Done";
+    GLD.renderRoute();
+  });
+}
+
+/** The new account's username and temporary password, shown once, with a copy button. */
+function credentialsView(r, body) {
+  const kind = { customer: "Customer", attorney: "Lawyer", admin: "PYNK Admin" }[r.user.role] ?? human(r.user.role);
+  const expires = new Date(r.user.temporary_password_expires_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  const text = `Pynk Counsel sign-in: ${location.origin}\nUsername: ${r.username}\nTemporary password: ${r.temporary_password}\nIt expires on ${expires}. You will be asked to choose your own password when you first sign in.`;
+  const user = h("input", { class: "input mono", readonly: true, value: r.username, id: "cu-username", "aria-label": "Username" });
+  const pass = h("input", { class: "input mono", readonly: true, value: r.temporary_password, id: "cu-password", "aria-label": "Temporary password" });
+  const copy = h("button", { class: "btn", id: "cu-copy", onclick: async () => { try { await navigator.clipboard.writeText(text); toast("Credentials copied."); } catch { pass.select(); } } }, "Copy credentials");
+  clear(body).append(
+    h("div", { class: "notice ok small" }, `${kind} account created for ${r.user.name}${r.organisation ? ` (${r.organisation.name})` : ""}.`),
+    r.linked_profile ? h("div", { class: "notice small", id: "cu-linked" }, `Linked to the existing lawyer profile ${r.linked_profile.name} (${r.linked_profile.id}). The profile wasn't changed; its verification status is ${r.linked_profile.verification}.`) : null,
+    h("label", { class: "field" }, h("span", null, "Username (email)"), user),
+    h("label", { class: "field" }, h("span", null, "Temporary password"), pass),
+    h("div", { class: "row" }, copy),
+    h("p", { class: "small" }, "Email isn't connected, so share these credentials with the user yourself through a secure channel. Don't post them anywhere shared."),
+    h("p", { class: "tiny muted" }, `This is the only time the password is shown; GLD stores only a hash of it. The user must change it at first sign-in, by ${expires} (7 days); after that it stops working. If it is lost or expires, use Reset password to create a one-time link.`));
+}
+
 route("users", async () => {
   const r = await api("/admin/users");
   const open = r.requests.filter((q) => q.status === "open");
@@ -314,7 +397,7 @@ route("users", async () => {
     const rows = r.users.filter((u) => !f || `${u.name} ${u.email} ${u.organisation ?? ""}`.toLowerCase().includes(f));
     clear(host).append(rows.length ? table([
       { label: "User", render: (u) => h("div", null, h("div", { class: "t-title" }, u.name), h("div", { class: "tiny muted" }, u.email)) },
-      { label: "Role", render: (u) => h("div", null, h("span", { class: `pill ${u.role === "attorney" ? "at" : u.role === "customer" ? "ai" : "plain"}` }, human(u.role)), u.verification && u.verification !== "verified" ? h("div", { class: "tiny muted" }, `Verification ${u.verification}`) : null) },
+      { label: "Role", render: (u) => h("div", null, h("span", { class: `pill ${u.role === "attorney" ? "at" : u.role === "customer" ? "ai" : "plain"}` }, human(u.role)), u.must_change_password ? h("div", { class: "tiny muted" }, u.temporary_password_expires_at && Date.parse(u.temporary_password_expires_at) <= Date.now() ? "Temporary password expired: send a reset link" : "Temporary password not changed yet") : null, u.verification && u.verification !== "verified" ? h("div", { class: "tiny muted" }, `Verification ${u.verification}`) : null) },
       { label: "Organisation", render: (u) => u.organisation ?? h("span", { class: "muted" }, "—") },
       { label: "Joined", render: (u) => h("span", { class: "small muted nowrap" }, day(u.created_at)) },
       { label: "", render: (u) => h("button", { class: "btn sm ghost", "data-reset": u.email, onclick: (e) => { e.stopPropagation(); resetLinkDialog(u); } }, "Reset password") },
@@ -323,7 +406,7 @@ route("users", async () => {
   q.oninput = draw;
   draw();
   return h("div", null,
-    pageHead("Users & access", `Everyone with a GLD account. Self-service sign-up is ${r.signup ? "open" : "closed"}${r.signup ? "; attorney applicants stay unmatched until verified in Attorneys" : " (GLD_SIGNUP=closed)"}.`),
+    pageHead("Users & access", "Everyone with a GLD account. Only PYNK Admins create accounts, with Create user; new lawyers stay unmatched until verified in Attorneys.", h("button", { class: "btn dark", id: "create-user", onclick: createUserDialog }, icon("plus"), "Create user")),
     card(`Password reset requests${open.length ? ` (${open.length} open)` : ""}`, r.requests.length ? table([
       { label: "Requested", render: (x) => h("span", { class: "small nowrap" }, when(x.created_at)) },
       { label: "User", render: (x) => x.user ? h("div", null, h("div", { class: "small", style: { fontWeight: 600 } }, x.user.name), h("div", { class: "tiny muted" }, x.email)) : x.email },

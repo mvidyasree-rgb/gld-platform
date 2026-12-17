@@ -7,6 +7,7 @@ import { createPlatform, type Platform } from "../src/gld/platform.js";
 import { seedNetwork } from "../src/gld/seed.js";
 import { createGldServer } from "../src/gld/server.js";
 import { detectScenario, extractIntake } from "../src/triage/index.js";
+import { createTestCustomer } from "./helpers/accounts.js";
 
 const PW = "a long test password";
 
@@ -43,7 +44,7 @@ describe("the demo requests over HTTP", () => {
     server = createGldServer({ platform: p, demo: false, bench: false, signup: true });
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    await p.accounts.signUpBusiness({ organisation: "Demo Org", country: "India", name: "Demo", email: "demo@org.example", password: PW });
+    createTestCustomer(p, { organisation: "Demo Org", country: "India", name: "Demo", email: "demo@org.example", password: PW });
     await call("POST", "/auth/login", { email: "demo@org.example", password: PW });
   });
   afterAll(async () => {

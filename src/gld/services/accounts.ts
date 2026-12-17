@@ -1,15 +1,19 @@
-// AccountService v1: self-service sign-up, password change and password reset.
+// AccountService v1: admin-created accounts, password change and password reset.
 //
-// - Businesses sign up and become the owner of a new organisation (14-day trial).
-// - Attorneys apply; their profile starts "pending" and is not matched until an admin verifies it.
-// - Admin accounts are never created here.
+// - There is no self-service sign-up. Only a signed-in PYNK Admin creates accounts
+//   (createUserByAdmin): a customer (owner of a new organisation on a 14-day trial), an attorney
+//   (profile "pending", not matched until an admin verifies it) or another PYNK Admin. No second
+//   approval is needed; every creation is audited.
+// - Each gets a temporary password, returned once, that must be changed at first sign-in within
+//   7 days (then only an admin reset link helps); only its hash is stored. With no email provider,
+//   the admin shares it.
 // - Forgot password never reveals whether an email has an account. With no email provider
 //   connected, the request goes to admins, who issue a one-time link (1 hour) and pass it on.
 //   Only a hash of each reset token is stored, and a token works once.
 
 import { randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
-import { PasswordSchema, tokenHash, type AuthService } from "../auth.js";
+import { PasswordSchema, TEMP_PASSWORD_DAYS, temporaryPassword, tokenHash, type AuthService } from "../auth.js";
 import { GldError, parse, requireRole, requireUser, systemCtx, type AuditService, type Ctx, type ServiceContract } from "../core.js";
 import type { GldDatabase, Repo } from "../db.js";
 import { GLD_LEGAL_AREAS, type Organisation, type PublicUser, type Subscription } from "../model.js";
@@ -42,33 +46,44 @@ export interface ResetRequest {
 const email = z.email("Enter a valid email address.").max(200).transform((e) => e.trim().toLowerCase());
 const name = z.string().trim().min(2, "Enter your name.").max(200);
 
-export const BusinessSignUpSchema = z
-  .object({ organisation: z.string().trim().min(2, "Enter your organisation's name.").max(200), country: z.string().trim().min(2, "Choose a country.").max(100), name, title: z.string().trim().max(200).optional(), email, password: PasswordSchema })
-  .strict();
-export const AttorneyApplicationSchema = z
-  .object({
-    name,
-    email,
-    password: PasswordSchema,
-    headline: z.string().trim().max(300).default(""),
-    countries: z.array(z.string().trim().min(2).max(100)).min(1, "Add at least one jurisdiction.").max(20),
-    practice_areas: z.array(z.enum(GLD_LEGAL_AREAS)).min(1, "Choose at least one practice area."),
-    bar_admission: z.string().trim().min(3, "Describe your bar admission.").max(300),
-    year_admitted: z.number().int().min(1950).max(2100),
-  })
-  .strict();
+/** A lawyer's profile details, for a new profile. */
+const LawyerProfileFields = z.object({
+  headline: z.string().trim().max(300).default(""),
+  countries: z.array(z.string().trim().min(2).max(100)).min(1, "Add at least one jurisdiction.").max(20),
+  practice_areas: z.array(z.enum(GLD_LEGAL_AREAS)).min(1, "Choose at least one practice area."),
+  bar_admission: z.string().trim().min(3, "Describe the bar admission.").max(300),
+  year_admitted: z.number().int().min(1950).max(2100),
+}).shape;
+const NewLawyerProfileSchema = z.object(LawyerProfileFields);
+/** A PYNK Admin creating a login. The fields depend on the account type; no password is sent. */
+const AdminOrgFields = { organisation: z.string().trim().min(2, "Enter the organisation's name.").max(200), country: z.string().trim().min(2, "Choose a country.").max(100), title: z.string().trim().max(200).optional() };
+export const AdminCreateUserSchema = z.discriminatedUnion("account_type", [
+  z.object({ account_type: z.literal("customer"), name, email, ...AdminOrgFields }).strict(),
+  // The profile fields are needed only when no lawyer profile has this email yet; for an existing
+  // profile-only lawyer the login is linked to that profile and these fields are ignored.
+  z.object({ account_type: z.literal("attorney"), name, email, ...NewLawyerProfileSchema.partial().shape }).strict(),
+  z.object({ account_type: z.literal("admin"), name, email, title: z.string().trim().max(200).optional() }).strict(),
+], { error: "Choose an account type: customer, attorney or admin." });
+export type AdminCreatedUser = {
+  user: PublicUser;
+  username: string;
+  temporary_password: string;
+  organisation: Organisation | null;
+  /** Set when the login was linked to a lawyer profile that already existed (left unchanged). */
+  linked_profile: { id: string; name: string; verification: string } | null;
+};
+
 const ChangePasswordSchema = z.object({ current_password: z.string().min(1).max(200), new_password: PasswordSchema }).strict();
 const ResetSchema = z.object({ token: z.string().min(20).max(200), password: PasswordSchema }).strict();
 
 export const ACCOUNTS_CONTRACT: ServiceContract = {
   name: "AccountService",
   version: ACCOUNTS_VERSION,
-  description: "Self-service sign-up for businesses and attorney applicants, password change, and admin-issued one-time password resets.",
+  description: "Admin-created customer, attorney and admin accounts (no self-service sign-up), password change, and admin-issued one-time password resets.",
   operations: {
-    signUpBusiness: { input: BusinessSignUpSchema as never, output: "PublicUser" },
-    applyAttorney: { input: AttorneyApplicationSchema as never, output: "PublicUser" },
     changePassword: { input: ChangePasswordSchema as never, output: "{ ok }" },
     resetPassword: { input: ResetSchema as never, output: "{ ok }" },
+    createUserByAdmin: { input: AdminCreateUserSchema as never, output: "{ user, username, temporary_password, organisation, linked_profile }" },
   },
 };
 
@@ -76,11 +91,13 @@ export class AccountService {
   readonly contract = ACCOUNTS_CONTRACT;
   readonly resets: Repo<PasswordReset>;
   readonly requests: Repo<ResetRequest>;
+  readonly #db: GldDatabase;
 
   constructor(
     db: GldDatabase,
     private readonly deps: { auth: AuthService; orgs: Repo<Organisation>; subscriptions: Repo<Subscription>; matching: AttorneyMatchingService; audit: AuditService; notifications: NotificationService; now: () => Date },
   ) {
+    this.#db = db;
     this.resets = db.table<PasswordReset>("password_resets", (r) => ({ owner_id: r.user_id }));
     this.requests = db.table<ResetRequest>("reset_requests", (r) => ({ status: r.status, owner_id: r.user_id }));
   }
@@ -89,41 +106,92 @@ export class AccountService {
     return new Date(this.deps.now().getTime() + offsetMs).toISOString();
   }
   #assertNewEmail(address: string) {
-    if (this.deps.auth.findByEmail(address)) throw new GldError("conflict", "An account with this email already exists. Sign in or reset your password.");
+    if (this.deps.auth.findByEmail(address)) throw new GldError("conflict", `A user with ${address} already exists. No account was created. To give them a new password, use Reset password on their row in Users & access.`);
   }
   #checkPassword(password: string, address: string) {
     if (password.trim().toLowerCase() === address) throw new GldError("validation", "Your password can't be your email address.");
+  }
+  /** A business organisation with its 14-day trial, for an admin-created customer. */
+  #createOrganisation(name: string, country: string): Organisation {
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 32) || "org";
+    const org: Organisation = { id: `org-${slug}-${randomBytes(3).toString("hex")}`, name, type: "business", country, entities: [name], sample: false, created_at: this.#iso() };
+    this.deps.orgs.put(org);
+    this.deps.subscriptions.put({ id: `sub-${org.id}`, org_id: org.id, plan: "business_essentials", status: "trialing", seats: 5, price_minor: 0, currency: "USD", interval: "month", started_at: this.#iso(), renews_at: this.#iso(TRIAL_DAYS * 86_400_000) });
+    return org;
+  }
+  /**
+   * The lawyer profile with this email that a new login may be linked to, or null when there is none.
+   * A profile that already has a login (under any email), or an email shared by more than one profile,
+   * is refused: nothing is created and the profile is left as it is.
+   */
+  #linkableAttorneyProfile(address: string) {
+    const matches = this.deps.matching.profiles.list().filter((p) => p.email.toLowerCase() === address);
+    if (!matches.length) return null;
+    if (matches.length > 1) {
+      throw new GldError("conflict", `More than one lawyer profile uses ${address} (${matches.map((p) => p.id).join(", ")}). No account was created. Review these profiles in Attorneys first.`);
+    }
+    const existing = matches[0]!;
+    const login = this.deps.auth.userForAttorney(existing.id);
+    if (login) {
+      throw new GldError("conflict", `The lawyer profile for ${address} (${existing.name}, ${existing.id}) is already linked to the login ${login.email}. No account was created and the profile was not changed. Use Reset password for that login instead.`);
+    }
+    return existing;
+  }
+  /** A pending (unverified) attorney profile for an admin-created lawyer. */
+  #createAttorneyProfile(d: { name: string; email: string; headline: string; countries: string[]; practice_areas: (typeof GLD_LEGAL_AREAS)[number][]; bar_admission: string; year_admitted: number }): string {
+    const id = `att-${randomUUID().slice(0, 8)}`;
+    this.deps.matching.addProfile(systemCtx, { id, name: d.name, email: d.email, headline: d.headline, countries: d.countries, practice_areas: d.practice_areas, credentials: [{ kind: "bar_admission", jurisdiction: d.countries[0]!, detail: d.bar_admission, year: d.year_admitted }] });
+    return id;
   }
   async #tellAdmins(kind: string, title: string, body: string, link: string) {
     for (const admin of this.deps.auth.listUsers({ role: "admin" })) await this.deps.notifications.notify({ user_id: admin.id, org_id: null, kind, title, body, link });
   }
 
-  /** A business creates its organisation and owner account. */
-  async signUpBusiness(input: unknown): Promise<PublicUser> {
-    const d = parse(BusinessSignUpSchema, input, "sign-up");
-    this.#assertNewEmail(d.email);
-    this.#checkPassword(d.password, d.email);
-    const slug = d.organisation.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 32) || "org";
-    const org: Organisation = { id: `org-${slug}-${randomBytes(3).toString("hex")}`, name: d.organisation, type: "business", country: d.country, entities: [d.organisation], sample: false, created_at: this.#iso() };
-    this.deps.orgs.put(org);
-    this.deps.subscriptions.put({ id: `sub-${org.id}`, org_id: org.id, plan: "business_essentials", status: "trialing", seats: 5, price_minor: 0, currency: "USD", interval: "month", started_at: this.#iso(), renews_at: this.#iso(TRIAL_DAYS * 86_400_000) });
-    const user = this.deps.auth.createUser({ email: d.email, name: d.name, role: "customer", org_id: org.id, org_role: "owner", attorney_id: null, title: d.title || null, password: d.password });
-    this.deps.audit.record({ user }, "account.signed_up", { type: "organisation", id: org.id, label: org.name }, `Business sign-up: ${org.name} (${org.country}), ${TRIAL_DAYS}-day trial.`, org.id);
-    await this.#tellAdmins("account.signed_up", "New business sign-up", `${user.name} created ${org.name} (${org.country}).`, "#/customers");
-    return user;
-  }
-
-  /** An attorney applies; the profile stays pending until an admin verifies it. */
-  async applyAttorney(input: unknown): Promise<PublicUser> {
-    const d = parse(AttorneyApplicationSchema, input, "attorney application");
-    this.#assertNewEmail(d.email);
-    this.#checkPassword(d.password, d.email);
-    const id = `att-${randomUUID().slice(0, 8)}`;
-    this.deps.matching.addProfile(systemCtx, { id, name: d.name, email: d.email, headline: d.headline, countries: d.countries, practice_areas: d.practice_areas, credentials: [{ kind: "bar_admission", jurisdiction: d.countries[0]!, detail: d.bar_admission, year: d.year_admitted }] });
-    const user = this.deps.auth.createUser({ email: d.email, name: d.name, role: "attorney", org_id: null, org_role: null, attorney_id: id, title: null, password: d.password });
-    this.deps.audit.record({ user }, "account.attorney_applied", { type: "attorney", id, label: d.name }, `Attorney application (${d.countries.join(", ")}): pending verification.`, null);
-    await this.#tellAdmins("account.attorney_applied", "Attorney application to verify", `${d.name} (${d.countries.join(", ")}) applied. Verify their bar admission before they can be matched.`, "#/admin-attorneys");
-    return user;
+  /**
+   * PYNK Admin only: creates a customer (with its organisation), attorney or admin login. A lawyer
+   * whose email already has a profile (e.g. one added under Attorneys without a login) gets a login
+   * linked to that profile, which is kept exactly as it is (verification included); otherwise a new
+   * pending profile is made. A temporary password is generated and returned once; only its hash is
+   * stored, and the user must change it at first sign-in. Nothing is emailed: the admin shares it.
+   * All records are written in one transaction, so a failure leaves nothing behind.
+   */
+  createUserByAdmin(ctx: Ctx, input: unknown): AdminCreatedUser {
+    requireRole(ctx, "admin");
+    const d = parse(AdminCreateUserSchema, input, "new user");
+    this.#assertNewEmail(d.email); // unique across every login, whatever its role
+    const password = temporaryPassword();
+    const base = { email: d.email, name: d.name, password, must_change_password: true, temporary_password_expires_at: this.#iso(TEMP_PASSWORD_DAYS * 86_400_000) } as const;
+    return this.#db.transaction(() => {
+      let organisation: Organisation | null = null;
+      let linked: AdminCreatedUser["linked_profile"] = null;
+      let user: PublicUser;
+      let what: string;
+      if (d.account_type === "customer") {
+        organisation = this.#createOrganisation(d.organisation, d.country);
+        user = this.deps.auth.createUser({ ...base, role: "customer", org_id: organisation.id, org_role: "owner", attorney_id: null, title: d.title || null });
+        what = `Customer account for ${organisation.name} (${organisation.country})`;
+      } else if (d.account_type === "attorney") {
+        const existing = this.#linkableAttorneyProfile(d.email);
+        if (existing) {
+          user = this.deps.auth.createUser({ ...base, role: "attorney", org_id: null, org_role: null, attorney_id: existing.id, title: null });
+          linked = { id: existing.id, name: existing.name, verification: existing.verification.status };
+          what = `Attorney account linked to the existing profile ${existing.name} (${existing.id}; verification ${existing.verification.status}, unchanged)`;
+        } else {
+          const { account_type: _t, name: _n, email: _e, ...fields } = d;
+          const missing = ([["countries", "jurisdictions"], ["practice_areas", "practice areas"], ["bar_admission", "bar admission"], ["year_admitted", "year admitted"]] as const).filter(([k]) => fields[k] === undefined).map(([, label]) => label);
+          if (missing.length) throw new GldError("validation", `No lawyer profile uses ${d.email} yet, so a new one will be created: add the ${missing.join(", ")}.`);
+          const profile = parse(NewLawyerProfileSchema, fields, "new user");
+          const id = this.#createAttorneyProfile({ name: d.name, email: d.email, ...profile });
+          user = this.deps.auth.createUser({ ...base, role: "attorney", org_id: null, org_role: null, attorney_id: id, title: null });
+          what = "Attorney account (new profile, pending verification)";
+        }
+      } else {
+        user = this.deps.auth.createUser({ ...base, role: "admin", org_id: null, org_role: null, attorney_id: null, title: d.title || null });
+        what = "PYNK Admin account";
+      }
+      this.deps.audit.record(ctx, "account.created_by_admin", { type: "user", id: user.id, label: user.email }, `${what} created with a temporary password (to be changed at first sign-in).`, user.org_id);
+      return { user, username: user.email, temporary_password: password, organisation, linked_profile: linked };
+    });
   }
 
   changePassword(ctx: Ctx, input: unknown, currentToken: string | undefined): { ok: true } {

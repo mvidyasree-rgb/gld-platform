@@ -401,6 +401,9 @@ p { margin: 0; }
 .login-main { display: flex; flex-direction: column; min-width: 0; padding: 24px clamp(20px, 4vw, 48px) 28px; }
 .login-top { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-height: 34px; }
 .login-top .login-brand { display: none; margin-right: auto; }
+/* One column (first sign-in password change): no artwork panel, so the brand sits in the top bar. */
+.login.login-single { grid-template-columns: minmax(0, 1fr); }
+.login.login-single .login-top .login-brand { display: inline-flex; }
 .login-center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 32px 0; }
 .login-card { width: min(424px, 100%); padding: 36px; background: var(--lg-card); border: 1px solid var(--lg-line); border-radius: 14px; box-shadow: var(--lg-shadow); }
 .login-note { margin: 0; max-width: 40ch; text-align: center; font-size: 13px; color: var(--mute); }

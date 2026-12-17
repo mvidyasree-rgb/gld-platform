@@ -4,7 +4,7 @@ import type { Quote } from "../attorney_escalation/index.js";
 import type { DocumentRequest } from "../triage/document_requests.js";
 export type { DocumentRequest };
 
-/** Countries GLD serves: offered in sign-up, follow-up questions and fact corrections. */
+/** Countries GLD serves: offered when creating accounts, in follow-up questions and fact corrections. */
 export const GLD_COUNTRIES = ["India", "United Kingdom", "Germany", "France", "Ireland", "Singapore", "United States", "Australia", "Canada", "Netherlands", "Spain", "United Arab Emirates", "Philippines", "Malaysia", "Thailand", "Vietnam", "Japan"] as const;
 const COUNTRY_ALIASES: Record<string, string> = { uk: "United Kingdom", gb: "United Kingdom", "great britain": "United Kingdom", england: "United Kingdom", us: "United States", usa: "United States", "united states of america": "United States", uae: "United Arab Emirates", de: "Germany", deutschland: "Germany", in: "India", bharat: "India", fr: "France", ie: "Ireland", nl: "Netherlands", es: "Spain", sg: "Singapore", au: "Australia", ca: "Canada", ph: "Philippines", "the philippines": "Philippines", phillipines: "Philippines", philipines: "Philippines", phillippines: "Philippines", "republic of the philippines": "Philippines", my: "Malaysia", th: "Thailand", vn: "Vietnam", "viet nam": "Vietnam", "việt nam": "Vietnam", jp: "Japan", nippon: "Japan", nihon: "Japan" };
 /** The supported country a customer typed (any case, common codes and aliases), or null. */
@@ -59,6 +59,10 @@ export interface User {
   password_hash: string;
   title: string | null;
   created_at: string;
+  /** Set on accounts a PYNK Admin creates with a temporary password; cleared when the user sets their own password. */
+  must_change_password?: boolean;
+  /** When that temporary password stops working (7 days after the account was created). */
+  temporary_password_expires_at?: string;
 }
 export type PublicUser = Omit<User, "password_hash">;
 
