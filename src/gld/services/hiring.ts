@@ -135,14 +135,32 @@ export const SG_PR_GRADUATED: Readonly<Record<string, { y1: [number, number]; y2
   "Above 70": { y1: [3.5, 5], y2: [3.5, 5] },
 };
 const SG_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-export type SgMonth = { y: number; m: number }; // m: 0 = January
-/** "March 2025", "Mar 2025", "03/2025" or "2025-03"; null when it can't be read. */
+export type SgMonth = { y: number; m: number; d?: number }; // m: 0 = January; d only when a full date was given
+const sgMonthWord = (word: string) => SG_MONTHS.findIndex((x) => x.toLowerCase() === word || (word.length >= 3 && x.toLowerCase().startsWith(word)));
+/** Step 14 (E3): a full date, kept only when the day exists in that month (so "31 February 2025" is rejected). */
+function sgFullDate(y: number, m: number, d: number): SgMonth | null {
+  if (m < 0 || m > 11 || y < 1900 || d < 1 || d > new Date(y, m + 1, 0).getDate()) return null;
+  return { y, m, d };
+}
+/** "March 2025", "Mar 2025", "03/2025" or "2025-03"; or (Step 14, E3) a full date: "15 March 2025", "March 15, 2025" or "2025-03-15".
+ *  A numeric day/month date such as "03/04/2025" is read only when it can't be confused with month/day (the day is above 12, or both are equal).
+ *  null when it can't be read, so the checklist asks for the date rather than guessing. */
 export function sgParseMonth(s: string | null | undefined): SgMonth | null {
   const t = (s ?? "").trim().toLowerCase();
-  let m = t.match(/^([a-z]+)\.?,?\s+(\d{4})$/);
+  let m = t.match(/^(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]+)\.?,?\s+(\d{4})$/);
+  if (m) { const i = sgMonthWord(m[2]!); return i === -1 ? null : sgFullDate(Number(m[3]), i, Number(m[1])); }
+  m = t.match(/^([a-z]+)\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})$/);
+  if (m) { const i = sgMonthWord(m[1]!); return i === -1 ? null : sgFullDate(Number(m[3]), i, Number(m[2])); }
+  m = t.match(/^(\d{4})\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*(\d{1,2})$/);
+  if (m) return sgFullDate(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  m = t.match(/^(\d{1,2})\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*(\d{4})$/);
   if (m) {
-    const word = m[1]!;
-    const i = SG_MONTHS.findIndex((x) => x.toLowerCase() === word || (word.length >= 3 && x.toLowerCase().startsWith(word)));
+    const [d, mo] = [Number(m[1]), Number(m[2])];
+    return d <= 12 && d !== mo ? null : sgFullDate(Number(m[3]), mo - 1, d);
+  }
+  m = t.match(/^([a-z]+)\.?,?\s+(\d{4})$/);
+  if (m) {
+    const i = sgMonthWord(m[1]!);
     return i === -1 ? null : { y: Number(m[2]), m: i };
   }
   m = t.match(/^(\d{1,2})\s*[/.-]\s*(\d{4})$/);
@@ -156,6 +174,10 @@ const sgFromIndex = (i: number): SgMonth => ({ y: Math.floor(i / 12), m: i % 12 
 /** "1 April 2026". */
 export const sgFirstOf = (x: SgMonth) => `1 ${SG_MONTHS[x.m]} ${x.y}`;
 const sgDate = (d: Date) => `${d.getDate()} ${SG_MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+/** Step 14 (E3): a numeric date like "03/04/2025", where day and month could be either way round. */
+const sgAmbiguousDate = (t: string) => { const m = t.trim().match(/^(\d{1,2})\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*\d{4}$/); return !!m && Number(m[1]) <= 12 && Number(m[2]) <= 12 && m[1] !== m[2]; };
+/** Step 14 (E3): "on 15 March 2025" for a full date, otherwise "in March 2025" as entered. */
+const sgPrSince = (since: string | null, p: SgMonth | null) => p?.d !== undefined ? `on ${p.d} ${SG_MONTHS[p.m]} ${p.y}` : `in ${since}`;
 /** The year of PR status on a date (3 means the third year onwards), with the months in which years 2 and 3 start.
  *  null when the start month can't be read or is after the date. */
 export function sgPrYear(start: string | null | undefined, on: Date): { year: 1 | 2 | 3; year2From: SgMonth; year3From: SgMonth } | null {
@@ -163,6 +185,8 @@ export function sgPrYear(start: string | null | undefined, on: Date): { year: 1 
   if (!p) return null;
   const now = on.getFullYear() * 12 + on.getMonth();
   if (sgMonthIndex(p) > now) return null;
+  // Step 14 (E3): a full date later this month is in the future too, so it is not treated as a past PR date.
+  if (p.d !== undefined && sgMonthIndex(p) === now && p.d > on.getDate()) return null;
   const year2From = sgFromIndex(sgMonthIndex(p) + 13), year3From = sgFromIndex(sgMonthIndex(p) + 25);
   return { year: now < sgMonthIndex(year2From) ? 1 : now < sgMonthIndex(year3From) ? 2 : 3, year2From, year3From };
 }
@@ -180,7 +204,7 @@ function singaporeQuestions(a: Record<string, string>): FollowUpQuestion[] {
     "GLD's Singapore hiring service covers Singapore Citizens and PRs only. CPF contributions apply to Citizens and PRs.", SG_RESIDENCY_OPTIONS);
   if (!answered(a, "sg_residency") || singaporeOutOfScope("Singapore", a)) return qs;
   if (sgPr(val(a, "sg_residency"))) q("pr_start_month", false, "In which month and year did they become a Singapore PR (for example, March 2025)?",
-    "CPF Board's rates for a Permanent Resident depend on the year of PR status: lower graduated rates apply in the first two years. The checklist uses the month to work out which year applies; if you leave it blank, it shows the possible rates.");
+    "CPF Board's rates for a Permanent Resident depend on the year of PR status: lower graduated rates apply in the first two years. The checklist uses the month to work out which year applies (a full date, such as 15 March 2025, also works); if you leave it blank, it shows the possible rates.");
   q("engaging_entity", true, "Will your own company, registered in Singapore, employ them directly?",
     "GLD's Singapore hiring service covers direct hiring by a company registered in Singapore.", SG_ENTITY_OPTIONS);
   if (!answered(a, "engaging_entity") || singaporeOutOfScope("Singapore", a)) return qs;
@@ -282,6 +306,45 @@ export function sgPlaceOfWork(answer: string | null | undefined): string {
   if (/^hybrid/i.test(answer)) return "the Employer's office at [office address in Singapore] and the Employee's home, under a hybrid arrangement [state the office and home days]";
   return answer;
 }
+/** Step 14 (L2): the place of work for the offer letter, which is written by "we" to "you". The contract keeps its defined terms. */
+export function sgOfferPlaceOfWork(answer: string | null | undefined): string {
+  if (!answer) return "[place of work]";
+  if (/^at our office/i.test(answer)) return "our office at [office address in Singapore]";
+  if (/^remote/i.test(answer)) return "your home in Singapore [confirm the address and any days at our office]";
+  if (/^hybrid/i.test(answer)) return "our office at [office address in Singapore] and your home, under a hybrid arrangement [state the office and home days]";
+  return answer;
+}
+
+/** Step 14 (E2): a salary given in a currency other than SGD is flagged, never converted. null when it is in SGD or has no currency. */
+export function sgNonSgdPay(a: Record<string, string>): string | null {
+  const pay = val(a, "pay");
+  const p = parsePay(pay);
+  return pay && p?.currency && p.currency !== "SGD" ? pay : null;
+}
+export function sgNonSgdNote(a: Record<string, string>, where: "letter" | "contract" | "checklist"): string {
+  const pay = sgNonSgdPay(a);
+  if (!pay) return "";
+  const what = `The salary you entered (${pay}) is not clearly stated in Singapore dollars (SGD)`;
+  return where === "checklist"
+    ? ` ${what}: confirm the salary currency and how CPF contributions apply to it. GLD has not converted it to SGD.`
+    : ` [${what}. Confirm the salary currency, and how CPF contributions apply to it, before ${where === "letter" ? "issuing this letter" : "using this contract"}. GLD has not converted it to SGD.]`;
+}
+
+/** Step 14 (document safeguard): what is still to be completed in a Singapore draft. Signature blanks ("[ ]") are left for signing and not counted. */
+export function sgDocumentReadiness(text: string): { ready: boolean; placeholders: string[]; legal_review_notes: string[] } {
+  const placeholders = [...new Set(text.match(/\[[^\]\n]+\]/g) ?? [])].filter((p) => p !== "[ ]");
+  const legal_review_notes = placeholders.filter((p) => /lawyer|legal review|counsel|tax adviser/i.test(p));
+  return { ready: placeholders.length === 0, placeholders, legal_review_notes };
+}
+/** The notice put at the top of a Singapore draft that still has placeholders. It has no square brackets, so it doesn't count itself. */
+export const SG_NOT_READY = "NOT READY TO ISSUE";
+export const SG_NOT_READY_NOTE = "It is not ready to issue while any placeholder in square brackets or legal-review note remains.";
+export function sgNotReadyNotice(text: string, doc: "employment contract" | "offer letter"): string {
+  const r = sgDocumentReadiness(text);
+  if (r.ready) return "";
+  const n = r.placeholders.length, m = r.legal_review_notes.length;
+  return `${SG_NOT_READY} – This ${doc} still contains ${n} placeholder${n === 1 ? "" : "s"} in square brackets${m ? `, including ${m} that need${m === 1 ? "s" : ""} review by a Singapore lawyer or tax adviser` : ""}. Do not send it or ask anyone to sign it until every placeholder has been completed or removed${m ? ", the legal-review points have been resolved," : ""} and a qualified Singapore lawyer has reviewed it. Delete this notice only then.`;
+}
 
 /** Singapore benefits clause: the answer given, plus the Key Employment Terms medical-benefits item as a placeholder. */
 function sgBenefitsClause(benefits: string | null | undefined): string {
@@ -295,13 +358,27 @@ function sgBenefitsClause(benefits: string | null | undefined): string {
 
 type SgProbation = { state: "yes" | "no" | "unknown"; sentence: string };
 
+/** Step 14 (E1): the probation answer, read once for both the contract and the offer letter.
+ *  No answer, or an unsure one, is "unknown": neither document assumes probation exists or doesn't. */
+export function sgProbationAnswer(answer: string | null | undefined): { state: SgProbation["state"]; period: string } {
+  if (!answer || /not sure|unsure|undecided|to be (confirmed|decided)|\btbc\b|don'?t know/i.test(answer)) return { state: "unknown", period: "[probation period]" };
+  if (/^(no|none)\b/i.test(answer)) return { state: "no", period: "" };
+  const m = answer.match(/(\d+(?:\.\d+)?)\s*(day|week|month|year)s?\b/i);
+  return { state: "yes", period: m ? `${m[1]} ${m[2]!.toLowerCase()}${m[1] === "1" ? "" : "s"}` : "[probation period]" };
+}
+export const SG_PROBATION_CONFIRM = "[Confirm the probation arrangement: state the probation period, or state that there is no probation period. It must be the same in the employment contract and the offer letter.]";
+/** The offer letter's probation sentence, from the same reading as the contract. */
+export function sgOfferProbation(answer: string | null | undefined): string {
+  const p = sgProbationAnswer(answer);
+  return p.state === "unknown" ? SG_PROBATION_CONFIRM : p.state === "no" ? "There is no probation period." : `You will be on probation for ${p.period}, as set out in the employment contract.`;
+}
+
 /** The probation clause from the customer's answer: the duration they gave, none, or a placeholder. */
 function singaporeProbation(base: string, answer: string | null | undefined): SgProbation {
-  if (!answer) return { state: "unknown", sentence: `[If there is a probation period:] ${base.replace("[3 / 6] months", "[probation period]")}` };
-  if (/^no\b/i.test(answer)) return { state: "no", sentence: "There is no probation period." };
-  const m = answer.match(/(\d+(?:\.\d+)?)\s*(day|week|month|year)s?\b/i);
-  const period = m ? `${m[1]} ${m[2]!.toLowerCase()}${m[1] === "1" ? "" : "s"}` : "[probation period]";
-  return { state: "yes", sentence: base.replace("[3 / 6] months", period) };
+  const p = sgProbationAnswer(answer);
+  if (p.state === "unknown") return { state: "unknown", sentence: `${SG_PROBATION_CONFIRM} [If there is a probation period:] ${base.replace("[3 / 6] months", "[probation period]")}` };
+  if (p.state === "no") return { state: "no", sentence: "There is no probation period." };
+  return { state: "yes", sentence: base.replace("[3 / 6] months", p.period) };
 }
 
 /** Termination wording that follows the answers: no "After probation" without probation, and no invented early-termination notice for a fixed term. */
@@ -309,6 +386,11 @@ function singaporeTermination(base: string, state: SgProbation["state"], term: s
   const after = state === "yes" ? "After probation, " : state === "unknown" ? "After any probation period, " : "";
   if (/fixed/i.test(term)) {
     return `${after}${after ? "b" : "B"}efore the fixed term ends, either party may end employment early only as this contract allows: [state whether early termination is allowed and, if so, the written notice (the same for both parties) or salary in lieu required; to be confirmed by a Singapore lawyer]. The Employer may dismiss for misconduct after due inquiry.`;
+  }
+  // Step 14 (E4): employment for a project ends when the work is completed (Employment Act 1968, s. 9(1), stated in the start clause).
+  // GLD does not decide how it may be ended earlier, so that is a placeholder for a Singapore lawyer, not the permanent notice clause.
+  if (/project/i.test(term)) {
+    return `${after}${after ? "b" : "B"}efore the project is completed, either party may end employment early only as this contract allows: [state whether early termination before the project is completed is allowed and, if so, the written notice (the same for both parties) or salary in lieu required; to be confirmed by a Singapore lawyer]. The Employer may dismiss for misconduct after due inquiry.`;
   }
   return base.replace(/^After probation, either/, `${after}${after ? "either" : "Either"}`);
 }
@@ -455,12 +537,13 @@ export function singaporeCpf(base: string, a: Record<string, string>, on: Date =
   else {
     const since = val(a, "pr_start_month");
     const pr = sgPrYear(since, on);
+    const parsedSince = sgParseMonth(since);
     const grad = band ? SG_PR_GRADUATED[band.band] : undefined;
     if (pr && pr.year === 3) {
-      rates = `They became a PR in ${since}, so they have been in the third year of PR status since ${sgFirstOf(pr.year3From)} and the full rates apply. ${band ? fullOne + next : allText}`;
+      rates = `They became a PR ${sgPrSince(since, parsedSince)}, so they have been in the third year of PR status since ${sgFirstOf(pr.year3From)} and the full rates apply. ${band ? fullOne + next : allText}`;
     } else if (pr) {
       const n = pr.year as 1 | 2;
-      const head = `They became a PR in ${since}, so on ${sgDate(on)} they are in year ${n} of PR status (${n === 1 ? `year 2 starts on ${sgFirstOf(pr.year2From)}` : `since ${sgFirstOf(pr.year2From)}`}; year 3 starts on ${sgFirstOf(pr.year3From)}), and CPF Board's lower graduated rates apply until year 3. CPF Board's 2026 and 2027 rate tables use the same graduated rates. `;
+      const head = `They became a PR ${sgPrSince(since, parsedSince)}, so on ${sgDate(on)} they are in year ${n} of PR status (${n === 1 ? `year 2 starts on ${sgFirstOf(pr.year2From)}` : `since ${sgFirstOf(pr.year2From)}`}; year 3 starts on ${sgFirstOf(pr.year3From)}), and CPF Board's lower graduated rates apply until year 3. CPF Board's 2026 and 2027 rate tables use the same graduated rates. `;
       if (band && grad) {
         const [e, w] = n === 1 ? grad.y1 : grad.y2;
         const [f1, f2] = pr.year3From.y >= 2027 ? band.y2027 : band.y2026;
@@ -474,8 +557,8 @@ export function singaporeCpf(base: string, a: Record<string, string>, on: Date =
       }
       rates = `${sgEnd(rates)}${SG_PR_JOINT} `;
     } else {
-      const parsed = sgParseMonth(since);
-      const head = `${!since ? "You did not give the month they became a PR" : parsed ? `The month they became a PR (${since}) is after ${sgDate(on)}` : `The month they became a PR ("${since}") could not be read`}, so GLD has not worked out which year of PR status, or which rate, applies. `;
+      const parsed = parsedSince;
+      const head = `${!since ? "You did not give the month they became a PR" : parsed ? `The ${parsed.d !== undefined ? "date" : "month"} they became a PR (${since}) is after ${sgDate(on)}` : (sgAmbiguousDate(since) ? `The date they became a PR ("${since}") could be read as day/month or month/day` : `The month they became a PR ("${since}") could not be read`)}, so GLD has not worked out which year of PR status, or which rate, applies. `;
       rates = head + (band && grad
         ? `For the CPF age band you selected (${bandName}), for monthly wages above S$750: in year 1 of PR status, ${sgPct(grad.y1[0], grad.y1[1])}; in year 2, ${sgPct(grad.y2[0], grad.y2[1])}; from year 3, the full rate. ${fullOne.replace(`For the CPF age band you selected (${bandName}), CPF Board's rate`, "CPF Board's full rate for that band")}${next}`
         : `For monthly wages above S$750, year 1 of PR status: ${sgGradAll(1)}; year 2: ${sgGradAll(2)}; from year 3, the full rates. ${allText}`);
@@ -485,7 +568,7 @@ export function singaporeCpf(base: string, a: Record<string, string>, on: Date =
   let detail = allText ? base.replace(all, sgEnd(rates)) : base;
   const basic = sgBasicMonthly(a);
   if (basic !== null && basic > SG_OW_CEILING) detail += ` The basic monthly salary you entered (${sgd(basic)}) is above the S$8,000 Ordinary Wage ceiling, so CPF on Ordinary Wages is payable only up to S$8,000 a month.`;
-  return detail;
+  return detail + sgNonSgdNote(a, "checklist");
 }
 
 /** The questions still open, in the order they should be asked. */
@@ -736,7 +819,9 @@ export function sampleContract(country: string | null, a: Record<string, string>
   const startText = start && !/not decided|asap|as soon/i.test(start) ? start : "[start date]";
   const employer = viaEor(entity) ? "[Employer of Record name], acting as employer of record for [your company name]" : "[Company name]";
   const companyLaw = abroad(entity) ? "a company organised under the laws of [country of incorporation]" : `a company organised under the laws of ${inCountry(c)}`;
-  const review = `This is a sample contract generated from your answers. It is not legal advice and has not been reviewed by a lawyer. Have it checked by a qualified employment counsel in ${inCountry(c)} before you use it, and replace every [bracketed] placeholder.`;
+  const review0 = `This is a sample contract generated from your answers. It is not legal advice and has not been reviewed by a lawyer. Have it checked by a qualified employment counsel in ${inCountry(c)} before you use it, and replace every [bracketed] placeholder.`;
+  // Step 14 (L1): Singapore drafts say "placeholder in square brackets", so the word "[bracketed]" is not itself a placeholder.
+  const review = sgEmp ? review0.replace("every [bracketed] placeholder", "every placeholder in square brackets") : review0;
   const parts: string[] = [];
   let n = 0;
   const add = (h: string, b: string) => parts.push(sec(++n, h, b));
@@ -768,7 +853,7 @@ export function sampleContract(country: string | null, a: Record<string, string>
       : lc ? `${lc.hours}${val(a, "hours") ? ` Agreed pattern: ${val(a, "hours")}.` : ""}`
       : `Normal working hours are [hours and days] (${or(val(a, "hours"), "to be agreed")}), subject to the working-time rules of ${inCountry(c)}. Overtime and rest periods follow the law and [company policy].`);
     add("Compensation", sgEmp
-      ? `The Employee is paid ${sgPay ? `a basic salary of ${pay} [per month – confirm the pay period]` : pay}, by bank transfer. Salary is paid at least once a month and within 7 days after the end of each salary period [state the salary period, e.g. each calendar month]. Where the Employee is a Singapore citizen or permanent resident, the Employer deducts the Employee's share of CPF contributions from the salary for the month concerned. Where a self-help group contribution applies (CDAC, ECF, MBMF or SINDA Fund), the Employer deducts it from the Employee's salary as CPF Board's guidance describes, unless the Employee has arranged with the self-help group to stop or change it [the fund and amount follow CPF Board's guidance; whether to list it as a fixed deduction in the Key Employment Terms is to be confirmed by a Singapore lawyer]. The Employer makes no other deduction from salary except as the Employment Act 1968 permits [list any agreed deductions, such as those the Employee consents to in writing; deduction terms to be confirmed by a Singapore lawyer]. Fixed allowances: [list any fixed allowances and amounts, or state none]. Bonuses and other salary-related components: [describe any bonus or incentive, or state none].`
+      ? `The Employee is paid ${sgPay ? `a basic salary of ${pay} [per month – confirm the pay period]` : pay}${sgNonSgdNote(a, "contract")}, by bank transfer. Salary is paid at least once a month and within 7 days after the end of each salary period [state the salary period, e.g. each calendar month]. Where the Employee is a Singapore citizen or permanent resident, the Employer deducts the Employee's share of CPF contributions from the salary for the month concerned. Where a self-help group contribution applies (CDAC, ECF, MBMF or SINDA Fund), the Employer deducts it from the Employee's salary as CPF Board's guidance describes, unless the Employee has arranged with the self-help group to stop or change it [the fund and amount follow CPF Board's guidance; whether to list it as a fixed deduction in the Key Employment Terms is to be confirmed by a Singapore lawyer]. The Employer makes no other deduction from salary except as the Employment Act 1968 permits [list any agreed deductions, such as those the Employee consents to in writing; deduction terms to be confirmed by a Singapore lawyer]. Fixed allowances: [list any fixed allowances and amounts, or state none]. Bonuses and other salary-related components: [describe any bonus or incentive, or state none].`
       : ph
       ? `The Employee is paid a basic salary of ${pay}, paid [semi-monthly] by bank transfer, at intervals of not more than sixteen (16) days. The Employer confirms the salary is not lower than the minimum wage under the wage order applicable to ${loc}. Deductions are made only as required or allowed by law, including withholding tax and the Employee's statutory contributions.`
       : `The Employee is paid ${sgPay ? `a basic salary of ${pay} [per month – confirm the pay period]` : pay}, by bank transfer, subject to the tax and social security deductions required by law. The salary is not lower than the statutory minimum wage applicable to the Employee.`);
@@ -831,9 +916,12 @@ export function sampleContract(country: string | null, a: Record<string, string>
   parts.push(kind === "employee" ? `ANNEX A – Duties\n[List the main duties of the ${role.split(/[,;]/)[0]} role.]${!sgEmp && /regular/i.test(val(a, "contract_term") ?? "Regular") && (val(a, "probation") ?? "") && !/^no\b/i.test(val(a, "probation") ?? "") ? "\n\nANNEX B – Standards for regular employment\n[Set out the measurable standards the Employee must meet during probation, and how they will be assessed.]" : ""}` : "ANNEX A – Services, deliverables and milestones\n[Describe each deliverable, its due date, acceptance criteria and the fee for it.]");
 
   const title = kind === "employee" ? `Employment Contract${ph ? " (Philippines)" : country ? ` (${country})` : ""}` : `Independent Contractor Agreement${ph ? " (Philippines)" : country ? ` (${country})` : ""}`;
-  const text = [`SAMPLE – ${review}`, "", title.toUpperCase(), "", parts.join("\n\n")].join("\n");
+  const text0 = [`SAMPLE – ${review}`, "", title.toUpperCase(), "", parts.join("\n\n")].join("\n");
+  // Step 14 (safeguard): a Singapore contract with placeholders left starts with a NOT READY TO ISSUE notice.
+  const notReady = sgEmp ? sgNotReadyNotice(text0, "employment contract") : "";
+  const text = notReady ? `${notReady}\n\n${text0}` : text0;
   const covers = parts.map((p) => p.split("\n")[0]!.replace(/^\d+\.\s*/, "")).filter((x) => !/^(SIGNATURES|ANNEX)/.test(x)).map((x) => x.charAt(0) + x.slice(1).toLowerCase());
-  return { kind: kind === "employee" ? "employment" : "contractor", title, country: c, text, covers, placeholders: [...new Set(text.match(/\[[^\]\n]+\]/g) ?? [])].filter((p) => !sgEmp || (p !== "[bracketed]" && p !== "[ ]")), review_note: review };
+  return { kind: kind === "employee" ? "employment" : "contractor", title, country: c, text, covers, placeholders: [...new Set(text.match(/\[[^\]\n]+\]/g) ?? [])].filter((p) => !sgEmp || (p !== "[bracketed]" && p !== "[ ]")), review_note: notReady ? `${review} ${SG_NOT_READY_NOTE}` : review };
 }
 
 // ---------------------------------------------------------------- short answer and routes

@@ -5,7 +5,7 @@
 
 import type { ComplianceItem, EngagementOptions, FollowUpQuestion, GldLegalArea, SampleContract, TriageOutput } from "../model.js";
 import { countryLaw } from "./country_law.js";
-import { classify, engagementOptions, hiringChecklist, hiringQuestions, HIRING_LABELS, hiringShortAnswer, inCountry, sampleContract, sgBasicMonthly, sgOfferHours, sgPlaceOfWork, singaporeOutOfScope, singaporeScopeMessage, workerKind } from "./hiring.js";
+import { classify, engagementOptions, hiringChecklist, hiringQuestions, HIRING_LABELS, hiringShortAnswer, inCountry, sampleContract, sgBasicMonthly, sgNonSgdNote, sgNotReadyNotice, sgOfferHours, sgOfferPlaceOfWork, sgOfferProbation, SG_NOT_READY_NOTE, singaporeOutOfScope, singaporeScopeMessage, workerKind } from "./hiring.js";
 
 export interface ScenarioResult {
   short_answer: string;
@@ -115,7 +115,8 @@ const hiring: GuidedScenario = {
       next_steps: [
         ...risks.map((c) => /^(minimum wage|pay compared with the minimum wage)$/i.test(c.topic) ? `Resolve first: ${c.topic.toLowerCase()}. ${c.detail.split(/(?<=\.) /)[0]}` : `Resolve first: ${c.topic.toLowerCase()}. ${c.detail.split(". ").slice(-1)[0]}`),
         ...checklist.filter((c) => c.status === "check").map((c) => `Check: ${c.topic.toLowerCase()}.`),
-        `Fill in the [bracketed] placeholders in the sample ${contract.kind === "employment" ? "employment contract" : "contractor agreement"}${drafts.length > 1 ? " and the offer letter" : ""}.`,
+        `Fill in the ${country === "Singapore" ? "placeholders in square brackets" : "[bracketed] placeholders"} in the sample ${contract.kind === "employment" ? "employment contract" : "contractor agreement"}${drafts.length > 1 ? " and the offer letter" : ""}.`,
+        ...(country === "Singapore" ? [`Do not issue the ${drafts.length > 1 ? "employment contract or offer letter" : "employment contract"} while any placeholder in square brackets or legal-review note remains: each Singapore draft starts with a NOT READY TO ISSUE notice until then.`] : []),
         `Have a qualified employment counsel in ${where(country)} review the documents before anyone signs them.`,
       ],
       attorney_message: `Before you use this sample ${contract.kind === "employment" ? "employment contract" : "contractor agreement"}, have it checked by a qualified employment counsel in ${where(country)}. They can confirm ${contract.kind === "employment" ? (country === "Singapore" ? "whether Progressive Wage Model wages or the Local Qualifying Salary apply, the statutory benefits, and the probation, notice and deduction terms" : "the current minimum wage, statutory benefits and probation terms") : "the classification, tax and IP points"} for your situation.`,
@@ -145,15 +146,25 @@ function offerLetter(country: string | null, a: Record<string, string>): SampleC
   const term = val(a, "contract_term") ?? "";
   const sgTerm = !sg ? "" : /fixed/i.test(term) ? " This is fixed-term employment, from the start date until [end date], as set out in the employment contract; it ends on that date unless renewed in writing."
     : /project/i.test(term) ? " This employment is for the project [project name and scope], expected to be completed on or about [date], as set out in the employment contract." : "";
-  const probationText = val(a, "probation") && !/^no\b/i.test(val(a, "probation")!) ? `You will be on probation for ${val(a, "probation")}${ph ? " (not more than six months). The standards for regular employment will be given to you in writing on your first day" : ""}.` : "There is no probationary period.";
-  return draft("offer_letter", "Offer letter", `Job Offer Letter${ph ? " (Philippines)" : ""}`, country, "employment counsel", LETTER_HEAD, [
-    ["Offer", `We are pleased to offer you employment as ${role}, reporting to [manager's title], at ${country === "Singapore" ? sgPlaceOfWork(val(a, "work_location")) : val(a, "work_location") ?? "[place of work]"}.`],
-    ["Salary", `${sg && sgBasicMonthly(a) !== null ? `Basic monthly salary: ${pay}` : pay}${ph ? ", paid [semi-monthly], with 13th month pay and the statutory benefits required by law" : countryLaw(country) ? `, with ${countryLaw(country)!.contributions} contributions and the statutory benefits required by law` : ", with the statutory benefits required by law"}.`],
+  // Step 14 (E1): Singapore reads the probation answer the same way as the contract, and never assumes there is none.
+  const probationText = sg ? sgOfferProbation(val(a, "probation")) : val(a, "probation") && !/^no\b/i.test(val(a, "probation")!) ? `You will be on probation for ${val(a, "probation")}${ph ? " (not more than six months). The standards for regular employment will be given to you in writing on your first day" : ""}.` : "There is no probationary period.";
+  const letter = draft("offer_letter", "Offer letter", `Job Offer Letter${ph ? " (Philippines)" : ""}`, country, "employment counsel", LETTER_HEAD, [
+    ["Offer", `We are pleased to offer you employment as ${role}, reporting to [manager's title], at ${country === "Singapore" ? sgOfferPlaceOfWork(val(a, "work_location")) : val(a, "work_location") ?? "[place of work]"}.`],
+    ["Salary", `${sg && sgBasicMonthly(a) !== null ? `Basic monthly salary: ${pay}` : pay}${ph ? ", paid [semi-monthly], with 13th month pay and the statutory benefits required by law" : countryLaw(country) ? `, with ${countryLaw(country)!.contributions} contributions and the statutory benefits required by law` : ", with the statutory benefits required by law"}.${sg ? sgNonSgdNote(a, "letter") : ""}`],
     [sgTerm ? "Start date, term and probation" : "Start date and probation", `Start date: ${start}.${sgTerm} ${probationText}`],
     ["Working hours", sg ? sgOfferHours(a) : `${val(a, "hours") ?? "[normal working hours and rest days]"}.`],
     ["Conditions", `This offer is subject to [satisfactory references / pre-employment medical / required documents${ph ? ", including your TIN, SSS, PhilHealth and Pag-IBIG numbers" : ""}] and to signing your employment contract.`],
     ["Acceptance", "Please confirm by signing below and returning this letter by [date]."],
   ], ["Yours sincerely,", "", "[Name], [Title]", "[Company name]", "", "Accepted: ____________________  Name: [ ]  Date: [ ]"]);
+  if (!sg) return letter;
+  // Step 14 (L1, safeguard): Singapore says "placeholder in square brackets", lists only real placeholders, and starts with a
+  // NOT READY TO ISSUE notice while any remain. The signature blanks ("[ ]") are for signing, so they are not listed.
+  const wording = (t: string) => t.replace("every [bracketed] placeholder", "every placeholder in square brackets");
+  const text0 = wording(letter.text);
+  const notReady = sgNotReadyNotice(text0, "offer letter");
+  const text = notReady ? `${notReady}\n\n${text0}` : text0;
+  const review = wording(letter.review_note);
+  return { ...letter, text, placeholders: [...new Set(text.match(/\[[^\]\n]+\]/g) ?? [])].filter((p) => p !== "[ ]"), review_note: notReady ? `${review} ${SG_NOT_READY_NOTE}` : review };
 }
 
 // ---------------------------------------------------------------- ending a contractor engagement

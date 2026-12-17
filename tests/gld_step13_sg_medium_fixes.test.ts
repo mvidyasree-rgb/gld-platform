@@ -152,7 +152,7 @@ describe("M2: IR21 deemed exercise", () => {
 describe("M4: fixed-term offer letter", () => {
   it("names the fixed term and end date, labels the basic monthly salary, and matches the contract", () => {
     const { contract, offer } = docs(S2);
-    expect(offer).toContain("3. START DATE, TERM AND PROBATION\nStart date: [start date]. This is fixed-term employment, from the start date until [end date], as set out in the employment contract; it ends on that date unless renewed in writing. You will be on probation for 3 months.");
+    expect(offer).toContain("3. START DATE, TERM AND PROBATION\nStart date: [start date]. This is fixed-term employment, from the start date until [end date], as set out in the employment contract; it ends on that date unless renewed in writing. You will be on probation for 3 months, as set out in the employment contract."); // Step 14 (E1): same period wording as the contract
     expect(contract).toContain("The Employee is engaged for a fixed term from the start date until [end date].");
     expect(offer).toContain("2. SALARY\nBasic monthly salary: SGD 4,200, with CPF contributions and the statutory benefits required by law.");
   });
@@ -162,7 +162,7 @@ describe("M4: fixed-term offer letter", () => {
       expect(offer).not.toMatch(/fixed-term|fixed term|\[end date\]/i);
       expect(offer).toContain("START DATE AND PROBATION\nStart date:");
     }
-    expect(docs(S1).offer).toContain("Start date: [start date]. There is no probationary period.");
+    expect(docs(S1).offer).toContain("Start date: [start date]. There is no probation period."); // Step 14 (E1): same sentence as the contract
   });
   it("other countries' offer letters keep their salary line", () => {
     const ph = docs({ worker_type: "Employee", role: "Analyst", pay: "PHP 40,000 per month", contract_term: "Fixed-term" }, "Philippines").offer;

@@ -140,7 +140,8 @@ describe("Low-priority wording", () => {
     expect(sgPlaceOfWork(undefined)).toBe("[place of work]");
     expect(clause(CITIZEN, "POSITION AND DUTIES")).toContain("Place of work: the Employer's office at [office address in Singapore] and the Employee's home, under a hybrid arrangement [state the office and home days].");
     const offer = SCENARIOS.hiring!.result("Singapore", CITIZEN, { description: "hire and send an offer letter" }).drafts[1]!.text;
-    expect(offer).toContain("at the Employer's office at [office address in Singapore] and the Employee's home, under a hybrid arrangement");
+    // Step 14 (L2): the offer letter is written to "you", so it says "our office" and "your home"; the contract keeps its defined terms.
+    expect(offer).toContain("at our office at [office address in Singapore] and your home, under a hybrid arrangement");
     expect(offer).not.toMatch(/at Hybrid\./);
     // other countries keep the answer as given
     expect(sampleContract("Malaysia", { worker_type: "Employee", work_location: "Hybrid" }).text).toContain("Place of work: Hybrid.");
