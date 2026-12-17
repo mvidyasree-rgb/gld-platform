@@ -49,7 +49,7 @@ const DATE_LABELS: Array<[RegExp, string]> = [
   [/(expir\w*)[^.]{0,30}$/i, "Expiry date"],
   [/(^|\n)\s*date\s*:?\s*$/i, "Document date"],
 ];
-const AMOUNT = /(?:₹|rs\.?|inr|£|€|\$|usd|eur|gbp)\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:lakh|crore|k|m))?|\d[\d,]*(?:\.\d+)?\s?(?:euros?|pounds|rupees|dollars)/gi;
+const AMOUNT = /(?:₹|rs\.?|inr|£|€|\bs\$|sgd|\$|usd|eur|gbp)\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:lakh|crore|k|m))?|\d[\d,]*(?:\.\d+)?\s?(?:euros?|pounds|rupees|dollars)/gi;
 
 function isoOf(d: string): Date | null {
   const t = Date.parse(d.replace(/(\d)(st|nd|rd|th)/, "$1"));
@@ -66,7 +66,7 @@ function extractFacts(text: string, now: Date) {
   const amounts = [...new Set([...text.matchAll(AMOUNT)].map((m) => m[0].trim()))].slice(0, 6).map((value) => {
     const i = text.indexOf(value);
     const ctx = text.slice(Math.max(0, i - 60), i).toLowerCase();
-    const label = /severance|compensation/.test(ctx) ? "Severance / compensation" : /salary|pay/.test(ctx) ? "Salary" : /invoice|owed|outstanding|demand/.test(ctx) ? "Amount claimed" : /fee|price/.test(ctx) ? "Fee" : "Amount mentioned";
+    const label = /severance|compensation/.test(ctx) ? "Severance / compensation" : /salary|pay/.test(ctx) ? "Salary" : /invoice|owed?s?\b|outstanding|demand|unpaid/.test(ctx) ? "Amount claimed" : /fee|price/.test(ctx) ? "Fee" : "Amount mentioned";
     return { label, value };
   });
 
@@ -195,7 +195,13 @@ export class TriageService {
       add("severance", "Severance", facts0.severance ?? answers.severance, facts0.severance ? src : "answer");
     }
     for (const d of facts0.dates) add(`date_${d.label.toLowerCase().replace(/\W+/g, "_")}`, d.label, d.value, src);
-    for (const a of facts0.amounts) add(`amount_${a.label.toLowerCase().replace(/\W+/g, "_")}`, a.label, a.value, src);
+    for (const a of facts0.amounts) {
+      // The unpaid-invoice and notice scenarios ask for the claimed amount as `amount`, and their
+      // letters read `amount`: a claimed amount found in the text answers that question.
+      const claimed = a.label === "Amount claimed" && !!scenario?.labels.amount && !answers.amount && !facts.some((f) => f.key === "amount");
+      if (claimed) add("amount", scenario!.labels.amount!, a.value, src);
+      else add(`amount_${a.label.toLowerCase().replace(/\W+/g, "_")}`, a.label, a.value, src);
+    }
     add("deadline", "Deadline", deadline, ex.deadline ? src : "answer");
     for (const [k, v] of Object.entries(answers)) {
       if (!facts.some((f) => f.key === k) && !["country", "deadline"].includes(k)) facts.push({ key: k, label: scenario?.countryLabels?.[country ?? ""]?.[k] ?? scenario?.labels[k] ?? HIRING_LABELS[k] ?? data.questions?.find((q) => q.id === k)?.label ?? k.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase()), value: v, source: ov[k] ? "customer" : "answer", editable: true });

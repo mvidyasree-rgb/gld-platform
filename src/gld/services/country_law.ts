@@ -805,15 +805,32 @@ function sourceKeyFor(topic: string): SourceKey {
   return "employment";
 }
 
-export interface SourcedItem { topic: string; detail: string; status: string; basis: string | null; source?: LawSource | null; checked_on?: string | null }
+export interface SourcedItem { topic: string; detail: string; status: string; basis: string | null; source?: LawSource | null; checked_on?: string | null; reverify?: boolean }
+
+/**
+ * Rules and figures checked longer ago than this are shown with a re-verify warning, never as
+ * current (the freshness rule in docs/SG_LEGAL_AI_DESIGN.md: "older than 180 days ... re-verify").
+ */
+export const LAW_REVERIFY_AFTER_DAYS = 180;
+
+/** Whether a check made on `checkedOn` (YYYY-MM-DD) is too old to present as current on `now`. */
+export function needsReverification(checkedOn: string | null | undefined, now: Date): boolean {
+  if (!checkedOn) return true;
+  const t = Date.parse(`${checkedOn}T00:00:00Z`);
+  return !Number.isFinite(t) || now.getTime() - t > LAW_REVERIFY_AFTER_DAYS * 86_400_000;
+}
 
 /** Adds a source link and the date the rules were checked to each checklist item, for the covered countries. */
-export function attachSources<T extends SourcedItem>(country: string | null, items: T[]): T[] {
+export function attachSources<T extends SourcedItem>(country: string | null, items: T[], now: Date = new Date()): T[] {
   const s = country ? SOURCES[country] : undefined;
   if (!s) return items;
   return items.map((c) => {
     const src = s[sourceKeyFor(c.topic)] ?? s.employment ?? null;
-    return { ...c, source: src, checked_on: TOPIC_CHECKED_ON[country!]?.[c.topic] ?? LAW_CHECKED_ON_FOR[country!] ?? LAW_CHECKED_ON };
+    const checked = TOPIC_CHECKED_ON[country!]?.[c.topic] ?? LAW_CHECKED_ON_FOR[country!] ?? LAW_CHECKED_ON;
+    if (!needsReverification(checked, now)) return { ...c, source: src, checked_on: checked };
+    // An out-of-date point keeps its text but says plainly that it may no longer be current.
+    const warning = ` Re-verify before relying on this: it was last checked against the official source on ${checked}, more than ${LAW_REVERIFY_AFTER_DAYS} days ago, and may be out of date.`;
+    return { ...c, detail: c.detail.trimEnd() + warning, source: src, checked_on: checked, reverify: true };
   });
 }
 

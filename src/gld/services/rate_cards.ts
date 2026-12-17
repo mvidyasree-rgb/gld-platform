@@ -85,10 +85,22 @@ export class RateCardService {
       .sort((a, b) => rank(b) - rank(a))[0];
   }
 
+  /**
+   * The matter type a quote is priced as. Most types fall back to a consultation card when they
+   * have no card of their own, but a reply to a legal notice never does: pricing it as a generic
+   * consultation would show the wrong scope and fee (for example, Singapore has no notice-response
+   * card). Without its own card it needs a custom quote instead.
+   */
+  #pricedAs(t: TriageOutput, complexity: Complexity): TriageOutput["matter_type"] | null {
+    if (this.find(t.country!, t.legal_area, t.matter_type, complexity)) return t.matter_type;
+    return t.matter_type === "notice_response" ? null : "consultation";
+  }
+
   /** The fee shown with the AI answer, before any commitment. */
   indicative(t: TriageOutput): { total_minor: number; currency: string; sla_hours: number } | null {
     if (!t.country) return null;
-    const c = this.find(t.country, t.legal_area, t.matter_type, complexityOf(t)) ?? this.find(t.country, t.legal_area, "consultation", complexityOf(t));
+    const as = this.#pricedAs(t, complexityOf(t));
+    const c = as ? this.find(t.country, t.legal_area, as, complexityOf(t)) : undefined;
     return c ? { total_minor: c.fee_minor + Math.round((c.fee_minor * c.tax_percent) / 100), currency: c.currency, sla_hours: c.sla_hours } : null;
   }
 
@@ -98,7 +110,8 @@ export class RateCardService {
     if (!t?.country) throw new GldError("validation", "The matter needs a jurisdiction before it can be quoted.");
     if (!(await this.directory.get(attorneyId))) throw new GldError("validation", "That attorney is not available for this matter.");
     const complexity = complexityOf(t);
-    const matterType = this.find(t.country, t.legal_area, t.matter_type, complexity) ? t.matter_type : "consultation";
+    const matterType = this.#pricedAs(t, complexity);
+    if (!matterType) throw new GldError("not_found", `No fixed fee is set for replying to a legal notice in ${t.country} yet. GLD will prepare a custom quote.`);
     const card = this.find(t.country, t.legal_area, matterType, complexity);
     if (!card) throw new GldError("not_found", `No fixed fee is set for ${t.legal_area_label} in ${t.country} yet. GLD will prepare a custom quote.`);
 

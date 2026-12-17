@@ -12,6 +12,7 @@ import { ProfileInputSchema } from "./services/attorneys.js";
 import { DOC_KIND_LABELS } from "./services/vault.js";
 import { extractText } from "./services/extract.js";
 import { COUNTRY_LAW, compareCountries } from "./services/country_law.js";
+import { loadSgKnowledge } from "./knowledge/sg_kb.js";
 
 const MAX_BODY = 2 * 1024 * 1024;
 const COOKIE = "gld_session";
@@ -143,7 +144,7 @@ export async function handleGldApi(p: Platform, req: IncomingMessage, url: URL, 
   if (is("GET", "/demo")) {
     return ok(options.demo ? { enabled: true, password: DEMO_PASSWORD, logins: DEMO_LOGINS, samples: { termination_letter: SAMPLE_TERMINATION_LETTER, voice_note: SAMPLE_VOICE_NOTE } } : { enabled: false });
   }
-  if (is("GET", "/meta")) return ok({ legal_areas: GLD_LEGAL_AREAS.map((a) => ({ id: a, label: LEGAL_AREA_LABELS[a] })), doc_kinds: DOC_KIND_LABELS });
+  if (is("GET", "/meta")) return ok({ legal_areas: GLD_LEGAL_AREAS.map((a) => ({ id: a, label: LEGAL_AREA_LABELS[a] })), doc_kinds: DOC_KIND_LABELS, payments: { mode: p.runtime.payments, outcome_selectable: p.runtime.paymentOutcomeSelectable } });
 
   // Signed-in check that never fails, so the sign-in page loads without a 401.
   if (is("GET", "/session")) return ok({ signed_in: !!ctx.user });
@@ -245,7 +246,7 @@ export async function handleGldApi(p: Platform, req: IncomingMessage, url: URL, 
   if (is("POST", "/documents/:id/link")) return ok(p.vault.signedUrl(ctx, seg[1]!));
   if (is("GET", "/records")) {
     requireRole(ctx, "customer");
-    return ok(await p.vault.advice(ctx, user.org_id!));
+    return ok(await p.vault.advice(ctx, user.org_id!, await p.tickets.adviceRecordIds(ctx, user.org_id!)));
   }
 
   // ---------------------------------------------------------------- billing
@@ -269,6 +270,8 @@ export async function handleGldApi(p: Platform, req: IncomingMessage, url: URL, 
   // ---------------------------------------------------------------- admin
   if (seg[0] === "admin") {
     requireRole(ctx, "admin");
+    // Singapore knowledge packs with each provision's verification status (review only; not used in answers).
+    if (is("GET", "/admin/knowledge/sg")) return ok(loadSgKnowledge(p.now()));
     if (is("GET", "/admin/users")) {
       const orgName = new Map(p.orgs.list().map((o) => [o.id, o.name]));
       const users = p.auth

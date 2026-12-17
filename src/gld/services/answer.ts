@@ -80,7 +80,7 @@ export class AIAnswerService {
     const hiring = !!scenario;
     const scenarioAnswers = Object.fromEntries(t.facts.map((f) => [f.key, f.value]));
     const result = scenario ? scenario.result(country, scenarioAnswers, { description: input.question }) : null;
-    const checklist = attachSources(country, result?.checklist ?? []);
+    const checklist = attachSources(country, result?.checklist ?? [], input.now);
     const draft = result?.drafts[0] ?? null;
     const hiringRisks = checklist.filter((c) => c.status === "risk");
     const shortAnswer = result?.short_answer ?? null;
@@ -159,7 +159,11 @@ export class AIAnswerService {
     // Out of scope (Singapore MVP): the scope message is the summary; no model writes advice for it.
     const summary = result?.out_of_scope
       ? { text: result.short_answer, provenance: { engine: "rules" as const, label: "Outside the scope of this service", verified: false }, error: null }
-      : await this.ai.summarise({ question: input.question, country, context, fallback });
+      : await this.ai.summarise({ question: input.question, country, context, fallback, risk: { level: risk, lawyer_review: attorneyReasons.length > 0, reasons: [...riskReasons, ...attorneyReasons].slice(0, 6) } });
+    // Deterministic safeguard: for a high-risk matter or one that needs a lawyer, the AI-written
+    // summary always opens with that warning, whatever the model wrote.
+    const lawyerFirst = summary.provenance.engine !== "rules" && (risk === "high" || risk === "critical" || t.attorney_review_required);
+    const riskNote = lawyerFirst ? `${risk === "high" || risk === "critical" ? `${risk[0]!.toUpperCase()}${risk.slice(1)} risk. ` : ""}A qualified lawyer should review this matter before you act on it. ` : "";
     // The AI may quote an old or wrong minimum wage: compare its figures with the checked rules.
     const typed = [...`${input.question} ${t.facts.map((f) => f.value).join(" ")}`.matchAll(/\d[\d,]*(?:\.\d+)?/g)].map((m) => Number(m[0].replace(/,/g, "")));
     const figureWarnings = summary.provenance.engine === "rules" ? [] : checkFigures(country, summary.text, typed);
@@ -171,7 +175,7 @@ export class AIAnswerService {
       version: ANSWER_VERSION,
       provenance: summary.provenance,
       generated_at: input.now.toISOString(),
-      executive_summary: summary.text + figureNote,
+      executive_summary: riskNote + summary.text + figureNote,
       matter_overview: [
         { label: "Jurisdiction", value: t.jurisdiction ?? "Not identified" },
         { label: "Legal area", value: t.legal_area_label },
@@ -190,6 +194,7 @@ export class AIAnswerService {
       research: oos ? null : r,
       limitations: oos ? ["This hire was not assessed: it is outside the scope of this service."] : [
         ...(r?.limitations ?? ["No legal research was available for this matter."]),
+        ...(checklist.some((c) => c.reverify) ? ["Some compliance points were last checked against their sources more than 180 days ago and are marked for re-verification; they may no longer be current."] : []),
         "Based only on the facts and documents provided. Missing or incorrect facts can change the answer.",
         ...(draft ? ["The draft is a starting template. Laws, rates and procedures change, so check current figures and requirements before use."] : []),
         ...(figureWarnings.length ? [`The AI summary quoted a minimum wage (${figureWarnings.map((w) => w.found).join(", ")}) that doesn't match the checked rules; the checked figure is ${figureWarnings[0]!.expected}.`] : []),

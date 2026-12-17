@@ -6,7 +6,8 @@ import { systemCtx, type Ctx } from "./core.js";
 import type { PublicUser } from "./model.js";
 import type { Platform } from "./platform.js";
 
-export const DEMO_PASSWORD = "gld-demo-2026";
+export { DEMO_PASSWORD } from "./runtime.js";
+import { DEMO_PASSWORD } from "./runtime.js";
 
 export const DEMO_LOGINS = [
   { role: "customer", email: "ananya@acme.example", name: "Ananya Iyer", note: "Head of HR, Acme Technologies India (business customer)" },
@@ -155,6 +156,8 @@ export function seedNetwork(p: Platform): { attorneys: string[]; rateCards: stri
 }
 
 export async function seedDemo(p: Platform): Promise<void> {
+  // Demo tenants, logins and sample data never go into a production database.
+  if (p.runtime.production) throw new Error("Demo data cannot be loaded in production mode (GLD_MODE=production).");
   if (p.db.meta("seeded")) return;
   const now = p.now();
   const day = 86_400_000;

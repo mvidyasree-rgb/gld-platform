@@ -132,14 +132,14 @@ export class TicketService {
 
   // ------------------------------------------------------------------ lifecycle
   /** Accepts in progress, by quote: a double-click or retry joins the first request. */
-  readonly #opening = new Map<string, Promise<{ ticket: GldTicket; payment: Payment }>>();
+  readonly #opening = new Map<string, Promise<{ ticket: GldTicket; payment: Payment | null }>>();
 
   /**
    * Customer accepts a quote: creates the ticket in payment_pending with a payment to confirm.
    * Accepting the same quote again returns that ticket; accepting a different quote for the same
    * matter (switching attorney before paying) replaces the unpaid ticket.
    */
-  open(ctx: Ctx, quoteId: string): Promise<{ ticket: GldTicket; payment: Payment }> {
+  open(ctx: Ctx, quoteId: string): Promise<{ ticket: GldTicket; payment: Payment | null }> {
     try { requireRole(ctx, "customer"); } catch (e) { return Promise.reject(e); }
     const busy = this.#opening.get(quoteId);
     if (busy) return busy;
@@ -148,7 +148,7 @@ export class TicketService {
     return run;
   }
 
-  async #open(ctx: Ctx, quoteId: string): Promise<{ ticket: GldTicket; payment: Payment }> {
+  async #open(ctx: Ctx, quoteId: string): Promise<{ ticket: GldTicket; payment: Payment | null }> {
     const u = requireRole(ctx, "customer");
     const quote = this.deps.rates.quotes.get(quoteId);
     if (!quote) throw new GldError("not_found", "Quote not found.");
@@ -184,8 +184,10 @@ export class TicketService {
       updated_at: ts,
     };
     this.tickets.put(ticket);
-    const payment = await this.deps.payments.create(ctx, { org_id: quote.org_id, matter_id: matter.id, ticket_id: ticket.id, quote_id: quote.id, amount_minor: quote.total_minor, currency: quote.currency, description: `${ticket.number}: ${matter.title}` });
-    ticket.payment_id = payment.id;
+    // With no payment provider connected (production default) the ticket waits for payment; paying
+    // then reports that online payment is unavailable.
+    const payment = !this.deps.payments.adapter.connected() ? null : await this.deps.payments.create(ctx, { org_id: quote.org_id, matter_id: matter.id, ticket_id: ticket.id, quote_id: quote.id, amount_minor: quote.total_minor, currency: quote.currency, description: `${ticket.number}: ${matter.title}` });
+    ticket.payment_id = payment?.id ?? null;
     this.#save(ticket);
     this.deps.audit.record(ctx, "ticket.created", { type: "ticket", id: ticket.id, label: ticket.number }, `Created for matter ${matter.number}; awaiting payment.`, ticket.org_id);
     this.deps.audit.record(ctx, "ticket.created", { type: "matter", id: matter.id, label: matter.number }, `Ticket ${ticket.number} created; awaiting payment.`, ticket.org_id);
@@ -378,13 +380,34 @@ export class TicketService {
     const from = t.attorney_id;
     t.attorney_id = attorneyId;
     this.#save(t);
-    this.deps.vault.share(systemCtx, this.deps.vault.docs.list({ ref: t.matter_id }).map((d) => d.id), attorneyId);
+    const docIds = this.deps.vault.docs.list({ ref: t.matter_id }).map((d) => d.id);
+    this.deps.vault.share(systemCtx, docIds, attorneyId);
+    // The previous attorney loses the matter's documents at once, unless another paid ticket on
+    // the same matter is still theirs. Ticket access already follows `attorney_id` (#get).
+    const keeps = from !== attorneyId && this.tickets.list({ ref: t.matter_id }).some((o) => o.id !== t.id && o.attorney_id === from && !!o.esc_ticket_id);
+    if (from !== attorneyId && !keeps) this.deps.vault.unshare(systemCtx, docIds, from, `ticket ${t.number} reassigned to ${attorneyId}`);
     this.deps.audit.record(ctx, "ticket.reassigned", { type: "ticket", id: t.id, label: t.number }, `Reassigned from ${from} to ${attorneyId}.`, t.org_id);
     await this.#notifyAttorney(t, "ticket.assigned", `Matter assigned: ${t.number}`, "An admin assigned this ticket to you.");
     return this.view(ctx, id);
   }
 
   // ------------------------------------------------------------------ reads
+  /**
+   * Ids of the doc_vault advice records (final attorney opinions) written for this organisation's
+   * own tickets. This is the boundary for the customer's legal record: an organisation's name is
+   * free text and not unique, so it is never used to decide which opinions a customer may see.
+   */
+  async adviceRecordIds(ctx: Ctx, orgId: string): Promise<Set<string>> {
+    assertOrgAccess(ctx, orgId);
+    const ids = new Set<string>();
+    for (const t of this.tickets.list({ org_id: orgId })) {
+      if (t.org_id !== orgId || !t.esc_ticket_id) continue;
+      const esc = await this.deps.escalation.get(t.esc_ticket_id);
+      for (const r of esc?.post_resolution ?? []) if (r.hook === "doc_vault" && r.ok && r.record_id) ids.add(r.record_id);
+    }
+    return ids;
+  }
+
   async list(ctx: Ctx, query: { status?: string; org_id?: string } = {}): Promise<TicketView[]> {
     const u = requireUser(ctx);
     let rows: GldTicket[];

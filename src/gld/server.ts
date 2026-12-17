@@ -19,7 +19,7 @@ import { seedDemo } from "./seed.js";
 
 export interface GldServerOptions {
   platform: Platform;
-  /** Show demo logins and samples (default true). */
+  /** Show demo logins and samples (default: on, except in production, where it is refused). */
   demo?: boolean;
   secureCookies?: boolean;
   /** The bench's request handler; defaults to a fresh bench server. `false` turns the bench off (production). */
@@ -45,6 +45,9 @@ function send(res: ServerResponse, status: number, body: unknown, headers: Recor
 export function createGldServer(options: GldServerOptions): Server {
   const page = () => readFileSync(new URL("./public/index.html", import.meta.url), "utf8");
   const html = page();
+  // Demo logins and samples are never served by a production platform.
+  if (options.demo && options.platform.runtime.production) throw new Error("Demo mode cannot be enabled in production mode (GLD_MODE=production).");
+  const demo = options.demo ?? !options.platform.runtime.production;
   const bench = options.bench === false ? null : (options.bench ?? createWebServer());
   const benchHandler = bench ? (bench.listeners("request")[0] as (req: IncomingMessage, res: ServerResponse) => void) : null;
   const p = options.platform;
@@ -73,7 +76,7 @@ export function createGldServer(options: GldServerOptions): Server {
       }
       if (url.pathname === "/api/v1/health") return send(res, 200, { ok: true });
       if (url.pathname.startsWith("/api/v1/")) {
-        const out = await handleGldApi(p, req, url, { demo: options.demo ?? true, secureCookies: options.secureCookies ?? false, trustProxy: options.trustProxy ?? false });
+        const out = await handleGldApi(p, req, url, { demo, secureCookies: options.secureCookies ?? false, trustProxy: options.trustProxy ?? false });
         return send(res, out.status, out.body, out.headers);
       }
       if (req.method === "GET" && url.pathname.startsWith("/files/")) {
@@ -157,6 +160,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const port = Number(process.env.PORT ?? 3000);
   const host = process.env.HOST ?? "127.0.0.1";
   const platform = await startPlatform({ dbFile: memory ? ":memory:" : file, seed: !production });
+  for (const w of platform.runtime.warnings) console.warn(`Warning: ${w}`);
+  if (production && platform.ai.active === "gemini") console.warn("Warning: the Gemini free tier is the active AI writer in production mode. Google may use inputs to improve its products; use test data only, or configure a paid provider (ANTHROPIC_API_KEY) before real clients use GLD.");
   if (production) {
     const created = bootstrapAdmin(platform);
     if (created) console.log(`Created the first admin account: ${created}`);
@@ -165,7 +170,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   server.listen(port, host, () => {
     const ai = platform.ai.status()[0]!;
     console.log(`Global Legal Desk on http://${host}:${port}${production ? "  (production mode)" : "  (bench: /bench)"}`);
-    console.log(`Data: ${memory ? "in memory" : file}. AI: ${ai.configured ? "Claude configured" : "rules engine (Claude not configured)"}. Payments: sandbox.`);
+    console.log(`Data: ${memory ? "in memory" : file}. AI: ${ai.configured ? "Claude configured" : "rules engine (Claude not configured)"}. Payments: ${platform.runtime.payments}.`);
   });
   const stop = () => server.close(() => { platform.close(); process.exit(0); });
   process.on("SIGTERM", stop);

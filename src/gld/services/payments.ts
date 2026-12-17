@@ -14,7 +14,7 @@ export const PAYMENT_VERSION = "payments@1.0.0";
 export interface PaymentAdapter {
   id: string;
   label: string;
-  mode: "sandbox" | "live";
+  mode: "sandbox" | "live" | "disabled";
   connected(): boolean;
   /** Starts a payment and returns the provider's reference. */
   create(amountMinor: number, currency: string, description: string): Promise<{ reference: string }>;
@@ -38,6 +38,27 @@ export class SandboxPaymentAdapter implements PaymentAdapter {
   }
 }
 
+/**
+ * Used when no payment provider is configured (production default). Nothing is charged and no
+ * ticket can be activated by payment; the customer is told payments are unavailable.
+ */
+export class DisabledPaymentAdapter implements PaymentAdapter {
+  readonly id = "disabled";
+  readonly label = "Payments not configured";
+  readonly mode = "disabled" as const;
+  connected() {
+    return false;
+  }
+  async create(): Promise<{ reference: string }> {
+    throw new GldError("unavailable", PAYMENTS_UNAVAILABLE);
+  }
+  async confirm(): Promise<{ status: "succeeded" | "failed"; failure_reason: string | null }> {
+    throw new GldError("unavailable", PAYMENTS_UNAVAILABLE);
+  }
+}
+
+export const PAYMENTS_UNAVAILABLE = "Online payment is not available yet: no payment provider is configured. Please contact GLD support to arrange payment.";
+
 /** Only a scenario is accepted. Any card field is rejected by the strict schema. */
 export const ConfirmPaymentSchema = z.object({ scenario: z.enum(["succeed", "decline"]).default("succeed") }).strict();
 
@@ -56,12 +77,14 @@ export class PaymentService {
     readonly adapter: PaymentAdapter,
     private readonly audit: AuditService,
     private readonly now: () => Date,
+    /** Whether the customer may choose a sandbox outcome. False in production (see runtime.ts). */
+    private readonly options: { outcomeSelectable?: boolean } = {},
   ) {
     this.payments = db.table<Payment>("payments", (p) => ({ org_id: p.org_id, ref: p.ticket_id, status: p.status, owner_id: p.created_by }));
   }
 
   async create(ctx: Ctx, p: { org_id: string; matter_id: string; ticket_id: string; quote_id: string; amount_minor: number; currency: string; description: string }): Promise<Payment> {
-    if (!this.adapter.connected()) throw new GldError("unavailable", "Payments are not connected.");
+    if (!this.adapter.connected()) throw new GldError("unavailable", PAYMENTS_UNAVAILABLE);
     const { reference } = await this.adapter.create(p.amount_minor, p.currency, p.description);
     const payment: Payment = {
       id: randomUUID(),
@@ -85,6 +108,10 @@ export class PaymentService {
 
   async confirm(ctx: Ctx, paymentId: string, input: unknown): Promise<Payment> {
     const { scenario } = parse(ConfirmPaymentSchema, input ?? {}, "payment confirmation");
+    // A customer can never choose the outcome of a payment outside development and tests.
+    if (scenario !== "succeed" && (this.adapter.mode !== "sandbox" || this.options.outcomeSelectable === false)) {
+      throw new GldError("validation", "The payment outcome cannot be chosen here.");
+    }
     const p = this.payments.get(paymentId);
     if (!p) throw new GldError("not_found", "Payment not found.");
     if (p.status === "succeeded") return p;

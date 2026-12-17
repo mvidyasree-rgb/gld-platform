@@ -1,8 +1,8 @@
 // DocumentVaultService v1: the organisation's legal record.
 //
 // Content is encrypted at rest (AES-256-GCM). Each document is also filed in the
-// `doc_vault` module (by the organisation's entity) for search, deadlines and the
-// research/answer context. Access: the organisation's members, admins, and attorneys the
+// `doc_vault` module (by the organisation's entity) with its metadata and deadlines only,
+// never its text. Access: the organisation's members, admins, and attorneys the
 // document was shared with through a paid ticket. Downloads go through short-lived signed
 // URLs. Every read, share and upload is audited.
 
@@ -98,7 +98,8 @@ export class DocumentVaultService {
       entity,
       country: data.country ?? org.country,
       doc_type: VAULT_TYPE[doc_type] ?? "other",
-      content: text.slice(0, 200_000),
+      // No `content`: the text is kept only encrypted (content_enc below). GLD never reads it back
+      // from doc_vault; search, reading, downloads and AI context all decrypt content_enc.
       ...(data.counterparty ?? terms.parties.find((p) => p !== entity) ? { counterparty: (data.counterparty ?? terms.parties.find((p) => p !== entity))! } : {}),
       ...(terms.expiry_date ? { expiry_date: terms.expiry_date } : {}),
       deadlines: terms.renewal_date ? [{ label: "Renewal", date: terms.renewal_date, type: "renewal_notice" }] : [],
@@ -212,6 +213,22 @@ export class DocumentVaultService {
     }
   }
 
+  /**
+   * Withdraws an attorney's access to these documents, e.g. when their ticket is reassigned. Access
+   * is checked on every read (#readable, list, signed downloads), so it ends immediately.
+   */
+  unshare(ctx: Ctx, docIds: string[], attorneyId: string, reason: string): void {
+    for (const id of docIds) {
+      const doc = this.docs.get(id);
+      if (!doc) continue;
+      assertOrgAccess(ctx, doc.org_id);
+      if (!doc.shared_with_attorneys.includes(attorneyId)) continue;
+      doc.shared_with_attorneys = doc.shared_with_attorneys.filter((a) => a !== attorneyId);
+      this.docs.put(doc);
+      this.audit.record(ctx, "document.unshared", { type: "document", id: doc.id, label: doc.title }, `Access withdrawn from attorney ${attorneyId}: ${reason}.`, doc.org_id);
+    }
+  }
+
   /** A download URL valid for `ttlSeconds` for this user only. */
   signedUrl(ctx: Ctx, id: string, ttlSeconds = 300): { url: string; expires_at: string } {
     const doc = this.#readable(ctx, id);
@@ -243,12 +260,15 @@ export class DocumentVaultService {
     return out.sort((a, b) => a.days - b.days);
   }
 
-  /** Final attorney opinions and saved AI answers recorded in doc_vault for the organisation. */
-  async advice(ctx: Ctx, orgId: string): Promise<VaultAdvice[]> {
+  /**
+   * Final attorney opinions recorded in doc_vault for the organisation. `recordIds` are the advice
+   * records produced by the organisation's own tickets (TicketService.adviceRecordIds): records are
+   * selected by id, never by the organisation's name, which is free text and not unique.
+   */
+  async advice(ctx: Ctx, orgId: string, recordIds: ReadonlySet<string>): Promise<VaultAdvice[]> {
     assertOrgAccess(ctx, orgId);
-    const org = this.orgs.get(orgId);
-    if (!org) return [];
+    if (!this.orgs.get(orgId) || !recordIds.size) return [];
     const all = await this.vault.advice();
-    return all.filter((a) => org.entities.includes(a.entity)).reverse();
+    return all.filter((a) => recordIds.has(a.id)).reverse();
   }
 }

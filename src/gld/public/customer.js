@@ -399,7 +399,8 @@ function complianceList(items) {
     c.basis || c.source ? h("div", { class: "tiny muted", style: { marginTop: "4px" } },
       c.basis ?? "",
       c.source ? [c.basis ? " · " : "", h("a", { href: c.source.url, target: "_blank", rel: "noopener noreferrer", class: "source-link" }, "Source: ", c.source.title)] : null,
-      c.checked_on ? ` · Checked ${day(c.checked_on)}` : null) : null)));
+      c.checked_on ? ` · Checked ${day(c.checked_on)}` : null,
+      c.reverify ? h("span", { class: "pill warn", style: { marginLeft: "6px" } }, "Re-verify: may be out of date") : null) : null)));
 }
 
 // ---------------------------------------------------------------- compare countries
@@ -643,11 +644,15 @@ function engagementCard(q, a) {
 function payDialog(ticket, quote) {
   const err = h("div");
   const pay = h("button", { class: "btn at", id: "pay-now" }, `Pay ${money(quote.total_minor, quote.currency)}`);
-  const decline = h("button", { class: "btn ghost", id: "pay-decline" }, "Simulate a declined payment");
+  // The sandbox "declined" outcome is offered only where the server allows it (never in production).
+  const outcomes = GLD.state.meta?.payments?.outcome_selectable !== false;
+  const decline = outcomes ? h("button", { class: "btn ghost", id: "pay-decline" }, "Simulate a declined payment") : null;
   const dlg = modal("Confirm and pay", h("div", { class: "stack" },
-    h("div", { class: "notice warn small" }, icon("card"), h("div", null, h("b", null, "Sandbox payment. "), "No real money moves and no card details are collected. A live provider would open its own secure checkout here.")),
+    GLD.state.meta?.payments?.mode === "disabled"
+      ? h("div", { class: "notice warn small" }, icon("card"), h("div", null, h("b", null, "Online payment is not available yet. "), "No payment provider is configured. Please contact GLD support to arrange payment."))
+      : h("div", { class: "notice warn small" }, icon("card"), h("div", null, h("b", null, "Sandbox payment. "), "No real money moves and no card details are collected. A live provider would open its own secure checkout here.")),
     h("div", { class: "line-item total", style: { borderTop: 0 } }, h("span", null, `Consultation ${ticket.number}, incl. tax`), h("span", null, money(quote.total_minor, quote.currency))),
-    err), [decline, pay]);
+    err), decline ? [decline, pay] : [pay]);
   const run = (btn, scenario) => busy(btn, async () => {
     clear(err);
     const r = await api(`/tickets/${ticket.id}/pay`, { body: { scenario } });
@@ -655,7 +660,8 @@ function payDialog(ticket, quote) {
     else err.append(errorBox(new Error(`${r.payment.failure_reason} Your consultation stays pending until payment succeeds; you can try again.`)));
   });
   pay.onclick = () => run(pay, "succeed");
-  decline.onclick = () => run(decline, "decline");
+  if (decline) decline.onclick = () => run(decline, "decline");
+  if (GLD.state.meta?.payments?.mode === "disabled") pay.disabled = true;
 }
 
 // ---------------------------------------------------------------- my matters

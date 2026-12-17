@@ -6,6 +6,10 @@ import { z } from "zod";
 import { GldError, parse, type Ctx } from "./core.js";
 import type { GldDatabase, Repo } from "./db.js";
 import type { PublicUser, Session, User } from "./model.js";
+import { DEMO_PASSWORD } from "./runtime.js";
+
+/** In production the shared demo password is never accepted, whatever account it belongs to. */
+const DEMO_PASSWORD_REFUSED = "The demo password is not accepted in production. Ask a PYNK Admin to reset your password.";
 
 const SESSION_HOURS = 12;
 
@@ -36,13 +40,18 @@ const SignInSchema = z.object({ email: z.email().max(200), password: z.string().
 export class AuthService {
   readonly users: Repo<User>;
   readonly sessions: Repo<Session>;
-  constructor(db: GldDatabase, private readonly now: () => Date) {
+  constructor(
+    db: GldDatabase,
+    private readonly now: () => Date,
+    private readonly options: { production?: boolean } = {},
+  ) {
     this.users = db.table<User>("users", (u) => ({ org_id: u.org_id, status: u.role, ref: u.email.toLowerCase(), owner_id: u.attorney_id }));
     this.sessions = db.table<Session>("sessions", (s) => ({ owner_id: s.user_id }));
   }
 
   createUser(input: Omit<User, "id" | "password_hash" | "created_at"> & { password: string; id?: string }): PublicUser {
     const email = input.email.toLowerCase();
+    if (this.options.production && input.password === DEMO_PASSWORD) throw new GldError("validation", "Choose a different password: this one is the public demo password.");
     if (this.users.list({ ref: email }).length) throw new GldError("conflict", `A user with ${email} already exists.`);
     const { password, ...rest } = input;
     const user: User = { ...rest, id: input.id ?? randomUUID(), email, password_hash: hashPassword(password), created_at: this.now().toISOString() };
@@ -54,6 +63,8 @@ export class AuthService {
     const user = this.users.list({ ref: email.toLowerCase() })[0];
     // Same message whether the email or the password is wrong.
     if (!user || !verifyPassword(password, user.password_hash)) throw new GldError("unauthenticated", "Email or password is incorrect.");
+    // Checked after the password is verified, so it reveals nothing about other accounts.
+    if (this.options.production && password === DEMO_PASSWORD) throw new GldError("forbidden", DEMO_PASSWORD_REFUSED);
     // Checked only after the password is right, so it tells a guesser nothing.
     if (this.#temporaryExpired(user)) throw new GldError("forbidden", TEMP_PASSWORD_EXPIRED);
     const token = randomBytes(32).toString("base64url");
@@ -88,6 +99,7 @@ export class AuthService {
   setPassword(userId: string, password: string, keepToken?: string): void {
     const user = this.users.get(userId);
     if (!user) throw new GldError("not_found", "User not found.");
+    if (this.options.production && password === DEMO_PASSWORD) throw new GldError("validation", "Choose a different password: this one is the public demo password.");
     // A password the user chose themselves ends the temporary-password state.
     const { must_change_password: _temporary, temporary_password_expires_at: _expiry, ...rest } = user;
     this.users.put({ ...rest, password_hash: hashPassword(password) });

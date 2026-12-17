@@ -519,8 +519,14 @@ const sgEnd = (s: string) => `${s.trimEnd()} `;
 
 /** CPF wording: the rates for the age band given (or for all bands), with CPF Board's graduated rates first for a PR in the
  *  first two years of PR status (Step 13, M3), an Ordinary Wage ceiling reminder, and no amounts. */
+/** GLD holds CPF Board's rate tables for 2026 and 2027 only (src/gld/knowledge/sg/cpf_rate_tables.json). */
+export const SG_CPF_TABLES_END = Date.UTC(2028, 0, 1);
+export const SG_CPF_TABLES_EXPIRED = "GLD holds CPF Board's rate tables for 2026 and 2027 only, so no CPF rates are shown for a later date. Check the current rates on cpf.gov.sg before running payroll. ";
+
 export function singaporeCpf(base: string, a: Record<string, string>, on: Date = new Date()): string {
   const all = /CPF Board's rates from 1 January 2026, for monthly wages above S\$750: .*?\. Rates for employees above 55 to 65 rise again from 1 January 2027 \([^)]*\)\. /;
+  // Past the last rate table GLD holds, old rates are never presented as current.
+  if (on.getTime() >= SG_CPF_TABLES_END) return sgEnd(base.replace(all, "")) + SG_CPF_TABLES_EXPIRED;
   const allText = base.match(all)?.[0] ?? "";
   const band = SG_CPF_BANDS.find((b) => b.band === val(a, "sg_age_band"));
   const bandName = band ? band.band.charAt(0).toLowerCase() + band.band.slice(1) : "";

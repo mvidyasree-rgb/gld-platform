@@ -118,6 +118,8 @@ export interface ComplianceItem {
   source?: { title: string; url: string } | null;
   /** When the country's rules behind this point were last checked (YYYY-MM-DD). */
   checked_on?: string | null;
+  /** Set when that check is older than LAW_REVERIFY_AFTER_DAYS: the point must be re-verified. */
+  reverify?: boolean;
 }
 /** A sample contract generated from the hiring answers. Not legal advice. */
 export interface SampleContract {

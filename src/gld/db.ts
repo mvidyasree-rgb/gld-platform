@@ -186,22 +186,69 @@ export class SqliteTicketStore implements TicketStore {
   }
 }
 
-/** doc_vault's VaultStore on SQLite. Org scoping is applied by the GLD vault service. */
+/** Encrypts and decrypts strings at rest (Secrets: AES-256-GCM with the document key). */
+export interface FieldCipher {
+  encrypt(plain: string): string;
+  decrypt(sealed: string): string;
+}
+
+/** Free-text fields of doc_vault records that may hold client content (document text, opinions). */
+const SEALED_FIELDS = ["content", "question", "advice", "summary"] as const;
+
+/**
+ * doc_vault's VaultStore on SQLite. Org scoping is applied by the GLD vault service.
+ *
+ * With a cipher, a record's free-text fields are written as one encrypted `sealed` field and are
+ * decrypted on read, so no client text is stored in plain text. Rows written before encryption
+ * (no `sealed` field) are read as they are; nothing is migrated or deleted.
+ */
 export class SqliteVaultStore implements VaultStore {
   readonly #records: Repo<VaultRecord>;
-  constructor(gdb: GldDatabase) {
+  readonly #cipher: FieldCipher | null;
+  constructor(gdb: GldDatabase, cipher: FieldCipher | null = null) {
     this.#records = gdb.table<VaultRecord>("vault_records", (r) => ({ ref: r.entity }));
+    this.#cipher = cipher;
+  }
+  #seal(record: VaultRecord): VaultRecord {
+    if (!this.#cipher) return record;
+    const rest: Record<string, unknown> = { ...record };
+    const secret: Record<string, string> = {};
+    for (const k of SEALED_FIELDS) {
+      if (typeof rest[k] === "string") {
+        secret[k] = rest[k] as string;
+        delete rest[k];
+      }
+    }
+    if (!Object.keys(secret).length) return record;
+    return { ...rest, sealed: this.#cipher.encrypt(JSON.stringify(secret)) } as unknown as VaultRecord;
+  }
+  #open(row: VaultRecord | undefined): VaultRecord | undefined {
+    const sealed = (row as { sealed?: unknown } | undefined)?.sealed;
+    if (!row || typeof sealed !== "string") return row;
+    if (!this.#cipher) throw new Error("This vault record is encrypted and no document key is configured.");
+    const { sealed: _s, ...rest } = row as VaultRecord & { sealed: string };
+    return { ...rest, ...(JSON.parse(this.#cipher.decrypt(sealed)) as Record<string, string>) } as VaultRecord;
   }
   async get(id: string) {
-    return this.#records.get(id);
+    return this.#open(this.#records.get(id));
   }
   async put(record: VaultRecord) {
-    this.#records.put(record);
+    this.#records.put(this.#seal(record));
   }
   async delete(id: string) {
     return this.#records.delete(id);
   }
+  /** Every record. One that cannot be decrypted (e.g. a changed key) is left out, so it cannot break
+   * every organisation's record; only its id is logged, never its content. */
   async all() {
-    return this.#records.list();
+    const out: VaultRecord[] = [];
+    for (const r of this.#records.list()) {
+      try {
+        out.push(this.#open(r)!);
+      } catch {
+        console.error(`doc_vault record ${r.id} could not be decrypted and was skipped.`);
+      }
+    }
+    return out;
   }
 }

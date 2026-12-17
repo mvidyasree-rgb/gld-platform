@@ -16,7 +16,8 @@ import { AttorneyMatchingService } from "./services/attorneys.js";
 import { DraftReviewService } from "./services/draft_review.js";
 import { MatterService } from "./services/matters.js";
 import { NotificationService } from "./services/notifications.js";
-import { PaymentService, SandboxPaymentAdapter } from "./services/payments.js";
+import { DisabledPaymentAdapter, PaymentService, SandboxPaymentAdapter } from "./services/payments.js";
+import { resolveRuntime } from "./runtime.js";
 import { RateCardService } from "./services/rate_cards.js";
 import { ResearchService, SampleLibraryProvider, type LegalResearchProvider } from "./services/research.js";
 import { WebResearchProvider } from "./services/live_research.js";
@@ -46,15 +47,18 @@ export type Platform = ReturnType<typeof createPlatform>;
 export function createPlatform(options: PlatformOptions = {}) {
   const now = options.now ?? (() => new Date());
   const dbFile = options.dbFile ?? ":memory:";
+  // Production mode, payments and demo safeguards (throws on an invalid setting).
+  const runtime = resolveRuntime(options.env ?? process.env);
   const db = new GldDatabase(dbFile);
   const secrets = new Secrets(dbFile === ":memory:" ? null : dirname(dbFile), options.env);
   const audit = new AuditService(db, now);
   const runs = new RunLogger(db, now);
-  const auth = new AuthService(db, now);
+  const auth = new AuthService(db, now, { production: runtime.production });
   const orgs: Repo<Organisation> = db.table<Organisation>("organisations", (o) => ({ status: o.type }));
   const subscriptions: Repo<Subscription> = db.table<Subscription>("subscriptions", (s) => ({ org_id: s.org_id, status: s.status }));
 
-  const vaultModule = new DocVault({ store: new SqliteVaultStore(db), now });
+  // Client text in doc_vault records (opinions) is encrypted with the document key.
+  const vaultModule = new DocVault({ store: new SqliteVaultStore(db, secrets), now });
   const vault = new DocumentVaultService(db, vaultModule, secrets, audit, orgs, now);
   const matching = new AttorneyMatchingService(db, audit, now);
   const ticketStore = new SqliteTicketStore(db);
@@ -68,7 +72,9 @@ export function createPlatform(options: PlatformOptions = {}) {
   });
   matching.attach(escalation);
   const rates = new RateCardService(db, ticketStore, matching.directory, audit, now);
-  const payments = new PaymentService(db, new SandboxPaymentAdapter(), audit, now);
+  // Sandbox payments only where runtime.ts allows them; production defaults to no payments.
+  const paymentAdapter = runtime.payments === "sandbox" ? new SandboxPaymentAdapter() : new DisabledPaymentAdapter();
+  const payments = new PaymentService(db, paymentAdapter, audit, now, { outcomeSelectable: runtime.paymentOutcomeSelectable });
   const notifications = new NotificationService(db, [], now);
   const ai = new AiProvider({ ...(options.claude !== undefined ? { claude: options.claude } : {}), ...(options.json !== undefined ? { json: options.json } : {}), ...(options.env ? { env: options.env } : {}) });
   // Live research runs on the same Anthropic credentials as the AI writer, unless
@@ -76,7 +82,7 @@ export function createPlatform(options: PlatformOptions = {}) {
   const env = options.env ?? process.env;
   const liveResearch = options.research !== undefined
     ? options.research
-    : new WebResearchProvider(ai.claudeConfigured && options.claude === undefined && env.GLD_RESEARCH !== "sample", { now });
+    : new WebResearchProvider(ai.claudeConfigured && options.claude === undefined && env.GLD_RESEARCH !== "sample", { now, model: ai.claudeModel });
   const research = new ResearchService([...(liveResearch ? [liveResearch] : []), new SampleLibraryProvider(now, RICH_SOURCES)], now);
   const triage = new TriageService(now);
   const review = new DraftReviewService();
@@ -117,6 +123,7 @@ export function createPlatform(options: PlatformOptions = {}) {
     escalation,
     rates,
     payments,
+    runtime,
     notifications,
     ai,
     research,
@@ -127,7 +134,7 @@ export function createPlatform(options: PlatformOptions = {}) {
     tickets,
     accounts,
     contracts,
-    integrations: () => integrationCatalogue({ claudeConfigured: ai.claudeConfigured, geminiConfigured: ai.geminiConfigured, activeAi: ai.active, dbFile: dbFile === ":memory:" ? "memory (not persisted)" : dbFile, keySource: secrets.source, researchLive: research.providers.some((p) => p.kind === "live" && p.connected()) }),
+    integrations: () => integrationCatalogue({ payments: runtime.payments, claudeConfigured: ai.claudeConfigured, geminiConfigured: ai.geminiConfigured, activeAi: ai.active, dbFile: dbFile === ":memory:" ? "memory (not persisted)" : dbFile, keySource: secrets.source, researchLive: research.providers.some((p) => p.kind === "live" && p.connected()) }),
     close: () => db.close(),
   };
 }
