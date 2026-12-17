@@ -27,14 +27,17 @@ describe("Phase 2: Singapore short answer, wage wording and attorney note", () =
     const s = hiringShortAnswer("Singapore", CITIZEN);
     expect(s).not.toMatch(/withhold/i);
     expect(s).not.toMatch(/minimum pay rules|minimum wage/i);
-    expect(s).toContain("report the employee's employment income to IRAS each year (Form IR8A by 1 March of the following year, or electronically under the Auto-Inclusion Scheme)");
+    // Step 9: AIS and non-AIS employers are distinguished (see tests/gld_step9_sg_contract.test.ts).
+    expect(s).toContain("prepare Form IR8A for the employee each year by 1 March");
     expect(s).toContain("check whether Progressive Wage Model wages or the Local Qualifying Salary apply to your company");
     expect(s).toContain("needs a CPF Submission Number (CSN) to submit CPF contributions");
     expect(s).not.toMatch(/IR21/); // Citizens: no tax clearance
   });
   it("a PR gets the conditional IR21 sentence in the short answer", () => {
     const s = hiringShortAnswer("Singapore", PR);
-    expect(s).toMatch(/Singapore Permanent Resident, you must also seek tax clearance \(Form IR21\) if they stop working for you, go on an overseas posting or plan to leave Singapore for more than three months\.$/);
+    // Step 9: conditional, not automatic, for a PR.
+    expect(s).toMatch(/Singapore Permanent Resident, tax clearance \(Form IR21\) may be needed later/);
+    expect(s).not.toMatch(/must also seek tax clearance/);
     expect(s).not.toMatch(/withhold tax/i);
   });
   it("the attorney note no longer asks to confirm a general minimum wage for Singapore; other countries keep theirs", () => {
@@ -78,7 +81,7 @@ describe("Phase 2 and 4: Singapore checklist", () => {
     expect(ir8a.status).toBe("required");
     expect(ir8a.detail).toContain("prepare Form IR8A for the employee");
     expect(ir8a.detail).toContain("by 1 March of the year after the year the income is earned");
-    expect(ir8a.detail).toContain("AIS is mandatory for employers with 5 or more employees in 2026");
+    expect(ir8a.detail).toContain("AIS is compulsory for employers with 5 or more employees"); // Step 9: year-neutral
     expect(ir8a.detail).not.toMatch(/withhold/i);
     expect(ir8a.basis).toBe("Income Tax Act 1947, s. 68(2) (as described by IRAS)");
     expect(ir8a.source!.url).toContain("iras.gov.sg/taxes/individual-income-tax/employers/filing-employee-earnings");
@@ -89,9 +92,9 @@ describe("Phase 2 and 4: Singapore checklist", () => {
       const a = month ? { ...PR, pr_start_month: month } : PR;
       const ir21 = find(a, "Tax clearance (Form IR21)")!;
       expect(ir21.status).toBe("check");
-      expect(ir21.detail).toMatch(/^As the employee is a Singapore Permanent Resident, IRAS requires you to seek tax clearance if they stop working for you in Singapore, go on an overseas posting or plan to leave Singapore for more than three months/);
+      expect(ir21.detail).toMatch(/^Not needed at hiring\. Tax clearance may be needed later for a Singapore Permanent Resident employee/); // Step 9
       expect(ir21.detail).toContain("Tax clearance does not apply to Singapore Citizens.");
-      expect(ir21.detail).not.toMatch(/\d+ (days|month)s? before|one month/); // no invented filing deadline
+      expect(ir21.detail).toContain("at least one month before"); // Step 9: IRAS's filing timing (tax-clearance-for-employees page)
       expect(ir21.source!.url).toContain("tax-clearance-for-foreign-spr-employees-(ir21)");
     }
   });

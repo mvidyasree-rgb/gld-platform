@@ -80,6 +80,8 @@ export function classify(a: Record<string, string>): { kind: "employee" | "contr
 // Contractors and foreign nationals (work passes, immigration) are outside it: the flow stops
 // with a message, and no checklist or contract is prepared. Other countries are unchanged.
 
+/** Step 9: Singapore benefits options (no Philippine terms such as HMO or rice allowance). */
+export const SG_BENEFIT_OPTIONS = ["Statutory only", "Medical insurance or other medical benefits", "Extra paid leave", "Fixed allowances (such as transport)"];
 export const SG_RESIDENCY_OPTIONS = ["Singapore Citizen", "Singapore Permanent Resident (PR)", "Neither (foreign national)"] as const;
 export const SG_WORKER_OPTIONS = ["Employee", "Independent contractor / freelancer"] as const;
 export const SG_ENTITY_OPTIONS = ["Yes, our company is registered in Singapore", "No, our company has no Singapore entity"] as const;
@@ -220,14 +222,35 @@ function singaporeSalaryPayment(): Item {
   return item("Salary payment", "If the employee is covered by the Employment Act, pay salary at least once a month and within 7 days after the end of the salary period, and pay overtime within 14 days after the end of the salary period. Deduct from salary only for the reasons the Employment Act allows, such as the employee's share of CPF contributions (from the correct month's salary) or purposes the employee agrees to in writing. Deductions generally may not exceed 50% of the total salary payable in a salary period.", "required", "Employment Act 1968 (salary payment and deductions, as described by MOM)");
 }
 
+// Step 9: IR8A / AIS wording from IRAS's IR8A page (updated 10 Aug 2026), AIS join page (10 Aug 2026) and AIS submission page
+// (14 Sep 2026). IRAS's AIS pages give different reference years, so the conditions are stated without a year.
+export const SG_AIS_URL = "https://www.iras.gov.sg/taxes/individual-income-tax/employers/auto-inclusion-scheme-(ais)-for-employment-income/join-the-auto-inclusion-scheme-(ais)-for-employment-income";
 function singaporeTaxReporting(): Item {
-  return item("Employment income reporting to IRAS", "Each year, prepare Form IR8A for the employee (with Appendix 8A for benefits-in-kind, or Appendix 8B for share option gains, where applicable) by 1 March of the year after the year the income is earned. If your company is in the Auto-Inclusion Scheme (AIS), submit this information to IRAS electronically by that date instead of giving the employee a hardcopy form. AIS is mandatory for employers with 5 or more employees in 2026, employers that received IRAS's notice to file electronically, and employers registered for AIS on or before 1 March 2026. Otherwise, give the employee the hardcopy Form IR8A by that date.", "required", "Income Tax Act 1947, s. 68(2) (as described by IRAS)");
+  return item("Employment income reporting to IRAS", `Each year, prepare Form IR8A for the employee (with Appendix 8A for benefits-in-kind, or Appendix 8B for share option gains, where applicable) by 1 March of the year after the year the income is earned. If your company is in the Auto-Inclusion Scheme (AIS), submit the information to IRAS electronically by 1 March; AIS employers do not give employees hardcopy forms, and late submission may lead to a fine of up to S$5,000. If your company is not in the AIS, give the employee the hardcopy Form IR8A (and any appendices) by 1 March; non-AIS employers need not submit the forms to IRAS. AIS is compulsory for employers with 5 or more employees, employers that received IRAS's "Notice to File Employment Income of Employees Electronically", and employers registered for AIS; once registered, participation is continuous even if the number of employees falls below 5. Employers with fewer than 5 employees may join voluntarily. Check the qualifying years in IRAS's AIS guidance: ${SG_AIS_URL}. If Form IR21 has been filed for the employee, IRAS does not need the same income reported again through Form IR8A or the AIS.`, "required", "Income Tax Act 1947, s. 68(2) (as described by IRAS)");
 }
 
-/** IR21 applies to non-Singapore Citizen employees; in this MVP that means a Singapore PR. */
+/** IR21 applies to non-Singapore Citizen employees; in this MVP that means a Singapore PR. It depends on later events, so it is a conditional reminder, not a hiring-time requirement. */
+// Step 9: wording from IRAS's "Tax Clearance for Employees" page (updated 14 Aug 2026), including the PR Letter of Undertaking and overseas-posting exemptions.
 function singaporeTaxClearance(a: Record<string, string>): Item | null {
   if (!sgPr(val(a, "sg_residency"))) return null;
-  return item("Tax clearance (Form IR21)", "As the employee is a Singapore Permanent Resident, IRAS requires you to seek tax clearance if they stop working for you in Singapore, go on an overseas posting or plan to leave Singapore for more than three months: file Form IR21 and withhold all monies due to them for tax clearance purposes. Check IRAS's guidance for when to file and for the situations where tax clearance is not required. Tax clearance does not apply to Singapore Citizens.", "check", "IRAS guidance on tax clearance for foreign and Singapore Permanent Resident employees (Form IR21)");
+  return item("Tax clearance (Form IR21)", "Not needed at hiring. Tax clearance may be needed later for a Singapore Permanent Resident employee: IRAS requires it for a non-Singapore Citizen employee who stops working for you in Singapore, goes on an overseas posting or plans to leave Singapore for more than three months, subject to its exemptions. For a PR who is not leaving Singapore permanently after leaving your employment, tax clearance is not required: obtain a Letter of Undertaking from the employee and keep it in your records (this concession does not cover an overseas posting). An overseas posting does not need tax clearance if the employee is away for no more than six months, returns to work for you in Singapore, and you continue to pay them during that time; IRAS also lists absences of three to six months for training, business purposes or an overseas posting as not requiring it. Where tax clearance is required, file Form IR21 at least one month before the employee stops working for you, starts the overseas posting or leaves Singapore, and withhold all monies due to them from the date you become aware of it. Check IRAS's guidance when the situation arises. Tax clearance does not apply to Singapore Citizens.", "check", "IRAS guidance on tax clearance for foreign and Singapore Permanent Resident employees (Form IR21)");
+}
+
+/** Singapore place of work, phrased from the answer; the address stays a placeholder. */
+export function sgPlaceOfWork(answer: string | null | undefined): string {
+  if (!answer) return "[place of work]";
+  if (/^at our office/i.test(answer)) return "the Employer's office at [office address in Singapore]";
+  if (/^remote/i.test(answer)) return "the Employee's home in Singapore [confirm the address and any days at the Employer's office]";
+  if (/^hybrid/i.test(answer)) return "the Employer's office at [office address in Singapore] and the Employee's home, under a hybrid arrangement [state the office and home days]";
+  return answer;
+}
+
+/** Singapore benefits clause: the answer given, plus the Key Employment Terms medical-benefits item as a placeholder. */
+function sgBenefitsClause(benefits: string | null | undefined): string {
+  const medical = "Medical benefits: [state any medical benefits, such as medical insurance, or state none].";
+  return benefits && !/statutory only|^(no|none)\b/i.test(benefits)
+    ? `In addition to statutory benefits, the Employee receives: ${benefits} [give details, amounts and eligibility].${/medical/i.test(benefits) ? "" : ` ${medical}`}`
+    : `The Employee receives the benefits required by law. ${medical} [Add any other company benefits.]`;
 }
 
 type SgProbation = { state: "yes" | "no" | "unknown"; sentence: string };
@@ -369,7 +392,7 @@ function otherHiringQuestions(country: string | null, a: Record<string, string>)
     }
     q("benefits", false, ph ? "Will you give benefits beyond the statutory ones (13th month pay and service incentive leave are mandatory anyway)?" : "Will you give benefits beyond the statutory ones?",
       "Extra benefits become contractual once promised, so they should be written down precisely.",
-      ["Statutory only", "HMO / health cover", "Extra paid leave", "Allowances (rice, transport, internet)"]);
+      country === "Singapore" ? SG_BENEFIT_OPTIONS : ["Statutory only", "HMO / health cover", "Extra paid leave", "Allowances (rice, transport, internet)"]);
   } else {
     if (ph) q("bir_registered", false, "Is the contractor registered with the BIR, so they can issue official receipts or invoices?",
       "Fees paid to unregistered payees cause tax problems, and a business that is a Philippine withholding agent must withhold tax on professional fees.",
@@ -553,7 +576,7 @@ export function sampleContract(country: string | null, a: Record<string, string>
     const prob = val(a, "probation");
     const probMonths = prob && !/^no\b/i.test(prob) ? Math.min(6, Number(prob.match(/(\d+)/)?.[1] ?? 6)) : 0;
     add("Parties", `This Employment Contract is made between ${employer}, ${companyLaw}, with its address at [address] (the "Employer"), and [employee full name], of [address] (the "Employee").`);
-    add("Position and duties", `The Employee is employed as ${role}. The Employee reports to [manager's title] and will perform the duties in Annex A and other reasonable duties consistent with the position. Place of work: ${loc}.`);
+    add("Position and duties", `The Employee is employed as ${role}. The Employee reports to [manager's title] and will perform the duties in Annex A and other reasonable duties consistent with the position. Place of work: ${sgEmp ? sgPlaceOfWork(val(a, "work_location")) : loc}.`);
     const sgStart = sgProb ? [
       `Employment starts on ${startText}.`,
       /fixed/i.test(term) ? "The Employee is engaged for a fixed term from the start date until [end date]. Employment ends on that date unless renewed in writing."
@@ -575,7 +598,7 @@ export function sampleContract(country: string | null, a: Record<string, string>
       : lc ? `${lc.hours}${val(a, "hours") ? ` Agreed pattern: ${val(a, "hours")}.` : ""}`
       : `Normal working hours are [hours and days] (${or(val(a, "hours"), "to be agreed")}), subject to the working-time rules of ${inCountry(c)}. Overtime and rest periods follow the law and [company policy].`);
     add("Compensation", sgEmp
-      ? `The Employee is paid ${sgPay ? `a basic salary of ${pay} [per month – confirm the pay period]` : pay}, by bank transfer. Salary is paid at least once a month and within 7 days after the end of each salary period [state the salary period, e.g. each calendar month]. Where the Employee is a Singapore citizen or permanent resident, the Employer deducts the Employee's share of CPF contributions from the salary for the month concerned. The Employer makes no other deduction from salary except as the Employment Act 1968 permits [list any agreed deductions, such as those the Employee consents to in writing; deduction terms to be confirmed by a Singapore lawyer].`
+      ? `The Employee is paid ${sgPay ? `a basic salary of ${pay} [per month – confirm the pay period]` : pay}, by bank transfer. Salary is paid at least once a month and within 7 days after the end of each salary period [state the salary period, e.g. each calendar month]. Where the Employee is a Singapore citizen or permanent resident, the Employer deducts the Employee's share of CPF contributions from the salary for the month concerned. The Employer makes no other deduction from salary except as the Employment Act 1968 permits [list any agreed deductions, such as those the Employee consents to in writing; deduction terms to be confirmed by a Singapore lawyer]. Fixed allowances: [list any fixed allowances and amounts, or state none]. Bonuses and other salary-related components: [describe any bonus or incentive, or state none].`
       : ph
       ? `The Employee is paid a basic salary of ${pay}, paid [semi-monthly] by bank transfer, at intervals of not more than sixteen (16) days. The Employer confirms the salary is not lower than the minimum wage under the wage order applicable to ${loc}. Deductions are made only as required or allowed by law, including withholding tax and the Employee's statutory contributions.`
       : `The Employee is paid ${sgPay ? `a basic salary of ${pay} [per month – confirm the pay period]` : pay}, by bank transfer, subject to the tax and social security deductions required by law. The salary is not lower than the statutory minimum wage applicable to the Employee.`);
@@ -587,7 +610,7 @@ export function sampleContract(country: string | null, a: Record<string, string>
       : lc ? lc.leave
       : `The Employee is entitled to [number] days of paid annual leave a year (not less than the statutory minimum in ${inCountry(c)}), paid public holidays, and the statutory sick, family and parental leave that apply.`);
     const benefits = val(a, "benefits");
-    add("Benefits", benefits && !/statutory only/i.test(benefits) ? `In addition to statutory benefits, the Employee receives: ${benefits} [give details, amounts and eligibility].` : "The Employee receives the benefits required by law. [Add any company benefits.]");
+    add("Benefits", sgEmp ? sgBenefitsClause(benefits) : benefits && !/statutory only/i.test(benefits) ? `In addition to statutory benefits, the Employee receives: ${benefits} [give details, amounts and eligibility].` : "The Employee receives the benefits required by law. [Add any company benefits.]");
   } else {
     const ongoing = /ongoing|no fixed end/i.test(val(a, "engagement_term") ?? "");
     add("Parties", `This Independent Contractor Agreement is made between [Company name], ${companyLaw}, with its address at [address] (the "Client"), and [contractor full name or business name], of [address]${ph ? ", TIN [number]" : ", tax ID [number]"} (the "Contractor").`);
@@ -622,6 +645,7 @@ export function sampleContract(country: string | null, a: Record<string, string>
   add("Governing law", ph && !abroad(entity)
     ? "This Agreement is governed by the laws of the Republic of the Philippines."
     : ph ? "This Agreement is governed by the laws of [the Republic of the Philippines / other country]. [Mandatory Philippine labor and tax rules apply regardless of the law chosen.]"
+    : sgEmp ? "This Employment Contract is governed by the laws of Singapore."
     : `This Agreement is governed by the laws of ${inCountry(c)}.`);
   add("Disputes", lc && kind === "employee" ? lc.disputes : ph && kind === "employee"
     ? "The parties will first try to settle any dispute through the Single Entry Approach (SEnA) of the Department of Labor and Employment. Labor claims fall under the jurisdiction set by the Labor Code."
@@ -630,12 +654,12 @@ export function sampleContract(country: string | null, a: Record<string, string>
   const signA = kind === "employee" ? "For the Employer" : "For the Client";
   const signB = kind === "employee" ? "Employee" : "Contractor";
   parts.push(`SIGNATURES\n${signA}: ____________________  Name and title: [ ]  Date: [ ]\n${signB}: ____________________  Name: [ ]  Date: [ ]`);
-  parts.push(kind === "employee" ? `ANNEX A – Duties\n[List the main duties of the ${role.split(/[,;]/)[0]} role.]${/regular/i.test(val(a, "contract_term") ?? "Regular") && (val(a, "probation") ?? "") && !/^no\b/i.test(val(a, "probation") ?? "") ? "\n\nANNEX B – Standards for regular employment\n[Set out the measurable standards the Employee must meet during probation, and how they will be assessed.]" : ""}` : "ANNEX A – Services, deliverables and milestones\n[Describe each deliverable, its due date, acceptance criteria and the fee for it.]");
+  parts.push(kind === "employee" ? `ANNEX A – Duties\n[List the main duties of the ${role.split(/[,;]/)[0]} role.]${!sgEmp && /regular/i.test(val(a, "contract_term") ?? "Regular") && (val(a, "probation") ?? "") && !/^no\b/i.test(val(a, "probation") ?? "") ? "\n\nANNEX B – Standards for regular employment\n[Set out the measurable standards the Employee must meet during probation, and how they will be assessed.]" : ""}` : "ANNEX A – Services, deliverables and milestones\n[Describe each deliverable, its due date, acceptance criteria and the fee for it.]");
 
   const title = kind === "employee" ? `Employment Contract${ph ? " (Philippines)" : country ? ` (${country})` : ""}` : `Independent Contractor Agreement${ph ? " (Philippines)" : country ? ` (${country})` : ""}`;
   const text = [`SAMPLE – ${review}`, "", title.toUpperCase(), "", parts.join("\n\n")].join("\n");
   const covers = parts.map((p) => p.split("\n")[0]!.replace(/^\d+\.\s*/, "")).filter((x) => !/^(SIGNATURES|ANNEX)/.test(x)).map((x) => x.charAt(0) + x.slice(1).toLowerCase());
-  return { kind: kind === "employee" ? "employment" : "contractor", title, country: c, text, covers, placeholders: [...new Set(text.match(/\[[^\]\n]+\]/g) ?? [])], review_note: review };
+  return { kind: kind === "employee" ? "employment" : "contractor", title, country: c, text, covers, placeholders: [...new Set(text.match(/\[[^\]\n]+\]/g) ?? [])].filter((p) => !sgEmp || (p !== "[bracketed]" && p !== "[ ]")), review_note: review };
 }
 
 // ---------------------------------------------------------------- short answer and routes
@@ -663,9 +687,9 @@ export function hiringShortAnswer(country: string | null, a: Record<string, stri
   // (withholding is mentioned only for IR21 tax clearance), so the generic wording is not used. Checked against CPF Board, IRAS and MOM pages on 2026-12-17.
   if (country === "Singapore" && law && !abroad(entity) && !viaEor(entity)) {
     const pr = sgPr(val(a, "sg_residency"))
-      ? " As the employee is a Singapore Permanent Resident, you must also seek tax clearance (Form IR21) if they stop working for you, go on an overseas posting or plan to leave Singapore for more than three months."
+      ? " As the employee is a Singapore Permanent Resident, tax clearance (Form IR21) may be needed later, for example if they leave Singapore permanently after leaving your employment or go on an overseas posting that IRAS does not exempt: see the checklist."
       : "";
-    return `Yes, you can employ someone in ${where}. Your Singapore company employs them directly and needs a CPF Submission Number (CSN) to submit CPF contributions. As an employer you must contribute to CPF for Singapore Citizen and PR employees, pay the Skills Development Levy, report the employee's employment income to IRAS each year (Form IR8A by 1 March of the following year, or electronically under the Auto-Inclusion Scheme), check whether Progressive Wage Model wages or the Local Qualifying Salary apply to your company, and follow the Employment Act on salary payment, hours, leave and termination.${pr}`;
+    return `Yes, you can employ someone in ${where}. Your Singapore company employs them directly and needs a CPF Submission Number (CSN) to submit CPF contributions. As an employer you must contribute to CPF for Singapore Citizen and PR employees, pay the Skills Development Levy, prepare Form IR8A for the employee each year by 1 March (submit it to IRAS electronically if your company is in the Auto-Inclusion Scheme, which is compulsory with 5 or more employees, after IRAS's Notice to File, or once registered; otherwise give it to the employee, as non-AIS employers need not submit it to IRAS), check whether Progressive Wage Model wages or the Local Qualifying Salary apply to your company, and follow the Employment Act on salary payment, hours, leave and termination.${pr}`;
   }
   const route = abroad(entity)
     ? `Without a local entity, you would normally employ them through an Employer of Record, or set up a local entity first.`

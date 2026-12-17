@@ -5,7 +5,7 @@
 
 import type { ComplianceItem, EngagementOptions, FollowUpQuestion, GldLegalArea, SampleContract, TriageOutput } from "../model.js";
 import { countryLaw } from "./country_law.js";
-import { classify, engagementOptions, hiringChecklist, hiringQuestions, HIRING_LABELS, hiringShortAnswer, inCountry, sampleContract, singaporeOutOfScope, singaporeScopeMessage, workerKind } from "./hiring.js";
+import { classify, engagementOptions, hiringChecklist, hiringQuestions, HIRING_LABELS, hiringShortAnswer, inCountry, sampleContract, sgPlaceOfWork, singaporeOutOfScope, singaporeScopeMessage, workerKind } from "./hiring.js";
 
 export interface ScenarioResult {
   short_answer: string;
@@ -141,7 +141,7 @@ function offerLetter(country: string | null, a: Record<string, string>): SampleC
     ], ["Yours sincerely,", "", "[Name], [Title]", "[Company name]", "", "Accepted: ____________________  Name: [ ]  Date: [ ]"]);
   }
   return draft("offer_letter", "Offer letter", `Job Offer Letter${ph ? " (Philippines)" : ""}`, country, "employment counsel", LETTER_HEAD, [
-    ["Offer", `We are pleased to offer you employment as ${role}, reporting to [manager's title], at ${val(a, "work_location") ?? "[place of work]"}.`],
+    ["Offer", `We are pleased to offer you employment as ${role}, reporting to [manager's title], at ${country === "Singapore" ? sgPlaceOfWork(val(a, "work_location")) : val(a, "work_location") ?? "[place of work]"}.`],
     ["Salary", `${pay}${ph ? ", paid [semi-monthly], with 13th month pay and the statutory benefits required by law" : countryLaw(country) ? `, with ${countryLaw(country)!.contributions} contributions and the statutory benefits required by law` : ", with the statutory benefits required by law"}.`],
     ["Start date and probation", `Start date: ${start}. ${val(a, "probation") && !/^no\b/i.test(val(a, "probation")!) ? `You will be on probation for ${val(a, "probation")}${ph ? " (not more than six months). The standards for regular employment will be given to you in writing on your first day" : ""}.` : "There is no probationary period."}`],
     ["Working hours", `${val(a, "hours") ?? "[normal working hours and rest days]"}.`],
