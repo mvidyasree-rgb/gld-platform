@@ -110,10 +110,12 @@ export class RateCardService {
     if (!t?.country) throw new GldError("validation", "The matter needs a jurisdiction before it can be quoted.");
     if (!(await this.directory.get(attorneyId))) throw new GldError("validation", "That attorney is not available for this matter.");
     const complexity = complexityOf(t);
-    const matterType = this.#pricedAs(t, complexity);
-    if (!matterType) throw new GldError("not_found", `No fixed fee is set for replying to a legal notice in ${t.country} yet. GLD will prepare a custom quote.`);
-    const card = this.find(t.country, t.legal_area, matterType, complexity);
-    if (!card) throw new GldError("not_found", `No fixed fee is set for ${t.legal_area_label} in ${t.country} yet. GLD will prepare a custom quote.`);
+    const pricedAs = this.#pricedAs(t, complexity);
+    const card = pricedAs ? this.find(t.country, t.legal_area, pricedAs, complexity) : undefined;
+    // No price is configured for this service (stakeholder decision): it is provided free for now,
+    // with no payment request. Adding a rate card later prices it with no code change.
+    if (!card) return this.#freeQuote(ctx, matter, attorneyId, t, complexity);
+    const matterType = pricedAs!;
 
     // One-line schedule from the card, quoted by the escalation module into the shared store.
     const fees = parseFeeSchedule({
@@ -143,4 +145,46 @@ export class RateCardService {
     this.audit.record(ctx, "quote.issued", { type: "matter", id: matter.id }, `Fixed fee ${(q.total_minor / 100).toFixed(2)} ${q.currency} incl. tax, ${q.sla_hours}h SLA (${complexity}).`, matter.org_id);
     return quote;
   }
+
+  async #freeQuote(ctx: Ctx, matter: { id: string; org_id: string }, attorneyId: string, t: TriageOutput, complexity: Complexity): Promise<GldQuote> {
+    const scope = FREE_SCOPE[t.matter_type];
+    const fees = parseFeeSchedule({
+      // GLD's standard response time for a consultation; no amount is charged.
+      entries: [{ matter_type: t.matter_type, country: "*", currency: FREE_CURRENCY, base_fee_minor: 0, sla_hours: 72, includes: scope }],
+      quote_valid_days: 7,
+    });
+    const engine = new EscalationService({ attorneys: this.directory, fees, tickets: this.tickets, now: this.now });
+    const q = await engine.quote({ matter_type: t.matter_type, country: t.country!, legal_area: ESCALATION_AREA[t.legal_area] });
+    const quote: GldQuote = {
+      id: q.id,
+      org_id: matter.org_id,
+      matter_id: matter.id,
+      attorney_id: attorneyId,
+      rate_card_id: null,
+      free: true,
+      escalation_quote: q,
+      complexity,
+      scope,
+      sla_hours: q.sla_hours,
+      total_minor: 0,
+      currency: q.currency,
+      valid_until: q.valid_until,
+      status: "offered",
+      created_at: this.now().toISOString(),
+    };
+    this.quotes.put(quote);
+    this.audit.record(ctx, "quote.issued", { type: "matter", id: matter.id }, `No price is set for ${t.matter_type.replace(/_/g, " ")} in ${t.country}: offered free for now (${q.sla_hours}h SLA).`, matter.org_id);
+    return quote;
+  }
 }
+
+/** Currency label for a free quote (nothing is charged; the amount is always 0). */
+const FREE_CURRENCY = "USD";
+const FREE_SCOPE: Record<TriageOutput["matter_type"], string> = {
+  question_review: "Written answer to your question with the applicable law and practical next steps. No price is set for this service yet, so it is free for now.",
+  document_review: "Review of your document with the key issues and practical next steps. No price is set for this service yet, so it is free for now.",
+  contract_review: "Review of your contract with the key issues and suggested changes. No price is set for this service yet, so it is free for now.",
+  drafting: "Review of the prepared draft and the changes it needs. No price is set for this service yet, so it is free for now.",
+  notice_response: "Advice on the legal notice you received and how to reply. No price is set for this service yet, so it is free for now.",
+  consultation: "Written answer with the applicable law and practical next steps. No price is set for this service yet, so it is free for now.",
+};

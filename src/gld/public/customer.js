@@ -531,6 +531,12 @@ function answerView(data) {
     sec("Potential legal risks", h("div", { class: "stack" }, h("div", { class: "row" }, riskPill(LEVEL3(a.risk.level)), h("span", { class: "small muted" }, "How serious the matter is, separate from how sure the analysis is.")), h("ul", null, a.risk.reasons.map((r) => h("li", null, r))), research?.changing_law?.length ? h("div", { class: "notice warn small" }, icon("clock"), h("div", null, h("b", null, "Changing law. "), research.changing_law.map((c) => c.message).join(" "))) : null)),
     sec("Important findings", a.legal_findings.length ? a.legal_findings.map((f) => h("div", null, h("div", { class: "small muted", style: { marginBottom: "6px" } }, f.jurisdiction), h("ul", null, f.points.map((p) => h("li", null, p.text, p.citations.map((c) => h("span", { class: "cite" }, String(c)))))))) : h("p", { class: "muted" }, research?.interpretation || "No verified legal research was available for this matter, so no findings are stated. The limitations below explain why.")),
     sec("Recommended next steps", h("ol", { class: "steps-list" }, a.next_steps.map((s) => h("li", null, withCites(s))))),
+    a.knowledge_note ? sec("Singapore knowledge base", h("div", { class: "stack", id: "sg-knowledge" },
+      h("div", { class: `notice small ${a.knowledge_sources?.length ? "ai" : "warn"}` }, a.knowledge_note),
+      (a.knowledge_sources ?? []).map((k) => h("div", { class: "law" }, h("span", { class: "cite", style: { whiteSpace: "nowrap" } }, k.ref), h("div", null,
+        h("div", { style: { fontWeight: 600 } }, k.title),
+        h("div", { class: "small muted" }, k.basis, k.section ? ` · ${k.section}` : ""),
+        h("div", { class: "tiny muted" }, k.document, " · ", k.status, " · ", h("a", { href: k.url, target: "_blank", rel: "noopener noreferrer", class: "source-link" }, "Source"))))))) : null,
     sec("Sources and citations", a.applicable_laws.length ? h("div", null, a.applicable_laws.map((l) => h("div", { class: "law" }, h("span", { class: "cite" }, String(l.n)), h("div", null, h("div", { style: { fontWeight: 600 } }, l.citation), h("div", { class: "small muted" }, `${l.title} · ${human(l.source_type)} · ${l.jurisdiction}`), l.url ? h("a", { class: "tiny", href: l.url, target: "_blank", rel: "noopener noreferrer" }, "Official source") : h("span", { class: "tiny faint" }, "No link available")), h("div", { class: "tiny muted nowrap" }, human(l.status), l.last_verified_on ? ` · ${research?.provenance.engine === "sample-data" ? "library date" : "retrieved"} ${l.last_verified_on}` : ""))),
       research?.provenance.engine === "sample-data" ? h("p", { class: "tiny muted" }, "These come from a sample legal library used for demonstration. They have not been verified against official sources.") : null)
       : emptyInline("No sources were found for this jurisdiction and legal area. The AI does not generate citations it can't source.")),
@@ -631,13 +637,17 @@ async function attorneyFlow(m, host, params = {}) {
 
 /** What the chosen attorney will do. The amount is shown only on the payment step. */
 function engagementCard(q, a) {
-  const accept = h("button", { class: "btn at lg", id: "accept-quote", onclick: () => busy(accept, async () => { const r = await api(`/quotes/${q.id}/accept`, { body: {} }); payDialog(r.ticket, q); }) }, "Continue to secure payment", icon("arrow"));
+  // No price set for this service: it is free for now, so accepting starts the consultation directly.
+  const accept = q.free
+    ? h("button", { class: "btn at lg", id: "accept-quote", onclick: () => busy(accept, async () => { const r = await api(`/quotes/${q.id}/accept`, { body: {} }); toast("Your attorney consultation has started. It is free for now."); await GLD.refreshMe(); go(`#/tickets/${r.ticket.id}`); }) }, "Start consultation (free for now)", icon("arrow"))
+    : h("button", { class: "btn at lg", id: "accept-quote", onclick: () => busy(accept, async () => { const r = await api(`/quotes/${q.id}/accept`, { body: {} }); payDialog(r.ticket, q); }) }, "Continue to secure payment", icon("arrow"));
   return h("div", { class: "quote", id: "quote" },
     h("div", { class: "qhead" }, h("div", null, h("div", { class: "small muted" }, "Your consultation"), h("div", { style: { fontWeight: 650 } }, `${a.name} · ${human(q.escalation_quote.matter_type)}`))),
     h("div", { class: "qbody" },
       h("div", null, h("div", { class: "label" }, "What the attorney will do"), h("p", { class: "small" }, q.scope)),
       h("div", { class: "row small muted" }, icon("clock"), `Written opinion within ${q.sla_hours} hours of confirmation · offer valid until ${day(q.valid_until)}`),
-      h("div", { class: "notice small" }, icon("lock"), "The attorney sees your matter and documents only after you confirm. The amount is shown on the next step, before anything is charged."),
+      q.free ? h("div", { class: "notice at small", id: "free-notice" }, h("span", null, h("b", null, "Free for now. "), "No price is set for this service yet, so you won't be charged and no payment is requested. The attorney sees your matter and documents once you start.")) : null,
+      q.free ? null : h("div", { class: "notice small" }, icon("lock"), "The attorney sees your matter and documents only after you confirm. The amount is shown on the next step, before anything is charged."),
       h("div", null, accept)));
 }
 
@@ -817,7 +827,7 @@ function ticketPage(v) {
           h("dt", null, "Customer"), h("dd", null, `${v.customer.name}, ${v.customer.organisation}`),
           h("dt", null, "Attorney"), h("dd", null, v.attorney ? [v.attorney.name, v.attorney.sample ? " " : "", v.attorney.sample ? samplePill() : null] : "—"),
           h("dt", null, "Matter"), h("dd", null, `${v.matter.number} · ${v.matter.legal_area ?? ""} · ${v.matter.country ?? ""}`),
-          v.quote && GLD.state.me.user.role !== "customer" ? [h("dt", null, "Fixed fee"), h("dd", null, `${money(v.quote.total_minor, v.quote.currency)} incl. tax`)] : null,
+          v.quote && GLD.state.me.user.role !== "customer" ? [h("dt", null, "Fixed fee"), h("dd", null, v.quote.free ? "Free for now (no price set)" : `${money(v.quote.total_minor, v.quote.currency)} incl. tax`)] : null,
           v.quote ? [h("dt", null, "SLA"), h("dd", null, `${v.quote.sla_hours} hours`)] : null,
           h("dt", null, "Payment"), h("dd", null, v.payments.length ? [statusPill(v.payments.at(-1).status), h("div", { class: "tiny muted mono" }, v.payments.at(-1).reference)] : "—"),
           v.sla ? [h("dt", null, "Due"), h("dd", null, when(v.sla.due_at))] : null)),

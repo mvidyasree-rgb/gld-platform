@@ -142,12 +142,21 @@ export class DocumentVaultService {
     this.audit.record(ctx, "document.removed", { type: "document", id: doc.id, label: doc.title }, "Document removed by the customer before analysis.", doc.org_id);
   }
 
+  /**
+   * Whether an attorney may still read a matter's documents (set by the platform to the ticket
+   * rule: a paid ticket of theirs on the matter, until 7 days after it closes). Checked on every read.
+   */
+  attorneyGate: (attorneyId: string, matterId: string) => boolean = () => true;
+  #attorneyMay(attorneyId: string, doc: GldDocument): boolean {
+    return doc.shared_with_attorneys.includes(attorneyId) && !!doc.matter_id && this.attorneyGate(attorneyId, doc.matter_id);
+  }
+
   /** Throws not_found when the caller may not see the document. */
   #readable(ctx: Ctx, id: string): GldDocument {
     const doc = this.docs.get(id);
     if (!doc) throw new GldError("not_found", "Document not found.");
     const u = requireUser(ctx);
-    const ok = u.role === "admin" || (u.role === "customer" && u.org_id === doc.org_id) || (u.role === "attorney" && !!u.attorney_id && doc.shared_with_attorneys.includes(u.attorney_id));
+    const ok = u.role === "admin" || (u.role === "customer" && u.org_id === doc.org_id) || (u.role === "attorney" && !!u.attorney_id && this.#attorneyMay(u.attorney_id, doc));
     if (!ok) throw new GldError("not_found", "Document not found.");
     return doc;
   }
@@ -186,7 +195,7 @@ export class DocumentVaultService {
     const u = requireUser(ctx);
     let rows: GldDocument[];
     if (u.role === "customer") rows = this.docs.list({ org_id: u.org_id! });
-    else if (u.role === "attorney") rows = this.docs.list().filter((d) => !!u.attorney_id && d.shared_with_attorneys.includes(u.attorney_id));
+    else if (u.role === "attorney") rows = this.docs.list().filter((d) => !!u.attorney_id && this.#attorneyMay(u.attorney_id, d));
     else rows = this.docs.list(query.org_id ? { org_id: query.org_id } : {});
     if (query.matter_id) rows = rows.filter((d) => d.matter_id === query.matter_id);
     if (query.q) {

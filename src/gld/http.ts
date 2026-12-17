@@ -150,6 +150,8 @@ export async function handleGldApi(p: Platform, req: IncomingMessage, url: URL, 
   if (is("GET", "/session")) return ok({ signed_in: !!ctx.user });
 
   const user = requireUser(ctx);
+  // The 7-day attorney access rule is enforced on every read; this also clears expired shares.
+  if (user.role === "attorney" || user.role === "admin") p.tickets.expireClosedAccess();
   // An account created by a PYNK Admin has a temporary password: until the user chooses their own,
   // only their profile and the password change are available (sign-out is handled above).
   if (user.must_change_password && !is("GET", "/me") && !is("POST", "/me/password")) {
@@ -384,7 +386,12 @@ async function overview(p: Platform, ctx: Ctx) {
   if (u.role === "attorney") {
     const tickets = await p.tickets.list(ctx);
     const quotes = tickets.map((t) => t.quote).filter((q) => q !== null);
-    const paid = tickets.filter((t) => t.payments.some((x) => x.status === "succeeded"));
+    // Earnings count every paid ticket, including closed ones whose 7-day access has ended.
+    const paid = p.tickets.tickets
+      .list({ owner_id: u.attorney_id! })
+      .filter((t) => t.esc_ticket_id && p.payments.forTicket(t.id).some((x) => x.status === "succeeded"))
+      .map((t) => ({ quote: p.rates.quotes.get(t.quote_id) ?? null }))
+      .filter((t) => t.quote);
     const share = p.matching.profiles.get(u.attorney_id!)?.payout_share_percent ?? 80;
     const byCurrency: Record<string, { gross_minor: number; payout_minor: number; tickets: number }> = {};
     for (const t of paid) {

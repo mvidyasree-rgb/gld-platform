@@ -273,6 +273,8 @@ export const AnswerOutputSchema = z
     attorney_message: nullableString.optional(),
     contract_clauses: z.array(z.object({ title: s, clause: nullableString, severity: s, issue: s }).strict()).optional(),
     additional_documents: z.array(s).optional(),
+    knowledge_sources: z.array(z.object({ ref: s, provision_id: s, document: s, title: s, basis: s, section: nullableString, url: s, source_checked_on: nullableString, status: s }).strict()).optional(),
+    knowledge_note: nullableString.optional(),
     compliance_checklist: z.array(z.object({ topic: s, detail: s, status: z.enum(["required", "check", "risk", "ok"]), basis: nullableString, source: z.object({ title: s, url: z.string().url() }).strict().nullable().optional(), checked_on: nullableString.optional(), reverify: z.boolean().optional() }).strict()).optional(),
     sample_contract: SampleContractSchema.nullable().optional(),
     additional_drafts: z.array(SampleContractSchema).optional(),

@@ -9,6 +9,7 @@ import type { AnswerOutput, GldRiskLevel } from "../model.js";
 import { attachSources, checkFigures } from "./country_law.js";
 import { inCountry } from "./hiring.js";
 import { scenarioFor } from "./scenarios.js";
+import { searchSgKnowledge } from "../knowledge/sg_kb.js";
 
 import { ANSWER_CONTRACT, ANSWER_VERSION, type ComposeInput } from "../contracts.js";
 export { ANSWER_CONTRACT, ANSWER_VERSION };
@@ -87,6 +88,25 @@ export class AIAnswerService {
     const routes = result?.engagement_options ?? null;
     // Out of scope (Singapore MVP hiring): nothing is assessed, so no research, review or sources are reported.
     const oos = !!result?.out_of_scope;
+    // Singapore: the knowledge-base provisions relevant to the question, cited as [SG-n]. Only what
+    // was retrieved is cited; with nothing relevant, the answer says it could not be verified.
+    const sgMatches = country === "Singapore" && !oos ? searchSgKnowledge([input.question, ...t.facts.map((f) => `${f.label}: ${f.value}`)].join("\n"), input.now) : [];
+    const knowledgeSources = sgMatches.map((m, i) => ({
+      ref: `SG-${i + 1}`,
+      provision_id: m.provision.id,
+      document: `Singapore knowledge base, ${m.provision.pack}.json`,
+      title: m.provision.title,
+      basis: m.provision.basis,
+      section: m.provision.section_cited,
+      url: m.provision.url,
+      source_checked_on: m.provision.source_checked_on,
+      status: m.provision.status_note,
+    }));
+    const knowledgeNote = country !== "Singapore" || oos
+      ? null
+      : knowledgeSources.length
+        ? `Checked against ${knowledgeSources.length} provision${knowledgeSources.length === 1 ? "" : "s"} of GLD's Singapore knowledge base (${knowledgeSources.map((k) => k.ref).join(", ")}). These sources were checked against official publications but have not been reviewed by a qualified Singapore lawyer, so this is not confirmed legal advice.`
+        : "This answer could not be verified against the available Singapore knowledge base: no relevant provision was found. Treat it as general information, not as confirmed Singapore law.";
 
     // Risk: triage, raised by the contract review and by research gaps on high-stakes matters.
     let risk = t.risk_level;
@@ -153,6 +173,9 @@ export class AIAnswerService {
       ...checklist.map((c) => `Compliance (${c.status}): ${c.topic}: ${c.detail}${c.basis ? ` [${c.basis}]` : ""}`),
       ...(draft ? [`A ${(draft.section ?? "draft").toLowerCase()} (${draft.title}) has been prepared from these answers for the customer to have checked by a lawyer.`] : []),
       ...findings.flatMap((f) => f.points.map((p) => `${f.jurisdiction}: ${p.text} ${p.citations.map((n) => `[${n}]`).join("")}`)),
+      ...(knowledgeSources.length ? ["Singapore knowledge base extracts (cite them as [SG-n]; checked against official sources, not reviewed by a lawyer):"] : []),
+      ...sgMatches.map((m, i) => `[SG-${i + 1}] ${m.provision.title}: ${m.provision.rule} (Basis: ${m.provision.basis}${m.provision.section_cited ? `; ${m.provision.section_cited}` : ""}. ${m.provision.status_note})`),
+      ...(knowledgeNote && !knowledgeSources.length ? [`Note: no provision in GLD's Singapore knowledge base matched this question. Do not state Singapore law as confirmed.`] : []),
       ...laws.map((l) => `[${l.n}] ${l.citation}: ${l.title}`),
       ...input.documents.filter((d) => d.excerpt).map((d) => `Document "${d.title}" (extract):\n${d.excerpt}`),
     ].join("\n");
@@ -194,6 +217,7 @@ export class AIAnswerService {
       research: oos ? null : r,
       limitations: oos ? ["This hire was not assessed: it is outside the scope of this service."] : [
         ...(r?.limitations ?? ["No legal research was available for this matter."]),
+        ...(knowledgeNote ? [knowledgeNote] : []),
         ...(checklist.some((c) => c.reverify) ? ["Some compliance points were last checked against their sources more than 180 days ago and are marked for re-verification; they may no longer be current."] : []),
         "Based only on the facts and documents provided. Missing or incorrect facts can change the answer.",
         ...(draft ? ["The draft is a starting template. Laws, rates and procedures change, so check current figures and requirements before use."] : []),
@@ -207,6 +231,7 @@ export class AIAnswerService {
         ? result.attorney_message
         : attorneyReasons.length ? attorneyMessage(t, review !== null, input.documents.length > 0) : null,
       contract_clauses: oos ? [] : (review?.findings ?? []).slice(0, 6).map((f) => ({ title: f.title, clause: f.clause, severity: f.severity, issue: f.issue })),
+      ...(knowledgeNote ? { knowledge_sources: knowledgeSources, knowledge_note: knowledgeNote } : {}),
       additional_documents: hiring ? [] : (t.document_request?.documents ?? []).filter((d) => !d.received).map((d) => d.label),
       ...(result ? { compliance_checklist: checklist, sample_contract: draft, additional_drafts: result.drafts.slice(1), short_answer: shortAnswer, engagement_options: routes } : {}),
       ...(oos ? { out_of_scope: true } : {}),

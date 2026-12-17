@@ -89,6 +89,8 @@ export function createPlatform(options: PlatformOptions = {}) {
   const answer = new AIAnswerService(ai);
   const planner = new HiringQuestionPlanner(ai.json);
   const matters = new MatterService(db, { triage, planner, research, review, answer, vault, rates, runs, audit, orgs, now, counter: () => db.next("matter") });
+  // Attorneys read a matter's documents only while a paid ticket of theirs on it is open to them
+  // (until 7 days after it closes); wired below once the ticket service exists.
   const tickets = new TicketService(db, {
     escalation,
     payments,
@@ -103,6 +105,7 @@ export function createPlatform(options: PlatformOptions = {}) {
     onMatterChange: (m) => matters.matters.put({ ...(matters.matters.get(m.id) ?? { chat: [] }), ...m }),
     now,
   });
+  vault.attorneyGate = (attorneyId, matterId) => tickets.attorneyMayReadMatter(attorneyId, matterId);
 
   const accounts = new AccountService(db, { auth, orgs, subscriptions, matching, audit, notifications, now });
 

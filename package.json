@@ -20,7 +20,8 @@
     "start": "tsx src/gld/server.ts",
     "accounts": "tsx scripts/gld-accounts.ts",
     "uat-data": "tsx scripts/gld-uat-data.ts",
-    "backup": "tsx scripts/gld-backup.ts"
+    "backup": "tsx scripts/gld-backup.ts",
+    "cleanup:plaintext": "tsx scripts/gld-cleanup-plaintext.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

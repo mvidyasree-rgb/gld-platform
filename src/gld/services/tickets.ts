@@ -21,6 +21,8 @@ import type { DocumentVaultService, PublicDocument } from "./vault.js";
 import type { AttorneyMatchingService } from "./attorneys.js";
 
 export const TICKET_VERSION = "tickets@1.0.0";
+/** After a ticket is closed, its attorney keeps access to it and the matter's documents for this long. */
+export const ATTORNEY_ACCESS_DAYS_AFTER_CLOSE = 7;
 const SYSTEM: Actor = { role: "system", id: "gld-platform" };
 
 export const MessageSchema = z.object({ body: z.string().trim().min(1).max(20_000) }).strict();
@@ -98,7 +100,8 @@ export class TicketService {
     if (u.role === "admin") return t;
     if (u.role === "customer" && u.org_id === t.org_id) return t;
     // Attorneys see a ticket only once it is paid and assigned to them.
-    if (u.role === "attorney" && u.attorney_id === t.attorney_id && t.esc_ticket_id) return t;
+    // Attorneys see a ticket only once it is paid and assigned to them, and for 7 days after it closes.
+    if (u.role === "attorney" && u.attorney_id === t.attorney_id && t.esc_ticket_id && this.attorneyAccessOpen(t)) return t;
     throw new GldError("not_found", "Ticket not found.");
   }
 
@@ -184,6 +187,12 @@ export class TicketService {
       updated_at: ts,
     };
     this.tickets.put(ticket);
+    // A free service (no price configured) starts at once: no payment and no payment request.
+    if (quote.free) {
+      this.deps.audit.record(ctx, "ticket.created", { type: "ticket", id: ticket.id, label: ticket.number }, `Created for matter ${matter.number}; free for now (no price is set for this service).`, ticket.org_id);
+      await this.#activate(ctx, ticket, quote);
+      return { ticket, payment: null };
+    }
     // With no payment provider connected (production default) the ticket waits for payment; paying
     // then reports that online payment is unavailable.
     const payment = !this.deps.payments.adapter.connected() ? null : await this.deps.payments.create(ctx, { org_id: quote.org_id, matter_id: matter.id, ticket_id: ticket.id, quote_id: quote.id, amount_minor: quote.total_minor, currency: quote.currency, description: `${ticket.number}: ${matter.title}` });
@@ -208,6 +217,7 @@ export class TicketService {
   async #pay(ctx: Ctx, ticketId: string, input: unknown): Promise<{ ticket: GldTicket; payment: Payment }> {
     requireRole(ctx, "customer");
     const t = this.#get(ctx, ticketId);
+    if (this.deps.rates.quotes.get(t.quote_id)?.free) throw new GldError("conflict", "This service is free for now: there is nothing to pay.");
     if (t.status !== "payment_pending") throw new GldError("conflict", "This ticket is already paid.");
     let payment = t.payment_id ? this.deps.payments.payments.get(t.payment_id) : undefined;
     const quote = this.deps.rates.quotes.get(t.quote_id)!;
@@ -244,11 +254,14 @@ export class TicketService {
       ...(a
         ? { ai_context: { status: a.attorney_recommended ? "escalated" : "answered", answer: a.executive_summary, risk_level: a.risk.level === "critical" ? "high" : a.risk.level, high_risk_flag: a.risk.level === "critical" || a.risk.level === "high", missing_info_questions: tri?.missing_info.map((m) => m.question) ?? [] } }
         : {}),
-      sources: (a?.applicable_laws ?? []).slice(0, 20).map((l) => ({ kind: "research" as const, label: l.title, citation: l.citation, ...(l.url ? { url: l.url } : {}) })),
+      sources: [
+        ...(a?.applicable_laws ?? []).slice(0, 20).map((l) => ({ kind: "research" as const, label: l.title, citation: l.citation, ...(l.url ? { url: l.url } : {}) })),
+        ...(a?.knowledge_sources ?? []).slice(0, 10).map((k) => ({ kind: "research" as const, label: `[${k.ref}] ${k.title} (Singapore knowledge base, not lawyer reviewed)`, citation: k.section ?? k.basis, url: k.url })),
+      ],
       files: docs.map((d) => ({ name: d.filename, mime_type: d.mime_type, size_bytes: Math.max(1, d.size_bytes), storage_ref: `gld-doc:${d.id}` })),
     });
     await this.deps.escalation.assign(esc.id, t.attorney_id, SYSTEM);
-    await this.deps.escalation.addMessage(esc.id, { author: SYSTEM, body: `Payment received (${(quote.total_minor / 100).toFixed(2)} ${quote.currency}). Ticket ${t.number} is active and assigned; the ${quote.sla_hours}-hour SLA has started.` });
+    await this.deps.escalation.addMessage(esc.id, { author: SYSTEM, body: `${quote.free ? "No charge: no price is set for this service yet, so it is free for now." : `Payment received (${(quote.total_minor / 100).toFixed(2)} ${quote.currency}).`} Ticket ${t.number} is active and assigned; the ${quote.sla_hours}-hour SLA has started.` });
     this.deps.vault.share(systemCtx, docs.map((d) => d.id), t.attorney_id);
     t.esc_ticket_id = esc.id;
     this.#save(t, "open");
@@ -384,7 +397,7 @@ export class TicketService {
     this.deps.vault.share(systemCtx, docIds, attorneyId);
     // The previous attorney loses the matter's documents at once, unless another paid ticket on
     // the same matter is still theirs. Ticket access already follows `attorney_id` (#get).
-    const keeps = from !== attorneyId && this.tickets.list({ ref: t.matter_id }).some((o) => o.id !== t.id && o.attorney_id === from && !!o.esc_ticket_id);
+    const keeps = from !== attorneyId && this.tickets.list({ ref: t.matter_id }).some((o) => o.id !== t.id && o.attorney_id === from && !!o.esc_ticket_id && this.attorneyAccessOpen(o));
     if (from !== attorneyId && !keeps) this.deps.vault.unshare(systemCtx, docIds, from, `ticket ${t.number} reassigned to ${attorneyId}`);
     this.deps.audit.record(ctx, "ticket.reassigned", { type: "ticket", id: t.id, label: t.number }, `Reassigned from ${from} to ${attorneyId}.`, t.org_id);
     await this.#notifyAttorney(t, "ticket.assigned", `Matter assigned: ${t.number}`, "An admin assigned this ticket to you.");
@@ -408,11 +421,39 @@ export class TicketService {
     return ids;
   }
 
+  /** Whether the assigned attorney may still use the ticket: until 7 days after it is closed. */
+  attorneyAccessOpen(t: GldTicket, now: Date = this.deps.now()): boolean {
+    if (!t.closed_at) return true;
+    return now.getTime() < Date.parse(t.closed_at) + ATTORNEY_ACCESS_DAYS_AFTER_CLOSE * 86_400_000;
+  }
+
+  /** Whether an attorney may read a matter's documents: a paid ticket on it is theirs and still open to them. */
+  attorneyMayReadMatter(attorneyId: string, matterId: string): boolean {
+    return this.tickets.list({ ref: matterId }).some((t) => t.attorney_id === attorneyId && !!t.esc_ticket_id && this.attorneyAccessOpen(t));
+  }
+
+  /**
+   * Housekeeping for the 7-day rule: removes an attorney from the documents of a matter whose ticket
+   * closed more than 7 days ago (access is already refused at every read; this clears the share list
+   * and records the revocation). Idempotent. Returns the number of tickets whose access ended now.
+   */
+  expireClosedAccess(): number {
+    let ended = 0;
+    for (const t of this.tickets.list({ status: "closed" })) {
+      if (!t.esc_ticket_id || this.attorneyAccessOpen(t) || this.attorneyMayReadMatter(t.attorney_id, t.matter_id)) continue;
+      const docIds = this.deps.vault.docs.list({ ref: t.matter_id }).filter((d) => d.shared_with_attorneys.includes(t.attorney_id)).map((d) => d.id);
+      if (!docIds.length) continue;
+      this.deps.vault.unshare(systemCtx, docIds, t.attorney_id, `access ended ${ATTORNEY_ACCESS_DAYS_AFTER_CLOSE} days after ticket ${t.number} was closed`);
+      ended++;
+    }
+    return ended;
+  }
+
   async list(ctx: Ctx, query: { status?: string; org_id?: string } = {}): Promise<TicketView[]> {
     const u = requireUser(ctx);
     let rows: GldTicket[];
     if (u.role === "customer") rows = this.tickets.list({ org_id: u.org_id! });
-    else if (u.role === "attorney") rows = this.tickets.list({ owner_id: u.attorney_id! }).filter((t) => t.esc_ticket_id);
+    else if (u.role === "attorney") rows = this.tickets.list({ owner_id: u.attorney_id! }).filter((t) => t.esc_ticket_id && this.attorneyAccessOpen(t));
     else rows = this.tickets.list(query.org_id ? { org_id: query.org_id } : {});
     rows = rows.filter((t) => t.status !== "cancelled");
     const views = await Promise.all(rows.map((t) => this.view(ctx, t.id)));

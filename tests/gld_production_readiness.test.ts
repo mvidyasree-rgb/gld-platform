@@ -348,13 +348,18 @@ describe("unpaid invoice and Singapore notice pricing", () => {
     expect(JSON.stringify(a.sample_contract)).toContain("SGD 8,000");
   });
 
-  it("a Singapore legal notice reply is not priced as a generic consultation", async () => {
+  // Stakeholder decision (2026-12-17) changed this outcome: a service with no price configured is
+  // now provided free for now, instead of being refused with "GLD will prepare a custom quote".
+  // What is still checked: no price is invented and the notice is not priced as a consultation.
+  it("a Singapore legal notice reply is not priced as a generic consultation: it is free for now", async () => {
     const { m } = await matter(c, "We received a letter of demand from a supplier's lawyers in Singapore claiming S$40,000. We must reply within 14 days.", { country: "Singapore" });
     expect(m.triage.matter_type).toBe("notice_response");
     const a = (await c.post(`/matters/${m.id}/analyse`)).body.answer;
     expect(a.consult_fee ?? null).toBeNull();
     const q = await c.post(`/matters/${m.id}/quote`, { attorney_id: "att-krishnan" });
-    expect(q.status).toBe(404);
-    expect(q.body.error).toMatch(/No fixed fee is set for replying to a legal notice in Singapore yet\. GLD will prepare a custom quote\./);
+    expect(q.status).toBe(201);
+    expect(q.body).toMatchObject({ free: true, total_minor: 0, rate_card_id: null });
+    expect(q.body.escalation_quote.matter_type).toBe("notice_response");
+    expect(q.body.escalation_quote.total_minor).toBe(0);
   });
 });

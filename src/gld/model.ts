@@ -223,6 +223,24 @@ export interface ResearchOutput {
   provider_error?: string;
 }
 
+/** A provision from GLD's Singapore knowledge base used in an answer (src/gld/knowledge/sg). */
+export interface KnowledgeSource {
+  /** Reference used in the answer text, e.g. "SG-1". */
+  ref: string;
+  provision_id: string;
+  /** The knowledge pack (document) it comes from, e.g. "Singapore knowledge base, cpf_payroll.json". */
+  document: string;
+  title: string;
+  /** The statute or official guidance the provision is based on, as written in the pack. */
+  basis: string;
+  /** The section cited in the pack, or null when none is recorded. */
+  section: string | null;
+  url: string;
+  source_checked_on: string | null;
+  /** Verification status in plain words (never "lawyer reviewed" without a recorded review). */
+  status: string;
+}
+
 export interface AnswerOutput {
   version: string;
   provenance: Provenance;
@@ -245,6 +263,10 @@ export interface AnswerOutput {
   attorney_message?: string | null;
   contract_clauses?: { title: string; clause: string | null; severity: string; issue: string }[];
   additional_documents?: string[];
+  /** Singapore matters: the knowledge-base provisions the answer relied on, cited as [SG-n]. */
+  knowledge_sources?: KnowledgeSource[];
+  /** Singapore matters: whether the answer could be checked against the knowledge base, in plain words. */
+  knowledge_note?: string | null;
   /** Hiring matters: what the law requires for this engagement, from the customer's answers. */
   compliance_checklist?: ComplianceItem[];
   /** Hiring matters: a sample contract to start from, to be checked by counsel before use. */
@@ -348,7 +370,10 @@ export interface GldQuote {
   org_id: string;
   matter_id: string;
   attorney_id: string;
-  rate_card_id: string;
+  /** The rate card that priced it, or null when no price is set (the service is free for now). */
+  rate_card_id: string | null;
+  /** True when no price is configured for this service: it is provided without charge for now. */
+  free?: boolean;
   escalation_quote: Quote;
   complexity: Complexity;
   scope: string;
