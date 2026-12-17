@@ -9,9 +9,9 @@ import { seedNetwork } from "../src/gld/seed.js";
 import { createGldServer } from "../src/gld/server.js";
 import type { JsonCompleter } from "../src/gld/ai.js";
 import { HiringQuestionPlanner } from "../src/gld/services/hiring_ai.js";
-import { hiringChecklist, hiringQuestions, hiringShortAnswer, sampleContract, singaporeOutOfScope, singaporeScopeMessage, SG_ENTITY_OPTIONS, SG_RESIDENCY_OPTIONS } from "../src/gld/services/hiring.js";
+import { hiringChecklist, hiringQuestions, hiringShortAnswer, sampleContract, sgBasicMonthly, singaporeOutOfScope, singaporeScopeMessage, SG_AGE_BANDS, SG_ENTITY_OPTIONS, SG_PAY_QUESTION, SG_RESIDENCY_OPTIONS } from "../src/gld/services/hiring.js";
 import { SCENARIOS } from "../src/gld/services/scenarios.js";
-import { attachSources, LAW_CHECKED_ON } from "../src/gld/services/country_law.js";
+import { attachSources, checkMinimumWage, countryLaw, LAW_CHECKED_ON, SG_CPF_BANDS } from "../src/gld/services/country_law.js";
 
 const PW = "a long test password";
 const ids = (country: string | null, a: Record<string, string>) => hiringQuestions(country, a).map((q) => q.id);
@@ -245,9 +245,161 @@ describe("Singapore checklist, Step 3: local employee items, CPF, SDL and SHG re
     expect(asked.join(" ")).not.toMatch(/race|religion|ethnic/i);
   });
   it("Singapore items carry the 2026-12-16 check date; other countries keep theirs", () => {
-    expect(new Set(list(IN_SCOPE).map((c) => c.checked_on))).toEqual(new Set(["2026-12-16"]));
+    // Step 4: the hours and work injury items were re-checked on 2026-12-17.
+    const STEP4 = ["Hours and overtime", "Work injury compensation insurance"];
+    expect(new Set(list(IN_SCOPE).filter((c) => !STEP4.includes(c.topic)).map((c) => c.checked_on))).toEqual(new Set(["2026-12-16"]));
+    expect(list(IN_SCOPE).filter((c) => STEP4.includes(c.topic)).map((c) => c.checked_on)).toEqual(["2026-12-17", "2026-12-17"]);
     const my = attachSources("Malaysia", hiringChecklist("Malaysia", { worker_type: "Employee" }));
     expect(new Set(my.map((c) => c.checked_on))).toEqual(new Set([LAW_CHECKED_ON]));
+  });
+});
+
+describe("Singapore employment inputs, Step 4: basic salary, manual work, CPF age band", () => {
+  const BASE = { ...CITIZEN, ...SG_CO, role: "Technician", work_location: "At our office in Singapore" };
+  const qids = (a: Record<string, string>) => hiringQuestions("Singapore", a).map((q) => q.id);
+  const item = (a: Record<string, string>, topic: string) => attachSources("Singapore", hiringChecklist("Singapore", a)).find((c) => c.topic === topic)!;
+  const ALL_BANDS = "age 55 and below, 17% from you and 20% from the employee; above 55 to 60, 16% and 18%; above 60 to 65, 12.5% and 12.5%; above 65 to 70, 9% and 7.5%; above 70, 7.5% and 5%";
+
+  it("asks for the basic monthly salary with the approved wording, and reads it only when it is reliable", () => {
+    const pay = hiringQuestions("Singapore", BASE).find((q) => q.id === "pay")!;
+    expect(pay.question).toBe("What will the basic monthly salary be, in SGD (before allowances, overtime and bonuses)?");
+    expect(pay.question).toBe(SG_PAY_QUESTION);
+    expect(pay.required).toBe(true);
+    for (const [p, n] of [["SGD 2,600", 2600], ["S$6,000", 6000], ["6000", 6000], ["SGD 6,000 per month", 6000]] as const) expect(sgBasicMonthly({ pay: p })).toBe(n);
+    for (const p of ["$6,000", "USD 4,000", "SGD 60,000 a year", "SGD 15 per hour", "Not provided", "about the market rate"]) expect(sgBasicMonthly({ pay: p })).toBeNull();
+    // other countries keep their pay question
+    expect(hiringQuestions("Malaysia", { worker_type: "Employee" }).find((q) => q.id === "pay")!.question).toMatch(/^How much will you pay/);
+  });
+
+  it("asks the manual-work question only above S$2,600, or when the salary can't be read", () => {
+    expect(qids(BASE)).not.toContain("manual_work"); // salary not yet answered
+    for (const pay of ["SGD 2,600", "SGD 1,800", "2600", "SGD 2,600 per month"]) expect(qids({ ...BASE, pay })).not.toContain("manual_work");
+    for (const pay of ["SGD 2,601", "SGD 4,000", "SGD 9,000", "$6,000", "SGD 60,000 a year", "Not provided"]) {
+      const q = hiringQuestions("Singapore", { ...BASE, pay }).find((x) => x.id === "manual_work")!;
+      expect(q.question).toBe("Will the job mainly involve manual work?");
+      expect(q.options).toEqual(["Yes", "No", "Not sure"]);
+      expect(qids({ ...BASE, pay })[0]).toBe("manual_work"); // straight after the salary
+    }
+    expect(qids({ ...BASE, pay: "SGD 4,000", manual_work: "No" })).not.toContain("manual_work");
+    for (const c of ["Malaysia", "Philippines", "India"]) expect(hiringQuestions(c, { worker_type: "Employee", pay: "9,000 per month" }).map((q) => q.id)).not.toContain("manual_work");
+  });
+
+  it("asks for an optional CPF age band, and never for a date of birth, NRIC or FIN", () => {
+    const q = hiringQuestions("Singapore", { ...BASE, pay: "SGD 2,000" }).find((x) => x.id === "sg_age_band")!;
+    expect(q.question).toBe("Which CPF age band will the employee be in?");
+    expect(q.options).toEqual(["55 or below", "Above 55 to 60", "Above 60 to 65", "Above 65 to 70", "Above 70", "Prefer not to say"]);
+    expect(q.options).toEqual([...SG_AGE_BANDS]);
+    expect(q.required).toBe(false);
+    const all = [{ ...BASE }, { ...BASE, pay: "SGD 4,000" }, { ...PR, ...SG_CO, pay: "SGD 4,000" }].flatMap((a) => hiringQuestions("Singapore", a));
+    for (const x of all) {
+      expect(x.id).not.toMatch(/birth|dob|nric|fin\b|race|religion/i);
+      expect(x.question).not.toMatch(/date of birth|\bNRIC\b|\bFIN\b|race|religion/i);
+    }
+    expect(hiringQuestions("Malaysia", { worker_type: "Employee", pay: "RM 3,000" }).map((x) => x.id)).not.toContain("sg_age_band");
+  });
+
+  it("Part IV: thresholds on basic monthly salary, the manager/executive caveat, and the salary entered", () => {
+    const h = (a: Record<string, string>) => item({ ...BASE, ...a }, "Hours and overtime");
+    const base = h({});
+    expect(base.status).toBe("check");
+    expect(base.detail).toMatch(/workman \(someone whose work is mainly manual labour\) earning a basic monthly salary of S\$4,500 or less, and an employee who is not a workman earning a basic monthly salary of S\$2,600 or less/);
+    expect(base.detail).toMatch(/Basic salary excludes overtime, bonuses, annual wage supplement, productivity incentive payments, reimbursements for special expenses and all allowances/);
+    expect(base.detail).toMatch(/MOM's guidance indicates that managers and executives may be outside Part IV: check how this applies to the role/);
+    expect(base.detail).not.toMatch(/limits normal hours to 44 a week/);
+    expect(base.basis).toMatch(/manager and executive wording is pending lawyer review/);
+    expect(base.source!.url).toBe("https://www.mom.gov.sg/employment-practices/hours-of-work-overtime-and-rest-days");
+    expect(base.detail).toMatch(/Check the employee's basic monthly salary against these thresholds\.$/);
+    expect(h({ pay: "SGD 2,600" }).detail).toMatch(/\(S\$2,600\) is within both thresholds, so Part IV applies unless the role is a manager or executive role outside it\.$/);
+    expect(h({ pay: "SGD 4,000", manual_work: "Yes" }).detail).toMatch(/\(S\$4,000\) is within the S\$4,500 threshold for a workman: as you said the job is mainly manual work, Part IV applies/);
+    expect(h({ pay: "SGD 4,000", manual_work: "No" }).detail).toMatch(/\(S\$4,000\) is above the S\$2,600 threshold .*Part IV does not apply/);
+    expect(h({ pay: "SGD 4,000", manual_work: "Not sure" }).detail).toMatch(/applies only if the employee is a workman \(mainly manual work\)\. Check whether the job is mainly manual work\.$/);
+    expect(h({ pay: "SGD 4,500", manual_work: "Yes" }).detail).toMatch(/within the S\$4,500 threshold for a workman/);
+    for (const manual_work of ["Yes", "No", "Not sure"]) expect(h({ pay: "SGD 4,501", manual_work }).detail).toMatch(/\(S\$4,501\) is above both thresholds, so Part IV does not apply/);
+    for (const x of [h({}), h({ pay: "SGD 4,000", manual_work: "Yes" }), h({ pay: "SGD 9,000", manual_work: "No" })]) expect(x.status).toBe("check");
+  });
+
+  it("work injury insurance: manual at any salary, non-manual at S$2,600 basic or less, and no assumption for 'Not sure'", () => {
+    const w = (a: Record<string, string>) => item({ ...BASE, ...a }, "Work injury compensation insurance");
+    const rule = /all employees doing manual work, whatever their salary, and for employees doing non-manual work who earn S\$2,600 or less a month/;
+    const topics = hiringChecklist("Singapore", { ...BASE, pay: "SGD 2,000" }).map((c) => c.topic);
+    expect(topics.indexOf("Work injury compensation insurance")).toBe(topics.indexOf("Hours and overtime") + 1);
+    const manual = w({ pay: "SGD 9,000", manual_work: "Yes" });
+    expect(manual.status).toBe("required");
+    expect(manual.detail).toMatch(rule);
+    expect(manual.detail).toMatch(/mainly manual work, buy this insurance/);
+    expect(manual.source!.url).toBe("https://www.mom.gov.sg/workplace-safety-and-health/work-injury-compensation/work-injury-compensation-insurance");
+    expect(manual.basis).toMatch(/meaning of manual work .* is pending lawyer review/);
+    const low = w({ pay: "SGD 2,600" });
+    expect(low.status).toBe("required");
+    expect(low.detail).toMatch(/\(S\$2,600\), the insurance is compulsory whether or not the job is manual work/);
+    const nonManual = w({ pay: "SGD 4,000", manual_work: "No" });
+    expect(nonManual.status).toBe("check");
+    expect(nonManual.detail).toMatch(/not mainly manual work and the basic monthly salary you entered \(S\$4,000\) is above S\$2,600, this requirement does not cover the employee/);
+    for (const a of [{ pay: "SGD 4,000", manual_work: "Not sure" }, { pay: "Not provided", manual_work: "Not sure" }, { pay: "SGD 4,000" }] as Record<string, string>[]) {
+      const x = w(a);
+      expect(x.status).toBe("check");
+      expect(x.detail).toMatch(/Check whether the job is mainly manual work/);
+      expect(x.detail).not.toMatch(/buy this insurance|does not cover the employee/);
+    }
+    expect(w({ pay: "Not provided", manual_work: "No" }).detail).toMatch(/compulsory only if the basic monthly salary is S\$2,600 or less: check the salary/);
+    for (const c of ["Malaysia", "Philippines", "India"]) expect(hiringChecklist(c, { worker_type: "Employee", pay: "9,000 per month" }).map((x) => x.topic)).not.toContain("Work injury compensation insurance");
+  });
+
+  it("CPF: the band table matches the all-bands wording, and each band shows only its own 2026 and 2027 rates", () => {
+    const profile = countryLaw("Singapore")!.employee.find((p) => p.topic === "CPF contributions")!.detail;
+    expect(profile).toContain(ALL_BANDS);
+    expect(SG_CPF_BANDS.map((b) => `${b.text}, ${b.y2026[0]}% ${b === SG_CPF_BANDS[0] ? "from you and " : "and "}${b.y2026[1]}%${b === SG_CPF_BANDS[0] ? " from the employee" : ""}`).join("; ")).toBe(ALL_BANDS);
+    const cpf = (sg_age_band: string) => item({ ...BASE, pay: "SGD 5,000", sg_age_band }, "CPF contributions").detail;
+    const expected: Record<string, [string, string | null, string | null]> = {
+      "55 or below": ["17% from you and 20% from the employee (37% in total)", null, "55th"],
+      "Above 55 to 60": ["16% from you and 18% from the employee (34% in total)", "16.5% from you and 19% from the employee (35.5% in total)", "60th"],
+      "Above 60 to 65": ["12.5% from you and 12.5% from the employee (25% in total)", "13% from you and 13% from the employee (26% in total)", "65th"],
+      "Above 65 to 70": ["9% from you and 7.5% from the employee (16.5% in total)", null, "70th"],
+      "Above 70": ["7.5% from you and 5% from the employee (12.5% in total)", null, null],
+    };
+    for (const [band, [y26, y27, next]] of Object.entries(expected)) {
+      const d = cpf(band);
+      expect(d).toContain(`For the CPF age band you selected (${band.charAt(0).toLowerCase() + band.slice(1)}), CPF Board's rate from 1 January 2026, for monthly wages above S$750, is ${y26}`);
+      expect(d).toContain(y27 ? `From 1 January 2027 it rises to ${y27}.` : "CPF Board's 2027 rate table keeps the same rate.");
+      if (next) expect(d).toContain(`When the employee reaches their ${next} birthday, the next age band's rates apply from the first day of the month after that birthday.`);
+      else expect(d).not.toMatch(/birthday/);
+      expect(d).not.toContain(ALL_BANDS); // only this band
+      for (const keep of ["above S$50 in a month", "Lower, phased-in rates apply to monthly wages up to S$750", "S$102,000 a year minus the Ordinary Wages subject to CPF", "this checklist does not calculate it"]) expect(d).toContain(keep);
+    }
+  });
+
+  it("CPF: 'Prefer not to say' or no answer keeps the all-bands guidance unchanged", () => {
+    const plain = item({ ...BASE, pay: "SGD 5,000" }, "CPF contributions").detail;
+    expect(plain).toBe(countryLaw("Singapore")!.employee.find((p) => p.topic === "CPF contributions")!.detail);
+    expect(plain).toContain(ALL_BANDS);
+    expect(item({ ...BASE, pay: "SGD 5,000", sg_age_band: "Prefer not to say" }, "CPF contributions").detail).toBe(plain);
+    expect(item({ ...BASE, pay: "SGD 5,000", sg_age_band: "Not provided" }, "CPF contributions").detail).toBe(plain);
+  });
+
+  it("CPF: the S$8,000 Ordinary Wage ceiling reminder appears only when the basic salary is above it", () => {
+    const d = (pay: string) => item({ ...BASE, pay, manual_work: "No" }, "CPF contributions").detail;
+    expect(d("SGD 9,000")).toMatch(/The basic monthly salary you entered \(S\$9,000\) is above the S\$8,000 Ordinary Wage ceiling, so CPF on Ordinary Wages is payable only up to S\$8,000 a month\.$/);
+    for (const pay of ["SGD 8,000", "SGD 5,000", "$9,000", "Not provided"]) expect(d(pay)).not.toMatch(/you entered .* above the S\$8,000/);
+  });
+
+  it("PR: the graduated-rate note stays, after the band and ceiling wording", () => {
+    const pr = { ...PR, ...SG_CO, role: "Engineer", pay: "SGD 9,000", manual_work: "No", sg_age_band: "Above 55 to 60", pr_start_month: "March 2025" };
+    const d = item(pr, "CPF contributions").detail;
+    expect(d).toMatch(/16% from you and 18% from the employee.*above the S\$8,000 Ordinary Wage ceiling.*For a PR in the first or second year of PR status, CPF Board's lower graduated rates apply, unless you and the employee jointly apply.*You said they became a PR in March 2025: check with CPF Board's rules which year of PR status applies\.$/);
+    // the optional PR month question is unchanged
+    const month = hiringQuestions("Singapore", PR).find((q) => q.id === "pr_start_month")!;
+    expect(month.required).toBe(false);
+    expect(month.question).toBe("In which month and year did they become a Singapore PR (for example, March 2025)?");
+    expect(month.options).toBeUndefined();
+  });
+
+  it("LQS: same threshold and status as before, read from the salary entered, with the basis flagged for lawyer review", () => {
+    const low = checkMinimumWage("Singapore", "SGD 1,500", null)!;
+    expect(low.verdict).toBe("maybe");
+    expect(low.floor).toBe("SGD 1,800 a month");
+    expect(low.detail).toMatch(/is below the Local Qualifying Salary: check this if your company employs foreign workers\. Whether the Local Qualifying Salary is measured on basic salary or on total monthly pay \(including allowances\) is pending lawyer review/);
+    expect(checkMinimumWage("Singapore", "SGD 1,800", null)!.verdict).toBe("unknown");
+    expect(item({ ...BASE, pay: "SGD 1,500" }, "Minimum wage").status).toBe("check");
   });
 });
 
@@ -323,13 +475,38 @@ describe("Singapore hiring over HTTP", () => {
     expect(a.engagement_options).toBeNull();
     expect(a.out_of_scope).toBeUndefined();
     expect(m.triage.document_request.issue).toBe("hiring"); // the page titles the checklist "Compliance checklist" for hiring
+    // Step 4: S$6,000 basic is above S$2,600, so manual work is asked (answered "Not provided" here), then the optional age band.
+    const i = asked.indexOf("pay");
+    expect(asked.slice(i, i + 3)).toEqual(["pay", "manual_work", "sg_age_band"]);
+    const topics = a.compliance_checklist.map((c: any) => c.topic);
+    expect(topics).toContain("Work injury compensation insurance");
+    expect(a.compliance_checklist.find((c: any) => c.topic === "Work injury compensation insurance").status).toBe("check");
+    expect(a.compliance_checklist.find((c: any) => c.topic === "CPF contributions").detail).toContain("age 55 and below, 17% from you and 20% from the employee; above 55 to 60");
+  });
+  it("a Citizen on S$2,400 basic: no manual-work question, compulsory insurance, the age band narrows the CPF rates", async () => {
+    const { m, asked } = await run({ worker_type: "Employee", sg_residency: "Singapore Citizen", engaging_entity: "Yes, our company is registered in Singapore", role: "Admin assistant", work_location: "At our office in Singapore", pay: "SGD 2,400", sg_age_band: "Above 60 to 65", contract_term: "Regular (permanent)", hours: "8 hours a day, Monday to Friday" });
+    expect(asked).not.toContain("manual_work");
+    expect(asked).toContain("sg_age_band");
+    expect(m.triage.facts.find((f: any) => f.key === "sg_age_band")?.label).toBe("CPF age band");
+    const a = (await call("POST", `/matters/${m.id}/analyse`)).body.answer;
+    const by = (t: string) => a.compliance_checklist.find((c: any) => c.topic === t);
+    expect(by("Work injury compensation insurance").status).toBe("required");
+    expect(by("Hours and overtime").detail).toMatch(/\(S\$2,400\) is within both thresholds/);
+    expect(by("CPF contributions").detail).toMatch(/\(above 60 to 65\), CPF Board's rate from 1 January 2026, for monthly wages above S\$750, is 12\.5% from you and 12\.5% from the employee \(25% in total\)\. From 1 January 2027 it rises to 13% from you and 13% from the employee \(26% in total\)/);
+    expect(by("CPF contributions").detail).not.toContain("age 55 and below, 17%");
   });
   it("a PR employee: the PR start month is asked (optional) and recorded as a fact", async () => {
-    const { m, asked } = await run({ worker_type: "Employee", sg_residency: "Singapore Permanent Resident (PR)", pr_start_month: "March 2025", engaging_entity: "Yes, our company is registered in Singapore", role: "Analyst", pay: "SGD 5,000 per month" });
+    const { m, asked } = await run({ worker_type: "Employee", sg_residency: "Singapore Permanent Resident (PR)", pr_start_month: "March 2025", engaging_entity: "Yes, our company is registered in Singapore", role: "Analyst", pay: "SGD 5,000 per month", manual_work: "No", sg_age_band: "55 or below" });
     expect(asked.slice(0, 3)).toEqual(["worker_type", "sg_residency", "pr_start_month"]);
     expect(m.triage.facts.find((f: any) => f.key === "pr_start_month")?.value).toBe("March 2025");
+    expect(m.triage.facts.find((f: any) => f.key === "manual_work")?.label).toBe("Mainly manual work");
     const a = (await call("POST", `/matters/${m.id}/analyse`)).body.answer;
     expect(a.sample_contract.kind).toBe("employment");
+    // Step 4: band-specific CPF wording, the PR note, and the non-manual insurance outcome
+    const by = (t: string) => a.compliance_checklist.find((c: any) => c.topic === t);
+    expect(by("CPF contributions").detail).toMatch(/\(55 or below\).*17% from you and 20% from the employee \(37% in total\).*graduated rates.*became a PR in March 2025/);
+    expect(by("Work injury compensation insurance").status).toBe("check");
+    expect(by("Hours and overtime").detail).toMatch(/Part IV does not apply/);
   });
   it.each([
     ["a foreign national", { worker_type: "Employee", sg_residency: "Neither (foreign national)" }, ["worker_type", "sg_residency"]],

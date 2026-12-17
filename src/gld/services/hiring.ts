@@ -5,7 +5,7 @@
 // India, Singapore, Malaysia, Thailand, Vietnam and Japan; other countries get the general points.
 
 import type { ComplianceItem, EngagementOptions, FollowUpQuestion, SampleContract } from "../model.js";
-import { checkMinimumWage, countryLaw, parsePay, type WageCheck } from "./country_law.js";
+import { checkMinimumWage, countryLaw, parsePay, SG_CPF_BANDS, type CountryLaw, type WageCheck } from "./country_law.js";
 
 export type WorkerKind = "employee" | "contractor" | "unsure";
 
@@ -39,6 +39,8 @@ export const HIRING_LABELS: Record<string, string> = {
   work_permit: "Right to work",
   sg_residency: "Singapore Citizen or PR",
   pr_start_month: "Singapore PR since",
+  manual_work: "Mainly manual work",
+  sg_age_band: "CPF age band",
 };
 
 /** Keys that ask the same thing: an answer to one answers the others. */
@@ -147,8 +149,102 @@ function singaporeQuestions(a: Record<string, string>): FollowUpQuestion[] {
   // The employee questions as asked today for Singapore, without the scope questions above, the
   // work-permit question and the "for a client" question (out of scope here).
   const SG_SKIP = new Set(["worker_type", "work_permit", "engaging_entity", "purpose"]);
-  const rest = otherHiringQuestions("Singapore", { ...a, worker_type: "Employee" }).filter((x) => !SG_SKIP.has(x.id));
+  const rest = otherHiringQuestions("Singapore", { ...a, worker_type: "Employee" }).filter((x) => !SG_SKIP.has(x.id))
+    .map((x) => (x.id === "pay" ? { ...x, question: SG_PAY_QUESTION, why: "The basic monthly salary decides whether Part IV of the Employment Act (hours and overtime) and compulsory work injury insurance can apply, and it goes into the contract." } : x));
+  // Step 4: asked after the salary, before the remaining employment questions.
+  const extra: FollowUpQuestion[] = [];
+  if (answered(a, "pay") && !answered(a, "manual_work")) {
+    const basic = sgBasicMonthly(a);
+    // At S$2,600 or less the answer doesn't change either rule, so it isn't asked.
+    if (basic === null || basic > SG_NON_WORKMAN_LIMIT) extra.push({ id: "manual_work", field: "fact", required: true, question: "Will the job mainly involve manual work?",
+      why: "Above a basic monthly salary of S$2,600, whether the job is mainly manual work decides if Part IV of the Employment Act and compulsory work injury insurance apply.", options: [...SG_MANUAL_OPTIONS] });
+  }
+  if (!answered(a, "sg_age_band")) extra.push({ id: "sg_age_band", field: "fact", required: false, question: "Which CPF age band will the employee be in?",
+    why: "Optional. CPF rates depend on the employee's age band, so the checklist can show the rates for that band only. GLD does not ask for a date of birth or NRIC.", options: [...SG_AGE_BANDS] });
+  const at = rest.findIndex((x) => !["role", "work_location", "pay"].includes(x.id));
+  rest.splice(at === -1 ? rest.length : at, 0, ...extra);
   return [...qs, ...rest];
+}
+
+// ---------------------------------------------------------------- Singapore employment inputs (Step 4)
+
+export const SG_PAY_QUESTION = "What will the basic monthly salary be, in SGD (before allowances, overtime and bonuses)?";
+export const SG_MANUAL_OPTIONS = ["Yes", "No", "Not sure"] as const;
+export const SG_AGE_BANDS = ["55 or below", "Above 55 to 60", "Above 60 to 65", "Above 65 to 70", "Above 70", "Prefer not to say"] as const;
+/** MOM thresholds on basic monthly salary: Part IV for a non-workman, and compulsory work injury insurance for non-manual work. */
+const SG_NON_WORKMAN_LIMIT = 2_600;
+/** Part IV threshold for a workman (mainly manual labour). */
+const SG_WORKMAN_LIMIT = 4_500;
+/** CPF Ordinary Wage ceiling from 1 January 2026. */
+const SG_OW_CEILING = 8_000;
+
+/** The basic monthly salary in SGD, only when it can be read reliably (an SGD or bare amount, monthly or with no period). */
+export function sgBasicMonthly(a: Record<string, string>): number | null {
+  const p = parsePay(val(a, "pay"));
+  if (!p || (p.currency && p.currency !== "SGD") || (p.per && p.per !== "month")) return null;
+  return p.amount;
+}
+
+const sgd = (n: number) => `S$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+const manualAnswer = (a: Record<string, string>): "yes" | "no" | "unsure" => {
+  const m = val(a, "manual_work") ?? "";
+  return /^yes\b/i.test(m) ? "yes" : /^no\b/i.test(m) ? "no" : "unsure";
+};
+
+/** Singapore checklist items: the profile items, tailored to the answers, plus work injury insurance after the hours item. */
+function singaporeEmployeeItems(law: CountryLaw, a: Record<string, string>): Item[] {
+  const out: Item[] = [];
+  for (const p of law.employee) {
+    const detail = p.topic === "CPF contributions" ? singaporeCpf(p.detail, a) : p.topic === "Hours and overtime" ? p.detail + singaporePartIv(a) : p.detail;
+    out.push(item(p.topic, detail, p.status ?? "required", p.basis));
+    if (p.topic === "Hours and overtime") out.push(singaporeInjuryInsurance(a));
+  }
+  return out;
+}
+
+/** What the salary entered (and the manual-work answer) mean for Part IV. Thresholds only; no legal status is decided. */
+function singaporePartIv(a: Record<string, string>): string {
+  const basic = sgBasicMonthly(a);
+  if (basic === null) return " Check the employee's basic monthly salary against these thresholds.";
+  const s = `The basic monthly salary you entered (${sgd(basic)})`;
+  if (basic <= SG_NON_WORKMAN_LIMIT) return ` ${s} is within both thresholds, so Part IV applies unless the role is a manager or executive role outside it.`;
+  if (basic > SG_WORKMAN_LIMIT) return ` ${s} is above both thresholds, so Part IV does not apply; set the hours and any overtime terms in the contract.`;
+  const m = manualAnswer(a);
+  return m === "yes" ? ` ${s} is within the S$4,500 threshold for a workman: as you said the job is mainly manual work, Part IV applies unless the role is a manager or executive role outside it.`
+    : m === "no" ? ` ${s} is above the S$2,600 threshold for an employee who is not a workman: as you said the job is not mainly manual work, Part IV does not apply; set the hours and any overtime terms in the contract.`
+    : ` ${s} is above S$2,600 but within S$4,500, so Part IV applies only if the employee is a workman (mainly manual work). Check whether the job is mainly manual work.`;
+}
+
+/** Work injury compensation insurance (MOM): compulsory for manual work at any salary, and for non-manual work at S$2,600 basic or less. */
+function singaporeInjuryInsurance(a: Record<string, string>): Item {
+  const topic = "Work injury compensation insurance";
+  const basis = "Work Injury Compensation Act 2019 (as described by MOM; the meaning of manual work for roles with mixed duties is pending lawyer review)";
+  const rule = "MOM requires work injury compensation insurance for all employees doing manual work, whatever their salary, and for employees doing non-manual work who earn S$2,600 or less a month (excluding overtime, bonus, annual wage supplement, productivity incentive payments and allowances).";
+  const basic = sgBasicMonthly(a);
+  const m = manualAnswer(a);
+  if (m === "yes") return item(topic, `${rule} As you said the job is mainly manual work, buy this insurance for the employee.`, "required", basis);
+  if (basic !== null && basic <= SG_NON_WORKMAN_LIMIT) return item(topic, `${rule} With the basic monthly salary you entered (${sgd(basic)}), the insurance is compulsory whether or not the job is manual work, so buy it for the employee.`, "required", basis);
+  if (m === "no" && basic !== null) return item(topic, `${rule} As you said the job is not mainly manual work and the basic monthly salary you entered (${sgd(basic)}) is above S$2,600, this requirement does not cover the employee. Check this if the duties change.`, "check", basis);
+  if (m === "no") return item(topic, `${rule} As you said the job is not mainly manual work, the insurance is compulsory only if the basic monthly salary is S$2,600 or less: check the salary.`, "check", basis);
+  return item(topic, `${rule} Check whether the job is mainly manual work${basic === null ? " and what the basic monthly salary is" : ""} to see whether the insurance is compulsory for this employee.`, "check", basis);
+}
+
+/** CPF wording: one age band's rates when a band is given, an Ordinary Wage ceiling reminder, and the PR note. No amounts. */
+function singaporeCpf(base: string, a: Record<string, string>): string {
+  let detail = base;
+  const band = SG_CPF_BANDS.find((b) => b.band === val(a, "sg_age_band"));
+  if (band) {
+    const all = /CPF Board's rates from 1 January 2026, for monthly wages above S\$750: .*?\. Rates for employees above 55 to 65 rise again from 1 January 2027 \([^)]*\)\. /;
+    const [e26, w26] = band.y2026, [e27, w27] = band.y2027;
+    const same = e26 === e27 && w26 === w27;
+    const one = `For the CPF age band you selected (${band.band.charAt(0).toLowerCase() + band.band.slice(1)}), CPF Board's rate from 1 January 2026, for monthly wages above S$750, is ${e26}% from you and ${w26}% from the employee (${e26 + w26}% in total)`
+      + (same ? "; CPF Board's 2027 rate table keeps the same rate. " : `. From 1 January 2027 it rises to ${e27}% from you and ${w27}% from the employee (${e27 + w27}% in total). `)
+      + (band.next ? `When the employee reaches their ${band.next} birthday, the next age band's rates apply from the first day of the month after that birthday. ` : "");
+    detail = detail.replace(all, one);
+  }
+  const basic = sgBasicMonthly(a);
+  if (basic !== null && basic > SG_OW_CEILING) detail += ` The basic monthly salary you entered (${sgd(basic)}) is above the S$8,000 Ordinary Wage ceiling, so CPF on Ordinary Wages is payable only up to S$8,000 a month.`;
+  return detail + singaporePrCpf(a);
 }
 
 /** The questions still open, in the order they should be asked. */
@@ -342,7 +438,7 @@ export function hiringChecklist(country: string | null, a: Record<string, string
     if (kind === "employee") {
       if (abroad(entity)) out.push(item("Engaging entity", law.employeeAbroad, "risk"));
       else if (viaEor(entity)) out.push(item("Engaging entity", "With an Employer of Record, the EOR is the legal employer: the employment contract is between the EOR and the employee, and your service agreement with the EOR should cover who bears each cost and liability.", "check"));
-      out.push(...law.employee.map((p) => item(p.topic, country === "Singapore" && p.topic === "CPF contributions" ? p.detail + singaporePrCpf(a) : p.detail, p.status ?? "required", p.basis)));
+      out.push(...(country === "Singapore" ? singaporeEmployeeItems(law, a) : law.employee.map((p) => item(p.topic, p.detail, p.status ?? "required", p.basis))));
     } else {
       if (abroad(entity)) out.push(item("Engaging entity", `You can usually engage a genuine independent contractor in ${where} directly from your company abroad, without a local entity. Check how the fees are treated for tax in your company's own country, and keep the engagement genuinely independent.`, "ok"));
       else if (viaPlatform(entity)) out.push(item("Engaging entity", "With a contractor management platform or agency, check who the contractor's contract is with and who carries the misclassification risk.", "check"));

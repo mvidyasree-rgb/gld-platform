@@ -167,7 +167,8 @@ const SG: CountryLaw = {
     P("CPF contributions", "For Singapore Citizen and PR employees whose total wages are above S$50 in a month, pay CPF contributions every month. CPF Board's rates from 1 January 2026, for monthly wages above S$750: age 55 and below, 17% from you and 20% from the employee; above 55 to 60, 16% and 18%; above 60 to 65, 12.5% and 12.5%; above 65 to 70, 9% and 7.5%; above 70, 7.5% and 5%. Rates for employees above 55 to 65 rise again from 1 January 2027 (above 55 to 60: 16.5% and 19%; above 60 to 65: 13% and 13%). Lower, phased-in rates apply to monthly wages up to S$750. Ordinary Wages attract CPF up to S$8,000 a month, and Additional Wages (such as bonuses) up to S$102,000 a year minus the Ordinary Wages subject to CPF. Use CPF Board's rate tables or contribution calculator for the amount: this checklist does not calculate it.", "Central Provident Fund Act 1953; CPF Board contribution rate tables from 1 January 2026 and 1 January 2027", "required"),
     P("Skills Development Levy (SDL)", "Pay the Skills Development Levy for every employee working in Singapore: 0.25% of each employee's monthly total wages, at least S$2 (wages below S$800) and at most S$11.25 (wages above S$4,500). CPF Board collects SDL on behalf of the Skills and Workforce Development Agency.", "CPF Board guidance on the Skills Development Levy (statutory basis to be confirmed by a Singapore lawyer)", "required"),
     P("Self-help group contributions", "CPF Board expects employers to deduct self-help group contributions (CDAC, ECF, MBMF or SINDA Fund) from employees' wages. Which fund applies depends on the employee's race as shown on the NRIC or, for MBMF, on religion. GLD does not ask for race or religion and does not work out the amount: check the fund and amount in CPF Board's guidance. An employee who does not wish to contribute, or wants to contribute a different amount, can contact the self-help group.", "CPF Board guidance on contributions to self-help groups (legal basis, and whether the deduction is mandatory, to be confirmed by a Singapore lawyer)", "check"),
-    P("Hours and overtime", "For workmen earning up to S$4,500 a month and other employees earning up to S$2,600, Part IV of the Employment Act limits normal hours to 44 a week and requires overtime at 1.5 times the hourly rate.", "Employment Act 1968, Part IV", "check"),
+    // Step 4: thresholds use basic monthly salary (MOM, checked 2026-12-17). hiring.ts adds a line for the salary entered.
+    P("Hours and overtime", "Part IV of the Employment Act (hours of work, overtime and rest days) covers a workman (someone whose work is mainly manual labour) earning a basic monthly salary of S$4,500 or less, and an employee who is not a workman earning a basic monthly salary of S$2,600 or less. Basic salary excludes overtime, bonuses, annual wage supplement, productivity incentive payments, reimbursements for special expenses and all allowances. Where Part IV applies, normal hours are generally up to 44 a week (MOM describes other permitted arrangements), overtime is limited to 72 hours a month, and overtime is paid at no less than 1.5 times the hourly basic rate. MOM's guidance indicates that managers and executives may be outside Part IV: check how this applies to the role.", "Employment Act 1968, Part IV (as described by MOM; the manager and executive wording is pending lawyer review)", "check"),
     P("Leave and holidays", "Paid annual leave starts at 7 days after 3 months' service and rises with service; paid sick leave (up to 14 days outpatient and 60 days in hospital); 11 paid public holidays; and the government-paid parental leave schemes.", "Employment Act 1968, ss. 88A–89; Holidays Act 1998", "required"),
     P("Ending employment", "Give the notice in the contract or, if none, the statutory minimum (1 day to 4 weeks by length of service), or pay in lieu. A dismissal without just cause or for a discriminatory reason can be challenged as wrongful at the Tripartite Alliance for Dispute Management and the Employment Claims Tribunals; the Workplace Fairness Act 2025 adds anti-discrimination duties.", "Employment Act 1968, ss. 10–11 and 14; Employment Claims Act 2016; Workplace Fairness Act 2025", "required"),
   ],
@@ -539,6 +540,16 @@ const JP: CountryLaw = {
   },
 };
 
+/** Singapore CPF rates for monthly wages above S$750, by CPF age band (employer %, employee %), as listed in the
+ *  Singapore "CPF contributions" item. Source: CPF Board rate tables from 1 January 2026 and 1 January 2027. */
+export const SG_CPF_BANDS: ReadonlyArray<{ band: string; text: string; next: string | null; y2026: [number, number]; y2027: [number, number] }> = [
+  { band: "55 or below", text: "age 55 and below", next: "55th", y2026: [17, 20], y2027: [17, 20] },
+  { band: "Above 55 to 60", text: "above 55 to 60", next: "60th", y2026: [16, 18], y2027: [16.5, 19] },
+  { band: "Above 60 to 65", text: "above 60 to 65", next: "65th", y2026: [12.5, 12.5], y2027: [13, 13] },
+  { band: "Above 65 to 70", text: "above 65 to 70", next: "70th", y2026: [9, 7.5], y2027: [9, 7.5] },
+  { band: "Above 70", text: "above 70", next: null, y2026: [7.5, 5], y2027: [7.5, 5] },
+];
+
 export const COUNTRY_LAW: Record<string, CountryLaw> = { Philippines: PH, India: IN, Singapore: SG, Malaysia: MY, Thailand: TH, Vietnam: VN, Japan: JP };
 
 export function countryLaw(country: string | null | undefined): CountryLaw | null {
@@ -615,7 +626,7 @@ export function checkMinimumWage(country: string | null, payText: string | null,
     // Singapore: no general minimum wage, but firms that also employ foreign workers must pay locals at least the LQS.
     if (country === "Singapore" && pay && (pay.currency === "SGD" || pay.currency === null)) {
       const monthly = pay.per && pay.per !== "month" ? pay.amount * ({ hour: 8 * 22, day: 22, week: 52 / 12, year: 1 / 12 } as Record<string, number>)[pay.per]! : pay.amount;
-      if (monthly < 1_800) return { verdict: "maybe", floor: "SGD 1,800 a month", where: "Local Qualifying Salary", payText, detail: `${law.wageNote} The pay you entered (${payText}) is below the Local Qualifying Salary: check this if your company employs foreign workers.`, basis: law.wageBasis };
+      if (monthly < 1_800) return { verdict: "maybe", floor: "SGD 1,800 a month", where: "Local Qualifying Salary", payText, detail: `${law.wageNote} The pay you entered (${payText}) is below the Local Qualifying Salary: check this if your company employs foreign workers. Whether the Local Qualifying Salary is measured on basic salary or on total monthly pay (including allowances) is pending lawyer review, so also check the employee's total monthly pay.`, basis: law.wageBasis };
     }
     return { verdict: "unknown", floor: null, where: null, payText, detail: law.wageNote, basis: law.wageBasis };
   }
@@ -666,9 +677,13 @@ export function checkMinimumWage(country: string | null, payText: string | null,
 export const LAW_CHECKED_ON = "2026-12-15";
 /** Countries whose profile was re-checked after LAW_CHECKED_ON. */
 const LAW_CHECKED_ON_FOR: Record<string, string> = { Singapore: "2026-12-16" };
+/** Items whose wording was re-checked later than their country's date. */
+const TOPIC_CHECKED_ON: Record<string, Record<string, string>> = {
+  Singapore: { "Hours and overtime": "2026-12-17", "Work injury compensation insurance": "2026-12-17" },
+};
 
 export interface LawSource { title: string; url: string }
-type SourceKey = "wage" | "employment" | "contributions" | "levy" | "selfHelp" | "permit" | "contractor" | "tax" | "privacy" | "ip" | "recovery" | "court";
+type SourceKey = "wage" | "employment" | "hours" | "injury" | "contributions" | "levy" | "selfHelp" | "permit" | "contractor" | "tax" | "privacy" | "ip" | "recovery" | "court";
 
 /** Official or reputable sources per country and topic (URLs checked on LAW_CHECKED_ON). */
 const SOURCES: Record<string, Partial<Record<SourceKey, LawSource>>> = {
@@ -699,6 +714,8 @@ const SOURCES: Record<string, Partial<Record<SourceKey, LawSource>>> = {
     wage: { title: "MOM factsheet: Local Qualifying Salary from 1 July 2026", url: "https://www.mom.gov.sg/-/media/mom/documents/press-releases/2026/factsheet-on-lower-wage-workers-03032026.pdf" },
     employment: { title: "MOM: Employment Act", url: "https://www.mom.gov.sg/employment-practices/employment-act" },
     contributions: { title: "CPF Board: how much CPF contributions to pay", url: "https://www.cpf.gov.sg/employer/employer-obligations/how-much-cpf-contributions-to-pay" },
+    hours: { title: "MOM: Hours of work, overtime and rest days", url: "https://www.mom.gov.sg/employment-practices/hours-of-work-overtime-and-rest-days" },
+    injury: { title: "MOM: Work injury compensation insurance", url: "https://www.mom.gov.sg/workplace-safety-and-health/work-injury-compensation/work-injury-compensation-insurance" },
     levy: { title: "CPF Board: Skills Development Levy", url: "https://www.cpf.gov.sg/employer/employer-obligations/skills-development-levy" },
     selfHelp: { title: "CPF Board: contributions to self-help groups", url: "https://www.cpf.gov.sg/employer/employer-obligations/contributions-to-self-help-groups" },
     permit: { title: "MOM: Passes and permits", url: "https://www.mom.gov.sg/passes-and-permits" },
@@ -761,6 +778,8 @@ function sourceKeyFor(topic: string): SourceKey {
   if (/ownership|copyright|\bip\b|work product|their work/.test(t)) return "ip";
   if (/permit|right to work/.test(t)) return "permit";
   if (/skills development levy/.test(t)) return "levy";
+  if (/work injury/.test(t)) return "injury";
+  if (/^hours and overtime$/.test(t)) return "hours";
   if (/self-help group/.test(t)) return "selfHelp";
   if (/classification|presumption|contractor status|recharacteris|freelance act|really an employee|employment\?/.test(t)) return "contractor";
   if (/tax|withholding|bir/.test(t)) return "tax";
@@ -778,7 +797,7 @@ export function attachSources<T extends SourcedItem>(country: string | null, ite
   if (!s) return items;
   return items.map((c) => {
     const src = s[sourceKeyFor(c.topic)] ?? s.employment ?? null;
-    return { ...c, source: src, checked_on: LAW_CHECKED_ON_FOR[country!] ?? LAW_CHECKED_ON };
+    return { ...c, source: src, checked_on: TOPIC_CHECKED_ON[country!]?.[c.topic] ?? LAW_CHECKED_ON_FOR[country!] ?? LAW_CHECKED_ON };
   });
 }
 
