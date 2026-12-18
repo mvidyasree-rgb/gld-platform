@@ -38,9 +38,11 @@ describe("compare cells for countries with checked notes", () => {
     expect(wage.values[1]).toContain("$7.25");
     expect(wage.values[2]).toContain("€13.90");
     const small = c.sections[2]!.rows.find((r) => r.label === "Small claims")!;
-    expect(small.values[1]).toBe("California: up to $12,500 for individuals, $6,250 for businesses");
+    expect(small.values[1]).toContain("Texas: $20,000");
     const interest = c.sections[2]!.rows.find((r) => r.label === "Late-payment interest")!;
-    expect(interest.values[1]).toBe(NOT_IN_NOTES);
+    expect(interest.values[1]).toContain("Washington: 12%");
+    const au = compareCountries(["Australia"]).sections[0]!.rows.find((r) => r.label === "Foreign employee")!;
+    expect(au.values[0]).toBe(NOT_IN_NOTES);
     const us = c.sources.find((s) => s.country === "United States")!;
     expect(us.scope).toMatch(/states differ/i);
     expect(us.sources.length).toBeGreaterThan(3);
