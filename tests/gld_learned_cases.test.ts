@@ -137,6 +137,7 @@ describe("lawyer feedback on a Singapore ticket's sources", () => {
     const accepted = await customer.post(`/quotes/${q.body.id}/accept`);
     ticketId = accepted.body.ticket.id;
     if (accepted.body.payment) expect((await customer.post(`/tickets/${ticketId}/pay`, { scenario: "succeed" })).status).toBe(200);
+    await lawyer.post(`/tickets/${ticketId}/acknowledge`, { confidentiality: true, conflict: false });
   });
   afterAll(async () => {
     await new Promise((r) => server.close(r));

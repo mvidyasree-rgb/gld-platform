@@ -776,6 +776,8 @@ route("tickets/:id", async ({ id }) => ticketPage(await api(`/tickets/${id}`)), 
 function ticketPage(v) {
   const role = GLD.state.me.user.role;
   const t = v.ticket;
+  // The assigned lawyer confirms confidentiality and no conflict of interest before the matter opens.
+  if (role === "attorney" && v.acknowledgement?.required) return acknowledgementPage(v);
   const active = ["open", "in_progress", "awaiting_client"].includes(v.status);
   const refresh = (nv) => clear($("#page")).append(ticketPage(nv));
   const act = (btn, path, body) => busy(btn, async () => refresh(await api(`/tickets/${t.id}/${path}`, { body: body || {} })));
@@ -818,6 +820,7 @@ function ticketPage(v) {
     pageHead(v.matter.title, null, h("div", { class: "row" }, statusPill(v.status), h("span", { class: "pill plain mono" }, t.number), slaText(v))),
     v.status === "awaiting_client" && role === "customer" ? h("div", { class: "notice warn", style: { marginBottom: "14px" } }, icon("flag"), h("span", { class: "small" }, "Your attorney needs more information. Reply below; the SLA restarts when you do.")) : null,
     v.status === "payment_pending" ? h("div", { class: "notice warn", style: { marginBottom: "14px" } }, icon("card"), h("span", { class: "small" }, "This ticket is not active until payment succeeds. The attorney can't see it yet.")) : null,
+    role === "admin" && v.needs_reassignment ? h("div", { class: "notice warn", id: "needs-reassignment", style: { marginBottom: "14px" } }, icon("flag"), h("span", { class: "small" }, v.needs_reassignment)) : null,
     h("div", { class: "split" },
       h("div", { class: "stack" },
         v.opinion ? h("div", { class: "opinion", id: "opinion" }, h("div", { class: "row" }, layerTag("at"), h("h2", null, "Final opinion"), h("span", { class: "tiny muted", style: { marginLeft: "auto" } }, `${v.opinion.attorney_name} · ${when(v.opinion.issued_at)}`)), h("p", { style: { fontWeight: 600 } }, v.opinion.summary), h("p", { style: { whiteSpace: "pre-wrap" } }, v.opinion.advice), v.opinion.caveats.length ? h("ul", { class: "small muted" }, v.opinion.caveats.map((c) => h("li", null, c))) : null, h("p", { class: "tiny muted" }, "Saved to the customer's legal record (Document Vault).")) : null,
@@ -948,6 +951,38 @@ function watchTicket(v, refresh) {
   GLD.state.ticketCheck = check;
 }
 window.addEventListener("focus", () => GLD.state.ticketCheck?.());
+
+/**
+ * Before a ticket's details open, the assigned lawyer sees who the parties are and confirms
+ * confidentiality and that they have no conflict of interest, or declares a conflict.
+ */
+function acknowledgementPage(v) {
+  const t = v.ticket;
+  const agree = h("input", { type: "checkbox", id: "ack-confidential" });
+  const none = h("input", { type: "radio", name: "ack-conflict", id: "ack-no-conflict", value: "none" });
+  const some = h("input", { type: "radio", name: "ack-conflict", id: "ack-conflict", value: "conflict" });
+  const note = h("textarea", { class: "textarea", id: "ack-note", placeholder: "Briefly, what is the conflict? (optional, seen by GLD admins only)", style: { minHeight: "60px", display: "none" } });
+  some.onchange = none.onchange = () => { note.style.display = some.checked ? "" : "none"; go.textContent = some.checked ? "Declare a conflict" : "Confirm and open the matter"; };
+  const go = h("button", { class: "btn at", id: "ack-submit", onclick: () => busy(go, async () => {
+    if (!none.checked && !some.checked) return toast("Say whether you have a conflict of interest.", "error");
+    if (none.checked && !agree.checked) return toast("Confirm that you will keep the matter confidential.", "error");
+    const r = await api(`/tickets/${t.id}/acknowledge`, { body: { confidentiality: true, conflict: some.checked, ...(some.checked && note.value.trim() ? { note: note.value.trim() } : {}) } });
+    if (r.conflict_declared) { toast(r.message); await GLD.refreshMe(); location.hash = "#/"; return; }
+    clear($("#page")).append(ticketPage(r));
+  }) }, "Confirm and open the matter");
+  return h("div", null,
+    pageHead(v.matter.title, null, h("div", { class: "row" }, statusPill(v.status), h("span", { class: "pill plain mono" }, t.number))),
+    h("section", { class: "card at-card", id: "acknowledgement", style: { maxWidth: "720px" } }, h("div", { class: "card-body stack" },
+      h("h2", { style: { margin: 0 } }, "Before you open this matter"),
+      h("p", { class: "small" }, `You have been assigned ${v.matter.number}${v.matter.legal_area ? `, ${v.matter.legal_area}` : ""}${v.matter.country ? ` in ${v.matter.country}` : ""}. Check that you can act before you see the details and documents.`),
+      h("div", null, h("div", { class: "label" }, "Parties"), h("ul", { class: "small", style: { margin: "4px 0 0", paddingLeft: "18px" } }, (v.acknowledgement.parties.length ? v.acknowledgement.parties : ["The client"]).map((p) => h("li", null, p)))),
+      h("label", { class: "small", style: { display: "flex", flexWrap: "nowrap", alignItems: "flex-start", gap: "8px" } }, agree, h("span", { style: { flex: "1" } }, "I will keep everything about this matter, including the client's documents and information, confidential, and use it only to advise the client through GLD.")),
+      h("div", { class: "stack", style: { gap: "6px" } },
+        h("label", { class: "small", style: { display: "flex", flexWrap: "nowrap", alignItems: "flex-start", gap: "8px" } }, none, h("span", null, "I have no conflict of interest with any of these parties.")),
+        h("label", { class: "small", style: { display: "flex", flexWrap: "nowrap", alignItems: "flex-start", gap: "8px" } }, some, h("span", null, "I have a conflict of interest, or may have one. GLD will reassign the matter and my access will end."))),
+      note,
+      h("div", { class: "row" }, go))));
+}
 
 function textDialog(title, help, cta, fn) {
   const ta = h("textarea", { class: "textarea", id: "dialog-text" });

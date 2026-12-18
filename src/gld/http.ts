@@ -231,6 +231,7 @@ export async function handleGldApi(p: Platform, req: IncomingMessage, url: URL, 
   if (is("POST", "/tickets/:id/attachments")) return ok(await p.tickets.attach(ctx, seg[1]!, parse(TextDocSchema, body, "attachment")));
   if (is("POST", "/tickets/:id/resolve")) return ok(await p.tickets.resolve(ctx, seg[1]!, body));
   if (is("POST", "/tickets/:id/close")) return ok(await p.tickets.close(ctx, seg[1]!));
+  if (is("POST", "/tickets/:id/acknowledge")) return ok(await p.tickets.acknowledge(ctx, seg[1]!, body));
   // Lawyer feedback on a Singapore answer's sources (assigned attorney edits; admins read).
   if (is("GET", "/tickets/:id/source-feedback")) return ok(p.learnedCases.forTicket(ctx, seg[1]!));
   if (is("POST", "/tickets/:id/source-feedback")) return ok(p.learnedCases.save(ctx, seg[1]!, body));
@@ -328,7 +329,12 @@ export async function handleGldApi(p: Platform, req: IncomingMessage, url: URL, 
     }
     if (is("GET", "/admin/attorneys")) return ok(p.matching.list().map((a) => ({ ...a, user: p.auth.userForAttorney(a.id) ?? null, tickets: p.tickets.tickets.list({ owner_id: a.id }).filter((t) => t.esc_ticket_id).length })));
     if (is("POST", "/admin/attorneys")) return ok(p.matching.addProfile(ctx, parse(ProfileInputSchema, body, "attorney")), 201);
-    if (is("POST", "/admin/attorneys/:id/verify")) return ok(p.matching.verify(ctx, seg[2]!, b.decision === "rejected" ? "rejected" : "verified", String(b.note ?? "")));
+    if (is("POST", "/admin/attorneys/:id/verify")) {
+      const profile = p.matching.verify(ctx, seg[2]!, b.decision === "rejected" ? "rejected" : "verified", String(b.note ?? ""));
+      // A suspended attorney loses access at once; the admins are told which tickets to reassign.
+      const tickets_to_reassign = profile.verification.status === "rejected" ? await p.tickets.attorneyDeactivated(ctx, seg[2]!) : [];
+      return ok({ ...profile, tickets_to_reassign });
+    }
     if (is("GET", "/admin/matching")) {
       const country = url.searchParams.get("country") ?? "India";
       const area = (url.searchParams.get("legal_area") ?? "employment") as never;

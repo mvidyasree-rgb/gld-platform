@@ -98,6 +98,7 @@ describe("end-to-end workflow regressions", () => {
     const t = (await c.post(`/quotes/${q.id}/accept`)).body.ticket;
     await c.post(`/tickets/${t.id}/pay`, { scenario: "succeed" });
     const att = await new Client(base).login(`${attorneyId}@counsel.example`);
+    expect((await att.post(`/tickets/${t.id}/acknowledge`, { confidentiality: true, conflict: false })).status).toBe(200);
     expect((await att.post(`/tickets/${t.id}/start`)).status).toBe(200);
     const twice = await att.post(`/tickets/${t.id}/start`);
     expect(twice.status).toBe(409);

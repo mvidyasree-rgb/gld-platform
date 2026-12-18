@@ -421,6 +421,12 @@ export interface GldTicket {
   esc_ticket_id: string | null;
   status: GldTicketStatus;
   closed_at: string | null;
+  /** When the final opinion was delivered: a resolved ticket closes itself AUTO_CLOSE_DAYS_AFTER_RESOLVED days later. */
+  resolved_at?: string | null;
+  /** The assigned attorney's confirmation of confidentiality and no conflict of interest (per attorney: a reassigned ticket asks again). */
+  attorney_ack?: { attorney_id: string; at: string } | null;
+  /** Attorneys who declared a conflict of interest on this ticket: they lose access until it is reassigned. */
+  conflicts?: { attorney_id: string; at: string; note: string | null }[];
   created_at: string;
   updated_at: string;
 }

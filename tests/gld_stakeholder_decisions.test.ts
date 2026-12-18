@@ -107,6 +107,7 @@ describe("a lawyer keeps access for exactly 7 days after the ticket is closed", 
     });
     const open = { ticket: 200, doc: 200, link: 200, listed: true, searched: true, tickets: true };
 
+    await meera.post(`/tickets/${ticketId}/acknowledge`, { confidentiality: true, conflict: false });
     // Before closure.
     expect(await canUse()).toEqual(open);
     await meera.post(`/tickets/${ticketId}/start`);
@@ -147,10 +148,10 @@ describe("a lawyer keeps access for exactly 7 days after the ticket is closed", 
   });
 
   it("the 7-day rule is enforced at read time even before the share list is cleared", () => {
-    const t = { closed_at: new Date(START.getTime()).toISOString() } as any;
+    const t = { attorney_id: "att-krishnan", closed_at: new Date(START.getTime()).toISOString() } as any;
     expect(p.tickets.attorneyAccessOpen(t, new Date(START.getTime() + 7 * DAY - 1))).toBe(true);
     expect(p.tickets.attorneyAccessOpen(t, new Date(START.getTime() + 7 * DAY))).toBe(false);
-    expect(p.tickets.attorneyAccessOpen({ closed_at: null } as any, new Date(START.getTime() + 999 * DAY))).toBe(true);
+    expect(p.tickets.attorneyAccessOpen({ attorney_id: "att-krishnan", closed_at: null } as any, new Date(START.getTime() + 999 * DAY))).toBe(true);
   });
 });
 

@@ -35,7 +35,14 @@ Businesses describe a legal question in GLD and upload their documents. GLD's AI
 
 ## 3. Working a ticket
 
-The ticket holds everything for the matter:
+**First, confirm confidentiality and conflicts.** When you open a new ticket, you first see only the matter number, the area of law, the country and the parties (the client and any other party named in the matter). Before anything else opens, you confirm:
+
+- that you will keep the matter confidential and use it only to advise the client through GLD; and
+- that you have **no conflict of interest** with any of the parties.
+
+If you have a conflict, or may have one, choose **"I have a conflict of interest"** and add a short note if you wish (seen by GLD administrators only). Your access to that ticket ends at once and an administrator reassigns it. Until you confirm, you can't start work, message the client, see the documents or deliver an opinion. If a ticket is reassigned to you, you confirm for it again.
+
+Once you confirm, the ticket holds everything for the matter:
 
 - the client's question;
 - the facts GLD extracted and the client's answers;
@@ -54,9 +61,10 @@ Treat the AI brief as a starting point to check, not as advice.
 | **Deliver final opinion** | A one-line conclusion, your opinion, and caveats (one per line). This marks the ticket resolved, and the opinion is saved to the client's legal record. |
 
 - **Keep all communication with the client inside the ticket.** The client can raise a dispute; an administrator handles it.
-- **Closing.** After you deliver the opinion, the client accepts and closes the ticket (or an administrator closes it).
+- **Closing.** After you deliver the opinion, the client accepts and closes the ticket (or an administrator closes it). If the client neither closes nor disputes it, the ticket **closes automatically 14 days after your opinion**.
 - **Your access ends 7 days after the ticket is closed.** After that, the ticket and the client's documents are no longer visible to you, so keep any records you need for your own professional obligations in that window.
 - An administrator may **reassign** a ticket to another verified lawyer. If that happens, you lose access to it at once.
+- **If your GLD profile is suspended** (no longer verified), you lose access to all your tickets at once, and GLD reassigns any that are still open. If your profile is verified again, access returns for tickets that are still yours.
 
 ## 4. Sources check (Singapore matters): please use it
 
@@ -85,7 +93,7 @@ Your dashboard shows your share of each fixed fee (80% of the net fee before tax
 - Email notifications (in-app only).
 - Accepting or declining a matter before it is assigned.
 - Setting your own fees.
-- Uploading your practising certificate or other documents, and conflict checks. Raise any conflict with the administrator straight away.
+- Uploading your practising certificate or other documents. (Conflict-of-interest checks are made on each ticket: see section 3.)
 - Editing your own profile.
 
 Questions or feedback on the platform: contact your GLD administrator, not the client.

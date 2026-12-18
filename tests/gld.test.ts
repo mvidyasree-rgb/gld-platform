@@ -206,7 +206,16 @@ describe("GLD journeys over HTTP", () => {
     expect(paid.body.payment.status).toBe("succeeded");
     expect(paid.body.ticket.status).toBe("open");
 
-    const v = (await meera.get(`/tickets/${state.ticketId}`)).body;
+    // Until Meera confirms confidentiality and no conflict, she sees only the parties.
+    const locked = (await meera.get(`/tickets/${state.ticketId}`)).body;
+    expect(locked.acknowledgement).toMatchObject({ required: true, at: null });
+    expect(locked.acknowledgement.parties.length).toBeGreaterThan(0);
+    expect(locked.ai).toBeNull();
+    expect(locked.documents).toEqual([]);
+    expect((await meera.get(`/documents/${state.docId}`)).status).toBe(404);
+    expect((await meera.post(`/tickets/${state.ticketId}/start`)).status).toBe(409);
+    const v = (await meera.post(`/tickets/${state.ticketId}/acknowledge`, { confidentiality: true, conflict: false })).body;
+    expect(v.acknowledgement).toMatchObject({ required: false });
     expect(v.sla.hours).toBe(72);
     expect(v.ai.laws.length).toBeGreaterThan(0);
     expect(v.documents.map((d: any) => d.id)).toContain(state.docId);
@@ -219,6 +228,7 @@ describe("GLD journeys over HTTP", () => {
     const meera = await as("meera@counsel.example");
     const c = await as("ananya@acme.example");
     expect((await c.post(`/tickets/${state.ticketId}/start`)).status).toBe(403);
+    await meera.post(`/tickets/${state.ticketId}/acknowledge`, { confidentiality: true, conflict: false });
     await meera.post(`/tickets/${state.ticketId}/start`);
     const asked = await meera.post(`/tickets/${state.ticketId}/request-info`, { body: "Is Rohan in a managerial or supervisory role?" });
     expect(asked.body.status).toBe("awaiting_client");

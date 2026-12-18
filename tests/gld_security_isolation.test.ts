@@ -95,7 +95,7 @@ describe("1. attorney opinions belong to one organisation, never matched by name
     const ta = await escalate(a, "att-krishnan", "ORGA1");
     const tb = await escalate(b, "att-krishnan", "ORGB1");
     for (const [t, secret] of [[ta, "OPINION-SECRET-FOR-ORG-A"], [tb, "OPINION-SECRET-FOR-ORG-B"]] as const) {
-      await meera.post(`/tickets/${t.ticketId}/start`);
+      await meera.post(`/tickets/${t.ticketId}/acknowledge`, { confidentiality: true, conflict: false }); await meera.post(`/tickets/${t.ticketId}/start`);
       const r = await meera.post(`/tickets/${t.ticketId}/resolve`, { summary: `Summary ${secret}`, advice: `Advice text ${secret}: treat as retrenchment.` });
       expect(r.status).toBe(200);
     }
@@ -123,6 +123,8 @@ describe("2. a reassigned lawyer loses access at once; the new lawyer gets only 
     const admin = await as("ops@gld.example");
     const moved = await escalate(a, "att-krishnan", "MOVE1");
     const kept = await escalate(a, "att-krishnan", "KEEP1"); // Meera stays on this one
+    await meera.post(`/tickets/${moved.ticketId}/acknowledge`, { confidentiality: true, conflict: false });
+    await meera.post(`/tickets/${kept.ticketId}/acknowledge`, { confidentiality: true, conflict: false });
     // Before: Meera reads the document and holds a signed download link.
     expect((await meera.get(`/documents/${moved.docId}`)).status).toBe(200);
     const link = (await meera.post(`/documents/${moved.docId}/link`)).body.url as string;
@@ -148,7 +150,8 @@ describe("2. a reassigned lawyer loses access at once; the new lawyer gets only 
     expect((await meera.get(`/documents/${kept.docId}`)).status).toBe(200);
     expect((await meera.get(`/tickets/${kept.ticketId}`)).status).toBe(200);
 
-    // The new lawyer: this matter's documents and ticket, and nothing else of the customer's.
+    // The new lawyer: this matter's documents and ticket (after confirming confidentiality), and nothing else of the customer's.
+    await arjun.post(`/tickets/${moved.ticketId}/acknowledge`, { confidentiality: true, conflict: false });
     expect((await arjun.get(`/documents/${moved.docId}`)).status).toBe(200);
     expect((await arjun.get(`/tickets/${moved.ticketId}`)).status).toBe(200);
     expect((await arjun.get(`/documents/${kept.docId}`)).status).toBe(404);
@@ -173,6 +176,7 @@ describe("2. a reassigned lawyer loses access at once; the new lawyer gets only 
     const admin = await as("ops@gld.example");
     const meera = await as("meera@counsel.example");
     const t = await escalate(a, "att-krishnan", "BACK1");
+    await meera.post(`/tickets/${t.ticketId}/acknowledge`, { confidentiality: true, conflict: false });
     expect((await admin.post(`/tickets/${t.ticketId}/reassign`, { attorney_id: "att-krishnan" })).status).toBe(200);
     expect((await meera.get(`/documents/${t.docId}`)).status).toBe(200);
     expect((await admin.post(`/tickets/${t.ticketId}/reassign`, { attorney_id: "att-menon" })).status).toBe(200);
@@ -206,7 +210,7 @@ describe("3. no plaintext copy of documents or opinions in the database", () => 
     const a = await as("owner.a@same-a.example", PW);
     const meera = await as("meera@counsel.example");
     const t = await escalate(a, "att-krishnan", "OPIN1");
-    await meera.post(`/tickets/${t.ticketId}/start`);
+    await meera.post(`/tickets/${t.ticketId}/acknowledge`, { confidentiality: true, conflict: false }); await meera.post(`/tickets/${t.ticketId}/start`);
     const marker = "OPINION-CANARY-c41d22";
     expect((await meera.post(`/tickets/${t.ticketId}/resolve`, { summary: `Short summary ${marker}-S`, advice: `Full advice ${marker}-A.` })).status).toBe(200);
     expect(raw("vault_records")).not.toContain(marker);
@@ -219,7 +223,7 @@ describe("3. no plaintext copy of documents or opinions in the database", () => 
     const a = await as("owner.a@same-a.example", PW);
     const meera = await as("meera@counsel.example");
     const t = await escalate(a, "att-krishnan", "LEGACY1");
-    await meera.post(`/tickets/${t.ticketId}/start`);
+    await meera.post(`/tickets/${t.ticketId}/acknowledge`, { confidentiality: true, conflict: false }); await meera.post(`/tickets/${t.ticketId}/start`);
     await meera.post(`/tickets/${t.ticketId}/resolve`, { summary: "Legacy summary", advice: "Will be replaced by a legacy row." });
     // Rewrite that opinion's row exactly as the old code stored it: plain JSON, no sealed field.
     const esc = await p.escalation.get(p.tickets.tickets.get(t.ticketId)!.esc_ticket_id!);
@@ -242,7 +246,7 @@ describe("3. no plaintext copy of documents or opinions in the database", () => 
     const ta = await escalate(a, "att-krishnan", "CORRUPT1");
     const tb = await escalate(b, "att-krishnan", "HEALTHY1");
     for (const t of [ta, tb]) {
-      await meera.post(`/tickets/${t.ticketId}/start`);
+      await meera.post(`/tickets/${t.ticketId}/acknowledge`, { confidentiality: true, conflict: false }); await meera.post(`/tickets/${t.ticketId}/start`);
       await meera.post(`/tickets/${t.ticketId}/resolve`, { summary: "A valid opinion summary.", advice: `Opinion text for ${t.matterId}.` });
     }
     const esc = await p.escalation.get(p.tickets.tickets.get(ta.ticketId)!.esc_ticket_id!);

@@ -108,7 +108,7 @@ route("admin-attorneys", async () => {
     const note = h("input", { class: "input", placeholder: "Note (e.g. bar enrolment checked)" });
     const b = h("button", { class: `btn ${decision === "verified" ? "at" : "danger"}` }, decision === "verified" ? "Verify" : "Reject");
     const dlg = modal(`${decision === "verified" ? "Verify" : "Reject"} ${a.name}`, h("div", { class: "stack" }, h("p", { class: "small muted" }, a.credentials.map((c) => `${c.detail} (${c.jurisdiction}, ${c.year})`).join(" · ") || "No credentials listed."), note), [h("button", { class: "btn ghost", onclick: () => dlg.close() }, "Cancel"), b]);
-    b.onclick = () => busy(b, async () => { await api(`/admin/attorneys/${a.id}/verify`, { body: { decision, note: note.value } }); dlg.close(); toast(`${a.name}: ${decision}.`); GLD.renderRoute(); });
+    b.onclick = () => busy(b, async () => { const r = await api(`/admin/attorneys/${a.id}/verify`, { body: { decision, note: note.value } }); dlg.close(); const move = r.tickets_to_reassign || []; toast(move.length ? `${a.name}: ${decision}. They have lost access to ${move.join(", ")}: reassign ${move.length === 1 ? "it" : "them"}.` : `${a.name}: ${decision}.`, move.length ? "error" : undefined); GLD.renderRoute(); });
   };
   return h("div", null, pageHead("Attorneys", "The verified directory. Only verified, available attorneys are matched to customers.", h("button", { class: "btn at", onclick: addAttorney }, icon("plus"), "Add attorney")),
     h("section", { class: "card at-card" }, table([

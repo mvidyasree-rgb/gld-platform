@@ -23,6 +23,8 @@ import type { AttorneyMatchingService } from "./attorneys.js";
 export const TICKET_VERSION = "tickets@1.0.0";
 /** After a ticket is closed, its attorney keeps access to it and the matter's documents for this long. */
 export const ATTORNEY_ACCESS_DAYS_AFTER_CLOSE = 7;
+/** A resolved ticket that the customer neither closes nor disputes closes itself after this many days. */
+export const AUTO_CLOSE_DAYS_AFTER_RESOLVED = 14;
 const SYSTEM: Actor = { role: "system", id: "gld-platform" };
 
 export const MessageSchema = z.object({ body: z.string().trim().min(1).max(20_000) }).strict();
@@ -35,6 +37,8 @@ export const OpinionSchema = z
     follow_up_recommended: z.boolean().default(false),
   })
   .strict();
+/** The assigned attorney's confidentiality and conflict-of-interest confirmation. */
+export const AcknowledgeSchema = z.object({ confidentiality: z.literal(true), conflict: z.boolean(), note: z.string().trim().max(2_000).optional() }).strict();
 export const DisputeSchema = z.object({ reason: z.string().trim().min(10).max(5_000) }).strict();
 
 export const TICKET_CONTRACT: ServiceContract = {
@@ -73,6 +77,13 @@ export interface TicketView {
   opinion: Ticket["opinion"];
   history: { from: string | null; to: string; at: string; by: string; note: string | null }[];
   disputes: Dispute[];
+  /**
+   * For the assigned attorney: the confidentiality and conflict-of-interest confirmation. Until it is
+   * given, the view leaves out the AI brief, messages, files, documents and opinion. Null for others.
+   */
+  acknowledgement: { required: boolean; at: string | null; parties: string[] } | null;
+  /** For admins: why the assigned attorney can't work on the ticket, so it needs reassigning. */
+  needs_reassignment: string | null;
 }
 
 export class TicketService {
@@ -107,15 +118,38 @@ export class TicketService {
     const u = requireUser(ctx);
     if (u.role === "admin") return t;
     if (u.role === "customer" && u.org_id === t.org_id) return t;
-    // Attorneys see a ticket only once it is paid and assigned to them.
-    // Attorneys see a ticket only once it is paid and assigned to them, and for 7 days after it closes.
-    if (u.role === "attorney" && u.attorney_id === t.attorney_id && t.esc_ticket_id && this.attorneyAccessOpen(t)) return t;
+    // Attorneys see a ticket only once it is paid and assigned to them, while their profile is
+    // verified and they have not declared a conflict, and for 7 days after it closes.
+    if (u.role === "attorney" && u.attorney_id === t.attorney_id && t.esc_ticket_id) {
+      if (!this.#attorneyActive(t.attorney_id)) throw new GldError("forbidden", "Your GLD profile is not active, so you can no longer open this ticket. GLD will reassign it to another attorney.");
+      if (this.#declaredConflict(t)) throw new GldError("forbidden", "You declared a conflict of interest on this ticket, so you can no longer open it. GLD will reassign it to another attorney.");
+      if (this.attorneyAccessOpen(t)) return t;
+    }
     throw new GldError("not_found", "Ticket not found.");
+  }
+
+  /** Whether the attorney's profile is verified: a suspended (rejected) attorney loses access to every ticket. */
+  #attorneyActive(attorneyId: string): boolean {
+    return this.deps.matching.profiles.get(attorneyId)?.verification.status === "verified";
+  }
+  #declaredConflict(t: GldTicket): boolean {
+    return !!t.conflicts?.some((c) => c.attorney_id === t.attorney_id);
+  }
+  /** Whether the assigned attorney has confirmed confidentiality and no conflict of interest. */
+  #acknowledged(t: GldTicket): boolean {
+    return t.attorney_ack?.attorney_id === t.attorney_id;
+  }
+  /** The parties the attorney checks for a conflict: the client and the parties named in the matter. */
+  #parties(t: GldTicket): string[] {
+    const org = this.deps.orgs.get(t.org_id)?.name;
+    const named = (this.deps.matters.get(t.matter_id)?.triage?.parties ?? []).map((p) => `${p.name} (${p.role.toLowerCase()})`);
+    return [...new Set([...(org ? [`${org} (the client)`] : []), ...named])];
   }
 
   #attorneyActor(ctx: Ctx, t: GldTicket): Actor {
     const u = requireRole(ctx, "attorney");
     if (u.attorney_id !== t.attorney_id) throw new GldError("forbidden", "This ticket is assigned to another attorney.");
+    if (!this.#acknowledged(t)) throw new GldError("conflict", "Confirm confidentiality and that you have no conflict of interest before working on this ticket.");
     return { role: "attorney", id: t.attorney_id };
   }
 
@@ -347,11 +381,51 @@ export class TicketService {
     const text = `${t.number}: Final attorney opinion\nAttorney: ${profile?.name ?? t.attorney_id}\nDate: ${done.resolved_at}\n\nSummary\n${o.summary}\n\nOpinion\n${o.advice}${o.caveats.length ? `\n\nCaveats\n${o.caveats.map((c) => `- ${c}`).join("\n")}` : ""}`;
     const doc = await this.deps.vault.upload(systemCtx, t.org_id, { title: `Attorney opinion: ${this.deps.matters.get(t.matter_id)?.title ?? t.number}`, filename: `${t.number}-opinion.txt`, text, matter_id: t.matter_id, doc_type: "opinion" });
     this.deps.vault.share(systemCtx, [doc.id], t.attorney_id);
+    t.resolved_at = done.resolved_at ?? this.deps.now().toISOString();
     this.#save(t, "resolved");
     this.deps.audit.record(ctx, "ticket.resolved", { type: "ticket", id: t.id, label: t.number }, `Final opinion delivered and saved to the customer's legal record${done.post_resolution.some((p) => p.ok) ? " (doc_vault advice recorded)" : ""}.`, t.org_id);
     this.deps.audit.record(ctx, "ticket.resolved", { type: "matter", id: t.matter_id }, `Final opinion delivered on ${t.number}.`, t.org_id);
     await this.#notifyCustomer(t, "ticket.resolved", "Final opinion delivered", `${profile?.name ?? "Your attorney"} delivered the final opinion on ${t.number}.`);
     return this.view(ctx, id);
+  }
+
+  /**
+   * The assigned attorney confirms confidentiality and that they have no conflict of interest with
+   * the parties, before the matter's details open to them; or declares a conflict, which ends their
+   * access and asks the admins to reassign the ticket.
+   */
+  async acknowledge(ctx: Ctx, id: string, input: unknown): Promise<TicketView | { conflict_declared: true; message: string }> {
+    const a = parse(AcknowledgeSchema, input, "confirmation");
+    const u = requireRole(ctx, "attorney");
+    const t = this.#get(ctx, id);
+    if (u.attorney_id !== t.attorney_id) throw new GldError("forbidden", "This ticket is assigned to another attorney.");
+    const at = this.deps.now().toISOString();
+    const parties = this.#parties(t);
+    if (a.conflict) {
+      t.conflicts = [...(t.conflicts ?? []), { attorney_id: t.attorney_id, at, note: a.note ?? null }];
+      this.#save(t);
+      this.deps.audit.record(ctx, "ticket.conflict_declared", { type: "ticket", id: t.id, label: t.number }, `Attorney declared a conflict of interest${a.note ? `: ${a.note.slice(0, 200)}` : ""}. Access ended; the ticket needs reassigning.`, t.org_id);
+      for (const admin of this.deps.auth.listUsers({ role: "admin" })) await this.deps.notifications.notify({ user_id: admin.id, org_id: null, kind: "ticket.conflict_declared", title: `Reassign ${t.number}: conflict of interest`, body: `The assigned attorney declared a conflict of interest on ${t.number}${a.note ? ` (${a.note.slice(0, 120)})` : ""}. Reassign it to another attorney.`, link: `#/tickets/${t.id}` });
+      return { conflict_declared: true, message: "Thank you. Your access to this ticket has ended and GLD will reassign it to another attorney." };
+    }
+    t.attorney_ack = { attorney_id: t.attorney_id, at };
+    this.#save(t);
+    this.deps.audit.record(ctx, "ticket.acknowledged", { type: "ticket", id: t.id, label: t.number }, `Attorney confirmed confidentiality and no conflict of interest with: ${parties.join("; ") || "the client"}.`, t.org_id);
+    return this.view(ctx, id);
+  }
+
+  /**
+   * An attorney's profile was suspended (rejected): their access already ends at every read; this
+   * tells the admins which of their tickets still need reassigning. Returns the ticket numbers.
+   */
+  async attorneyDeactivated(ctx: Ctx, attorneyId: string): Promise<string[]> {
+    requireRole(ctx, "admin");
+    const held = this.tickets.list({ owner_id: attorneyId }).filter((t) => t.attorney_id === attorneyId && t.status !== "closed");
+    if (!held.length) return [];
+    const numbers = held.map((t) => t.number);
+    this.deps.audit.record(ctx, "attorney.tickets_to_reassign", { type: "attorney", id: attorneyId, label: this.deps.matching.profiles.get(attorneyId)?.name ?? attorneyId }, `Profile no longer verified; tickets to reassign: ${numbers.join(", ")}.`, null);
+    for (const admin of this.deps.auth.listUsers({ role: "admin" })) await this.deps.notifications.notify({ user_id: admin.id, org_id: null, kind: "attorney.tickets_to_reassign", title: `Reassign ${numbers.length} ticket${numbers.length === 1 ? "" : "s"}`, body: `${this.deps.matching.profiles.get(attorneyId)?.name ?? "An attorney"} is no longer verified and has lost access to ${numbers.join(", ")}. Reassign ${numbers.length === 1 ? "it" : "them"} to another attorney.`, link: `#/tickets/${held[0]!.id}` });
+    return numbers;
   }
 
   async close(ctx: Ctx, id: string) {
@@ -412,6 +486,32 @@ export class TicketService {
     return this.view(ctx, id);
   }
 
+  /**
+   * Housekeeping: a resolved ticket that the customer has neither closed nor disputed for
+   * AUTO_CLOSE_DAYS_AFTER_RESOLVED days closes itself, so the attorney's access ends 7 days later
+   * instead of staying open. Returns the number closed now.
+   */
+  autoCloseResolved(now: Date = this.deps.now()): number {
+    let closed = 0;
+    for (const t of this.tickets.list({ status: "resolved" })) {
+      if (t.status !== "resolved") continue;
+      const since = Date.parse(t.resolved_at ?? t.updated_at);
+      if (Number.isNaN(since) || now.getTime() < since + AUTO_CLOSE_DAYS_AFTER_RESOLVED * 86_400_000) continue;
+      if (this.disputes.list({ ref: t.id }).some((d) => d.status === "open")) continue;
+      t.closed_at = now.toISOString();
+      this.#save(t, "closed");
+      const m = this.deps.matters.get(t.matter_id);
+      if (m) {
+        m.status = "closed";
+        this.deps.onMatterChange(m);
+      }
+      this.deps.audit.record(systemCtx, "ticket.closed", { type: "ticket", id: t.id, label: t.number }, `Closed automatically ${AUTO_CLOSE_DAYS_AFTER_RESOLVED} days after the final opinion (not closed or disputed by the customer).`, t.org_id);
+      void this.#notifyCustomer(t, "ticket.closed", "Ticket closed", `${t.number} was closed automatically ${AUTO_CLOSE_DAYS_AFTER_RESOLVED} days after the final opinion. Your opinion stays in your legal record.`).catch(() => undefined);
+      closed++;
+    }
+    return closed;
+  }
+
   // ------------------------------------------------------------------ reads
   /**
    * Ids of the doc_vault advice records (final attorney opinions) written for this organisation's
@@ -431,6 +531,7 @@ export class TicketService {
 
   /** Whether the assigned attorney may still use the ticket: until 7 days after it is closed. */
   attorneyAccessOpen(t: GldTicket, now: Date = this.deps.now()): boolean {
+    if (!this.#attorneyActive(t.attorney_id) || this.#declaredConflict(t)) return false;
     if (!t.closed_at) return true;
     return now.getTime() < Date.parse(t.closed_at) + ATTORNEY_ACCESS_DAYS_AFTER_CLOSE * 86_400_000;
   }
@@ -444,13 +545,14 @@ export class TicketService {
     const u = requireUser(ctx);
     if (u.role !== "attorney" && u.role !== "admin") throw new GldError("forbidden", "Only the assigned attorney or an admin can see source feedback.");
     const t = this.#get(ctx, id);
+    if (u.role === "attorney" && !this.#acknowledged(t)) throw new GldError("conflict", "Confirm confidentiality and that you have no conflict of interest before working on this ticket.");
     const matter = this.deps.matters.get(t.matter_id);
     if (!matter) throw new GldError("not_found", "Matter not found.");
     return { ticket: t, matter, editable: u.role === "attorney" };
   }
 
   attorneyMayReadMatter(attorneyId: string, matterId: string): boolean {
-    return this.tickets.list({ ref: matterId }).some((t) => t.attorney_id === attorneyId && !!t.esc_ticket_id && this.attorneyAccessOpen(t));
+    return this.tickets.list({ ref: matterId }).some((t) => t.attorney_id === attorneyId && !!t.esc_ticket_id && this.attorneyAccessOpen(t) && this.#acknowledged(t));
   }
 
   /**
@@ -459,6 +561,7 @@ export class TicketService {
    * and records the revocation). Idempotent. Returns the number of tickets whose access ended now.
    */
   expireClosedAccess(): number {
+    this.autoCloseResolved();
     let ended = 0;
     for (const t of this.tickets.list({ status: "closed" })) {
       if (!t.esc_ticket_id || this.attorneyAccessOpen(t) || this.attorneyMayReadMatter(t.attorney_id, t.matter_id)) continue;
@@ -491,8 +594,18 @@ export class TicketService {
     const sla = esc ? { ...(await this.deps.escalation.sla(esc.id)), hours: esc.quote.sla_hours } : null;
     const nameOf = (a: Actor) => (a.role === "attorney" ? (profile?.name ?? "Attorney") : a.role === "client" ? (this.deps.auth.getUser(a.id)?.name ?? "Customer") : "GLD");
     const infoAt = new Set((esc?.history ?? []).filter((h) => h.to === "awaiting_client").map((h) => h.at));
-    const a = matter.answer;
+    const u = requireUser(ctx);
+    // Until the assigned attorney confirms confidentiality and no conflict, they see only who the
+    // parties are: no AI brief, messages, files, documents or opinion.
+    const locked = u.role === "attorney" && !this.#acknowledged(t);
+    const a = locked ? null : matter.answer;
+    const reassign = u.role === "admin" && t.esc_ticket_id && t.status !== "closed"
+      ? !this.#attorneyActive(t.attorney_id) ? "The assigned attorney's profile is no longer verified, so they can't work on this ticket. Reassign it."
+        : this.#declaredConflict(t) ? "The assigned attorney declared a conflict of interest. Reassign it." : null
+      : null;
     return {
+      acknowledgement: u.role === "attorney" ? { required: locked, at: t.attorney_ack?.attorney_id === t.attorney_id ? t.attorney_ack.at : null, parties: this.#parties(t) } : null,
+      needs_reassignment: reassign,
       ticket: t,
       status: t.status,
       matter: { id: matter.id, number: matter.number, title: matter.title, country: matter.triage?.country ?? null, legal_area: matter.triage?.legal_area_label ?? null, risk: a?.risk.level ?? matter.triage?.risk_level ?? null, urgency: matter.triage?.urgency ?? null },
@@ -518,7 +631,7 @@ export class TicketService {
       quote: this.deps.rates.quotes.get(t.quote_id) ?? null,
       payments: this.deps.payments.forTicket(t.id),
       sla,
-      messages: (esc?.messages ?? []).map((m) => ({
+      messages: (locked ? [] : esc?.messages ?? []).map((m) => ({
         id: m.id,
         author_role: m.author.role,
         author_name: nameOf(m.author),
@@ -526,9 +639,9 @@ export class TicketService {
         at: m.created_at,
         kind: m.author.role === "system" ? "system" : m.author.role === "attorney" && infoAt.has(m.created_at) ? "info_request" : "message",
       })),
-      files: (esc?.files ?? []).map((f) => ({ id: f.id, name: f.name, document_id: f.storage_ref.startsWith("gld-doc:") ? f.storage_ref.slice(8) : null, uploaded_by: nameOf(f.uploaded_by), at: f.uploaded_at })),
-      documents: this.deps.vault.list(ctx, { matter_id: matter.id }),
-      opinion: esc?.opinion ?? null,
+      files: (locked ? [] : esc?.files ?? []).map((f) => ({ id: f.id, name: f.name, document_id: f.storage_ref.startsWith("gld-doc:") ? f.storage_ref.slice(8) : null, uploaded_by: nameOf(f.uploaded_by), at: f.uploaded_at })),
+      documents: locked ? [] : this.deps.vault.list(ctx, { matter_id: matter.id }),
+      opinion: locked ? null : esc?.opinion ?? null,
       history: [
         { from: null, to: "payment_pending", at: t.created_at, by: customer?.name ?? "Customer", note: "Quote accepted" },
         ...(esc?.history ?? []).map((h) => ({ from: h.from, to: h.to, at: h.at, by: nameOf(h.by), note: h.note })),

@@ -204,6 +204,7 @@ export async function seedDemo(p: Platform): Promise<void> {
   const t1 = await p.tickets.open(acme, q1.id);
   await p.tickets.pay(acme, t1.ticket.id, { scenario: "succeed" });
   const rahulCtx = asUser(rahul);
+  await p.tickets.acknowledge(rahulCtx, t1.ticket.id, { confidentiality: true, conflict: false });
   await p.tickets.start(rahulCtx, t1.ticket.id);
   await p.tickets.message(rahulCtx, t1.ticket.id, { body: `Thanks, Ananya. I've read the MSA summary. Clause 2 lets you give 60 days' written notice of non-renewal before the ${longDate(renewal)} renewal, so the notice must reach CloudNova by ${longDate(noticeBy)} at the latest — please confirm whether any notice has gone out.` });
   await p.tickets.message(acme, t1.ticket.id, { body: "No notice yet. Procurement only received the price-increase email last week." });
@@ -222,6 +223,7 @@ export async function seedDemo(p: Platform): Promise<void> {
   const t3 = await p.tickets.open(nw, q3.id);
   await p.tickets.pay(nw, t3.ticket.id, { scenario: "succeed" });
   const jonasCtx = asUser(jonas);
+  await p.tickets.acknowledge(jonasCtx, t3.ticket.id, { confidentiality: true, conflict: false });
   await p.tickets.start(jonasCtx, t3.ticket.id);
   await p.tickets.requestInfo(jonasCtx, t3.ticket.id, { body: "Is there an existing works agreement (Betriebsvereinbarung) on working time at the Munich site? Please upload it if so." });
   await p.tickets.message(nw, t3.ticket.id, { body: "Yes, a 2022 agreement on shift scheduling exists. Uploading it now." });
