@@ -482,7 +482,7 @@ function askCard() {
   return card;
 }
 
-const COMPARE_COUNTRIES = ["Philippines", "India", "Singapore", "Malaysia", "Thailand", "Vietnam", "Japan"];
+const NOT_IN_NOTES = "Not in our checked notes yet";
 route("compare", async () => {
   const chosen = new Set(["Philippines", "Vietnam", "Malaysia", "Japan"]);
   const host = h("div", { id: "compare-table" });
@@ -490,22 +490,23 @@ route("compare", async () => {
   const draw = async () => {
     const mine = ++seq;
     if (!chosen.size) { clear(host).append(emptyInline("Choose at least one country.")); return; }
-    const c = await api(`/countries/compare?c=${encodeURIComponent(COMPARE_COUNTRIES.filter((n) => chosen.has(n)).join(","))}`);
+    const c = await api(`/countries/compare?c=${encodeURIComponent(COUNTRIES.filter((n) => chosen.has(n)).join(","))}`);
     if (mine !== seq) return; // a newer choice is already loading
     clear(host).append(
       ...c.sections.map((sct) => h("div", { class: "stack", u: "u-mb-18" },
         h("h3", { u: "u-m-0" }, sct.title),
         h("div", { class: "table-wrap" }, h("table", { class: "table compare" },
           h("thead", null, h("tr", null, h("th", { scope: "col" }, ""), c.countries.map((n) => h("th", { scope: "col" }, n)))),
-          h("tbody", null, sct.rows.map((row) => h("tr", null, h("th", { scope: "row" }, row.label), row.values.map((v, i) => h("td", { class: "small", "data-label": c.countries[i] }, v))))))))),
+          h("tbody", null, sct.rows.map((row) => h("tr", null, h("th", { scope: "row" }, row.label), row.values.map((v, i) => h("td", { class: v === NOT_IN_NOTES ? "small muted" : "small", "data-label": c.countries[i] }, v))))))))),
       h("div", { class: "stack" },
         h("h3", { u: "u-m-0" }, "Sources"),
         c.sources.map((s) => h("div", { class: "small" }, h("b", null, s.country, ": "),
-          s.sources.map((src, i) => [i ? " · " : "", h("a", { href: src.url, target: "_blank", rel: "noopener noreferrer" }, src.title)])))),
+          s.sources.map((src, i) => [i ? " · " : "", h("a", { href: src.url, target: "_blank", rel: "noopener noreferrer" }, src.title)]),
+          s.scope ? h("div", { class: "tiny muted" }, "Covers: ", s.scope) : null))),
       h("p", { class: "tiny muted" }, c.note));
   };
   const picker = h("div", { class: "row", u: "u-fwrap-wrap u-gap-8", role: "group", "aria-label": "Countries to compare" },
-    COMPARE_COUNTRIES.map((n) => {
+    COUNTRIES.map((n) => {
       const b = h("button", { class: `chip${chosen.has(n) ? " on" : ""}`, "aria-pressed": String(chosen.has(n)), type: "button" }, n);
       b.onclick = () => { chosen.has(n) ? chosen.delete(n) : chosen.add(n); b.classList.toggle("on", chosen.has(n)); b.setAttribute("aria-pressed", String(chosen.has(n))); draw(); };
       return b;

@@ -6,6 +6,7 @@
 
 import type { ComplianceItem } from "../model.js";
 import { CHECKED_NOTES } from "./country_notes_checked.js";
+import { CHECKED_COMPARE, type CompareRow } from "./country_compare_checked.js";
 
 export interface LawPoint { topic: string; detail: string; basis: string | null; status?: ComplianceItem["status"] }
 
@@ -915,8 +916,26 @@ export interface CountryComparison {
   countries: string[];
   checked_on: string;
   sections: Array<{ title: string; rows: Array<{ label: string; values: string[] }> }>;
-  sources: Array<{ country: string; sources: LawSource[] }>;
+  sources: Array<{ country: string; scope: string | null; sources: LawSource[] }>;
   note: string;
+}
+
+/** Shown where a country's checked notes don't cover a row yet. */
+export const NOT_IN_NOTES = "Not in our checked notes yet";
+
+function profileCells(country: string): Record<CompareRow, string> {
+  const l = COUNTRY_LAW[country]!;
+  const f = COMPARE[country]!;
+  return {
+    wage: wageCell(l), contributions: l.contributions, extras: l.statutoryExtras, notice: f.notice, severance: f.severance, permit: l.workPermit,
+    contractor: f.contractorTest, ip: l.ip.creatorOwns ? "The freelancer, unless assigned in writing" : "Generally the client who commissioned it, but assign it expressly", privacy: l.privacy.law,
+    demand: f.demand, smallClaims: f.smallClaims, interest: f.interest, limitation: f.limitation, courtAnswer: f.courtAnswer,
+  };
+}
+
+function checkedCells(country: string): Record<CompareRow, string> {
+  const c = CHECKED_COMPARE[country]!;
+  return Object.fromEntries(Object.entries(c).map(([k, v]) => [k, v ?? NOT_IN_NOTES])) as Record<CompareRow, string>;
 }
 
 function wageCell(law: CountryLaw): string {
@@ -932,37 +951,43 @@ function wageCell(law: CountryLaw): string {
 
 /** Side-by-side rules for the covered countries. */
 export function compareCountries(countries: string[]): CountryComparison {
-  const list = countries.filter((c) => COUNTRY_LAW[c] && COMPARE[c]);
-  const law = list.map((c) => COUNTRY_LAW[c]!);
-  const cf = list.map((c) => COMPARE[c]!);
-  const row = (label: string, values: string[]) => ({ label, values: values.map((v) => v.charAt(0).toUpperCase() + v.slice(1)) });
+  const profiled = (c: string) => !!(COUNTRY_LAW[c] && COMPARE[c]);
+  const list = [...new Set(countries)].filter((c) => profiled(c) || CHECKED_COMPARE[c]);
+  const cells = list.map((c) => (profiled(c) ? profileCells(c) : checkedCells(c)));
+  const row = (label: string, key: CompareRow) => ({ label, values: cells.map((x) => x[key].charAt(0).toUpperCase() + x[key].slice(1)) });
+  const checkedOn = (c: string) => (profiled(c) ? LAW_CHECKED_ON_FOR[c] ?? LAW_CHECKED_ON : CHECKED_NOTES[c]!.checked_on);
+  const dates = [...new Set(list.map(checkedOn))].sort();
+  const sourcesFor = (c: string): LawSource[] => {
+    const all = profiled(c) ? Object.values(SOURCES[c] ?? {}) : CHECKED_NOTES[c]!.notes.map((n) => n.source);
+    return [...new Map(all.map((s) => [s.url, s])).values()];
+  };
   return {
     countries: list,
-    checked_on: LAW_CHECKED_ON,
+    checked_on: dates[0] ?? LAW_CHECKED_ON,
     sections: [
       { title: "Employing someone", rows: [
-        row("Minimum wage", law.map(wageCell)),
-        row("Employer contributions", law.map((l) => l.contributions)),
-        row("Statutory extras", law.map((l) => l.statutoryExtras)),
-        row("Ending employment", cf.map((c) => c.notice)),
-        row("Severance", cf.map((c) => c.severance)),
-        row("Foreign employee", law.map((l) => l.workPermit)),
+        row("Minimum wage", "wage"),
+        row("Employer contributions", "contributions"),
+        row("Statutory extras", "extras"),
+        row("Ending employment", "notice"),
+        row("Severance", "severance"),
+        row("Foreign employee", "permit"),
       ] },
       { title: "Engaging a freelancer", rows: [
-        row("Employee or freelancer?", cf.map((c) => c.contractorTest)),
-        row("Who owns their work", law.map((l) => (l.ip.creatorOwns ? "The freelancer, unless assigned in writing" : "Generally the client who commissioned it, but assign it expressly"))),
-        row("Privacy law", law.map((l) => l.privacy.law)),
+        row("Employee or freelancer?", "contractor"),
+        row("Who owns their work", "ip"),
+        row("Privacy law", "privacy"),
       ] },
       { title: "Unpaid invoices and legal notices", rows: [
-        row("First step", cf.map((c) => c.demand)),
-        row("Small claims", cf.map((c) => c.smallClaims)),
-        row("Late-payment interest", cf.map((c) => c.interest)),
-        row("Time limit to sue", cf.map((c) => c.limitation)),
-        row("If you are sued", cf.map((c) => c.courtAnswer)),
+        row("First step", "demand"),
+        row("Small claims", "smallClaims"),
+        row("Late-payment interest", "interest"),
+        row("Time limit to sue", "limitation"),
+        row("If you are sued", "courtAnswer"),
       ] },
     ],
-    sources: list.map((c) => ({ country: c, sources: [...new Map(Object.values(SOURCES[c] ?? {}).map((s) => [s.url, s])).values()] })),
-    note: `Figures and rules checked on ${LAW_CHECKED_ON}. Wage orders, rates and procedures change; confirm current figures with a local lawyer before you act. Not legal advice.`,
+    sources: list.map((c) => ({ country: c, scope: countryScope(c), sources: sourcesFor(c) })),
+    note: `Figures and rules checked ${dates.length > 1 ? `between ${dates[0]} and ${dates[dates.length - 1]}` : `on ${dates[0] ?? LAW_CHECKED_ON}`}. Wage orders, rates and procedures change; confirm current figures with a local lawyer before you act. Not legal advice.`,
   };
 }
 
