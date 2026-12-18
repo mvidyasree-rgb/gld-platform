@@ -41,16 +41,22 @@ export const keywordRetriever: KnowledgeRetriever = async (text, now) => ({ matc
 const STOP = new Set("the and for with that this what when where which who how can does must should would will may are was were has have had not but our your their its from into about under over than then they them you any all per its there here been being also only such very more most some other".split(" "));
 const terms = (q: string) => [...new Set(q.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOP.has(w)).map((w) => (w.length > 4 && w.endsWith("s") ? w.slice(0, -1) : w)))];
 
-/** Plain-word search over titles, keywords and rule text, for questions phrased unlike the keywords. */
+/**
+ * Plain-word search over titles, keywords and rule text, for questions phrased unlike the keywords.
+ * Rare words count more than common ones (inverse document frequency), so "unfair" outweighs
+ * "employee", which appears in most provisions.
+ */
 export function textSearch(query: string, provisions: SgProvision[], limit = RESULTS_PER_SEARCH): SgProvision[] {
   const ts = terms(query);
   if (!ts.length) return [];
-  const scored = provisions
+  const docs = provisions
     .filter((p) => p.status !== "expired")
-    .map((p) => {
-      const title = p.title.toLowerCase(), kw = p.keywords.join(" ").toLowerCase(), rule = p.rule.toLowerCase();
-      const score = ts.reduce((s, t) => s + (title.includes(t) ? 3 : 0) + (kw.includes(t) ? 2 : 0) + (rule.includes(t) ? 1 : 0), 0);
-      return { p, score };
+    .map((p) => ({ p, title: p.title.toLowerCase(), kw: p.keywords.join(" ").toLowerCase(), rule: p.rule.toLowerCase() }));
+  const idf = new Map(ts.map((t) => [t, Math.log((docs.length + 1) / (1 + docs.filter((d) => d.title.includes(t) || d.kw.includes(t) || d.rule.includes(t)).length))]));
+  const scored = docs
+    .map((d) => {
+      const score = ts.reduce((s, t) => s + idf.get(t)! * ((d.title.includes(t) ? 3 : 0) + (d.kw.includes(t) ? 2 : 0) + (d.rule.includes(t) ? 1 : 0)), 0);
+      return { p: d.p, score };
     })
     .filter((x) => x.score > 0);
   return scored.sort((a, b) => b.score - a.score || a.p.id.localeCompare(b.p.id)).slice(0, limit).map((x) => x.p);
@@ -81,9 +87,12 @@ export function sgResearchAgent(o: { chat: ChatFn; engine: string; maxTurns?: nu
         run: (args) => {
           const q = String(args.query ?? "").slice(0, 200);
           if (!q.trim()) return "Give a query.";
+          // Alternate the two searches so neither crowds the other out of the 8 results.
+          const kwHits = searchSgKnowledge(q, now, RESULTS_PER_SEARCH).map((m) => m.provision);
+          const textHits = textSearch(q, usable);
           const found: SgProvision[] = [];
-          for (const m of searchSgKnowledge(q, now, RESULTS_PER_SEARCH)) found.push(m.provision);
-          for (const p of textSearch(q, usable)) if (!found.some((f) => f.id === p.id)) found.push(p);
+          for (let i = 0; i < Math.max(kwHits.length, textHits.length); i++)
+            for (const p of [kwHits[i], textHits[i]]) if (p && !found.some((f) => f.id === p.id)) found.push(p);
           const top = found.slice(0, RESULTS_PER_SEARCH);
           for (const p of top) seen.add(p.id);
           return top.length ? top.map(line).join("\n") : "No provision matched. Try other words.";

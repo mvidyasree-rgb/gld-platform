@@ -106,6 +106,12 @@ describe("the Singapore research agent", () => {
     expect(ids).toContain("notice-contractual");
   });
 
+  it("plain-word search weighs rare words above common ones", () => {
+    // "employee" is in most provisions; "unfair" only in a few, and should decide the ranking.
+    const ids = textSearch("employee termination unfair dispute", loadSgKnowledge(NOW).provisions).map((p) => p.id);
+    expect(ids.slice(0, 4)).toContain("wrongful-dismissal-claim");
+  });
+
   it("returns the provisions the model chose, in its order, after searching", async () => {
     const chat = scripted([
       reply({ tool_calls: [call("search", { query: "notice period termination" })] }),
