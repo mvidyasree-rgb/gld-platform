@@ -161,9 +161,11 @@ export function sgContractAgent(o: { chat: ChatFn; engine: string; concurrency?:
 
     const results = await pool(work, o.concurrency ?? 4, async ({ c, cands, nums }) => {
       const label = labelOf(c);
-      const code = nums.filter((n) => n.verdict === "conflict").map((n) => codeFinding(label, c.heading, n));
+      const conflicts = nums.filter((n) => n.verdict === "conflict");
+      const code = conflicts.map((n) => codeFinding(label, c.heading, n));
+      const covered = conflicts.flatMap((n) => n.covers ?? [n.quote]);
       const steps = nums.map((n): AgentStep => ({ turn: 0, tool: "number_check", args: { provision_id: n.provision.id }, result: `${n.verdict}: ${n.issue}`, ok: true, ms: 0 }));
-      if (!cands.length) return { label, code, steps, run: NO_MODEL, dropped: [] as string[], uncertain: [] as ContractFinding[] };
+      if (!cands.length) return { label, code, covered, steps, run: NO_MODEL, dropped: [] as string[], uncertain: [] as ContractFinding[] };
       // Rules are shown as R1, R2, ... (models confused long ids with clause numbers); code maps them back.
       const byRef = new Map(cands.map((p, i) => [`R${i + 1}`, p]));
       const resolve = (v: unknown) => {
@@ -260,7 +262,7 @@ export function sgContractAgent(o: { chat: ChatFn; engine: string; concurrency?:
         timeoutMs: o.timeoutMs ?? 60_000,
         ...(o.clock ? { clock: o.clock } : {}),
       });
-      return { label, code, steps, run, dropped, uncertain };
+      return { label, code, covered, steps, run, dropped, uncertain };
     });
 
     const findings: ContractFinding[] = [];
@@ -276,7 +278,10 @@ export function sgContractAgent(o: { chat: ChatFn; engine: string; concurrency?:
       tokens.output += r.run.tokens.output;
       for (const s of r.run.steps) steps.push({ ...s, tool: `${s.tool} [clause ${r.label}]` });
       if (r.run.stop === "finished" && r.run.value) {
-        findings.push(...r.run.value);
+        // A model finding that quotes a sentence on which code already found a figure breaking a rule
+        // is held back: on UAT the model added a second, wrongly reasoned finding to such a sentence
+        // (a CPF rule for senior workers cited against a retirement age). Findings on other sentences stay.
+        for (const f of r.run.value) (r.covered.some((s) => norm(s).includes(norm(f.quote)) || norm(f.quote).includes(norm(s))) ? uncertain : findings).push(f);
         dropped.push(...r.dropped);
         uncertain.push(...r.uncertain);
       } else failed.push(`${r.label} (${r.run.stop}${r.run.error ? `: ${r.run.error}` : ""})`);

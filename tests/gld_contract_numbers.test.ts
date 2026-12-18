@@ -85,6 +85,24 @@ describe("the contract review agent with number checks", () => {
     // The model never sees a rule code decided.
     for (const m of sent) expect(m[1]!.content).not.toMatch(/Annual leave entitlement:|Salary payment timing:/i);
     expect(r.steps.filter((s) => s.tool.startsWith("number_check")).map((s) => s.tool)).toEqual(["number_check [clause 1]", "number_check [clause 2]"]);
+    // Where code finds a conflict, the model's findings on that clause are held back.
+    const both = sgContractAgent({
+      engine: "test",
+      chat: async (m) => {
+        const refs = [...m[1]!.content.matchAll(/^R(\d+)\. /gm)].map((x) => `R${x[1]}`);
+        const verdicts = refs.map((rule, i) => (i === 0 ? { rule, clause_says: "x", rule_requires: "y", verdict: "conflict", quote: /Clause to check:\n\[[^\]]+\] [^\n]*\n([^\n]+)/.exec(m[1]!.content)![1], severity: "high", issue: "A wrongly reasoned second finding." } : { rule, clause_says: "x", rule_requires: "y", verdict: "not_relevant" }));
+        return { content: "", tool_calls: [{ function: { name: "finish", arguments: { verdicts } } }], prompt_tokens: 50, output_tokens: 5 };
+      },
+    });
+    const ret = await both({ text: "1. Retirement\nThe normal retirement age is 62.\n\n2. Duties\nThe Employee will maintain the company's payroll records and prepare monthly CPF submissions.", contract_type: "employment" }, NOW);
+    expect(ret.findings.filter((f) => f.clause === "1").map((f) => [f.provision_id, f.checked_by])).toEqual([["minimum-retirement-age", "code"]]);
+    expect(ret.uncertain.some((f) => f.clause === "1" && f.checked_by === "model")).toBe(true);
+    // A model finding on another sentence of a clause with a code conflict is shown.
+    const other = await both({ text: "1. Leave\nUnused leave lapses at the end of each year and cannot be carried forward.\nThe Employee is entitled to 5 days of paid annual leave per year.", contract_type: "employment" }, NOW);
+    expect(other.findings.map((f) => [f.checked_by, f.quote.slice(0, 20)])).toEqual(expect.arrayContaining([["code", "The Employee is enti"], ["model", "Unused leave lapses "]]));
+    // A clause with no code conflict keeps the model's findings.
+    expect(ret.findings.some((f) => f.clause === "2" && f.checked_by === "model")).toBe(true);
+
     // Not an employment contract: no number checks.
     const vendor = await agent({ text, contract_type: "vendor" }, NOW);
     expect(vendor.findings.some((f) => f.checked_by === "code")).toBe(false);

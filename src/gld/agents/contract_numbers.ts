@@ -14,6 +14,8 @@ export interface NumberResult {
   quote: string;
   /** One sentence: what the clause says against what the knowledge base requires. */
   issue: string;
+  /** Every sentence the result rests on, when more than the quote (e.g. both notice periods). */
+  covers?: string[];
 }
 export interface NumberCheck extends NumberResult {
   provision: SgProvision;
@@ -307,6 +309,7 @@ const CHECKS: Check[] = [
       return {
         verdict: "conflict",
         quote: a.s,
+        covers: [...new Set([a.s, b.s])],
         issue: `The clause gives the employer ${a.t} of notice and the employee ${b.t}; the knowledge base says the notice period must be the same for employer and employee.`,
       };
     },
