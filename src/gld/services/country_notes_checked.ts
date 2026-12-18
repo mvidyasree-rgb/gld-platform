@@ -585,7 +585,7 @@ export const CHECKED_NOTES: Record<string, CheckedCountry> = {
     ],
   },
   "United States": {
-    scope: "Federal rules; where a topic is set by state law, the rules of California, New York, Texas, Florida, Illinois and Washington (each marked). Other states differ.",
+    scope: "Federal rules; where a topic is set by state law, the rules of California, New York, Texas, Florida, Illinois, Washington and Georgia (each marked). Other states differ.",
     checked_on: "2026-12-18",
     notes: [
       {
@@ -1014,6 +1014,41 @@ export const CHECKED_NOTES: Record<string, CheckedCountry> = {
         basis: "Freelance Worker Protection Act",
         source: { title: "Illinois Department of Labor: Freelance Worker Protection Act FAQ", url: "https://labor.illinois.gov/faqs/freelance-worker-protection-act.html" },
         quote: "within 30 days of completing the services outlined in the contract",
+      },
+      {
+        topic: "Privacy law",
+        detail: "Georgia: businesses that collect, transmit or maintain unencrypted digital records of an individual's personal information, such as a driver's license or credit card, must notify that individual when they know or reasonably believe their system has been breached, in the most expedient time possible and without unreasonable delay, unless law enforcement determines notice would compromise a criminal investigation.",
+        basis: "O.C.G.A. § 10-1-912",
+        source: { title: "Georgia Attorney General Consumer Ed: Getting notified following a data breach (30 August 2023)", url: "https://consumered.georgia.gov/node/13031" },
+        quote: "Georgia Law O.C.G.A. § 10-1-912 requires businesses who collect, transmit or maintain unencrypted digital records",
+      },
+      {
+        topic: "Small claims",
+        detail: "Georgia: magistrate court hears civil claims, including garnishment and attachment where the superior court does not have exclusive jurisdiction, where the amount demanded or the value of the property claimed does not exceed $15,000.00, provided that no prejudgment attachment may be granted.",
+        basis: "O.C.G.A. § 15-10-2(5)",
+        source: { title: "Gwinnett County Magistrate Court: Civil cases and FIFA", url: "https://gwinnettcourts.com/magistrate/civil-fifa" },
+        quote: "the amount demanded or the value of the property claimed does not exceed $15,000.00, provided that no prejudgment",
+      },
+      {
+        topic: "If you are sued: time to answer",
+        detail: "Georgia: in magistrate court, the defendant must answer the statement of claim to the judge or clerk of the court within 30 days after service to avoid a default. A defaulting party may open the default by filing an answer and paying costs within 15 days of default. State and superior court deadlines are not covered by this note.",
+        basis: "O.C.G.A. § 15-10-43(c), (d)",
+        source: { title: "Gwinnett County Magistrate Court: Civil cases and FIFA", url: "https://gwinnettcourts.com/magistrate/civil-fifa" },
+        quote: "judge or clerk of the court within 30 days after service of the statement of claim on the defendant to avoid a default.",
+      },
+      {
+        topic: "Late-payment interest",
+        detail: "Georgia: for credit card debt, the Attorney General's consumer column says that if the card agreement says nothing about collection costs and interest rates, Georgia law allows pre-judgment interest at seven percent. Post-judgment interest is the prime rate (Statistical Release H. 15) on the day judgment is entered, plus 3 percent.",
+        basis: null,
+        source: { title: "Georgia Attorney General Consumer Ed: Maximum interest and fees a buyer of old credit card debt can charge (13 October 2015)", url: "https://consumered.georgia.gov/node/236" },
+        quote: "collection costs and interest rates, Georgia law allows pre-judgment interest to be collected at a rate of seven percent.",
+      },
+      {
+        topic: "Time limit to sue",
+        detail: "Georgia: the Attorney General's consumer column says the statute of limitations on credit card debt is generally six years; a payment, a promise to pay, a payment plan or a new charge on the account can restart it. This note does not cover written contracts, oral contracts or open accounts generally.",
+        basis: null,
+        source: { title: "Georgia Attorney General Consumer Ed: What is the statute of limitations on credit card debt? (17 July 2018)", url: "https://consumered.georgia.gov/node/1981" },
+        quote: "In Georgia, the statute of limitations on credit card debt is generally six years.",
       },
     ],
   },
