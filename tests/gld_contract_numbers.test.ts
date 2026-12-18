@@ -47,10 +47,17 @@ describe("number checks", () => {
   });
 
   it("hours of work", () => {
-    expect(check("Office hours are 9 am to 6 pm, Monday to Friday, with a 60-minute lunch break.")).toEqual([["hours-of-work", "complies"]]);
-    expect(check("Shifts run from 8.00 am to 8.00 pm, Monday to Friday, with a one-hour break.")).toEqual([["hours-of-work", "conflict"]]);
-    expect(check("The employee works 48 hours a week.")).toEqual([["hours-of-work", "conflict"]]);
+    expect(check("Office hours are 9 am to 6 pm, Monday to Friday, with a 60-minute lunch break.")).toContainEqual(["hours-of-work", "complies"]);
+    expect(check("Shifts run from 8.00 am to 8.00 pm, Monday to Friday, with a one-hour break.")).toContainEqual(["hours-of-work", "conflict"]);
+    expect(check("The employee works 48 hours a week.")).toContainEqual(["hours-of-work", "conflict"]);
     expect(check("Overtime is capped at 72 hours a month.")).not.toContainEqual(["hours-of-work", expect.anything()]);
+  });
+
+  it("rest days", () => {
+    expect(check("Staff work 6 days a week.")).toContainEqual(["rest-days", "complies"]);
+    expect(check("You may be rostered seven days a week during peak season.")).toContainEqual(["rest-days", "conflict"]);
+    expect(check("The Employee will not be entitled to any rest day.")).toEqual([["rest-days", "conflict"]]);
+    expect(check("Rest days are agreed with your manager.")).toEqual([]);
   });
 
   it("notice must be the same for both parties", () => {

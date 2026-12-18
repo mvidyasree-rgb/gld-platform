@@ -258,6 +258,23 @@ const CHECKS: Check[] = [
     },
   },
   {
+    id: "rest-days",
+    relies_on: ["1 rest day per week"],
+    run(c) {
+      const none = /\b(?:not|no longer) (?:be )?entitled to (?:a |any )?(?:fixed |weekly )?rest days?\b|\bno (?:fixed |weekly )?rest days?\b|\bwithout (?:a |any )?rest days?\b/;
+      const every = /\bevery day of the week\b|\b7 days (?:a|per|each) week\b|\bmonday to sunday\b|\bseven days a week\b/;
+      let s = sentenceFor(c, none) ?? sentenceFor(c, every);
+      if (s) return { verdict: "conflict", quote: s.text, issue: `The clause requires work every day of the week or gives no rest day; the knowledge base says Part 4 employees must be given 1 rest day per week (${PART4}).` };
+      const days = /\bmonday to friday\b|\bmondays? to fridays?\b/.test(c.n) ? 5 : /\bmonday to saturday\b|\bmondays? to saturdays?\b/.test(c.n) ? 6 : (() => {
+        const m = /\b([1-6]) (?:working )?days? (?:a|per|each) week\b/.exec(c.n);
+        return m ? num(m[1]) : null;
+      })();
+      if (days === null) return null;
+      s = sentenceFor(c, /\bmonday to (?:friday|saturday)\b|\bmondays? to (?:fridays?|saturdays?)\b|\b[1-6] (?:working )?days? (?:a|per|each) week\b/);
+      return s ? { verdict: "complies", quote: s.text, issue: `Working ${days} days a week leaves at least 1 rest day per week.` } : null;
+    },
+  },
+  {
     id: "notice-contractual",
     relies_on: ["must be the same for employer and employee"],
     run(c) {
