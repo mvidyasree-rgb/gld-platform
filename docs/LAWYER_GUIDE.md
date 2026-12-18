@@ -41,6 +41,7 @@ The ticket holds everything for the matter:
 - the facts GLD extracted and the client's answers;
 - the documents the client shared;
 - an **AI brief**: a summary, key facts and the laws the research cited.
+- if the client uploaded a contract, the **contract review the client saw**: the overall risk, and each finding with the clause, the issue, the guidance and where it came from (a Singapore law check or GLD contract rules). These are automatic checks: confirm each one against the contract.
 
 Treat the AI brief as a starting point to check, not as advice.
 
@@ -85,7 +86,6 @@ Your dashboard shows your share of each fixed fee (80% of the net fee before tax
 - Accepting or declining a matter before it is assigned.
 - Setting your own fees.
 - Uploading your practising certificate or other documents, and conflict checks. Raise any conflict with the administrator straight away.
-- Seeing the automatic contract checks the client sees for uploaded contracts. Review the contract itself.
 - Editing your own profile.
 
 Questions or feedback on the platform: contact your GLD administrator, not the client.
