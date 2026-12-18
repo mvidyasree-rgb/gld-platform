@@ -31,12 +31,12 @@ route("", async () => {
   const k = o.kpis;
   return h("div", null,
     pageHead("Operations overview", "Live figures from the platform database. Payments are sandbox; organisations and attorneys are sample data."),
-    h("div", { class: "grid g4", style: { marginBottom: "14px" } },
+    h("div", { class: "grid g4", u: "u-mb-14" },
       stat("Customers", k.customers, `${k.active_subscriptions} active subscriptions`, { icon: "users", href: "#/customers" }),
       stat("Matters", k.matters, `${k.ai_answers} AI answers`, { kind: "ai", icon: "folder", href: "#/admin-matters" }),
       stat("AI answers escalated", `${k.escalation_rate}%`, "Share of AI answers that became an attorney ticket", { icon: "arrow", href: "#/admin-tickets" }),
       stat("Paid revenue (sandbox)", revenueText(k.revenue), "Attorney engagements", { kind: "at", icon: "coins", href: "#/payments" })),
-    h("div", { class: "grid g4", style: { marginBottom: "18px" } },
+    h("div", { class: "grid g4", u: "u-mb-18" },
       stat("Active tickets", k.active_tickets, `${k.payment_pending} awaiting payment`, { kind: "at", icon: "ticket", href: "#/admin-tickets" }),
       stat("Resolved tickets", k.resolved_tickets, k.sla_on_time === null ? "No SLA results yet" : `${k.sla_on_time}% on time`, { kind: "at", icon: "check", href: "#/admin-tickets" }),
       stat("Attorneys", k.attorneys_verified, `${k.attorneys_pending} pending verification`, { kind: k.attorneys_pending ? "warn" : "at", icon: "scale", href: "#/admin-attorneys" }),
@@ -100,18 +100,18 @@ route("admin-matters/:id", async ({ id }) => {
   const nameOf = (aid) => directory.find((a) => a.id === aid)?.name ?? aid;
   return h("div", null,
     pageHead(m.title, `${m.number} · traceability across every service that touched this matter`, h("div", { class: "row" }, statusPill(m.status), m.answer ? riskPill(m.answer.risk.level) : null)),
-    h("div", { class: "notice", id: "confidential-notice", style: { marginBottom: "14px" } }, icon("lock"), h("span", { class: "small" }, h("b", null, "Confidential client information. "), "Open documents only when you need to. Your access is recorded in the audit log.")),
+    h("div", { class: "notice", id: "confidential-notice", u: "u-mb-14" }, icon("lock"), h("span", { class: "small" }, h("b", null, "Confidential client information. "), "Open documents only when you need to. Your access is recorded in the audit log.")),
     h("div", { class: "split" },
       h("div", { class: "stack" },
         card("AI service runs", tr.runs.length ? table([
           { label: "Service", render: (r) => h("div", null, h("div", { class: "t-title" }, r.service), h("div", { class: "tiny muted mono" }, r.version)) },
           { label: "Engine", render: (r) => h("span", { class: `pill ${r.engine === "claude" || r.engine === "gemini" ? "ai" : "plain"}` }, human(r.engine)) },
-          { label: "Result", render: (r) => r.status === "ok" ? h("span", { class: "small" }, r.summary) : h("span", { class: "small", style: { color: "var(--risk)" } }, r.error) },
+          { label: "Result", render: (r) => r.status === "ok" ? h("span", { class: "small" }, r.summary) : h("span", { class: "small", u: "u-c-risk" }, r.error) },
           { label: "Time", render: (r) => h("span", { class: "small muted nowrap" }, `${r.duration_ms} ms · ${when(r.created_at)}`) },
         ], tr.runs) : empty("No runs", "AI service runs are logged here.", null, { kind: "ai", icon: "cpu" }), { flush: true, kind: "ai", tag: layerTag("ai") }),
         m.triage ? card("Structured matter (triage output)", h("div", { class: "stack" }, h("div", { class: "row" }, h("span", { class: "pill ai" }, m.triage.legal_area_label), h("span", { class: "pill plain" }, m.triage.country ?? "No country"), h("span", { class: "pill plain" }, human(m.triage.matter_type)), h("span", { class: "pill plain" }, `${human(m.triage.urgency)} urgency`), riskPill(m.triage.risk_level)), h("dl", { class: "kv" }, m.triage.facts.map((f) => [h("dt", null, f.label), h("dd", null, f.value)])), Object.keys(m.answers).length ? h("div", null, h("div", { class: "label" }, "Customer answers"), h("dl", { class: "kv" }, Object.entries(m.answers).map(([k, v]) => [h("dt", null, human(k)), h("dd", null, v)]))) : null)) : null,
         tr.tickets.map((t) => card(`Ticket ${t.ticket.number}`, h("div", { class: "stack" }, h("div", { class: "row" }, statusPill(t.status), h("span", { class: "small" }, t.attorney?.name ?? ""), t.quote ? h("span", { class: "small muted" }, (t.quote.free ? "Free for now" : money(t.quote.total_minor, t.quote.currency))) : null, t.payments.map((p) => h("span", { class: "pill plain mono" }, `${p.reference} · ${p.status}`))), h("a", { class: "btn sm at-soft", href: `#/tickets/${t.ticket.id}` }, "Open ticket")), { kind: "at" })),
-        card("Documents", tr.documents.length ? h("div", { class: "stack" }, tr.documents.map((d) => h("button", { class: "file-chip", style: { justifyContent: "flex-start" }, onclick: () => GLD.openDocument(d.id) }, icon("doc"), d.title, h("span", { class: "tiny faint" }, d.shared_with_attorneys.length ? ` · shared with ${d.shared_with_attorneys.map(nameOf).join(", ")}` : "")))) : emptyInline("No documents."))),
+        card("Documents", tr.documents.length ? h("div", { class: "stack" }, tr.documents.map((d) => h("button", { class: "file-chip", u: "u-jc-flex-start", onclick: () => GLD.openDocument(d.id) }, icon("doc"), d.title, h("span", { class: "tiny faint" }, d.shared_with_attorneys.length ? ` · shared with ${d.shared_with_attorneys.map(nameOf).join(", ")}` : "")))) : emptyInline("No documents."))),
       card("Audit trail", tr.audit.length ? h("div", { class: "timeline" }, tr.audit.map(auditRow)) : emptyInline("No events."))));
 }, { role: "admin", title: "Matter trace" });
 
@@ -121,14 +121,14 @@ route("admin-attorneys", async () => {
   const verify = (a, kind) => {
     const decision = kind === "verify" ? "verified" : "rejected";
     const affected = tickets.filter((t) => (t.attorney?.id ?? t.ticket.attorney_id) === a.id && ["open", "in_progress", "awaiting_client", "payment_pending"].includes(t.status));
-    const note = h("textarea", { class: "textarea", name: "note", id: "verify-note", required: kind !== "verify", style: { minHeight: "70px" } });
+    const note = h("textarea", { class: "textarea", name: "note", id: "verify-note", required: kind !== "verify", u: "u-minh-70" });
     const b = h("button", { class: `btn ${kind === "verify" ? "at" : "danger-solid"}`, id: "verify-submit" }, { verify: "Verify attorney", reject: "Reject profile", suspend: "Suspend attorney" }[kind]);
     const title = { verify: `Verify ${a.name}`, reject: `Reject ${a.name}`, suspend: `Suspend ${a.name}` }[kind];
     const body = h("div", { class: "stack" },
       h("div", null, h("div", { class: "label" }, "Credentials"), h("p", { class: "small muted" }, a.credentials.map((c) => `${c.detail} (${c.jurisdiction}, ${c.year})`).join(" · ") || "No credentials listed.")),
       kind === "suspend" ? h("div", { class: "notice warn small", id: "suspend-impact" }, icon("alert"), h("div", null,
         h("b", null, "They stop being matched and lose access to their tickets at once. "),
-        affected.length ? ["These tickets will need a new attorney: ", h("ul", { style: { margin: "4px 0 0", paddingLeft: "18px" } }, affected.map((t) => h("li", null, `${t.ticket.number} · ${t.matter.title} (${human(t.status)})`)))] : "They have no active tickets.")) : null,
+        affected.length ? ["These tickets will need a new attorney: ", h("ul", { u: "u-m-4-0-0 u-pl-18" }, affected.map((t) => h("li", null, `${t.ticket.number} · ${t.matter.title} (${human(t.status)})`)))] : "They have no active tickets.")) : null,
       field(kind === "verify" ? "Note (optional)" : "Reason (kept in the audit log)", note, kind === "verify" ? "For example: bar enrolment checked." : null));
     const dlg = modal(title, body, [h("button", { class: "btn ghost", onclick: () => dlg.close() }, "Cancel"), b]);
     b.onclick = () => {
@@ -183,7 +183,7 @@ route("matching", async () => {
   const run = async () => {
     clear(host).append(loading(3));
     const r = await api(`/admin/matching?country=${encodeURIComponent(country.value)}&legal_area=${area.value}`);
-    clear(host).append(r.recommendations.length ? h("div", { class: "grid g3" }, r.recommendations.map((a, i) => h("div", { class: "lawyer" }, h("div", { class: "row" }, h("span", { class: "pill plain" }, `#${i + 1}`), h("div", { class: "name" }, a.name), h("span", { class: "score" }, `${a.score}`)), h("ul", { class: "small muted", style: { margin: 0, paddingLeft: "18px" } }, a.reasons.map((x) => h("li", null, x)))))) : empty("No verified match", "No verified, available attorney covers this jurisdiction and area. Add or verify one in Attorneys."));
+    clear(host).append(r.recommendations.length ? h("div", { class: "grid g3" }, r.recommendations.map((a, i) => h("div", { class: "lawyer" }, h("div", { class: "row" }, h("span", { class: "pill plain" }, `#${i + 1}`), h("div", { class: "name" }, a.name), h("span", { class: "score" }, `${a.score}`)), h("ul", { class: "small muted", u: "u-m-0 u-pl-18" }, a.reasons.map((x) => h("li", null, x)))))) : empty("No verified match", "No verified, available attorney covers this jurisdiction and area. Add or verify one in Attorneys."));
   };
   country.onchange = run; area.onchange = run;
   run();
@@ -216,7 +216,7 @@ route("admin-tickets", async () => {
         filters: [{ label: "Status", options: [...new Set(tickets.map((t) => t.status))].map((x) => [x, human(x)]), test: (t, v) => t.status === v }],
         empty: empty("No tickets", "Paid attorney engagements appear here.", null, { kind: "at", icon: "ticket" }),
       });
-      return h("section", { class: "card at-card", style: { marginTop: "14px" } }, dt.tools, dt.body);
+      return h("section", { class: "card at-card", u: "u-mt-14" }, dt.tools, dt.body);
     })());
 }, { role: "admin", title: "Tickets" });
 
@@ -244,10 +244,10 @@ function integrationsTable(list) {
 route("ai-services", async () => {
   const r = await api("/admin/ai-services");
   return h("div", null, pageHead("AI services", "Independent services with versioned contracts. The research provider and AI model are replaceable adapters."),
-    h("div", { class: "grid g2", style: { marginBottom: "18px" } },
-      card("AI providers", h("div", { class: "stack" }, r.providers.map((p) => h("div", { class: "row between" }, h("div", null, h("div", { class: "small", style: { fontWeight: 600 } }, p.label), h("div", { class: "tiny muted" }, p.detail)), h("span", { class: `pill ${p.active ? "ok" : "plain"}` }, p.active ? "In use" : p.configured ? "Configured" : "Not configured")))), { kind: "ai" }),
-      card("Research providers", h("div", { class: "stack" }, r.research.map((p) => h("div", { class: "row between" }, h("div", null, h("div", { class: "small", style: { fontWeight: 600 } }, p.label), h("div", { class: "tiny muted" }, p.kind === "sample" ? "Sample library: outputs are labelled as unverified" : "Live provider adapter")), h("span", { class: `pill ${p.connected ? (p.kind === "sample" ? "warn" : "ok") : "plain"}` }, p.connected ? (p.kind === "sample" ? "Sample data" : "Connected") : "Not connected")))), { kind: "ai" })),
-    h("section", { class: "card", style: { marginBottom: "18px" } }, h("div", { class: "card-head" }, h("h2", null, "Service contracts")), table([
+    h("div", { class: "grid g2", u: "u-mb-18" },
+      card("AI providers", h("div", { class: "stack" }, r.providers.map((p) => h("div", { class: "row between" }, h("div", null, h("div", { class: "small", u: "u-fw-600" }, p.label), h("div", { class: "tiny muted" }, p.detail)), h("span", { class: `pill ${p.active ? "ok" : "plain"}` }, p.active ? "In use" : p.configured ? "Configured" : "Not configured")))), { kind: "ai" }),
+      card("Research providers", h("div", { class: "stack" }, r.research.map((p) => h("div", { class: "row between" }, h("div", null, h("div", { class: "small", u: "u-fw-600" }, p.label), h("div", { class: "tiny muted" }, p.kind === "sample" ? "Sample library: outputs are labelled as unverified" : "Live provider adapter")), h("span", { class: `pill ${p.connected ? (p.kind === "sample" ? "warn" : "ok") : "plain"}` }, p.connected ? (p.kind === "sample" ? "Sample data" : "Connected") : "Not connected")))), { kind: "ai" })),
+    h("section", { class: "card", u: "u-mb-18" }, h("div", { class: "card-head" }, h("h2", null, "Service contracts")), table([
       { label: "Service", render: (c) => h("div", null, h("div", { class: "t-title" }, c.name), h("div", { class: "tiny muted mono" }, c.version)) },
       { label: "Operations", render: (c) => h("span", { class: "mono" }, c.operations.join(", ")) },
       { label: "Runs", render: (c) => r.stats[c.name] ? `${r.stats[c.name].runs} · ${Math.round(r.stats[c.name].avg_ms)} ms avg` : "—" },
@@ -257,7 +257,7 @@ route("ai-services", async () => {
     h("section", { class: "card" }, h("div", { class: "card-head" }, h("h2", null, "Recent runs")), r.recent.length ? table([
       { label: "Service", render: (x) => x.service },
       { label: "Engine", render: (x) => human(x.engine) },
-      { label: "Result", render: (x) => x.status === "ok" ? h("span", { class: "small" }, x.summary) : h("span", { class: "small", style: { color: "var(--risk)" } }, x.error) },
+      { label: "Result", render: (x) => x.status === "ok" ? h("span", { class: "small" }, x.summary) : h("span", { class: "small", u: "u-c-risk" }, x.error) },
       { label: "When", render: (x) => h("span", { class: "small muted nowrap" }, when(x.created_at)) },
     ], r.recent, (x) => x.matter_id && go(`#/admin-matters/${x.matter_id}`)) : empty("No runs yet", "AI service runs are logged here.", null, { kind: "ai", icon: "cpu" })));
 }, { role: "admin", title: "AI services" });
@@ -278,7 +278,7 @@ route("rate-cards", async () => {
       f("currency", "Currency", inp("currency", c?.currency ?? "INR", { maxlength: "3" })),
       f("tax", "Tax %", inp("tax", c?.tax_percent ?? 0, { type: "number", min: "0", max: "50" })),
       f("sla", "SLA (hours)", inp("sla", c?.sla_hours ?? 72, { type: "number", min: "4" })),
-      h("label", { class: "field", style: { gridColumn: "1 / -1" } }, h("span", null, "Scope (shown to the customer)"), h("textarea", { class: "textarea", name: "scope" }, c?.scope ?? "")),
+      h("label", { class: "field", u: "u-span-all" }, h("span", null, "Scope (shown to the customer)"), h("textarea", { class: "textarea", name: "scope" }, c?.scope ?? "")),
       h("label", { class: "row small" }, h("input", { type: "checkbox", name: "active", checked: c ? c.active : true }), "Active"));
     const b = h("button", { class: "btn dark" }, "Save rate card");
     const dlg = modal(c ? "Edit rate card" : "New rate card", form, [h("button", { class: "btn ghost", onclick: () => dlg.close() }, "Cancel"), b], true);
@@ -313,24 +313,24 @@ const REVIEW_DECISIONS = [["knowledge_base_updated", "Knowledge base updated to 
 async function openSource(id) {
   const s = await api(`/admin/source-watch/${id}`);
   const c = s.change;
-  const lines = (title, list, count, kind) => count ? h("div", { style: { marginTop: "10px" } }, h("div", { class: "small" }, h("b", null, title), h("span", { class: "muted" }, ` (${count}${count > list.length ? `, first ${list.length} shown` : ""})`)),
+  const lines = (title, list, count, kind) => count ? h("div", { u: "u-mt-10" }, h("div", { class: "small" }, h("b", null, title), h("span", { class: "muted" }, ` (${count}${count > list.length ? `, first ${list.length} shown` : ""})`)),
     h("ul", { class: `small src-diff ${kind}` }, list.map((l) => h("li", null, l)))) : null;
   const body = h("div", null,
     h("p", { class: "small url-cell" }, sourcePill(s.status), " ", h("a", { href: s.url, target: "_blank", rel: "noopener noreferrer" }, s.url)),
     s.final_url ? h("p", { class: "tiny muted" }, `Redirects to ${s.final_url}`) : null,
     h("p", { class: "tiny muted" }, `Last checked ${s.last_checked_at ? when(s.last_checked_at) : "never"} · ${s.last_result ?? "No result yet"}${s.baseline_at ? ` · Reviewed version from ${day(s.baseline_at)}` : ""}`),
-    h("div", { class: "small", style: { marginTop: "8px" } }, h("b", null, "Cited by"), h("ul", null, s.provisions.map((p) => h("li", null, `${p.title} `, h("span", { class: "tiny muted" }, `(${p.pack} · ${p.id})`))))),
-    c ? h("div", { class: "card-body", style: { background: "var(--warn-50)", borderRadius: "10px", marginTop: "10px" } },
+    h("div", { class: "small", u: "u-mt-8" }, h("b", null, "Cited by"), h("ul", null, s.provisions.map((p) => h("li", null, `${p.title} `, h("span", { class: "tiny muted" }, `(${p.pack} · ${p.id})`))))),
+    c ? h("div", { class: "card-body", u: "u-background-warn-50 u-border-radius-10 u-mt-10" },
       h("div", { class: "small" }, h("b", null, `Change detected ${day(c.detected_at)}`)),
       s.kind === "pdf" ? h("p", { class: "small" }, `The PDF file changed (${c.previous_size.toLocaleString()} to ${c.new_size.toLocaleString()} bytes). Open the link and compare it with the knowledge base.`) : null,
       lines("Added", c.added, c.added_count, "add"),
       lines("Removed", c.removed, c.removed_count, "del")) : null,
-    s.last_review ? h("p", { class: "tiny muted", style: { marginTop: "10px" } }, `Last review: ${human(s.last_review.decision)} by ${s.last_review.by}, ${when(s.last_review.at)}: ${s.last_review.note}`) : null);
+    s.last_review ? h("p", { class: "tiny muted", u: "u-mt-10" }, `Last review: ${human(s.last_review.decision)} by ${s.last_review.by}, ${when(s.last_review.at)}: ${s.last_review.note}`) : null);
   if (s.status !== "changed" && s.status !== "broken") return modal("Law source", body, null, true);
   const decisions = s.status === "broken" ? REVIEW_DECISIONS.filter(([v]) => v === "link_fixed") : REVIEW_DECISIONS.filter(([v]) => v !== "link_fixed");
   const sel = h("select", { class: "select", name: "decision" }, decisions.map(([v, l]) => h("option", { value: v }, l)));
   const note = h("textarea", { class: "textarea", name: "note", "aria-describedby": "review-note-help" });
-  body.append(h("div", { class: "grid", style: { marginTop: "12px" } }, h("label", { class: "field" }, h("span", null, "Outcome"), sel), h("label", { class: "field" }, h("span", null, "Note"), note, h("span", { class: "help", id: "review-note-help" }, "What you checked and what you changed. Kept in the audit log."))),
+  body.append(h("div", { class: "grid", u: "u-mt-12" }, h("label", { class: "field" }, h("span", null, "Outcome"), sel), h("label", { class: "field" }, h("span", null, "Note"), note, h("span", { class: "help", id: "review-note-help" }, "What you checked and what you changed. Kept in the audit log."))),
     h("p", { class: "tiny muted" }, "Update the knowledge base first if the law changed. Marking this reviewed makes the current version the reviewed one and removes the warning from answers."));
   const b = h("button", { class: "btn dark" }, "Mark reviewed");
   const dlg = modal("Review law source change", body, [h("button", { class: "btn ghost", onclick: () => dlg.close() }, "Cancel"), b], true);
@@ -351,12 +351,12 @@ route("law-sources", async () => {
   return h("div", null,
     pageHead("Law sources", `The official pages and PDFs cited by the Singapore knowledge base, checked every ${o.interval_days} days. A change is never applied automatically: review it here. Until then, answers citing it warn that it may be out of date.`,
       [h("button", { class: "btn ghost", onclick: run(true), disabled: o.running }, icon("search"), "Check all now"), h("button", { class: "btn dark", onclick: run(false), disabled: o.running }, icon("clock"), o.running ? "Checking…" : "Check due sources")]),
-    h("div", { class: "grid g4", style: { marginBottom: "14px" } },
+    h("div", { class: "grid g4", u: "u-mb-14" },
       stat("Changed", o.counts.changed, "Need review", { kind: o.counts.changed ? "warn" : "", icon: "alert" }),
       stat("Not reachable", o.counts.broken, "Link broken or page gone", { kind: o.counts.broken ? "warn" : "", icon: "link" }),
       stat("Check by hand", o.counts.unreadable, "Text shown only with JavaScript", { kind: o.counts.unreadable ? "warn" : "", icon: "eye" }),
       stat("Up to date", o.counts.ok, o.counts.new ? `${o.counts.new} not checked yet` : "Same as the reviewed version", { kind: o.counts.ok ? "ai" : o.counts.new ? "warn" : "", icon: "check" })),
-    lr ? h("p", { class: "small muted", style: { margin: "0 0 10px" } }, `Last check ${when(lr.finished_at)}: ${lr.checked} checked, ${lr.unchanged} unchanged, ${lr.baselines} first versions recorded, ${lr.changed.length} changed, ${lr.broken.length} not reachable, ${lr.unreadable.length} to check by hand, ${lr.errors} temporary errors.`) : null,
+    lr ? h("p", { class: "small muted", u: "u-m-0-0-10" }, `Last check ${when(lr.finished_at)}: ${lr.checked} checked, ${lr.unchanged} unchanged, ${lr.baselines} first versions recorded, ${lr.changed.length} changed, ${lr.broken.length} not reachable, ${lr.unreadable.length} to check by hand, ${lr.errors} temporary errors.`) : null,
     (() => {
       const order = { changed: 0, broken: 1, unreadable: 2, new: 3, ok: 4 };
       const dt = dataTable({
@@ -406,13 +406,13 @@ route("learned-cases", async () => {
   const missingCount = cases.reduce((n, c) => n + c.missing.length, 0);
   return h("div", null,
     pageHead("Learned cases", "Lawyers\u2019 reviews of the Singapore sources cited in answers. The research agent is shown the most similar active cases before it chooses sources, and every case is also a test question (npm run agent-eval -- --learned). Switch off a case that should not guide the agent."),
-    h("div", { class: "grid g4", style: { marginBottom: "14px" } },
+    h("div", { class: "grid g4", u: "u-mb-14" },
       stat("Active cases", active.length, `${cases.length - active.length} switched off`, { kind: "ai", icon: "check" }),
       stat("Sources marked wrong", wrongCount, "Across all reviews", { kind: wrongCount ? "warn" : "", icon: "alert" }),
       stat("Missing sources added", missingCount, "Provisions the answers missed", { icon: "search" }),
       stat("Found by the agent", cases.filter((c) => c.retrieval?.method === "agent").length, "Reviews of agent answers", { icon: "eye" })),
     h("section", { class: "card" }, cases.length ? table([
-      { label: "Case", render: (c) => h("div", { class: "small", style: { maxWidth: "440px" } }, c.case_summary) },
+      { label: "Case", render: (c) => h("div", { class: "small", u: "u-maxw-440" }, c.case_summary) },
       { label: "Right / wrong / missing", render: (c) => h("span", { class: "small mono" }, `${c.sources.filter((x) => x.verdict === "right").length} / ${c.sources.filter((x) => x.verdict === "wrong").length} / ${c.missing.length}`) },
       { label: "Attorney", render: (c) => h("span", { class: "small" }, c.attorney_name) },
       { label: "Updated", render: (c) => h("span", { class: "tiny muted" }, when(c.updated_at)) },
@@ -427,7 +427,7 @@ route("audit", async () => {
     rows: logs, noun: ["event", "events"], caption: "Audit log", pageSize: 50,
     cols: [
       { label: "When", sort: (l) => l.created_at, render: (l) => h("span", { class: "small nowrap" }, when(l.created_at)) },
-      { label: "Actor", sort: (l) => l.actor.name, render: (l) => h("div", null, h("div", { class: "small", style: { fontWeight: 600 } }, l.actor.name), h("div", { class: "tiny muted" }, human(l.actor.role))) },
+      { label: "Actor", sort: (l) => l.actor.name, render: (l) => h("div", null, h("div", { class: "small", u: "u-fw-600" }, l.actor.name), h("div", { class: "tiny muted" }, human(l.actor.role))) },
       { label: "Action", sort: (l) => l.action, render: (l) => h("div", null, h("div", { class: "small" }, actionText(l.action)), h("div", { class: "tiny muted mono" }, l.action)) },
       { label: "Target", render: (l) => { const href = linkOf(l); const text = `${human(l.target.type)}${l.target.label ? ` · ${l.target.label}` : ""}`; return href ? h("a", { class: "small", href }, text) : h("span", { class: "small" }, text); } },
       { label: "Detail", render: (l) => h("span", { class: "small muted" }, l.detail) },
@@ -445,14 +445,14 @@ route("audit", async () => {
 route("admin-settings", async () => {
   const s = await api("/admin/settings");
   return h("div", null, pageHead("Settings", "Integrations and platform security. Unconnected integrations are shown as such."),
-    h("section", { class: "card", style: { marginBottom: "18px" } }, h("div", { class: "card-head" }, h("h2", null, "Integrations")), integrationsTable(s.integrations)),
+    h("section", { class: "card", u: "u-mb-18" }, h("div", { class: "card-head" }, h("h2", null, "Integrations")), integrationsTable(s.integrations)),
     card("Security", h("dl", { class: "kv" },
       h("dt", null, "Database"), h("dd", null, s.database),
       h("dt", null, "Encryption keys"), h("dd", null, { environment: "From environment (GLD_DATA_KEY / GLD_URL_SECRET)", "data-dir": "Generated in the local data directory (gitignored)", ephemeral: "Per process (in-memory demo)" }[s.secrets]),
       h("dt", null, "Sessions"), h("dd", null, "HttpOnly, SameSite=Strict cookies; 12-hour expiry; hashed tokens"),
       h("dt", null, "Access control"), h("dd", null, "Role checks on every route; organisation isolation in every service"),
       h("dt", null, "Documents"), h("dd", null, "AES-256-GCM at rest; signed, expiring download links"))),
-    h("div", { style: { marginTop: "18px" } }, GLD.passwordCard()));
+    h("div", { u: "u-mt-18" }, GLD.passwordCard()));
 }, { role: "admin", title: "Settings" });
 
 // ---------------------------------------------------------------- users & access
@@ -481,7 +481,7 @@ function createUserDialog() {
   const type = h("select", { class: "select", name: "account_type", id: "cu-type" },
     h("option", { value: "customer" }, "Customer"), h("option", { value: "attorney" }, "Attorney"), h("option", { value: "admin" }, "Pynk Admin"));
   const country = h("select", { class: "select", name: "country", id: "cu-country" }, h("option", { value: "" }, "Choose…"), COUNTRIES.map((c) => h("option", null, c)));
-  const areas = h("div", { class: "row", style: { flexWrap: "wrap", gap: "8px" } }, (GLD.state.meta?.legal_areas ?? []).map((a) => h("label", { class: "row small" }, h("input", { type: "checkbox", value: a.id }), a.label)));
+  const areas = h("div", { class: "row", u: "u-fwrap-wrap u-gap-8" }, (GLD.state.meta?.legal_areas ?? []).map((a) => h("label", { class: "row small" }, h("input", { type: "checkbox", value: a.id }), a.label)));
   const groups = {
     customer: h("div", { class: "stack", "data-type": "customer" },
       f("organisation", "Organisation name", { required: true }),
@@ -577,9 +577,9 @@ route("users", async () => {
     pageHead("Users & access", "Everyone with a Pynk Counsel account. Only Pynk Admins create accounts, with Create user; new attorneys stay unmatched until verified in Attorneys.", h("button", { class: "btn dark", id: "create-user", onclick: createUserDialog }, icon("plus"), "Create user")),
     card(`Password reset requests${open.length ? ` (${open.length} open)` : ""}`, r.requests.length ? table([
       { label: "Requested", render: (x) => h("span", { class: "small nowrap" }, when(x.created_at)) },
-      { label: "User", render: (x) => x.user ? h("div", null, h("div", { class: "small", style: { fontWeight: 600 } }, x.user.name), h("div", { class: "tiny muted" }, x.email)) : x.email },
+      { label: "User", render: (x) => x.user ? h("div", null, h("div", { class: "small", u: "u-fw-600" }, x.user.name), h("div", { class: "tiny muted" }, x.email)) : x.email },
       { label: "Status", render: (x) => h("span", { class: `pill ${x.status === "open" ? "warn" : x.status === "completed" ? "ok" : ""}` }, human(x.status)) },
       { label: "", srLabel: "Actions", render: (x) => x.status === "open" && x.user ? h("div", { class: "row" }, h("button", { class: "btn sm dark", onclick: () => resetLinkDialog(x.user) }, "Create link"), (() => { const d = h("button", { class: "btn sm ghost danger", "data-dismiss": x.email, onclick: async () => { if (!(await confirmDialog({ title: "Dismiss this request?", body: `${x.user.name} (${x.email}) asked for a password reset. Dismissing closes the request without sending a link; they would need to ask again.`, confirm: "Dismiss request", danger: true }))) return; busy(d, async () => { await api(`/admin/reset-requests/${x.id}/dismiss`, { body: {} }); toast("Request dismissed."); GLD.renderRoute(); }); } }, "Dismiss"); return d; })()) : null },
     ], r.requests) : h("div", { class: "card-body" }, h("p", { class: "small muted" }, "No requests. Users ask from \"Forgot password?\" on the sign-in page.")), { flush: true }),
-    h("section", { class: "card", style: { marginTop: "18px" } }, dt.tools, dt.body));
+    h("section", { class: "card", u: "u-mt-18" }, dt.tools, dt.body));
 }, { role: "admin", title: "Users & access" });

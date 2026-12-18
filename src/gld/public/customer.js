@@ -22,11 +22,11 @@ route("", async () => {
   const first = me.user.name.split(" ")[0];
   return h("div", null,
     pageHead(`Good to see you, ${first}`, `${me.organisation?.name ?? ""} · ${me.subscription ? `${human(me.subscription.plan)} plan` : "No active plan"}`),
-    h("section", { class: "card ai-card", style: { marginBottom: "18px" } },
+    h("section", { class: "card ai-card", u: "u-mb-18" },
       h("div", { class: "card-body", style: { display: "flex", gap: "18px", alignItems: "center", flexWrap: "wrap", padding: "22px" } },
-        h("div", { style: { flex: "1 1 340px" } }, layerTag("ai"), h("h2", { style: { fontSize: "19px", margin: "10px 0 6px" } }, "What legal issue can we help with?"), h("p", { class: "muted" }, "Describe it in your own words. The AI asks for the documents it needs, reads them and gives you structured findings for your jurisdiction, and recommends an attorney when you need one.")),
+        h("div", { u: "u-flex-1-1-340" }, layerTag("ai"), h("h2", { u: "u-fs-19 u-m-10-0-6" }, "What legal issue can we help with?"), h("p", { class: "muted" }, "Describe it in your own words. The AI asks for the documents it needs, reads them and gives you structured findings for your jurisdiction, and recommends an attorney when you need one.")),
         h("div", { class: "row" }, h("a", { class: "btn ai lg", href: "#/ai" }, icon("spark"), "Start a legal matter"), h("a", { class: "btn lg", href: "#/vault" }, icon("doc"), "Document Vault")))),
-    h("div", { class: "grid g4", style: { marginBottom: "18px" } },
+    h("div", { class: "grid g4", u: "u-mb-18" },
       stat("Open matters", o.counts.open_matters, `${o.counts.matters} in total`, { kind: "ai", icon: "folder", href: "#/matters" }),
       stat("Attorney consultations", o.counts.active_tickets, "Active now", { kind: "at", icon: "scale", href: "#/messages" }),
       stat("Waiting on you", o.counts.awaiting_you, "Payments and information requests", { kind: o.counts.awaiting_you ? "warn" : "", icon: "flag", href: "#/messages" }),
@@ -39,8 +39,8 @@ route("", async () => {
          { label: "Updated", render: (m) => h("span", { class: "small muted nowrap" }, ago(m.updated_at)) }],
         o.matters, (m) => go(`#/ai/${m.id}`), { rowLabel: (m) => `Open ${m.title}` }) : empty("No matters yet", "Describe a legal problem and the AI will tell you which documents to upload.", h("a", { class: "btn ai", href: "#/ai" }, "Start a legal matter"), { kind: "ai", icon: "spark" }), { flush: true, right: h("a", { class: "btn sm ghost", href: "#/matters" }, "View all") }),
       h("div", { class: "stack" },
-        card("Attorney consultations", o.tickets.length ? h("div", { class: "stack" }, o.tickets.map((t) => h("a", { href: `#/tickets/${t.ticket.id}`, class: "row between", style: { textDecoration: "none", padding: "4px 0" } }, h("div", null, h("div", { class: "small", style: { fontWeight: 600 } }, t.matter.title), h("div", { class: "tiny muted" }, `${t.ticket.number} · ${t.attorney?.name ?? ""}`)), statusPill(t.status)))) : emptyInline("No attorney consultations yet. When an AI analysis recommends one, you can consult an attorney from it.", "at"), { kind: "at", tag: layerTag("at") }),
-        card("Upcoming renewals & expiries", o.alerts.length ? h("div", { class: "stack" }, o.alerts.map((a) => h("div", { class: "row between" }, h("div", null, h("div", { class: "small", style: { fontWeight: 600 } }, a.title), h("div", { class: "tiny muted" }, `${a.label} · ${day(a.date)}`)), h("span", { class: `pill ${a.days <= 30 ? "warn" : "plain"}` }, `${a.days} days`)))) : emptyInline("Nothing due in the next 120 days. Dates are read from documents in your vault.")))));
+        card("Attorney consultations", o.tickets.length ? h("div", { class: "stack" }, o.tickets.map((t) => h("a", { href: `#/tickets/${t.ticket.id}`, class: "row between", u: "u-td-none u-p-4-0" }, h("div", null, h("div", { class: "small", u: "u-fw-600" }, t.matter.title), h("div", { class: "tiny muted" }, `${t.ticket.number} · ${t.attorney?.name ?? ""}`)), statusPill(t.status)))) : emptyInline("No attorney consultations yet. When an AI analysis recommends one, you can consult an attorney from it.", "at"), { kind: "at", tag: layerTag("at") }),
+        card("Upcoming renewals & expiries", o.alerts.length ? h("div", { class: "stack" }, o.alerts.map((a) => h("div", { class: "row between" }, h("div", null, h("div", { class: "small", u: "u-fw-600" }, a.title), h("div", { class: "tiny muted" }, `${a.label} · ${day(a.date)}`)), h("span", { class: `pill ${a.days <= 30 ? "warn" : "plain"}` }, `${a.days} days`)))) : emptyInline("Nothing due in the next 120 days. Dates are read from documents in your vault.")))));
 }, { role: "customer", title: "Overview" });
 
 // ---------------------------------------------------------------- AI workspace: start
@@ -132,7 +132,7 @@ function documentsPanel(data, reload) {
   }
   const pick = () => input.click();
   const drop = h("div", { class: "drop compact", ondragover: (e) => { e.preventDefault(); drop.classList.add("over"); }, ondragleave: () => drop.classList.remove("over"), ondrop: (e) => { e.preventDefault(); drop.classList.remove("over"); take([...e.dataTransfer.files]); } },
-    icon("upload"), h("div", { style: { flex: 1 } }, h("div", { class: "small", style: { fontWeight: 600, color: "var(--tx)" } }, "Drop files here"), h("div", { class: "tiny" }, "PDF, Word (.doc, .docx) or text · several at once · up to 10 MB each")),
+    icon("upload"), h("div", { u: "u-flex-1" }, h("div", { class: "small", u: "u-fw-600 u-c-tx" }, "Drop files here"), h("div", { class: "tiny" }, "PDF, Word (.doc, .docx) or text · several at once · up to 10 MB each")),
     h("button", { class: "btn sm", onclick: pick }, "Choose files"));
 
   const docRow = (d) => {
@@ -150,7 +150,7 @@ function documentsPanel(data, reload) {
   const checklist = req && !m.answer ? h("div", { class: "req-list" },
     req.documents.map((r) => h("div", { class: `req ${r.received ? "ok" : ""}` },
       h("span", { class: "req-ico" }, icon(r.received ? "check" : "doc")),
-      h("div", { style: { flex: 1, minWidth: 0 } }, h("div", { class: "small", style: { fontWeight: 600 } }, cap(r.label), r.required && !r.received ? h("span", { class: "tiny muted" }, " · most useful") : null), h("div", { class: "tiny muted" }, r.received ? `Covered by “${r.received_from}”` : r.why)),
+      h("div", { u: "u-flex-1 u-minw-0" }, h("div", { class: "small", u: "u-fw-600" }, cap(r.label), r.required && !r.received ? h("span", { class: "tiny muted" }, " · most useful") : null), h("div", { class: "tiny muted" }, r.received ? `Covered by “${r.received_from}”` : r.why)),
       r.received || locked ? null : h("button", { class: "btn sm ai-soft", onclick: pick }, icon("upload"), "Upload")))) : null;
 
   return h("section", { class: "card docs-card", id: "documents" },
@@ -184,7 +184,7 @@ route("ai", async () => {
   };
   const fileInput = h("input", { type: "file", id: "doc-file", multiple: true, class: "sr-only", tabindex: "-1", "aria-hidden": "true", accept: GLD.UPLOAD_ACCEPT, onchange: () => { addFiles([...fileInput.files]); fileInput.value = ""; } });
   const drop = h("div", { class: "drop", ondragover: (e) => { e.preventDefault(); drop.classList.add("over"); }, ondragleave: () => drop.classList.remove("over"), ondrop: (e) => { e.preventDefault(); drop.classList.remove("over"); addFiles([...e.dataTransfer.files]); } },
-    icon("upload"), h("div", { style: { flex: 1 } }, h("div", { class: "small", style: { fontWeight: 600, color: "var(--tx)" } }, "Already have the documents? Add them now"), h("div", { class: "tiny" }, "Contracts, policies, letters or notices · PDF, Word (.doc, .docx) or text · several at once. You can also add them after the AI asks.")),
+    icon("upload"), h("div", { u: "u-flex-1" }, h("div", { class: "small", u: "u-fw-600 u-c-tx" }, "Already have the documents? Add them now"), h("div", { class: "tiny" }, "Contracts, policies, letters or notices · PDF, Word (.doc, .docx) or text · several at once. You can also add them after the AI asks.")),
     h("button", { class: "btn sm", id: "choose-files", onclick: () => fileInput.click() }, "Choose files"));
 
   // Voice: the browser's speech recognition, where available. Audio is not uploaded.
@@ -239,7 +239,7 @@ route("ai", async () => {
           h("div", { class: "capture" }, voiceBtn,
             demo.enabled ? h("button", { class: "btn ghost", id: "sample-upload", onclick: () => sample("termination-letter-rohan-mehta.txt", demo.samples.termination_letter) }, icon("doc"), "Use sample termination letter") : null,
             demo.enabled ? h("button", { class: "btn ghost", id: "sample-voice", onclick: () => { text.value = demo.samples.voice_note; channel = "voice"; } }, icon("mic"), "Use sample voice note") : null,
-            h("div", { style: { flex: 1 } }), submit),
+            h("div", { u: "u-flex-1" }), submit),
           err)),
       h("div", { class: "stack" },
         card("How it works", h("ol", { class: "how" },
@@ -312,11 +312,11 @@ function intakeView(data) {
     const otherBtn = h("button", { class: "btn ai sm", onclick: () => (other.value.trim() ? sendAnswer(otherBtn, next.id, other.value.trim()) : fieldError(other, "Type an answer, or choose one of the options.")) }, "Send");
     chatBox.append(h("div", { class: "followup", id: "followup" },
       // Singapore marks optional questions as well as offering Skip.
-      h("div", { class: "q" }, next.question, !next.required && t.country === "Singapore" ? h("span", { class: "pill plain", style: { marginLeft: "8px", verticalAlign: "middle" } }, "Optional") : null),
+      h("div", { class: "q" }, next.question, !next.required && t.country === "Singapore" ? h("span", { class: "pill plain", u: "u-ml-8 u-vertical-align-middle" }, "Optional") : null),
       h("div", { class: "why" }, "Why I'm asking: ", next.why),
-      next.source === "ai" ? h("div", { class: "tiny muted", style: { marginTop: "4px" } }, "AI-generated question · not reviewed by a lawyer") : null,
+      next.source === "ai" ? h("div", { class: "tiny muted", u: "u-mt-4" }, "AI-generated question · not reviewed by a lawyer") : null,
       next.options ? h("div", { class: "chips" }, next.options.map((o) => { const b = h("button", { class: "chip", onclick: () => sendAnswer(b, next.id, o) }, o); return b; })) : null,
-      h("div", { class: "row" }, h("div", { style: { flex: 1 } }, other), otherBtn,
+      h("div", { class: "row" }, h("div", { u: "u-flex-1" }, other), otherBtn,
         next.required ? null : (() => { const s = h("button", { class: "btn ghost sm", onclick: () => sendAnswer(s, next.id, "Not provided") }, "Skip"); return s; })())));
     revealQuestion(`${m.id}:${next.id}`);
   }
@@ -326,13 +326,13 @@ function intakeView(data) {
 
   const openReq = (t?.missing_info ?? []).filter((q) => q.required).length;
   const wanted = (t?.document_request?.documents ?? []).filter((r) => r.required && !r.received);
-  const confirm = h("button", { class: "btn ai lg", id: "confirm-analyse", style: { width: "100%" }, onclick: () => busy(confirm, async () => { await api(`/matters/${m.id}/analyse`, { body: {} }); await reload(); }), disabled: !t?.country }, icon("spark"), "Confirm and Run Analysis");
+  const confirm = h("button", { class: "btn ai lg", id: "confirm-analyse", u: "u-w-100p", onclick: () => busy(confirm, async () => { await api(`/matters/${m.id}/analyse`, { body: {} }); await reload(); }), disabled: !t?.country }, icon("spark"), "Confirm and Run Analysis");
 
   return h("div", { class: "split" },
     h("section", { class: "card ai-card" },
       h("div", { class: "card-head" }, layerTag("ai"), h("h2", null, "AI assistant"), h("span", { class: "sub" }, t ? `${cap(t.document_request?.issue_label ?? t.legal_area_label)}${t.country ? ` · ${t.country}` : ""}` : "")),
       chatBox,
-      h("div", { class: "chat-input" }, uploadFromChat, h("div", { style: { flex: 1 } }, free), freeBtn)),
+      h("div", { class: "chat-input" }, uploadFromChat, h("div", { u: "u-flex-1" }, free), freeBtn)),
     h("div", { class: "stack" },
       documentsPanel(data, reload),
       factsCard(m),
@@ -360,7 +360,7 @@ function factsCard(m) {
     h("div", { class: "card-head" }, h("h2", null, "Matter details"), h("div", { class: "right" }, h("span", { class: "tiny muted" }, "Auto-filled · editable"))),
     h("div", { class: "card-body stack" },
       h("div", { class: "row" }, h("span", { class: "pill ai" }, t.legal_area_label), t.country ? h("span", { class: "pill plain" }, t.country) : h("span", { class: "pill warn" }, "Country needed"), h("span", { class: `pill ${t.urgency === "urgent" ? "risk" : t.urgency === "high" ? "warn" : "plain"}` }, `${human(t.urgency)} urgency`), riskPill(t.risk_level)),
-      t.flags.length ? h("div", { class: "stack", style: { gap: "4px" } }, t.flags.map((f) => h("div", { class: "small row", style: { color: "var(--warn)" } }, icon("flag"), f))) : null,
+      t.flags.length ? h("div", { class: "stack", u: "u-gap-4" }, t.flags.map((f) => h("div", { class: "small row", u: "u-c-warn" }, icon("flag"), f))) : null,
       facts.childNodes.length ? facts : emptyInline("No facts extracted yet."),
       m.confirmed_at ? null : h("button", { class: "btn sm ghost", onclick: () => editFact(m, { key: "", label: "", value: "" }) }, icon("plus"), "Add or correct a fact")));
 }
@@ -400,11 +400,11 @@ function complianceList(items) {
   return h("div", { class: "clauses", id: "compliance-checklist" }, items.map((c) => h("div", { class: "clause" },
     h("div", { class: "row between" }, h("b", null, c.topic), h("span", { class: `pill ${CHECK_STATUS[c.status]?.[1] ?? "plain"}` }, CHECK_STATUS[c.status]?.[0] ?? c.status)),
     h("div", { class: "small" }, c.detail),
-    c.basis || c.source ? h("div", { class: "tiny muted", style: { marginTop: "4px" } },
+    c.basis || c.source ? h("div", { class: "tiny muted", u: "u-mt-4" },
       c.basis ?? "",
       c.source ? [c.basis ? " · " : "", h("a", { href: c.source.url, target: "_blank", rel: "noopener noreferrer", class: "source-link" }, "Source: ", c.source.title)] : null,
       c.checked_on ? ` · Checked ${day(c.checked_on)}` : null,
-      c.reverify ? h("span", { class: "pill warn", style: { marginLeft: "6px" } }, "Re-verify: may be out of date") : null) : null)));
+      c.reverify ? h("span", { class: "pill warn", u: "u-ml-6" }, "Re-verify: may be out of date") : null) : null)));
 }
 
 // ---------------------------------------------------------------- compare countries
@@ -419,18 +419,18 @@ route("compare", async () => {
     const c = await api(`/countries/compare?c=${encodeURIComponent(COMPARE_COUNTRIES.filter((n) => chosen.has(n)).join(","))}`);
     if (mine !== seq) return; // a newer choice is already loading
     clear(host).append(
-      ...c.sections.map((sct) => h("div", { class: "stack", style: { marginBottom: "18px" } },
-        h("h3", { style: { margin: "0" } }, sct.title),
+      ...c.sections.map((sct) => h("div", { class: "stack", u: "u-mb-18" },
+        h("h3", { u: "u-m-0" }, sct.title),
         h("div", { class: "table-wrap" }, h("table", { class: "table compare" },
           h("thead", null, h("tr", null, h("th", { scope: "col" }, ""), c.countries.map((n) => h("th", { scope: "col" }, n)))),
           h("tbody", null, sct.rows.map((row) => h("tr", null, h("th", { scope: "row" }, row.label), row.values.map((v, i) => h("td", { class: "small", "data-label": c.countries[i] }, v))))))))),
       h("div", { class: "stack" },
-        h("h3", { style: { margin: "0" } }, "Sources"),
+        h("h3", { u: "u-m-0" }, "Sources"),
         c.sources.map((s) => h("div", { class: "small" }, h("b", null, s.country, ": "),
           s.sources.map((src, i) => [i ? " · " : "", h("a", { href: src.url, target: "_blank", rel: "noopener noreferrer" }, src.title)])))),
       h("p", { class: "tiny muted" }, c.note));
   };
-  const picker = h("div", { class: "row", style: { flexWrap: "wrap", gap: "8px" }, role: "group", "aria-label": "Countries to compare" },
+  const picker = h("div", { class: "row", u: "u-fwrap-wrap u-gap-8", role: "group", "aria-label": "Countries to compare" },
     COMPARE_COUNTRIES.map((n) => {
       const b = h("button", { class: `chip${chosen.has(n) ? " on" : ""}`, "aria-pressed": String(chosen.has(n)), type: "button" }, n);
       b.onclick = () => { chosen.has(n) ? chosen.delete(n) : chosen.add(n); b.classList.toggle("on", chosen.has(n)); b.setAttribute("aria-pressed", String(chosen.has(n))); draw(); };
@@ -445,7 +445,7 @@ route("compare", async () => {
 function engagementTable(o) {
   return h("div", { class: "stack", id: "engagement-options" },
     h("div", { class: "table-wrap routes-wrap" }, h("table", { class: "table routes" },
-      h("thead", null, h("tr", null, h("th", { scope: "col" }, ""), o.routes.map((r) => h("th", { scope: "col", class: r === o.suggested ? "suggested" : null }, r, r === o.suggested ? h("span", { class: "pill ok", style: { marginLeft: "6px" } }, "Fits your answers") : null)))),
+      h("thead", null, h("tr", null, h("th", { scope: "col" }, ""), o.routes.map((r) => h("th", { scope: "col", class: r === o.suggested ? "suggested" : null }, r, r === o.suggested ? h("span", { class: "pill ok", u: "u-ml-6" }, "Fits your answers") : null)))),
       h("tbody", null, o.rows.map((row) => h("tr", null, h("th", { scope: "row" }, row.label), row.values.map((v, i) => h("td", { class: o.routes[i] === o.suggested ? "suggested" : null }, v))))))),
     h("p", { class: "tiny muted" }, o.note));
 }
@@ -473,7 +473,7 @@ function sampleContractView(sc, i = 0) {
       h("div", { class: "row" }, copyBtn,
         h("button", { class: "btn sm ghost", id: `download-contract-doc${sfx}`, onclick: () => download("doc") }, icon("download"), "Word"),
         h("button", { class: "btn sm ghost", id: `download-contract-txt${sfx}`, onclick: () => download("txt") }, icon("download"), "Text"))),
-    sc.covers?.length ? h("div", null, h("div", { class: "small", style: { fontWeight: 600, marginBottom: "6px" } }, /\bcontract\b|agreement/i.test(sc.title) ? "This contract covers" : "This draft covers"), h("div", { class: "chips covers" }, sc.covers.map((c) => h("span", { class: "chip static" }, c)))) : null,
+    sc.covers?.length ? h("div", null, h("div", { class: "small", u: "u-fw-600 u-mb-6" }, /\bcontract\b|agreement/i.test(sc.title) ? "This contract covers" : "This draft covers"), h("div", { class: "chips covers" }, sc.covers.map((c) => h("span", { class: "chip static" }, c)))) : null,
     h("pre", { class: "contract-text", tabindex: "0", "aria-label": sc.title }, sc.text));
 }
 
@@ -494,7 +494,7 @@ function answerView(data) {
       sec("Your answers", answers.length ? h("div", { class: "facts" }, answers.map((f) => h("div", { class: "fact" }, h("div", { class: "k" }, f.label), h("div", null, h("div", { class: "v" }, factValue(f))), h("span")))) : emptyInline("No answers were recorded.")),
       sec("Recommended next steps", h("ol", { class: "steps-list" }, a.next_steps.map((x) => h("li", null, x)))),
       sec("Disclaimer", h("p", { class: "small" }, a.disclaimer.startsWith(AI_DISCLAIMER) ? a.disclaimer : `${AI_DISCLAIMER} ${a.disclaimer}`)));
-    return h("div", { class: "stack", style: { gap: "18px" } }, card, decision(data));
+    return h("div", { class: "stack", u: "u-gap-18" }, card, decision(data));
   }
   const research = a.research;
   const facts = (t?.facts ?? []).filter((f) => !["legal_area", "country"].includes(f.key));
@@ -511,9 +511,9 @@ function answerView(data) {
     h("div", { class: "card-head" }, layerTag("ai"), h("h2", null, a.provenance.engine === "rules" ? "Analysis" : "AI Analysis"),
       h("div", { class: "right" }, h("span", { class: `prov ${a.provenance.engine === "rules" ? "" : "real"}` }, provLabel(a.provenance)), research ? h("span", { class: "prov" }, researchLabel(research)) : null, h("span", { class: "tiny muted nowrap" }, day(a.generated_at)))),
     h("div", { class: "card-body" }, disclaimerBanner(),
-      h("div", { class: "row wrap", style: { marginTop: "10px" } }, h("a", { class: "btn sm at-soft", href: "#ai-recommendation", onclick: (e) => { e.preventDefault(); const t = $("#ai-recommendation"); t?.scrollIntoView({ behavior: scrollBehavior(), block: "start" }); $("#consult-attorney", t)?.focus({ preventScroll: true }); } }, icon("scale"), a.attorney_recommended ? "Recommended: consult an attorney" : "Consult an attorney"), h("span", { class: "tiny muted" }, "Jump to the recommendation and next step"))),
+      h("div", { class: "row wrap", u: "u-mt-10" }, h("a", { class: "btn sm at-soft", href: "#ai-recommendation", onclick: (e) => { e.preventDefault(); const t = $("#ai-recommendation"); t?.scrollIntoView({ behavior: scrollBehavior(), block: "start" }); $("#consult-attorney", t)?.focus({ preventScroll: true }); } }, icon("scale"), a.attorney_recommended ? "Recommended: consult an attorney" : "Consult an attorney"), h("span", { class: "tiny muted" }, "Jump to the recommendation and next step"))),
     h("div", { class: "card-body answer-hero" },
-      h("div", { style: { flex: "1 1 360px" } }, h("div", { class: "label" }, "Matter summary"), h("p", { class: "summary" }, withCites(a.executive_summary))),
+      h("div", { u: "u-flex-1-1-360" }, h("div", { class: "label" }, "Matter summary"), h("p", { class: "summary" }, withCites(a.executive_summary))),
       h("div", { class: "row meters" }, meter("Risk level", a.risk.level, a.risk.score, "risk"), meter("AI confidence", a.confidence.level, a.confidence.score, "conf"))),
     h("div", { class: "card-body" }, h("dl", { class: "issue-grid" },
       h("div", null, h("dt", null, "Identified legal issue"), h("dd", null, cap(t?.document_request?.issue_label ?? `${a.matter_overview.find((o) => o.label === "Legal area")?.value ?? ""} matter`))),
@@ -522,7 +522,7 @@ function answerView(data) {
       h("div", null, h("dt", null, "Jurisdiction"), h("dd", null, t?.jurisdiction ?? t?.country ?? "Not identified")),
       h("div", null, h("dt", null, "Matter type"), h("dd", null, cap(human(t?.matter_type ?? "")))),
       h("div", null, h("dt", null, "Urgency"), h("dd", null, cap(t?.urgency ?? "—"))))),
-    newDocs.length && canUpload ? h("div", { class: "card-body" }, h("div", { class: "notice ai", id: "rerun-notice" }, icon("spark"), h("div", { style: { flex: 1 } }, h("b", null, `${newDocs.length} new document${newDocs.length === 1 ? "" : "s"} since this analysis. `), "Run it again to include ", newDocs.map((d) => d.filename).join(", "), "."), rerunBtn)) : null,
+    newDocs.length && canUpload ? h("div", { class: "card-body" }, h("div", { class: "notice ai", id: "rerun-notice" }, icon("spark"), h("div", { u: "u-flex-1" }, h("b", null, `${newDocs.length} new document${newDocs.length === 1 ? "" : "s"} since this analysis. `), "Run it again to include ", newDocs.map((d) => d.filename).join(", "), "."), rerunBtn)) : null,
     hiring && a.short_answer ? sec("Short answer", h("p", { class: "short-answer", id: "short-answer" }, a.short_answer)) : null,
     sec("Relevant facts extracted", facts.length ? h("div", { class: "facts" }, facts.map((f) => h("div", { class: "fact" }, h("div", { class: "k" }, f.label), h("div", null, h("div", { class: "v" }, factValue(f)), h("div", { class: "src" }, srcLabel[f.source] ?? ""), factExcerpt(f)), h("span")))) : emptyInline("No specific facts were extracted. Upload the relevant documents for a more specific analysis.")),
     hiring && a.engagement_options ? sec("Ways to engage", engagementTable(a.engagement_options)) : null,
@@ -534,15 +534,15 @@ function answerView(data) {
       : a.contract_review ? (a.contract_review.top_issues.length ? h("ul", null, a.contract_review.top_issues.map((i) => h("li", null, i))) : h("div", { class: "notice small" }, icon("alert"), h("span", null, h("b", null, "No issues detected by the automatic checks. "), "That is not a clean bill of health: the checks cover common clauses only. Have an attorney read the contract before you sign.")))
       : h("div", { class: "row" }, emptyInline("No contract was reviewed for this matter. Upload the agreement to have its clauses checked."), canUpload ? h("button", { class: "btn sm ai-soft", onclick: openUpload }, icon("upload"), "Upload agreement") : null)),
     sec("Potential legal risks", h("div", { class: "stack" }, h("div", { class: "row" }, riskPill(LEVEL3(a.risk.level)), h("span", { class: "small muted" }, "How serious the matter is, separate from how sure the analysis is.")), h("ul", null, a.risk.reasons.map((r) => h("li", null, r))), research?.changing_law?.length ? h("div", { class: "notice warn small" }, icon("clock"), h("div", null, h("b", null, "Changing law. "), research.changing_law.map((c) => c.message).join(" "))) : null)),
-    sec("Important findings", a.legal_findings.length ? a.legal_findings.map((f) => h("div", null, h("div", { class: "small muted", style: { marginBottom: "6px" } }, f.jurisdiction), h("ul", null, f.points.map((p) => h("li", null, p.text, p.citations.map((c) => h("span", { class: "cite" }, String(c)))))))) : h("p", { class: "muted" }, research?.interpretation || "No verified legal research was available for this matter, so no findings are stated. The limitations below explain why.")),
+    sec("Important findings", a.legal_findings.length ? a.legal_findings.map((f) => h("div", null, h("div", { class: "small muted", u: "u-mb-6" }, f.jurisdiction), h("ul", null, f.points.map((p) => h("li", null, p.text, p.citations.map((c) => h("span", { class: "cite" }, String(c)))))))) : h("p", { class: "muted" }, research?.interpretation || "No verified legal research was available for this matter, so no findings are stated. The limitations below explain why.")),
     sec("Recommended next steps", h("ol", { class: "steps-list" }, a.next_steps.map((s) => h("li", null, withCites(s))))),
     a.knowledge_note ? sec("Singapore knowledge base", h("div", { class: "stack", id: "sg-knowledge" },
       h("div", { class: `notice small ${a.knowledge_sources?.length ? "ai" : "warn"}` }, a.knowledge_note),
-      (a.knowledge_sources ?? []).map((k) => h("div", { class: "law" }, h("span", { class: "cite", style: { whiteSpace: "nowrap" } }, k.ref), h("div", null,
-        h("div", { style: { fontWeight: 600 } }, k.title),
+      (a.knowledge_sources ?? []).map((k) => h("div", { class: "law" }, h("span", { class: "cite", u: "u-ws-nowrap" }, k.ref), h("div", null,
+        h("div", { u: "u-fw-600" }, k.title),
         h("div", { class: "small muted" }, k.basis, k.section ? ` · ${k.section}` : ""),
         h("div", { class: "tiny muted" }, k.document, " · ", k.status, " · ", h("a", { href: k.url, target: "_blank", rel: "noopener noreferrer", class: "source-link" }, "Source"))))))) : null,
-    sec("Sources and citations", a.applicable_laws.length ? h("div", null, a.applicable_laws.map((l) => h("div", { class: "law" }, h("span", { class: "cite" }, String(l.n)), h("div", null, h("div", { style: { fontWeight: 600 } }, l.citation), h("div", { class: "small muted" }, `${l.title} · ${human(l.source_type)} · ${l.jurisdiction}`), l.url ? h("a", { class: "tiny", href: l.url, target: "_blank", rel: "noopener noreferrer" }, "Official source") : h("span", { class: "tiny faint" }, "No link available")), h("div", { class: "tiny muted nowrap" }, human(l.status), l.last_verified_on ? ` · ${research?.provenance.engine === "sample-data" ? "library date" : "retrieved"} ${l.last_verified_on}` : ""))),
+    sec("Sources and citations", a.applicable_laws.length ? h("div", null, a.applicable_laws.map((l) => h("div", { class: "law" }, h("span", { class: "cite" }, String(l.n)), h("div", null, h("div", { u: "u-fw-600" }, l.citation), h("div", { class: "small muted" }, `${l.title} · ${human(l.source_type)} · ${l.jurisdiction}`), l.url ? h("a", { class: "tiny", href: l.url, target: "_blank", rel: "noopener noreferrer" }, "Official source") : h("span", { class: "tiny faint" }, "No link available")), h("div", { class: "tiny muted nowrap" }, human(l.status), l.last_verified_on ? ` · ${research?.provenance.engine === "sample-data" ? "library date" : "retrieved"} ${l.last_verified_on}` : ""))),
       research?.provenance.engine === "sample-data" ? h("p", { class: "tiny muted" }, "These come from a sample legal library used for demonstration. They have not been verified against official sources.") : null)
       : emptyInline("No sources were found for this jurisdiction and legal area. Pynk Counsel only cites sources it can link to, so none are listed.")),
     sec("AI confidence", h("div", { class: "stack" }, h("div", { class: "row" }, confPill(a.confidence.level), h("span", { class: "small muted" }, "How well the analysis is supported by sources and facts.")), h("ul", null, a.confidence.reasons.map((r) => h("li", null, r))),
@@ -553,7 +553,7 @@ function answerView(data) {
     sec("Limitations", h("ul", null, a.limitations.map((l) => h("li", null, l)))),
     sec("Disclaimer", h("p", { class: "small" }, a.disclaimer.startsWith(AI_DISCLAIMER) ? a.disclaimer : `${AI_DISCLAIMER} ${a.disclaimer}`)));
 
-  return h("div", { class: "stack", style: { gap: "18px" } },
+  return h("div", { class: "stack", u: "u-gap-18" },
     answerCard,
     h("div", { class: "split" }, decision(data), documentsPanel(data, reload)));
 }
@@ -564,28 +564,28 @@ function decision(data) {
   const t = m.triage;
   if (data.ticket) {
     const tk = data.ticket;
-    return h("section", { class: "card at-card" }, h("div", { class: "card-body row between" }, h("div", null, layerTag("at"), h("h2", { style: { margin: "8px 0 4px" } }, `Attorney consultation ${tk.ticket.number}`), h("p", { class: "muted small" }, `${tk.attorney?.name ?? ""} · `, statusPill(tk.status))), h("a", { class: "btn at", href: `#/tickets/${tk.ticket.id}` }, "Open conversation", icon("arrow"))));
+    return h("section", { class: "card at-card" }, h("div", { class: "card-body row between" }, h("div", null, layerTag("at"), h("h2", { u: "u-m-8-0-4" }, `Attorney consultation ${tk.ticket.number}`), h("p", { class: "muted small" }, `${tk.attorney?.name ?? ""} · `, statusPill(tk.status))), h("a", { class: "btn at", href: `#/tickets/${tk.ticket.id}` }, "Open conversation", icon("arrow"))));
   }
   if (data.pending) {
     const p = data.pending;
     const go2 = h("button", { class: "btn at", id: "resume-payment", onclick: () => payDialog(p.ticket, p.quote) }, "Continue to payment");
-    return h("section", { class: "card at-card" }, h("div", { class: "card-body row between" }, h("div", null, layerTag("at"), h("h2", { style: { margin: "8px 0 4px" } }, "Confirm payment to start your consultation"), h("p", { class: "muted small" }, `${p.attorney} · written opinion within ${p.quote.sla_hours} hours of confirmation`)), go2));
+    return h("section", { class: "card at-card" }, h("div", { class: "card-body row between" }, h("div", null, layerTag("at"), h("h2", { u: "u-m-8-0-4" }, "Confirm payment to start your consultation"), h("p", { class: "muted small" }, `${p.attorney} · written opinion within ${p.quote.sla_hours} hours of confirmation`)), go2));
   }
   const area = (t?.legal_area_label ?? "legal").toLowerCase();
   const message = a.attorney_message ?? (a.attorney_recommended ? `Based on the issues identified in this matter, I recommend consulting a qualified ${area} attorney${t?.country ? ` in ${t.country}` : ""} for further guidance.` : null);
   const host = h("div", { id: "attorney-flow" });
   const consultBtn = h("button", { class: message ? "btn at" : "btn at-soft", id: "consult-attorney", onclick: () => busy(consultBtn, () => attorneyFlow(m, host)) }, icon("scale"), "Consult an Attorney");
   const saveBtn = h("button", { class: "btn ghost", id: "continue-ai", disabled: m.saved, onclick: () => busy(saveBtn, async () => { await api(`/matters/${m.id}/save`, { body: {} }); toast("Saved to My Matters."); GLD.renderRoute(); }) }, m.saved ? [icon("check"), "Saved to My Matters"] : "Save to My Matters");
-  return h("div", { class: "stack", style: { gap: "18px", minWidth: 0 } },
+  return h("div", { class: "stack", u: "u-gap-18 u-minw-0" },
     h("section", { class: `card ai-rec ${message ? "recommend" : ""}`, id: "ai-recommendation" },
       h("div", { class: "card-body rec" },
         h("div", { class: "avatar ai", "aria-hidden": "true" }, "AI"),
-        h("div", { style: { flex: 1, minWidth: 0 } },
-          h("div", { class: "row", style: { marginBottom: "6px" } }, layerTag("ai"), h("h2", { class: "tiny muted", style: { fontSize: "12px", fontWeight: 500 } }, "AI recommendation")),
+        h("div", { u: "u-flex-1 u-minw-0" },
+          h("div", { class: "row", u: "u-mb-6" }, layerTag("ai"), h("h2", { class: "tiny muted", u: "u-fs-12 u-fw-500" }, "AI recommendation")),
           h("p", { class: "rec-text" }, message ?? "Based on this analysis, you can act on the next steps yourself. If you would still like a qualified attorney's view, you can consult one."),
-          message && a.attorney_reasons.length ? h("ul", { class: "small muted", style: { margin: "0 0 12px" } }, a.attorney_reasons.map((r) => h("li", null, r))) : null,
+          message && a.attorney_reasons.length ? h("ul", { class: "small muted", u: "u-m-0-0-12" }, a.attorney_reasons.map((r) => h("li", null, r))) : null,
           h("div", { class: "row" }, consultBtn, saveBtn),
-          h("p", { class: "tiny muted", style: { marginTop: "10px" } }, "You'll see attorneys matched to this matter's jurisdiction and legal area. Nothing is shared with an attorney until you confirm.")))),
+          h("p", { class: "tiny muted", u: "u-mt-10" }, "You'll see attorneys matched to this matter's jurisdiction and legal area. Nothing is shared with an attorney until you confirm.")))),
     host);
 }
 
@@ -613,7 +613,7 @@ async function attorneyFlow(m, host, params = {}) {
     const el = h("div", { class: "lawyer", "data-attorney": a.attorney_id },
       h("div", { class: "lawyer-top" },
         h("div", { class: "avatar at lg", "aria-hidden": "true" }, initials(a.name)),
-        h("div", { style: { flex: 1, minWidth: 0 } }, h("div", { class: "name" }, a.name), h("div", { class: "tiny muted" }, a.qualification ?? a.headline)),
+        h("div", { u: "u-flex-1 u-minw-0" }, h("div", { class: "name" }, a.name), h("div", { class: "tiny muted" }, a.qualification ?? a.headline)),
         h("div", { class: "match", title: "How well this attorney matches your matter" }, h("b", null, `${a.score}%`), h("span", null, "match"))),
       a.sample ? samplePill("Sample profile · demo") : null,
       h("dl", { class: "lawyer-facts" },
@@ -634,7 +634,7 @@ async function attorneyFlow(m, host, params = {}) {
       h("div", { class: "match-filters" },
         h("label", { class: "field" }, h("span", null, "Country"), countrySel),
         h("label", { class: "field" }, h("span", null, "Region"), regionSel),
-        h("div", { class: "tiny muted", style: { alignSelf: "end", paddingBottom: "8px" } }, `${r.recommendations.length} match${r.recommendations.length === 1 ? "" : "es"}`)),
+        h("div", { class: "tiny muted", u: "u-as-end u-pb-8" }, `${r.recommendations.length} match${r.recommendations.length === 1 ? "" : "es"}`)),
       anySample ? h("div", { class: "notice small" }, icon("flag"), h("span", null, h("b", null, "Sample profiles for demonstration. "), "These attorneys and their credentials are illustrative. They are not real lawyers.")) : null,
       cards.length ? h("div", { class: "lawyer-grid" }, cards) : emptyInline(`No attorney is available for ${r.legal_area.toLowerCase()} in ${r.country}${r.region ? ` (${r.region})` : ""} yet. Try all regions or another country. Pynk Counsel operations have been notified.`, "at"),
       quoteHost)));
@@ -650,7 +650,7 @@ function engagementCard(q, a) {
     ? h("button", { class: "btn at lg", id: "accept-quote", onclick: () => busy(accept, async () => { const r = await api(`/quotes/${q.id}/accept`, { body: {} }); toast("Your attorney consultation has started. It is free for now."); await GLD.refreshMe(); go(`#/tickets/${r.ticket.id}`); }) }, "Start consultation (free for now)", icon("arrow"))
     : h("button", { class: "btn at lg", id: "accept-quote", onclick: () => busy(accept, async () => { const r = await api(`/quotes/${q.id}/accept`, { body: {} }); payDialog(r.ticket, q); }) }, "Continue to secure payment", icon("arrow"));
   return h("div", { class: "quote", id: "quote" },
-    h("div", { class: "qhead" }, h("div", null, h("div", { class: "small muted" }, "Your consultation"), h("div", { style: { fontWeight: 650 } }, `${a.name} · ${human(q.escalation_quote.matter_type)}`))),
+    h("div", { class: "qhead" }, h("div", null, h("div", { class: "small muted" }, "Your consultation"), h("div", { u: "u-fw-600" }, `${a.name} · ${human(q.escalation_quote.matter_type)}`))),
     h("div", { class: "qbody" },
       h("div", null, h("div", { class: "label" }, "What the attorney will do"), h("p", { class: "small" }, q.scope)),
       q.free ? null : h("div", { class: "line-item total", id: "quote-fee" }, h("span", null, "Fixed fee, incl. tax"), h("span", null, money(q.total_minor, q.currency))),
@@ -671,7 +671,7 @@ function payDialog(ticket, quote) {
     GLD.state.meta?.payments?.mode === "disabled"
       ? h("div", { class: "notice warn small" }, icon("card"), h("div", null, h("b", null, "Online payment is not available yet. "), "No payment provider is configured. Please contact Pynk Counsel support to arrange payment."))
       : h("div", { class: "notice warn small" }, icon("card"), h("div", null, h("b", null, "Sandbox payment. "), "No real money moves and no card details are collected. A live provider would open its own secure checkout here.")),
-    h("div", { class: "line-item total", style: { borderTop: 0 } }, h("span", null, `Consultation ${ticket.number}, incl. tax`), h("span", null, money(quote.total_minor, quote.currency))),
+    h("div", { class: "line-item total", u: "u-bt-0" }, h("span", null, `Consultation ${ticket.number}, incl. tax`), h("span", null, money(quote.total_minor, quote.currency))),
     err), decline ? [cancelPay, decline, pay] : [cancelPay, pay], { focus: null });
   dlg.el.querySelector("h2")?.focus();
   const run = (btn, scenario) => busy(btn, async () => {
@@ -688,7 +688,7 @@ function payDialog(ticket, quote) {
 // ---------------------------------------------------------------- my matters
 route("matters", async () => {
   const rows = await api("/matters");
-  const q = h("input", { class: "input", type: "search", placeholder: "Filter matters", style: { maxWidth: "260px" }, "aria-label": "Filter matters" });
+  const q = h("input", { class: "input", type: "search", placeholder: "Filter matters", u: "u-maxw-260", "aria-label": "Filter matters" });
   const host = h("div");
   const count = h("span", { class: "sub", "aria-live": "polite" });
   const draw = () => {
@@ -730,7 +730,7 @@ async function openDocument(id) {
 
 route("vault", async () => {
   const [docs, alerts, records] = await Promise.all([api("/documents"), api("/documents/alerts"), api("/records")]);
-  const q = h("input", { class: "input", type: "search", placeholder: "Search documents (full text)", style: { maxWidth: "320px" }, "aria-label": "Search documents" });
+  const q = h("input", { class: "input", type: "search", placeholder: "Search documents (full text)", u: "u-maxw-320", "aria-label": "Search documents" });
   const listHost = h("div");
   const count = h("span", { class: "sub", "aria-live": "polite" });
   const file = h("input", { type: "file", class: "sr-only", tabindex: "-1", "aria-hidden": "true", id: "vault-file", accept: GLD.UPLOAD_ACCEPT, onchange: async () => {
@@ -752,8 +752,8 @@ route("vault", async () => {
     h("div", { class: "split" },
       h("section", { class: "card" }, h("div", { class: "card-head" }, q, count), listHost),
       h("div", { class: "stack" },
-        card("Renewal & expiry alerts", alerts.length ? h("div", { class: "stack" }, alerts.map((a) => h("div", { class: "row between" }, h("div", null, h("div", { class: "small", style: { fontWeight: 600 } }, a.title), h("div", { class: "tiny muted" }, `${a.label} · ${day(a.date)}`)), h("span", { class: `pill ${a.days <= 30 ? "warn" : "plain"}` }, `${a.days} d`)))) : emptyInline("No renewals or expiries in the next 120 days.")),
-        card("Legal record: opinions & advice", records.length ? h("div", { class: "stack" }, records.map((r) => h("div", null, h("div", { class: "small", style: { fontWeight: 600 } }, r.title), h("div", { class: "tiny muted" }, `${human(r.source_type)}${r.advised_by ? ` · ${r.advised_by}` : ""} · ${day(r.created_at)}`), r.summary ? h("p", { class: "small", style: { marginTop: "4px" } }, r.summary) : null))) : emptyInline("Final attorney opinions are saved here automatically.", "at"), { kind: "at" }))));
+        card("Renewal & expiry alerts", alerts.length ? h("div", { class: "stack" }, alerts.map((a) => h("div", { class: "row between" }, h("div", null, h("div", { class: "small", u: "u-fw-600" }, a.title), h("div", { class: "tiny muted" }, `${a.label} · ${day(a.date)}`)), h("span", { class: `pill ${a.days <= 30 ? "warn" : "plain"}` }, `${a.days} d`)))) : emptyInline("No renewals or expiries in the next 120 days.")),
+        card("Legal record: opinions & advice", records.length ? h("div", { class: "stack" }, records.map((r) => h("div", null, h("div", { class: "small", u: "u-fw-600" }, r.title), h("div", { class: "tiny muted" }, `${human(r.source_type)}${r.advised_by ? ` · ${r.advised_by}` : ""} · ${day(r.created_at)}`), r.summary ? h("p", { class: "small", u: "u-mt-4" }, r.summary) : null))) : emptyInline("Final attorney opinions are saved here automatically.", "at"), { kind: "at" }))));
 }, { role: "customer", title: "Document Vault" });
 
 // ---------------------------------------------------------------- messages: attorney conversations (customer)
@@ -761,7 +761,7 @@ route("messages", async () => {
   const tickets = await api("/tickets");
   return h("div", null,
     pageHead("Messages", "Your conversations with attorneys on your matters. Every message, document and opinion stays with the matter."),
-    h("div", { class: "notice ai", style: { marginBottom: "16px" } }, icon("spark"), h("span", { class: "small" }, "An attorney consultation starts from an AI analysis that recommends one. Open a matter's analysis and choose “Consult an Attorney”.")),
+    h("div", { class: "notice ai", u: "u-mb-16" }, icon("spark"), h("span", { class: "small" }, "An attorney consultation starts from an AI analysis that recommends one. Open a matter's analysis and choose “Consult an Attorney”.")),
     h("section", { class: "card at-card" }, h("div", { class: "card-head" }, layerTag("at"), h("h2", null, "Attorney conversations")),
       tickets.length ? table([
         { label: "Matter", render: (t) => h("div", null, h("div", { class: "t-title" }, t.matter.title), h("div", { class: "tiny muted" }, `${t.ticket.number} · matter ${t.matter.number}`)) },
@@ -807,13 +807,13 @@ function ticketPage(v) {
 
   const thread = threadView(v);
   const canPost = active && role !== "admin";
-  const box = h("textarea", { class: "textarea", id: "ticket-message", name: "body", placeholder: role === "attorney" ? "Message the client…" : "Message your attorney…", style: { minHeight: "70px" }, "aria-label": "Message" });
+  const box = h("textarea", { class: "textarea", id: "ticket-message", name: "body", placeholder: role === "attorney" ? "Message the client…" : "Message your attorney…", u: "u-minh-70", "aria-label": "Message" });
   const send = h("button", { class: "btn dark", id: "send-message", onclick: () => (box.value.trim() ? act(send, "messages", { body: box.value.trim() }) : fieldError(box, "Type a message first.")) }, icon("send"), "Send");
   const file = h("input", { type: "file", class: "sr-only", tabindex: "-1", "aria-hidden": "true", accept: GLD.UPLOAD_ACCEPT, onchange: async () => {
     try { const f = file.files[0]; const text = await readTextFile(f); refresh(await api(`/tickets/${t.id}/attachments`, { body: { title: f.name.replace(/\.[^.]+$/, ""), filename: f.name, text } })); toast("Document shared in the ticket."); }
     catch (e) { toast(e.message, "error"); }
   } });
-  const composer = canPost ? h("div", { class: "chat-input", style: { flexDirection: "column" } }, box, h("div", { class: "row between" }, h("div", { class: "row" }, h("button", { class: "btn ghost sm", onclick: () => file.click() }, icon("upload"), "Share a document"), file), send)) : null;
+  const composer = canPost ? h("div", { class: "chat-input", u: "u-fdir-column" }, box, h("div", { class: "row between" }, h("div", { class: "row" }, h("button", { class: "btn ghost sm", onclick: () => file.click() }, icon("upload"), "Share a document"), file), send)) : null;
 
   // Actions by role
   const actions = [];
@@ -837,14 +837,14 @@ function ticketPage(v) {
   const ai = v.ai;
   return h("div", null,
     pageHead(v.matter.title, null, h("div", { class: "row wrap" }, statusPill(v.status), h("span", { class: "pill plain mono" }, t.number), slaText(v))),
-    v.status === "awaiting_client" && role === "customer" ? h("div", { class: "notice warn", style: { marginBottom: "14px" } }, icon("flag"), h("span", { class: "small" }, "Your attorney needs more information. Reply below; the SLA restarts when you do.")) : null,
-    v.status === "awaiting_client" && role === "attorney" ? h("div", { class: "notice", id: "awaiting-client", style: { marginBottom: "14px" } }, icon("clock"), h("span", { class: "small" }, h("b", null, "Waiting for the client. "), "You asked for more information, so the SLA clock is paused. You'll be notified when the client replies, and the clock restarts then. You can still send a message below.")) : null,
-    role === "admin" && (v.documents.length || v.opinion) ? h("div", { class: "notice", id: "confidential-notice", style: { marginBottom: "14px" } }, icon("lock"), h("span", { class: "small" }, h("b", null, "Confidential client information. "), "Open documents only when you need to. Your access is recorded in the audit log.")) : null,
-    v.status === "payment_pending" ? h("div", { class: "notice warn", style: { marginBottom: "14px" } }, icon("card"), h("span", { class: "small" }, "This ticket is not active until payment succeeds. The attorney can't see it yet.")) : null,
-    role === "admin" && v.needs_reassignment ? h("div", { class: "notice warn", id: "needs-reassignment", style: { marginBottom: "14px" } }, icon("flag"), h("span", { class: "small" }, v.needs_reassignment)) : null,
+    v.status === "awaiting_client" && role === "customer" ? h("div", { class: "notice warn", u: "u-mb-14" }, icon("flag"), h("span", { class: "small" }, "Your attorney needs more information. Reply below; the SLA restarts when you do.")) : null,
+    v.status === "awaiting_client" && role === "attorney" ? h("div", { class: "notice", id: "awaiting-client", u: "u-mb-14" }, icon("clock"), h("span", { class: "small" }, h("b", null, "Waiting for the client. "), "You asked for more information, so the SLA clock is paused. You'll be notified when the client replies, and the clock restarts then. You can still send a message below.")) : null,
+    role === "admin" && (v.documents.length || v.opinion) ? h("div", { class: "notice", id: "confidential-notice", u: "u-mb-14" }, icon("lock"), h("span", { class: "small" }, h("b", null, "Confidential client information. "), "Open documents only when you need to. Your access is recorded in the audit log.")) : null,
+    v.status === "payment_pending" ? h("div", { class: "notice warn", u: "u-mb-14" }, icon("card"), h("span", { class: "small" }, "This ticket is not active until payment succeeds. The attorney can't see it yet.")) : null,
+    role === "admin" && v.needs_reassignment ? h("div", { class: "notice warn", id: "needs-reassignment", u: "u-mb-14" }, icon("flag"), h("span", { class: "small" }, v.needs_reassignment)) : null,
     h("div", { class: "split" },
       h("div", { class: "stack" },
-        v.opinion ? h("div", { class: "opinion", id: "opinion" }, h("div", { class: "row" }, layerTag("at"), h("h2", null, "Final opinion"), h("span", { class: "tiny muted", style: { marginLeft: "auto" } }, `${v.opinion.attorney_name} · ${when(v.opinion.issued_at)}`)), h("p", { style: { fontWeight: 600 } }, v.opinion.summary), h("p", { style: { whiteSpace: "pre-wrap" } }, v.opinion.advice), v.opinion.caveats.length ? h("ul", { class: "small muted" }, v.opinion.caveats.map((c) => h("li", null, c))) : null, h("p", { class: "tiny muted" }, "Saved to the customer's legal record (Document Vault).")) : null,
+        v.opinion ? h("div", { class: "opinion", id: "opinion" }, h("div", { class: "row" }, layerTag("at"), h("h2", null, "Final opinion"), h("span", { class: "tiny muted", u: "u-ml-auto" }, `${v.opinion.attorney_name} · ${when(v.opinion.issued_at)}`)), h("p", { u: "u-fw-600" }, v.opinion.summary), h("p", { u: "u-ws-pre-wrap" }, v.opinion.advice), v.opinion.caveats.length ? h("ul", { class: "small muted" }, v.opinion.caveats.map((c) => h("li", null, c))) : null, h("p", { class: "tiny muted" }, "Saved to the customer's legal record (Document Vault).")) : null,
         h("section", { class: "card at-card" }, h("div", { class: "card-head" }, h("h2", null, "Conversation"), h("span", { class: "sub" }, "All communication stays in this ticket"), actions.length ? h("div", { class: "right ticket-actions" }, actions) : null), thread, composer)),
       h("div", { class: "stack" },
         card("Engagement", h("dl", { class: "kv" },
@@ -858,12 +858,12 @@ function ticketPage(v) {
         ai ? card("AI brief", h("div", { class: "stack" },
           h("div", { class: "notice warn small", id: "ai-brief-disclaimer", role: "note" }, icon("shield"), h("span", null, role === "customer" ? "AI-generated summary of your matter. Not legal advice, and not reviewed by your attorney." : "AI-generated from the client's description and documents. A starting point only: verify every fact and source before relying on it.")),
           h("p", { class: "small" }, withCites(ai.summary)),
-          ai.facts.length ? h("div", null, h("div", { class: "label" }, "Facts"), h("ul", { class: "small", style: { margin: "4px 0 0", paddingLeft: "18px" } }, ai.facts.slice(0, 8).map((f) => h("li", null, f)))) : null,
-          ai.laws.length ? h("div", null, h("div", { class: "label" }, "Research memo"), h("ul", { class: "small", style: { margin: "4px 0 0", paddingLeft: "18px" } }, ai.laws.map((l) => h("li", null, h("span", { class: "cite" }, String(l.n)), " ", l.citation))), ai.research_label ? h("div", { class: "tiny muted", style: { marginTop: "4px" } }, ai.research_label) : null) : null), { kind: "ai", tag: layerTag("ai") }) : null,
+          ai.facts.length ? h("div", null, h("div", { class: "label" }, "Facts"), h("ul", { class: "small", u: "u-m-4-0-0 u-pl-18" }, ai.facts.slice(0, 8).map((f) => h("li", null, f)))) : null,
+          ai.laws.length ? h("div", null, h("div", { class: "label" }, "Research memo"), h("ul", { class: "small", u: "u-m-4-0-0 u-pl-18" }, ai.laws.map((l) => h("li", null, h("span", { class: "cite" }, String(l.n)), " ", l.citation))), ai.research_label ? h("div", { class: "tiny muted", u: "u-mt-4" }, ai.research_label) : null) : null), { kind: "ai", tag: layerTag("ai") }) : null,
         ai?.contract && (role === "attorney" || role === "admin") ? contractReviewCard(ai.contract) : null,
         ai && (role === "attorney" || role === "admin") ? sourceFeedbackCard(t.id) : null,
-        card("Documents", v.documents.length ? h("div", { class: "stack" }, v.documents.map((d) => h("button", { class: "file-chip", style: { justifyContent: "flex-start" }, onclick: () => openDocument(d.id) }, icon("doc"), d.title))) : emptyInline("No documents yet.")),
-        card("Timeline", h("div", { class: "timeline" }, v.history.map((x) => h("div", { class: `tl ${["open", "in_progress", "resolved", "closed"].includes(x.to) ? "at" : ""}` }, h("span", { class: "dot" }), h("div", null, h("div", { class: "small", style: { fontWeight: 600 } }, STATUS_LABEL(x.to)), h("div", { class: "tiny muted" }, `${when(x.at)}${x.by ? ` · ${x.by}` : ""}${x.note ? ` · ${x.note}` : ""}`)))))),
+        card("Documents", v.documents.length ? h("div", { class: "stack" }, v.documents.map((d) => h("button", { class: "file-chip", u: "u-jc-flex-start", onclick: () => openDocument(d.id) }, icon("doc"), d.title))) : emptyInline("No documents yet.")),
+        card("Timeline", h("div", { class: "timeline" }, v.history.map((x) => h("div", { class: `tl ${["open", "in_progress", "resolved", "closed"].includes(x.to) ? "at" : ""}` }, h("span", { class: "dot" }), h("div", null, h("div", { class: "small", u: "u-fw-600" }, STATUS_LABEL(x.to)), h("div", { class: "tiny muted" }, `${when(x.at)}${x.by ? ` · ${x.by}` : ""}${x.note ? ` · ${x.note}` : ""}`)))))),
         v.disputes.length ? card("Disputes", h("div", { class: "stack" }, v.disputes.map((d) => h("div", null, statusPill(d.status === "open" ? "pending" : "resolved"), h("p", { class: "small" }, d.reason), d.resolution ? h("p", { class: "small muted" }, `Resolution: ${d.resolution}`) : null)))) : null)));
 }
 /**
@@ -888,7 +888,7 @@ function contractReviewCard(c) {
       ? h("div", { class: "clauses" }, c.findings.map((x) => h("div", { class: "clause" },
           h("div", { class: "row between" }, h("b", null, x.title, x.clause ? h("span", { class: "muted small" }, ` · clause ${x.clause}`) : null), h("span", { class: `pill ${sev(x.severity)}` }, human(x.severity))),
           h("div", { class: "small" }, x.issue),
-          x.guidance ? h("div", { class: "tiny muted", style: { marginTop: "4px" } }, x.guidance) : null,
+          x.guidance ? h("div", { class: "tiny muted", u: "u-mt-4" }, x.guidance) : null,
           x.source ? h("div", { class: "tiny muted" }, SOURCE[x.source] ?? x.source) : null)))
       : emptyInline("No issues were found in the contract."),
     h("div", { class: "tiny muted" }, "Automatic checks, not legal advice. Confirm each point against the contract before relying on it.")), { kind: "ai", tag: layerTag("ai") });
@@ -906,12 +906,12 @@ function sourceFeedbackCard(ticketId) {
     const found = o.retrieval ? (o.retrieval.method === "agent" ? `Found by the research agent (${o.retrieval.engine})` : "Found by the keyword search") : null;
     const body = h("div", { class: "stack" },
       found ? h("div", { class: "tiny muted" }, found) : null,
-      o.sources.length ? h("ul", { class: "small", style: { margin: 0, paddingLeft: "18px" } }, o.sources.map((s) => {
+      o.sources.length ? h("ul", { class: "small", u: "u-m-0 u-pl-18" }, o.sources.map((s) => {
         const v = verdictOf(s.provision_id);
-        return h("li", null, h("span", { class: "cite" }, s.ref), " ", s.title, v ? h("span", { class: `pill ${v === "right" ? "ok" : "risk"}`, style: { marginLeft: "6px" } }, v === "right" ? "Right" : "Wrong") : null);
+        return h("li", null, h("span", { class: "cite" }, s.ref), " ", s.title, v ? h("span", { class: `pill ${v === "right" ? "ok" : "risk"}`, u: "u-ml-6" }, v === "right" ? "Right" : "Wrong") : null);
       })) : emptyInline("The answer cited no knowledge-base provision."),
       fb?.missing.length ? h("div", { class: "small" }, h("b", null, "Missing (added by the lawyer): "), fb.missing.map(titleOf).join("; ")) : null,
-      fb ? h("p", { class: "tiny muted", style: { margin: 0 } }, `Reviewed by ${fb.attorney_name}, ${when(fb.updated_at)}${fb.status === "disabled" ? " · switched off by an admin" : ""}. Used to guide similar questions.`) : null,
+      fb ? h("p", { class: "tiny muted", u: "u-m-0" }, `Reviewed by ${fb.attorney_name}, ${when(fb.updated_at)}${fb.status === "disabled" ? " · switched off by an admin" : ""}. Used to guide similar questions.`) : null,
       o.editable ? h("button", { class: "btn sm", id: "review-sources", onclick: () => sourceFeedbackDialog(ticketId, o, draw) }, icon("check"), fb ? "Edit source review" : "Review sources") : (!fb ? emptyInline("Not reviewed by the lawyer yet.") : null));
     clear(host).append(card("Sources check", body, { kind: "ai", tag: layerTag("ai") }));
   };
@@ -923,24 +923,24 @@ function sourceFeedbackDialog(ticketId, o, done) {
   const radios = o.sources.map((s) => {
     const v = fb?.sources.find((x) => x.provision_id === s.provision_id)?.verdict ?? "";
     const name = `v-${s.provision_id}`;
-    const opt = (val, label) => h("label", { class: "row", style: { gap: "4px" } }, h("input", { type: "radio", name, value: val, checked: v === val }), label);
-    return { id: s.provision_id, el: h("fieldset", { class: "field row between", "data-field": name, style: { gap: "10px", padding: "6px 0", borderBottom: "1px solid var(--line)" } }, h("legend", { class: "sr-only" }, `${s.ref} ${s.title}`), h("div", { class: "small", "aria-hidden": "true" }, h("span", { class: "cite" }, s.ref), " ", s.title), h("div", { class: "row small", style: { gap: "12px" } }, opt("right", "Right"), opt("wrong", "Wrong"))) };
+    const opt = (val, label) => h("label", { class: "row", u: "u-gap-4" }, h("input", { type: "radio", name, value: val, checked: v === val }), label);
+    return { id: s.provision_id, el: h("fieldset", { class: "field row between", "data-field": name, u: "u-gap-10 u-p-6-0 u-border-bottom-1-solid-line" }, h("legend", { class: "sr-only" }, `${s.ref} ${s.title}`), h("div", { class: "small", "aria-hidden": "true" }, h("span", { class: "cite" }, s.ref), " ", s.title), h("div", { class: "row small", u: "u-gap-12" }, opt("right", "Right"), opt("wrong", "Wrong"))) };
   });
   const missing = [...(fb?.missing ?? [])];
-  const chips = h("div", { class: "row", style: { flexWrap: "wrap", gap: "6px" } });
+  const chips = h("div", { class: "row", u: "u-fwrap-wrap u-gap-6" });
   const cited = new Set(o.sources.map((s) => s.provision_id));
   const pick = h("select", { class: "select", "aria-label": "Missing provision" }, h("option", { value: "" }, "Add a provision the answer missed…"), o.catalogue.filter((c) => !cited.has(c.id)).map((c) => h("option", { value: c.id }, c.title)));
-  const drawChips = () => clear(chips).append(...missing.map((id) => h("span", { class: "pill plain" }, o.catalogue.find((c) => c.id === id)?.title ?? id, h("button", { class: "btn ghost icon-btn", "aria-label": "Remove", style: { marginLeft: "4px", padding: 0 }, onclick: () => { missing.splice(missing.indexOf(id), 1); drawChips(); } }, icon("x")))));
+  const drawChips = () => clear(chips).append(...missing.map((id) => h("span", { class: "pill plain" }, o.catalogue.find((c) => c.id === id)?.title ?? id, h("button", { class: "btn ghost icon-btn", "aria-label": "Remove", u: "u-ml-4 u-p-0", onclick: () => { missing.splice(missing.indexOf(id), 1); drawChips(); } }, icon("x")))));
   pick.onchange = () => { if (pick.value && !missing.includes(pick.value) && missing.length < 5) missing.push(pick.value); pick.value = ""; drawChips(); };
   drawChips();
   const summary = h("textarea", { class: "textarea", name: "case_summary", rows: 3, maxlength: 500 }, fb?.case_summary ?? o.summary_suggestion);
   const note = h("textarea", { class: "textarea", name: "note", rows: 2, maxlength: 1000, placeholder: "Optional: why a source is wrong, or anything to know" }, fb?.note ?? "");
   const body = h("div", { class: "stack" },
-    h("p", { class: "small muted", style: { margin: 0 } }, "Mark each provision the answer cited. Your review guides the research agent for similar questions and becomes a test case. The client does not see it."),
+    h("p", { class: "small muted", u: "u-m-0" }, "Mark each provision the answer cited. Your review guides the research agent for similar questions and becomes a test case. The client does not see it."),
     radios.length ? h("div", null, radios.map((r) => r.el)) : emptyInline("The answer cited no provision."),
     h("label", { class: "field" }, h("span", null, "Missing provisions (up to 5)"), pick), chips,
     h("label", { class: "field" }, h("span", null, "Case summary"), summary),
-    h("p", { class: "tiny muted", style: { margin: 0 } }, "Describe the question in general terms. Remove names and anything that identifies the client: the summary is shown to the AI model for other questions. Emails, phone and ID numbers are removed automatically."),
+    h("p", { class: "tiny muted", u: "u-m-0" }, "Describe the question in general terms. Remove names and anything that identifies the client: the summary is shown to the AI model for other questions. Emails, phone and ID numbers are removed automatically."),
     h("label", { class: "field" }, h("span", null, "Note"), note));
   const b = h("button", { class: "btn at" }, "Save review");
   const dlg = modal("Review the answer's sources", body, [h("button", { class: "btn ghost", onclick: () => dlg.dismiss() }, "Cancel"), b], { wide: true, guard: () => note.value.trim().length > 0 || missing.length > 0 });
@@ -999,7 +999,7 @@ function acknowledgementPage(v) {
   const agree = h("input", { type: "checkbox", id: "ack-confidential" });
   const none = h("input", { type: "radio", name: "ack-conflict", id: "ack-no-conflict", value: "none" });
   const some = h("input", { type: "radio", name: "ack-conflict", id: "ack-conflict", value: "conflict" });
-  const note = h("textarea", { class: "textarea", id: "ack-note", style: { minHeight: "60px" } });
+  const note = h("textarea", { class: "textarea", id: "ack-note", u: "u-minh-60" });
   const noteField = h("label", { class: "field", style: { display: "none" } }, h("span", null, "What is the conflict? (optional, seen by Pynk admins only)"), note);
   some.onchange = none.onchange = () => { clearFieldErrors(card_); noteField.style.display = some.checked ? "" : "none"; go.textContent = some.checked ? "Declare a conflict" : "Confirm and open the matter"; };
   agree.onchange = () => clearFieldErrors(card_);
@@ -1012,16 +1012,16 @@ function acknowledgementPage(v) {
   }) }, "Confirm and open the matter");
   const opt = (input, text) => h("label", { class: "small check-row" }, input, h("span", null, text));
   const agreeField = h("div", { class: "field", "data-field": "ack-confidential" }, opt(agree, "I will keep everything about this matter, including the client's documents and information, confidential, and use it only to advise the client through Pynk Counsel."));
-  const conflictSet = h("fieldset", { class: "field stack", "data-field": "ack-conflict", style: { gap: "6px" } },
+  const conflictSet = h("fieldset", { class: "field stack", "data-field": "ack-conflict", u: "u-gap-6" },
     h("legend", null, "Conflict of interest"),
     opt(none, "I have no conflict of interest with any of these parties."),
     opt(some, "I have a conflict of interest, or may have one. Pynk Counsel will reassign the matter and my access will end."));
   const sla = v.quote ? `Written opinion due within ${v.quote.sla_hours} hours of payment${v.sla ? `, by ${when(v.sla.due_at)}` : ""}. The clock is already running.` : null;
-  const card_ = h("section", { class: "card at-card", id: "acknowledgement", style: { maxWidth: "720px" } }, h("div", { class: "card-body stack" },
-      h("h2", { style: { margin: 0 } }, "Before you open this matter"),
+  const card_ = h("section", { class: "card at-card", id: "acknowledgement", u: "u-maxw-720" }, h("div", { class: "card-body stack" },
+      h("h2", { u: "u-m-0" }, "Before you open this matter"),
       h("p", { class: "small" }, `You have been assigned ${v.matter.number}${v.matter.legal_area ? `, ${v.matter.legal_area}` : ""}${v.matter.country ? ` in ${v.matter.country}` : ""}. Check that you can act before you see the details and documents.`),
       sla ? h("div", { class: "notice small", id: "ack-sla" }, icon("clock"), h("span", null, sla)) : null,
-      h("div", null, h("div", { class: "label" }, "Parties"), h("ul", { class: "small", style: { margin: "4px 0 0", paddingLeft: "18px" } }, (v.acknowledgement.parties.length ? v.acknowledgement.parties : ["The client"]).map((p) => h("li", null, p)))),
+      h("div", null, h("div", { class: "label" }, "Parties"), h("ul", { class: "small", u: "u-m-4-0-0 u-pl-18" }, (v.acknowledgement.parties.length ? v.acknowledgement.parties : ["The client"]).map((p) => h("li", null, p)))),
       agreeField,
       conflictSet,
       noteField,
@@ -1049,8 +1049,8 @@ function opinionDialog(t, refresh) {
   let draft = {};
   try { draft = JSON.parse(sessionStorage.getItem(key) || "{}"); } catch { draft = {}; }
   const summary = h("input", { class: "input", id: "opinion-summary", name: "summary", value: draft.summary ?? "", required: true, "aria-describedby": "opinion-summary-help" });
-  const advice = h("textarea", { class: "textarea", id: "opinion-advice", name: "advice", required: true, style: { minHeight: "180px" } }, draft.advice ?? "");
-  const caveats = h("textarea", { class: "textarea", id: "opinion-caveats", name: "caveats", style: { minHeight: "60px" }, "aria-describedby": "opinion-caveats-help" }, draft.caveats ?? "");
+  const advice = h("textarea", { class: "textarea", id: "opinion-advice", name: "advice", required: true, u: "u-minh-180" }, draft.advice ?? "");
+  const caveats = h("textarea", { class: "textarea", id: "opinion-caveats", name: "caveats", u: "u-minh-60", "aria-describedby": "opinion-caveats-help" }, draft.caveats ?? "");
   const saved = h("span", { class: "tiny muted", id: "opinion-draft-state", "aria-live": "polite" }, draft.summary || draft.advice ? "Draft restored" : "");
   let timer;
   const keep = () => { clearTimeout(timer); timer = setTimeout(() => { try { sessionStorage.setItem(key, JSON.stringify({ summary: summary.value, advice: advice.value, caveats: caveats.value })); saved.textContent = "Draft saved in this tab"; } catch { /* storage blocked */ } }, 400); };
@@ -1099,8 +1099,8 @@ route("billing", async () => {
   const s = b.subscription;
   return h("div", null,
     pageHead("Billing", "Your AI subscription and attorney engagements."),
-    h("div", { class: "grid g2", style: { marginBottom: "18px" } },
-      card("Subscription", s ? h("div", { class: "stack" }, h("div", { class: "row between" }, h("div", null, h("div", { style: { fontSize: "18px", fontWeight: 650 } }, human(s.plan)), h("div", { class: "small muted" }, `${s.seats} seats · renews ${day(s.renews_at)}`)), statusPill(s.status)), h("div", { class: "fee" }, money(s.price_minor, s.currency), h("span", { class: "small muted", style: { fontWeight: 500 } }, ` / ${s.interval}`)), h("p", { class: "small muted" }, "Includes the AI Legal Engine: triage, research, draft & review, document vault and AI answers."), samplePill("Demo plan")) : empty("No subscription", "Contact Pynk Counsel to activate a plan."), { kind: "ai", tag: layerTag("ai") }),
+    h("div", { class: "grid g2", u: "u-mb-18" },
+      card("Subscription", s ? h("div", { class: "stack" }, h("div", { class: "row between" }, h("div", null, h("div", { u: "u-fs-18 u-fw-600" }, human(s.plan)), h("div", { class: "small muted" }, `${s.seats} seats · renews ${day(s.renews_at)}`)), statusPill(s.status)), h("div", { class: "fee" }, money(s.price_minor, s.currency), h("span", { class: "small muted", u: "u-fw-500" }, ` / ${s.interval}`)), h("p", { class: "small muted" }, "Includes the AI Legal Engine: triage, research, draft & review, document vault and AI answers."), samplePill("Demo plan")) : empty("No subscription", "Contact Pynk Counsel to activate a plan."), { kind: "ai", tag: layerTag("ai") }),
       card("Attorney consultation payments", h("div", { class: "stack" }, h("p", { class: "small muted" }, "Receipts for attorney consultations you have confirmed. The amount is shown at the payment step, before anything is charged."), h("div", { class: "notice warn small" }, icon("card"), `Payments run through: ${b.adapter.label}. Card details are never collected or stored by Pynk Counsel.`)), { kind: "at", tag: layerTag("at") })),
     h("section", { class: "card" }, h("div", { class: "card-head" }, h("h2", null, "Payment history")),
       b.payments.length ? table([

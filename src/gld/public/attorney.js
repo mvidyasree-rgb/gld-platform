@@ -29,7 +29,7 @@ route("", async () => {
   const earn = Object.entries(o.earnings.by_currency);
   return h("div", null,
     pageHead(`Welcome, ${me.user.name.replace(/^(Adv\.|Dr\.)\s*/, "").split(" ")[0]}`, me.attorney ? `${me.attorney.headline} · ${me.attorney.verification.status === "verified" ? "Verified" : "Verification pending"}` : null),
-    h("div", { class: "grid g4", style: { marginBottom: "18px" } },
+    h("div", { class: "grid g4", u: "u-mb-18" },
       stat("New paid matters", o.counts.new, "Paid and assigned to you", { kind: "at", icon: "inbox", href: "#/queue" }),
       stat("In progress", o.counts.in_progress, "Clock running", { kind: "at", icon: "ticket", href: "#/my-tickets" }),
       stat("Awaiting client", o.counts.awaiting_client, "SLA paused", { icon: "chat", href: "#/my-tickets" }),
@@ -38,7 +38,7 @@ route("", async () => {
       card("Work queue", o.queue.length ? table(ticketCols, o.queue, (t) => go(`#/tickets/${t.ticket.id}`), openTicket) : empty("Queue is clear", "New paid matters assigned to you appear here.", null, { kind: "at", icon: "inbox" }), { kind: "at", flush: true, tag: layerTag("at"), right: h("a", { class: "btn sm ghost", href: "#/queue" }, "Open queue") }),
       h("div", { class: "stack" },
         card("Earnings", earn.length ? h("div", { class: "stack" }, earn.map(([c, e]) => h("div", { class: "row between" }, h("div", null, h("div", { class: "fee" }, money(e.payout_minor, c)), h("div", { class: "tiny muted" }, `Your ${o.earnings.share_percent}% share of ${money(e.gross_minor, c)} net fees · ${e.tickets} ticket${e.tickets === 1 ? "" : "s"}`))))) : emptyInline("Earnings appear once paid matters are assigned to you.", "at"), { right: h("a", { class: "btn sm ghost", href: "#/earnings" }, "Details") }),
-        card("In progress", o.active.length ? h("div", { class: "stack" }, o.active.map((t) => h("a", { href: `#/tickets/${t.ticket.id}`, class: "row between", style: { textDecoration: "none" } }, h("div", null, h("div", { class: "small", style: { fontWeight: 600 } }, t.matter.title), h("div", { class: "tiny muted" }, t.ticket.number)), statusPill(t.status)))) : emptyInline("Nothing in progress.", "at")))));
+        card("In progress", o.active.length ? h("div", { class: "stack" }, o.active.map((t) => h("a", { href: `#/tickets/${t.ticket.id}`, class: "row between", u: "u-td-none" }, h("div", null, h("div", { class: "small", u: "u-fw-600" }, t.matter.title), h("div", { class: "tiny muted" }, t.ticket.number)), statusPill(t.status)))) : emptyInline("Nothing in progress.", "at")))));
 }, { role: "attorney", title: "Overview" });
 
 route("queue", async () => {
@@ -51,7 +51,7 @@ route("my-tickets", async () => {
   const tickets = await api("/tickets");
   const seg = h("div", { class: "seg", role: "group", "aria-label": "Show tickets" });
   const host = h("div");
-  const count = h("p", { class: "small muted", "aria-live": "polite", style: { margin: "0 0 10px" } });
+  const count = h("p", { class: "small muted", "aria-live": "polite", u: "u-m-0-0-10" });
   const filters = [["all", "All"], ["active", "Active"], ["awaiting_client", "Awaiting client"], ["done", "Resolved"]];
   const draw = (f) => {
     $$("button", seg).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.f === f)));
@@ -86,7 +86,7 @@ route("earnings", async () => {
   const [o, tickets] = await Promise.all([api("/overview"), api("/tickets")]);
   const paid = tickets.filter((t) => t.payments.some((p) => p.status === "succeeded"));
   return h("div", null, pageHead("Earnings", `Your share is ${o.earnings.share_percent}% of the net fixed fee (before tax). Figures come from paid tickets only.`),
-    h("div", { class: "grid g3", style: { marginBottom: "18px" } }, Object.entries(o.earnings.by_currency).map(([c, e]) => stat(`Your share (${c})`, money(e.payout_minor, c), `From ${e.tickets} paid ticket${e.tickets === 1 ? "" : "s"}, including any not started yet`))),
+    h("div", { class: "grid g3", u: "u-mb-18" }, Object.entries(o.earnings.by_currency).map(([c, e]) => stat(`Your share (${c})`, money(e.payout_minor, c), `From ${e.tickets} paid ticket${e.tickets === 1 ? "" : "s"}, including any not started yet`))),
     h("section", { class: "card" }, paid.length ? table([
       { label: "Ticket", render: (t) => h("div", null, h("div", { class: "t-title" }, t.matter.title), h("div", { class: "tiny muted" }, t.ticket.number)) },
       { label: "Net fee", render: (t) => money(t.quote.escalation_quote.subtotal_minor, t.quote.currency) },

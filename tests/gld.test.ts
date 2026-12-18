@@ -235,7 +235,12 @@ describe("GLD journeys over HTTP", () => {
     expect(asked.body.sla.paused).toBe(true);
     const replied = await c.post(`/tickets/${state.ticketId}/messages`, { body: "He leads four engineers but has no hiring authority." });
     expect(replied.body.status).toBe("in_progress");
-    await c.post(`/tickets/${state.ticketId}/attachments`, { title: "Appointment letter", filename: "appointment.txt", text: "Appointment letter: Senior Software Engineer, individual contributor." });
+    const attached = await c.post(`/tickets/${state.ticketId}/attachments`, { title: "Appointment letter", filename: "appointment.txt", text: "Appointment letter: Senior Software Engineer, individual contributor." });
+    // Sharing a document leaves a note in the thread and tells the attorney.
+    const note = attached.body.messages.at(-1);
+    expect(note.kind).toBe("system");
+    expect(note.body).toBe('The client shared a document: "Appointment letter" (appointment.txt). It is saved in the client\'s Document Vault.');
+    expect((await meera.get("/notifications")).body.some((n: any) => n.kind === "ticket.file" && n.body.includes("Appointment letter"))).toBe(true);
     const other = await as("jonas@counsel.example");
     expect((await other.post(`/tickets/${state.ticketId}/resolve`, { summary: "Not my ticket", advice: "An opinion from an attorney who is not assigned." })).status).toBe(404);
     const resolved = await meera.post(`/tickets/${state.ticketId}/resolve`, { summary: "Treat as retrenchment; pay notice, compensation and gratuity.", advice: "On these facts he is likely a workman under s.2(s), so s.25F applies: one month's notice or pay in lieu, and retrenchment compensation. Gratuity is payable after five years." });

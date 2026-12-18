@@ -11,12 +11,14 @@ function h(tag, attrs, ...children) {
     for (const [k, v] of Object.entries(attrs)) {
       if (v === undefined || v === null || v === false) continue;
       if (k === "class") el.className = v;
+      else if (k === "u") continue; // utility classes, added after `class` below
       else if (k === "style" && typeof v === "object") Object.assign(el.style, v);
       else if (k.startsWith("on") && typeof v === "function") el.addEventListener(k.slice(2), v);
       else if (k === "dataset") Object.assign(el.dataset, v);
       else if (v === true) el.setAttribute(k, "");
       else el.setAttribute(k, String(v));
     }
+    if (attrs.u) el.classList.add(...attrs.u.split(" "));
   }
   append(el, children);
   return el;
@@ -162,7 +164,7 @@ const issueField = (i) => human(String(i.path || "").split(".")[0]);
 function errorBox(err) {
   const issues = err?.body?.issues;
   const head = issues?.length ? "Some details need attention:" : err?.message || String(err);
-  return h("div", { class: "error", role: "alert" }, head, issues?.length ? h("ul", { style: { margin: "6px 0 0", paddingLeft: "18px" } }, issues.map((i) => h("li", null, `${i.path ? issueField(i) + ": " : ""}${plainIssue(i.message)}`))) : null);
+  return h("div", { class: "error", role: "alert" }, head, issues?.length ? h("ul", { u: "u-m-6-0-0 u-pl-18" }, issues.map((i) => h("li", null, `${i.path ? issueField(i) + ": " : ""}${plainIssue(i.message)}`))) : null);
 }
 /** Marks the controls of a form that the API rejected, with an inline message under each one. */
 function markFields(root, issues) {
@@ -269,7 +271,7 @@ function modal(title, body, foot, opts) {
   };
   const heading = h("h2", { id: `${id}-title`, tabindex: "-1" }, title);
   const dlg = h("dialog", { class: `modal${opts.wide ? " wide" : ""}`, "aria-labelledby": `${id}-title` },
-    h("div", { class: "modal-head" }, heading, h("button", { class: "btn ghost icon-btn", type: "button", style: { marginLeft: "auto" }, "aria-label": "Close dialog", onclick: () => dismiss() }, icon("x"))),
+    h("div", { class: "modal-head" }, heading, h("button", { class: "btn ghost icon-btn", type: "button", u: "u-ml-auto", "aria-label": "Close dialog", onclick: () => dismiss() }, icon("x"))),
     h("div", { class: "modal-body" }, body),
     foot ? h("div", { class: "modal-foot" }, foot) : null);
   dlg.addEventListener("cancel", (e) => { e.preventDefault(); dismiss(); });
@@ -460,7 +462,7 @@ async function renderRoute() {
     const missing = e.status === 404;
     document.title = `${missing ? "Not found" : "Error"} · ${APP_TITLE}`;
     clear(page).append(pageHead(missing ? "We couldn't find that" : "Something went wrong", missing ? "It may have been removed, or your account may not have access to it." : null), errorBox(e),
-      h("div", { class: "row", style: { marginTop: "16px" } }, h("button", { class: "btn", type: "button", onclick: () => history.back() }, "Go back"), h("a", { class: "btn dark", href: "#/" }, "Go to overview")));
+      h("div", { class: "row", u: "u-mt-16" }, h("button", { class: "btn", type: "button", onclick: () => history.back() }, "Go back"), h("a", { class: "btn dark", href: "#/" }, "Go to overview")));
   }
 }
 function notFound() {
@@ -540,7 +542,7 @@ function renderShell() {
         h("a", { class: "brand", href: "#/", "aria-label": "Pynk Counsel, home" }, pynkLogo(), h("div", { class: "brand-name" }, "Counsel")),
         h("nav", { class: "nav", "aria-label": "Sections" }, nav.map((n) => (n.section ? h("div", { class: "nav-label" }, n.section) : h("a", { href: n.href, class: n.layer ? `${n.layer}-link` : "" }, icon(n.icon), n.label)))),
         h("div", { class: "side-foot" },
-          h("div", { class: "who" }, h("div", { class: "avatar me", "aria-hidden": "true" }, initials(me.user.name)), h("div", { style: { minWidth: 0 } }, h("div", { class: "who-name" }, me.user.name), h("div", { class: "who-role" }, roleLabel))),
+          h("div", { class: "who" }, h("div", { class: "avatar me", "aria-hidden": "true" }, initials(me.user.name)), h("div", { u: "u-minw-0" }, h("div", { class: "who-name" }, me.user.name), h("div", { class: "who-role" }, roleLabel))),
           h("div", { class: "row between" }, themeSwitch(), h("button", { class: "btn ghost sm", type: "button", onclick: signOut }, icon("out"), "Sign out")))),
       h("div", { class: "scrim", "aria-hidden": "true", onclick: () => setNav(false, true) }),
       h("div", { class: "main" },
@@ -733,7 +735,7 @@ function accountForm(title, lead, fields, submitLabel, onSubmit) {
     await busy(submit, async () => {
       try { await onSubmit(err); } catch (x) { err.append(errorBox(x)); }
     });
-  } }, h("div", null, h("h1", null, title), h("p", { class: "muted", style: { marginTop: "4px" } }, lead)), ...fields, err, submit, backToSignIn());
+  } }, h("div", null, h("h1", null, title), h("p", { class: "muted", u: "u-mt-4" }, lead)), ...fields, err, submit, backToSignIn());
   return form;
 }
 
@@ -747,10 +749,10 @@ function forgotView() {
     await busy(submit, async () => {
       try {
         await api("/auth/forgot", { body: { email: email.value } });
-        clear(box).append(h("div", null, h("h1", null, "Request received"), h("p", { class: "muted", id: "fp-done", style: { marginTop: "4px" } }, "If an account exists for that email, GLD's team has been asked to send you a one-time reset link. It works for one hour.")), backToSignIn());
+        clear(box).append(h("div", null, h("h1", null, "Request received"), h("p", { class: "muted", id: "fp-done", u: "u-mt-4" }, "If an account exists for that email, GLD's team has been asked to send you a one-time reset link. It works for one hour.")), backToSignIn());
       } catch (x) { err.append(errorBox(x)); }
     });
-  } }, h("div", null, h("h1", null, "Forgot your password?"), h("p", { class: "muted", style: { marginTop: "4px" } }, "Enter your account email and we'll arrange a one-time reset link.")), field("Email", email), err, submit, backToSignIn());
+  } }, h("div", null, h("h1", null, "Forgot your password?"), h("p", { class: "muted", u: "u-mt-4" }, "Enter your account email and we'll arrange a one-time reset link.")), field("Email", email), err, submit, backToSignIn());
   return { node: box, focus: email };
 }
 
@@ -823,7 +825,7 @@ async function renderFirstLogin() {
     });
   } },
     h("div", null, h("h1", null, "Choose your own password"),
-      h("p", { class: "muted", style: { marginTop: "4px" } }, `Welcome, ${me.name}. Your account (${me.email}) was created by a PYNK Admin with a temporary password. Enter it below, then choose your own password to continue.${me.temporary_password_expires_at ? ` The temporary password works until ${new Date(me.temporary_password_expires_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}.` : ""}`)),
+      h("p", { class: "muted", u: "u-mt-4" }, `Welcome, ${me.name}. Your account (${me.email}) was created by a PYNK Admin with a temporary password. Enter it below, then choose your own password to continue.${me.temporary_password_expires_at ? ` The temporary password works until ${new Date(me.temporary_password_expires_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}.` : ""}`)),
     field("Temporary password", current), ...pw.nodes, err, submit,
     h("button", { type: "button", class: "btn ghost sm", id: "fl-signout", onclick: () => signOut() }, "Sign out"));
   document.title = "Choose your password · Pynk Counsel";

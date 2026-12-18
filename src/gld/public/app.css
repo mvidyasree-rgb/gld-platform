@@ -706,3 +706,73 @@ button.doc-name.link:hover { color: var(--ai-700); text-decoration: underline; }
   .law > :last-child { grid-column: 2; }
   .ticket-actions { justify-content: flex-start; margin-left: 0; width: 100%; }
 }
+
+/* ---------- Utilities ----------
+   Small one-off layout tweaks, used through h(tag, { u: "u-mt-4 ..." }). !important keeps the
+   precedence the old inline styles had. Values computed at runtime stay as inline styles. */
+.u-as-end{align-self: end !important}
+.u-background-warn-50{background: var(--warn-50) !important}
+.u-border-bottom-1-solid-line{border-bottom: 1px solid var(--line) !important}
+.u-border-radius-10{border-radius: 10px !important}
+.u-bt-0{border-top: 0 !important}
+.u-c-risk{color: var(--risk) !important}
+.u-c-tx{color: var(--tx) !important}
+.u-c-warn{color: var(--warn) !important}
+.u-fdir-column{flex-direction: column !important}
+.u-flex-1{flex: 1 !important}
+.u-flex-1-1-340{flex: 1 1 340px !important}
+.u-flex-1-1-360{flex: 1 1 360px !important}
+.u-fs-12{font-size: 12px !important}
+.u-fs-18{font-size: 18px !important}
+.u-fs-19{font-size: 19px !important}
+.u-fw-500{font-weight: 500 !important}
+.u-fw-600{font-weight: 600 !important}
+.u-fwrap-wrap{flex-wrap: wrap !important}
+.u-gap-10{gap: 10px !important}
+.u-gap-12{gap: 12px !important}
+.u-gap-18{gap: 18px !important}
+.u-gap-4{gap: 4px !important}
+.u-gap-6{gap: 6px !important}
+.u-gap-8{gap: 8px !important}
+.u-span-all{grid-column: 1 / -1 !important}
+.u-jc-flex-start{justify-content: flex-start !important}
+.u-m-0{margin: 0 !important}
+.u-m-0-0-10{margin: 0 0 10px !important}
+.u-m-0-0-12{margin: 0 0 12px !important}
+.u-m-10-0-6{margin: 10px 0 6px !important}
+.u-m-4-0-0{margin: 4px 0 0 !important}
+.u-m-6-0-0{margin: 6px 0 0 !important}
+.u-m-8-0-4{margin: 8px 0 4px !important}
+.u-maxw-260{max-width: 260px !important}
+.u-maxw-320{max-width: 320px !important}
+.u-maxw-440{max-width: 440px !important}
+.u-maxw-720{max-width: 720px !important}
+.u-mb-14{margin-bottom: 14px !important}
+.u-mb-16{margin-bottom: 16px !important}
+.u-mb-18{margin-bottom: 18px !important}
+.u-mb-6{margin-bottom: 6px !important}
+.u-minh-180{min-height: 180px !important}
+.u-minh-60{min-height: 60px !important}
+.u-minh-70{min-height: 70px !important}
+.u-minw-0{min-width: 0 !important}
+.u-ml-4{margin-left: 4px !important}
+.u-ml-6{margin-left: 6px !important}
+.u-ml-8{margin-left: 8px !important}
+.u-ml-auto{margin-left: auto !important}
+.u-mt-10{margin-top: 10px !important}
+.u-mt-12{margin-top: 12px !important}
+.u-mt-14{margin-top: 14px !important}
+.u-mt-16{margin-top: 16px !important}
+.u-mt-18{margin-top: 18px !important}
+.u-mt-4{margin-top: 4px !important}
+.u-mt-8{margin-top: 8px !important}
+.u-p-0{padding: 0 !important}
+.u-p-4-0{padding: 4px 0 !important}
+.u-p-6-0{padding: 6px 0 !important}
+.u-pb-8{padding-bottom: 8px !important}
+.u-pl-18{padding-left: 18px !important}
+.u-td-none{text-decoration: none !important}
+.u-vertical-align-middle{vertical-align: middle !important}
+.u-w-100p{width: 100% !important}
+.u-ws-nowrap{white-space: nowrap !important}
+.u-ws-pre-wrap{white-space: pre-wrap !important}

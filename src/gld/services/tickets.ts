@@ -364,8 +364,13 @@ export class TicketService {
     const actor: Actor = u.role === "attorney" ? this.#attorneyActor(ctx, t) : { role: "client", id: t.customer_user_id };
     const doc = await this.deps.vault.upload(u.role === "attorney" ? systemCtx : ctx, t.org_id, { ...input, matter_id: t.matter_id });
     this.deps.vault.share(systemCtx, [doc.id], t.attorney_id);
-    await this.deps.escalation.attachFile(this.#esc(t), { name: doc.filename, mime_type: doc.mime_type, size_bytes: Math.max(1, doc.size_bytes), storage_ref: `gld-doc:${doc.id}` }, actor);
+    const file = await this.deps.escalation.attachFile(this.#esc(t), { name: doc.filename, mime_type: doc.mime_type, size_bytes: Math.max(1, doc.size_bytes), storage_ref: `gld-doc:${doc.id}` }, actor);
+    // Leave a trace in the thread so both sides see when and by whom a document was shared.
+    const who = u.role === "attorney" ? "The attorney" : "The client";
+    await this.deps.escalation.addMessage(this.#esc(t), { author: SYSTEM, body: `${who} shared a document: "${doc.title}" (${doc.filename}). It is saved in the client's Document Vault.`, file_ids: [file.id] });
     this.deps.audit.record(ctx, "ticket.file", { type: "ticket", id: t.id, label: t.number }, `${u.role === "attorney" ? "Attorney" : "Customer"} shared "${doc.title}".`, t.org_id);
+    if (u.role === "attorney") await this.#notifyCustomer(t, "ticket.file", "Your attorney shared a document", `"${doc.title}" on ${t.number}.`);
+    else await this.#notifyAttorney(t, "ticket.file", `Client shared a document on ${t.number}`, `"${doc.title}"`);
     return this.view(ctx, id);
   }
 
@@ -592,7 +597,7 @@ export class TicketService {
     const profile = this.deps.matching.profiles.get(t.attorney_id) ?? null;
     const esc = t.esc_ticket_id ? await this.deps.escalation.get(t.esc_ticket_id) : undefined;
     const sla = esc ? { ...(await this.deps.escalation.sla(esc.id)), hours: esc.quote.sla_hours } : null;
-    const nameOf = (a: Actor) => (a.role === "attorney" ? (profile?.name ?? "Attorney") : a.role === "client" ? (this.deps.auth.getUser(a.id)?.name ?? "Customer") : "GLD");
+    const nameOf = (a: Actor) => (a.role === "attorney" ? (profile?.name ?? "Attorney") : a.role === "client" ? (this.deps.auth.getUser(a.id)?.name ?? "Customer") : "Pynk Counsel");
     const infoAt = new Set((esc?.history ?? []).filter((h) => h.to === "awaiting_client").map((h) => h.at));
     const u = requireUser(ctx);
     // Until the assigned attorney confirms confidentiality and no conflict, they see only who the
