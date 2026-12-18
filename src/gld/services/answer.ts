@@ -200,9 +200,11 @@ export class AIAnswerService {
     const summary = result?.out_of_scope
       ? { text: result.short_answer, provenance: { engine: "rules" as const, label: "Outside the scope of this service", verified: false }, error: null }
       : await this.ai.summarise({ question: input.question, country, context, fallback, risk: { level: risk, lawyer_review: attorneyReasons.length > 0, reasons: [...riskReasons, ...attorneyReasons].slice(0, 6) } });
-    // Deterministic safeguard: for a high-risk matter or one that needs a lawyer, the AI-written
-    // summary always opens with that warning, whatever the model wrote.
-    const lawyerFirst = summary.provenance.engine !== "rules" && (risk === "high" || risk === "critical" || t.attorney_review_required);
+    // Deterministic safeguard: for a high-risk matter or one that needs a lawyer, the summary always
+    // opens with that warning, whatever the model wrote. It also applies to GLD's own fallback text
+    // when the model is unavailable, so a high-risk matter never loses it; an out-of-scope message is
+    // not advice and is left as it is.
+    const lawyerFirst = !result?.out_of_scope && (risk === "high" || risk === "critical" || t.attorney_review_required);
     // The model is asked to open with this warning itself; when it did, only the risk label is added, so the warning isn't repeated.
     const warnedAlready = /\b(?:qualified )?lawyer (?:must|should) review\b/i.test(summary.text.slice(0, 300));
     const riskLabel = risk === "high" || risk === "critical" ? `${risk[0]!.toUpperCase()}${risk.slice(1)} risk. ` : "";

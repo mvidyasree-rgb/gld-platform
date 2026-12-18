@@ -224,6 +224,16 @@ describe("document-first workspace over HTTP", () => {
     expect(unsure.answers.worker_type).toBeUndefined();
   });
 
+  it("keeps the high-risk warning when the AI model is unavailable (rules fallback)", async () => {
+    const c = await customer();
+    let m = (await c.post("/matters", { description: "My customer has sent me a legal notice for breach of contract" })).body;
+    for (let i = 0; i < 8 && m.triage.missing_info.length; i++) m = (await c.post(`/matters/${m.id}/answers`, { answers: Object.fromEntries(m.triage.missing_info.map((q: any) => [q.id, q.id === "country" ? "Philippines" : (q.options?.[0] ?? "Not sure")])) })).body;
+    const a = (await c.post(`/matters/${m.id}/analyse`)).body.answer;
+    expect(a.provenance.engine).toBe("rules");
+    expect(a.risk.level).toBe("high");
+    expect(a.executive_summary).toMatch(/^High risk\. A qualified lawyer should review this matter before you act on it\. Don't ignore it/);
+  });
+
   it("names the Philippine demand letter once (no \"formal formal\")", async () => {
     const c = await customer();
     let m = (await c.post("/matters", { description: "My customer is refusing to pay the invoice that is due" })).body;
