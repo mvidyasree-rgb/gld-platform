@@ -103,7 +103,9 @@ export function singaporeOutOfScope(country: string | null, a: Record<string, st
   if (country !== "Singapore") return null;
   if (answered(a, "worker_type")) {
     const kind = workerKind(a);
-    if (kind === "contractor") return "contractor";
+    // An independent contractor (freelancer) is in scope: the contractor checklist and agreement,
+    // with Singapore's contractor rules. The Citizen/PR and own-entity limits below are for employees.
+    if (kind === "contractor") return null;
     if (kind === "unsure") return "unsure";
   }
   if (answered(a, "sg_residency") && !sgLocal(val(a, "sg_residency"))) return "foreign";
@@ -119,7 +121,7 @@ export function singaporeOutOfScope(country: string | null, a: Record<string, st
 export function singaporeScopeMessage(reason: SingaporeScopeReason): string {
   const scope = reason === "no_entity" || reason === "not_direct"
     ? "GLD's Singapore hiring service currently covers a company registered in Singapore hiring a Singapore Citizen or Singapore Permanent Resident (PR) directly as its own employee."
-    : "GLD's Singapore hiring service currently covers hiring employees who are Singapore Citizens or Singapore Permanent Residents (PRs) only.";
+    : "GLD's Singapore hiring service currently covers hiring employees who are Singapore Citizens or Singapore Permanent Residents (PRs), and engaging independent contractors (freelancers).";
   const why = reason === "foreign"
     ? "Hiring someone who is neither a Singapore Citizen nor a PR is outside this service, including any work pass or immigration question."
     : reason === "no_entity"
@@ -200,15 +202,20 @@ export function sgPrYear(start: string | null | undefined, on: Date): { year: 1 
   return { year: now < sgMonthIndex(year2From) ? 1 : now < sgMonthIndex(year3From) ? 2 : 3, year2From, year3From };
 }
 
-/** Singapore questions: employee, then Citizen or PR (and, for a PR, since when), then the employee questions. */
+/**
+ * Singapore questions: employee or contractor first. A contractor gets the contractor questions; an
+ * employee is asked Citizen or PR (and, for a PR, since when), then the employee questions.
+ */
 function singaporeQuestions(a: Record<string, string>): FollowUpQuestion[] {
   const qs: FollowUpQuestion[] = [];
   const q = (id: string, required: boolean, question: string, why: string, options?: readonly string[]) => {
     if (!answered(a, id)) qs.push({ id, field: "fact", required, question, why, ...(options ? { options: [...options] } : {}) });
   };
-  q("worker_type", true, "Will this person be your employee?",
-    "GLD's Singapore hiring service covers employees only; engaging an independent contractor or freelancer is outside it.", SG_WORKER_OPTIONS);
+  q("worker_type", true, "Will this person be your employee, or an independent contractor (freelancer)?",
+    "Employees are covered by the Employment Act and, for Citizens and PRs, CPF; a genuine self-employed contractor is not. Singapore courts look at the real relationship, not the label.", SG_WORKER_OPTIONS);
   if (!answered(a, "worker_type") || singaporeOutOfScope("Singapore", a)) return qs;
+  // A contractor: the contractor questions (control, other clients, term, role, pay, equipment, data, IP).
+  if (workerKind(a) === "contractor") return otherHiringQuestions("Singapore", a).filter((x) => x.id !== "worker_type");
   q("sg_residency", true, "Is the person a Singapore Citizen or a Singapore Permanent Resident (PR)?",
     "GLD's Singapore hiring service covers Singapore Citizens and PRs only. CPF contributions apply to Citizens and PRs.", SG_RESIDENCY_OPTIONS);
   if (!answered(a, "sg_residency") || singaporeOutOfScope("Singapore", a)) return qs;
@@ -958,7 +965,7 @@ export function hiringShortAnswer(country: string | null, a: Record<string, stri
       ? " But from your answers the relationship looks like employment, so there is a real misclassification risk: change how the work is managed, or engage them as an employee through a local entity or an Employer of Record."
       : ` The main risk is misclassification: the label doesn't decide status, how the work is actually managed does${ph ? " (the four-fold test, control above all)" : ""}.`;
     const low = wage && (wage.verdict === "below" || wage.verdict === "maybe") ? ` Note that ${wage.payText} is below the minimum wage for employees (${wage.floor}${wage.where ? `, ${wage.where}` : ""}): that isn't unlawful for a genuine contractor, but it adds to the misclassification risk.` : "";
-    return `${base}${risk}${low} The contractor handles their own tax${ph ? ", SSS, PhilHealth and Pag-IBIG" : law ? ` and ${law.contributions === "CPF" ? "MediSave" : "social security"}` : " and social contributions"}; ${ph ? "13th-month pay" : law ? law.statutoryExtras : "statutory benefits"} and statutory leave don't apply to a genuine contractor.`;
+    return `${base}${risk}${low} The contractor handles their own tax${ph ? ", SSS, PhilHealth and Pag-IBIG" : law ? ` and ${law.contributions === "CPF" ? "MediSave" : "social security"}` : " and social contributions"}; ${((x) => { const all = /statutory leave/i.test(x) ? x : `${x} and statutory leave`; return `${all} ${/ and /.test(all) ? "don't" : "doesn't"} apply`; })(ph ? "13th-month pay" : law ? law.statutoryExtras : "statutory benefits")} to a genuine contractor.`;
   }
   // Singapore MVP (Step 7): Singapore has no general minimum wage, and IRAS's employer pages describe annual IR8A / AIS reporting
   // (withholding is mentioned only for IR21 tax clearance), so the generic wording is not used. Checked against CPF Board, IRAS and MOM pages on 2026-12-17.

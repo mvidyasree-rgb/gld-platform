@@ -99,7 +99,7 @@ const hiring: GuidedScenario = {
         drafts: [],
         engagement_options: null,
         next_steps: ["Consult a qualified Singapore advocate and solicitor about this hire."],
-        attorney_message: "This hire is outside GLD's Singapore hiring service (Singapore Citizen or PR employees only). Please consult a qualified Singapore advocate and solicitor.",
+        attorney_message: "This hire is outside GLD's Singapore hiring service (Singapore Citizen or PR employees, and independent contractors). Please consult a qualified Singapore advocate and solicitor.",
         out_of_scope: true,
       };
     }
@@ -118,7 +118,7 @@ const hiring: GuidedScenario = {
         ...risks.map((c) => /^(minimum wage|pay compared with the minimum wage)$/i.test(c.topic) ? `Resolve first: ${c.topic.toLowerCase()}. ${c.detail.split(/(?<=\.) /)[0]}` : `Resolve first: ${c.topic.toLowerCase()}. ${c.detail.split(". ").slice(-1)[0]}`),
         ...checklist.filter((c) => c.status === "check").map((c) => `Check: ${c.topic.toLowerCase()}.`),
         `Fill in the ${country === "Singapore" ? "placeholders in square brackets" : "[bracketed] placeholders"} in the sample ${contract.kind === "employment" ? "employment contract" : "contractor agreement"}${drafts.length > 1 ? " and the offer letter" : ""}.`,
-        ...(country === "Singapore" ? [`Do not issue the ${drafts.length > 1 ? "employment contract or offer letter" : "employment contract"} while any placeholder in square brackets or legal-review note remains: each Singapore draft starts with a NOT READY TO ISSUE notice until then.`] : []),
+        ...(country === "Singapore" && contract.kind === "employment" ? [`Do not issue the ${drafts.length > 1 ? "employment contract or offer letter" : "employment contract"} while any placeholder in square brackets or legal-review note remains: each Singapore draft starts with a NOT READY TO ISSUE notice until then.`] : []),
         `Have a qualified employment counsel in ${where(country)} review the documents before anyone signs them.`,
       ],
       attorney_message: `Before you use this sample ${contract.kind === "employment" ? "employment contract" : "contractor agreement"}, have it checked by a qualified employment counsel in ${where(country)}. They can confirm ${contract.kind === "employment" ? (country === "Singapore" ? "whether Progressive Wage Model wages or the Local Qualifying Salary apply, the statutory benefits, and the probation, notice and deduction terms" : "the current minimum wage, statutory benefits and probation terms") : "the classification, tax and IP points"} for your situation.`,

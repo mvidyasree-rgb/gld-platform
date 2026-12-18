@@ -59,11 +59,19 @@ describe("Singapore hiring questions (MVP scope)", () => {
   });
   it.each([
     ["a foreign national", FOREIGN, "foreign"],
-    ["a contractor", { worker_type: "Independent contractor / freelancer" }, "contractor"],
     ["'not sure' typed as the worker type", { worker_type: "Not sure" }, "unsure"],
   ])("%s: out of scope, and no further question is asked", (_l, a, reason) => {
     expect(singaporeOutOfScope("Singapore", a)).toBe(reason);
     expect(hiringQuestions("Singapore", a)).toEqual([]);
+  });
+  it("a contractor (freelancer) is in scope: the contractor questions, with no Citizen/PR or work-permit question", () => {
+    const a = { worker_type: "Independent contractor / freelancer" };
+    expect(singaporeOutOfScope("Singapore", a)).toBeNull();
+    const asked = ids("Singapore", a);
+    expect(asked).toEqual(expect.arrayContaining(["engaging_entity", "role", "pay", "control", "exclusivity", "engagement_term"]));
+    for (const id of ["worker_type", "sg_residency", "pr_start_month", "work_permit", "manual_work", "contract_term", "probation", "hours"]) expect(asked).not.toContain(id);
+    // The scope limits on residency and the engaging company are for employees only.
+    expect(singaporeOutOfScope("Singapore", { ...a, engaging_entity: "Our company abroad (no local entity)" })).toBeNull();
   });
   it("Citizens and PRs, and unanswered questions, are in scope", () => {
     for (const a of [{}, EMPLOYEE, CITIZEN, PR, { ...PR, pr_start_month: "Not provided" }]) expect(singaporeOutOfScope("Singapore", a)).toBeNull();
@@ -79,14 +87,14 @@ describe("Singapore hiring questions (MVP scope)", () => {
 
 describe("Singapore hiring result (MVP scope)", () => {
   it("out of scope: the message only, with no checklist, no contract, no routes and no AI summary", () => {
-    for (const [a, reason] of [[FOREIGN, "foreign"], [{ worker_type: "Independent contractor / freelancer" }, "contractor"]] as const) {
+    for (const [a, reason] of [[FOREIGN, "foreign"], [{ worker_type: "Not sure" }, "unsure"]] as const) {
       const r = hiring.result("Singapore", a, { description: "I want to hire someone in Singapore and send an offer" });
       expect(r.out_of_scope).toBe(true);
       expect(r.short_answer).toBe(singaporeScopeMessage(reason));
       expect(r.checklist).toEqual([]);
       expect(r.drafts).toEqual([]);
       expect(r.engagement_options).toBeNull();
-      expect(r.short_answer).toMatch(/Singapore Citizens or Singapore Permanent Residents \(PRs\) only/);
+      expect(r.short_answer).toMatch(/Singapore Citizens or Singapore Permanent Residents \(PRs\), and engaging independent contractors \(freelancers\)/);
       expect(r.short_answer).toMatch(/No compliance checklist or contract has been prepared/);
     }
   });
@@ -527,9 +535,32 @@ describe("Singapore hiring over HTTP", () => {
     expect(by("Work injury compensation insurance").status).toBe("check");
     expect(by("Hours and overtime").detail).toMatch(/Part IV does not apply/);
   });
+  it("a freelancer: the contractor questions, a Singapore checklist and an Independent Contractor Agreement (Singapore)", async () => {
+    const created = await call("POST", "/matters", { description: "I want to offer a freelancer in Singapore" });
+    let m = created.body;
+    expect(m.answers.worker_type).toBe("Independent contractor / freelancer");
+    const script: Record<string, string> = { engaging_entity: "Our company registered in Singapore", purpose: "For our own business", role: "Freelance graphic designer", work_location: "Remote, from home", pay: "SGD 3,000 per project", control: "They decide; we only agree the deliverables", exclusivity: "Yes, other clients too", engagement_term: "A defined project with an end date", equipment: "The contractor", personal_data: "No", ip: "Yes" };
+    const asked: string[] = [];
+    for (let i = 0; i < 25 && m.triage.missing_info.length; i++) { const q = m.triage.missing_info[0]; asked.push(q.id); m = (await call("POST", `/matters/${m.id}/answers`, { answers: { [q.id]: script[q.id] ?? "Not provided" } })).body; }
+    expect(asked).not.toContain("worker_type");
+    expect(asked).not.toContain("sg_residency");
+    expect(m.chat.at(-1).text).toMatch(/compliance checklist and a sample contract/);
+    const a = (await call("POST", `/matters/${m.id}/analyse`)).body.answer;
+    expect(a.out_of_scope).toBeUndefined();
+    expect(a.sample_contract).toMatchObject({ kind: "contractor", title: "Independent Contractor Agreement (Singapore)" });
+    expect(a.sample_contract.text).toMatch(/MediSave/);
+    expect(a.sample_contract.text).toMatch(/Income Tax Act 1947/);
+    expect(a.sample_contract.text).toMatch(/governed by the laws of Singapore/);
+    expect(a.additional_drafts.map((d: any) => d.title)).toEqual(["Offer of Engagement – Independent Contractor"]);
+    const topics = a.compliance_checklist.map((c: any) => c.topic);
+    expect(topics).toEqual(expect.arrayContaining(["Contractor status in practice", "Tax", "Ownership of work product"]));
+    expect(topics).not.toContain("CPF contributions");
+    expect(a.short_answer).toMatch(/statutory leave doesn't apply to a genuine contractor/);
+    expect(a.short_answer).not.toMatch(/statutory leave and statutory leave/);
+    expect(a.next_steps.join(" ")).not.toMatch(/employment contract|NOT READY/);
+  });
   it.each([
     ["a foreign national", { worker_type: "Employee", sg_residency: "Neither (foreign national)" }, ["worker_type", "sg_residency"]],
-    ["a contractor", { worker_type: "Independent contractor / freelancer" }, ["worker_type"]],
     ["a company with no Singapore entity", { worker_type: "Employee", sg_residency: "Singapore Citizen", engaging_entity: "No, our company has no Singapore entity" }, ["worker_type", "sg_residency", "engaging_entity"]],
   ])("%s: stops after the scope question, says it is out of scope, and prepares no checklist or contract", async (_l, script, expectedAsked) => {
     const { m, asked } = await run(script);
