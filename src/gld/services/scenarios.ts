@@ -286,6 +286,8 @@ const contractorExit: GuidedScenario = {
 
 /** What a formal payment demand is called in the country. */
 const noticeName = (c: string | null) => (c === "United Kingdom" ? "letter before claim" : countryLaw(c)?.recovery.noticeName ?? "formal legal notice (letter of demand)");
+/** The notice name with "formal" in front, unless it already starts with it ("formal demand letter"). */
+const formalNotice = (c: string | null) => { const n = noticeName(c).replace(/ \(.*$/, ""); return /^formal\b/i.test(n) ? n : `formal ${n}`; };
 /** Where an unpaid debt is usually pursued after the demand. */
 const forum = (c: string | null) => (c === "United Kingdom" ? "a small claims or county court claim (Money Claim Online)" : countryLaw(c)?.recovery.forum ?? "mediation or a court claim");
 /** What sending the formal notice does in the country. */
@@ -413,7 +415,7 @@ const unpaidInvoice: GuidedScenario = {
         ...(country === "India" && /^yes/i.test(val(a, "msme") ?? "") ? ["As a registered micro or small enterprise, you can file a reference with the MSE Facilitation Council through MSME Samadhaan."] : []),
         `If it is still unpaid, consider ${forum(country)}, or arbitration if your contract requires it.`,
       ],
-      attorney_message: `A ${lawyerFor(country)} in ${where(country)} can send a formal ${noticeName(country).replace(/ \(.*$/, "")} on your behalf and advise on the best forum to recover the debt. A notice from a lawyer is often what gets a customer to pay.`,
+      attorney_message: `A ${lawyerFor(country)} in ${where(country)} can send a ${formalNotice(country)} on your behalf and advise on the best forum to recover the debt. A notice from a lawyer is often what gets a customer to pay.`,
     };
   },
 };

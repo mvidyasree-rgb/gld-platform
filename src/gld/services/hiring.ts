@@ -85,6 +85,15 @@ export const SG_BENEFIT_OPTIONS = ["Statutory only", "Medical insurance or other
 export const SG_RESIDENCY_OPTIONS = ["Singapore Citizen", "Singapore Permanent Resident (PR)", "Neither (foreign national)"] as const;
 export const SG_WORKER_OPTIONS = ["Employee", "Independent contractor / freelancer"] as const;
 export const SG_ENTITY_OPTIONS = ["Yes, our company is registered in Singapore", "No, our company has no Singapore entity"] as const;
+/**
+ * The worker type a hiring description already states ("offer a freelancer in the Philippines"), so the
+ * customer isn't asked again. Null when the text names neither, or both ("contractor or employee?").
+ */
+export function workerTypeFromText(text: string): (typeof SG_WORKER_OPTIONS)[number] | null {
+  const contractor = /\b(?:freelanc\w*|(?:independent )?contractors?|consultants?)\b/i.test(text);
+  const employee = /\b(?:employees?|staff(?: members?)?)\b/i.test(text);
+  return contractor && !employee ? "Independent contractor / freelancer" : employee && !contractor ? "Employee" : null;
+}
 export type SingaporeScopeReason = "contractor" | "unsure" | "foreign" | "no_entity" | "not_direct";
 const sgLocal = (v: string | null) => !!v && /\bcitizen\b|permanent resident|\bPR\b/i.test(v) && !/^neither\b|foreign/i.test(v);
 const sgPr = (v: string | null) => sgLocal(v) && /permanent resident|\bPR\b/i.test(v ?? "");

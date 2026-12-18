@@ -452,7 +452,7 @@ describe("Singapore hiring over HTTP", () => {
     return { status: res.status, body: (await res.json()) as any };
   };
   const run = async (script: Record<string, string>) => {
-    const created = await call("POST", "/matters", { description: "I want to hire an employee in Singapore" });
+    const created = await call("POST", "/matters", { description: "I want to hire someone in Singapore" });
     expect(created.status).toBe(201);
     let m = created.body;
     expect(m.triage.country).toBe("Singapore");

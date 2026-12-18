@@ -126,7 +126,7 @@ describe("hiring over HTTP", () => {
   });
 
   it("questions → confirm → checklist, sample contract and a Philippine attorney", async () => {
-    const created = await call("POST", "/matters", { description: "I want to hire a contractor in the Philippines" });
+    const created = await call("POST", "/matters", { description: "I want to hire someone in the Philippines" });
     expect(created.status).toBe(201);
     let m = created.body;
     expect(m.triage.country).toBe("Philippines");

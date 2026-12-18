@@ -240,6 +240,20 @@ describe("AI summaries follow GLD's deterministic risk", () => {
     expect(a.attorney_recommended).toBe(true);
   });
 
+  it("does not repeat the warning when the model already opens with it", async () => {
+    const before = seen.length;
+    downplaying.generate = async (req, triage) => { seen.push({ question: req.question, risk: triage.risk_level }); return "A qualified lawyer must review the matter before anyone acts on it. The notice sets a short deadline."; };
+    try {
+      const { m } = await matter(c, "We received a court summons from the Bengaluru labour court about a dismissed employee. The hearing is in 3 days and we must respond urgently.", { country: "India" });
+      const a = (await c.post(`/matters/${m.id}/analyse`)).body.answer;
+      expect(seen.length).toBeGreaterThan(before);
+      expect(a.executive_summary).toMatch(/^(High|Critical) risk\. A qualified lawyer must review the matter before anyone acts on it\./);
+      expect(a.executive_summary.match(/lawyer (?:must|should) review/gi)).toHaveLength(1);
+    } finally {
+      downplaying.generate = async (req, triage) => { seen.push({ question: req.question, risk: triage.risk_level }); return "This is low risk and routine; you can handle it yourself without a lawyer."; };
+    }
+  });
+
   it("a low-risk question is not given the warning", async () => {
     const { m } = await matter(c, "What is the standard probation period that companies in India commonly use for new office staff?", { country: "India" });
     const a = (await c.post(`/matters/${m.id}/analyse`)).body.answer;

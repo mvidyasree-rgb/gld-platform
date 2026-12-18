@@ -203,7 +203,10 @@ export class AIAnswerService {
     // Deterministic safeguard: for a high-risk matter or one that needs a lawyer, the AI-written
     // summary always opens with that warning, whatever the model wrote.
     const lawyerFirst = summary.provenance.engine !== "rules" && (risk === "high" || risk === "critical" || t.attorney_review_required);
-    const riskNote = lawyerFirst ? `${risk === "high" || risk === "critical" ? `${risk[0]!.toUpperCase()}${risk.slice(1)} risk. ` : ""}A qualified lawyer should review this matter before you act on it. ` : "";
+    // The model is asked to open with this warning itself; when it did, only the risk label is added, so the warning isn't repeated.
+    const warnedAlready = /\b(?:qualified )?lawyer (?:must|should) review\b/i.test(summary.text.slice(0, 300));
+    const riskLabel = risk === "high" || risk === "critical" ? `${risk[0]!.toUpperCase()}${risk.slice(1)} risk. ` : "";
+    const riskNote = lawyerFirst ? `${riskLabel}${warnedAlready ? "" : "A qualified lawyer should review this matter before you act on it. "}` : "";
     // The AI may quote an old or wrong minimum wage: compare its figures with the checked rules.
     const typed = [...`${input.question} ${t.facts.map((f) => f.value).join(" ")}`.matchAll(/\d[\d,]*(?:\.\d+)?/g)].map((m) => Number(m[0].replace(/,/g, "")));
     const figureWarnings = summary.provenance.engine === "rules" ? [] : checkFigures(country, summary.text, typed);

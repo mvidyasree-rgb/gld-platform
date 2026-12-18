@@ -14,7 +14,9 @@ import { z } from "zod";
 import { AuditService, GldError, RunLogger, assertOrgAccess, parse, requireRole, requireUser, type Ctx } from "../core.js";
 import type { GldDatabase, Repo } from "../db.js";
 import { GLD_COUNTRIES, supportedCountry, type AiRun, type Matter, type Organisation } from "../model.js";
+import { workerTypeFromText } from "./hiring.js";
 import { HiringQuestionPlanner, planKey } from "./hiring_ai.js";
+import { detectScenario } from "../../triage/index.js";
 import { scenarioReady, scenarioFor } from "./scenarios.js";
 
 /** A country answer or correction must name a supported country; it is stored in canonical form. */
@@ -47,6 +49,13 @@ export const CreateMatterSchema = z
   })
   .strict()
   .refine((m) => m.description.length >= 10 || [m.document, ...(m.documents ?? [])].some((d) => d && d.text.trim().length >= 20), { message: "Describe the issue in a sentence or two, or add a document." });
+
+/** Answers the description already gives: for a hiring matter, the worker type ("offer a freelancer"). */
+function initialAnswers(description: string | undefined): Record<string, string> {
+  if (!description || detectScenario(description) !== "hiring") return {};
+  const worker = workerTypeFromText(description);
+  return worker ? { worker_type: worker } : {};
+}
 
 export const AnswerFollowUpSchema = z.object({ answers: z.record(z.string().max(60), z.string().trim().min(1).max(2_000)) }).strict();
 export const EditFactsSchema = z.object({ facts: z.record(z.string().max(60), z.string().trim().max(2_000)) }).strict();
@@ -159,7 +168,7 @@ export class MatterService {
       status: "intake",
       description: data.description,
       document_ids: [],
-      answers: {},
+      answers: initialAnswers(data.description),
       fact_overrides: {},
       triage: null,
       confirmed_at: null,

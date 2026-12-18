@@ -197,6 +197,41 @@ describe("document-first workspace over HTTP", () => {
     // An attorney is engaged: matter documents now go through the ticket.
     expect((await c.post(`/matters/${m.id}/documents`, doc("Late document", "Some later correspondence about the employment matter."))).status).toBe(409);
   });
+
+  // The five questions tested live on UAT on 18 December 2026 (see the question test report).
+  it.each([
+    ["I want to terminate my freelancer in Phillipines", "contractor_exit", "Philippines"],
+    ["I want to offer a freelancer in Phillipines", "hiring", "Philippines"],
+    ["My customer is refusing to pay the invoice that is due", "unpaid_invoice", null],
+    ["My customer has sent me a legal notice for breach of contract", "notice_received", null],
+    ["I need to send a legal notice to my customer for non payment", "send_notice", null],
+  ])("routes %s to the right guided scenario", async (description, issue, country) => {
+    const c = await customer();
+    const m = (await c.post("/matters", { description })).body;
+    expect(m.triage.document_request.issue).toBe(issue);
+    expect(m.triage.country).toBe(country);
+    if (!country) expect(m.triage.missing_info[0].id).toBe("country");
+  });
+
+  it("does not ask whether a freelancer is an employee", async () => {
+    const c = await customer();
+    const m = (await c.post("/matters", { description: "I want to offer a freelancer in Phillipines" })).body;
+    expect(m.answers.worker_type).toBe("Independent contractor / freelancer");
+    expect(m.triage.missing_info.map((q: any) => q.id)).not.toContain("worker_type");
+    const staff = (await c.post("/matters", { description: "We want to hire an employee in the Philippines" })).body;
+    expect(staff.answers.worker_type).toBe("Employee");
+    const unsure = (await c.post("/matters", { description: "Should we hire a contractor or an employee in the Philippines?" })).body;
+    expect(unsure.answers.worker_type).toBeUndefined();
+  });
+
+  it("names the Philippine demand letter once (no \"formal formal\")", async () => {
+    const c = await customer();
+    let m = (await c.post("/matters", { description: "My customer is refusing to pay the invoice that is due" })).body;
+    for (let i = 0; i < 8 && m.triage.missing_info.length; i++) m = (await c.post(`/matters/${m.id}/answers`, { answers: Object.fromEntries(m.triage.missing_info.map((q: any) => [q.id, q.id === "country" ? "Philippines" : (q.options?.[0] ?? "Not sure")])) })).body;
+    const a = (await c.post(`/matters/${m.id}/analyse`)).body.answer;
+    expect(a.attorney_message).toMatch(/can send a formal demand letter on your behalf/);
+    expect(JSON.stringify(a)).not.toMatch(/formal formal/i);
+  });
 });
 
 describe("country recognition in the customer's own words", () => {

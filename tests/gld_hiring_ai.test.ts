@@ -112,7 +112,7 @@ describe("AI-planned intake over HTTP", () => {
       return JSON.stringify({ done: true, questions: [] });
     };
     const call = await start(json);
-    let m = (await call("POST", "/matters", { description: "I want to hire a contractor in the Philippines" })).body;
+    let m = (await call("POST", "/matters", { description: "I want to hire someone in the Philippines" })).body;
     expect(m.triage.missing_info[0]).toMatchObject({ id: "worker_type", source: "ai" });
     expect(m.question_plan.engine).toBe("claude");
     const before = calls.length;
@@ -132,7 +132,7 @@ describe("AI-planned intake over HTTP", () => {
 
   it("uses the rules questions when the AI fails", async () => {
     const call = await start(async () => { throw new Error("Gemini 429 RESOURCE_EXHAUSTED"); });
-    const m = (await call("POST", "/matters", { description: "I want to hire a contractor in the Philippines" })).body;
+    const m = (await call("POST", "/matters", { description: "I want to hire someone in the Philippines" })).body;
     expect(m.triage.missing_info[0]).toMatchObject({ id: "worker_type", source: "rules" });
     expect(m.question_plan).toMatchObject({ engine: "rules", error: "Gemini 429 RESOURCE_EXHAUSTED" });
   });
