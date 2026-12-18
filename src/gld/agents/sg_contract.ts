@@ -19,7 +19,8 @@
 import { splitClauses, type Clause } from "../../draft_review/index.js";
 import { loadSgKnowledge, searchSgKnowledge, type SgProvision } from "../knowledge/sg_kb.js";
 import type { ChatFn } from "../ollama.js";
-import { runAgent, type AgentStep } from "./loop.js";
+import { numberChecks, type NumberCheck } from "./contract_numbers.js";
+import { runAgent, type AgentRun, type AgentStep } from "./loop.js";
 import { agentModelFromEnv, envInt } from "./model_env.js";
 import { textSearch } from "./sg_research.js";
 
@@ -59,6 +60,8 @@ export interface ContractFinding {
   severity: ContractSeverity;
   /** The model's one-line explanation of the conflict. */
   issue: string;
+  /** "code": a figure in the clause compared with the knowledge base's figure; "model": the model's judgement. */
+  checked_by?: "code" | "model";
 }
 
 export interface ContractCheck {
@@ -127,6 +130,14 @@ async function pool<T, R>(items: T[], limit: number, fn: (t: T) => Promise<R>): 
   return out;
 }
 
+/** A clause whose likely rules were all decided by code needs no model call. */
+const NO_MODEL: AgentRun<ContractFinding[]> = { value: [], stop: "finished", error: null, steps: [], turns: 0, ms: 0, tokens: { prompt: 0, output: 0 } };
+
+function codeFinding(clause: string, heading: string | null, n: NumberCheck): ContractFinding {
+  const p = n.provision;
+  return { clause, heading, quote: n.quote, provision_id: p.id, provision_title: p.title, basis: p.basis, url: p.url, rule: p.rule, severity: "high", issue: n.issue, checked_by: "code" };
+}
+
 export function sgContractAgent(o: { chat: ChatFn; engine: string; concurrency?: number; maxTurns?: number; timeoutMs?: number; clock?: () => number }): ContractChecker {
   const clock = o.clock ?? Date.now;
   return async (input, now) => {
@@ -137,10 +148,22 @@ export function sgContractAgent(o: { chat: ChatFn; engine: string; concurrency?:
     // Only the clause itself is shown (not the rest of the contract): with an outline, the model
     // borrowed facts from other clauses and flagged clauses that set no such term.
     const head = `Contract${input.title ? ` "${input.title.slice(0, 200)}"` : ""} (type: ${input.contract_type}).`;
-    const work = clauses.map((c) => ({ c, cands: clauseCandidates(c, usable, now) })).filter((w) => w.cands.length && w.c.text.trim().length >= 15);
+    // In employment contracts, code decides the rules whose figures it can compare (contract_numbers.ts);
+    // the model is asked only about the other likely rules.
+    const employment = input.contract_type === "employment";
+    const work = clauses
+      .map((c) => {
+        const nums = employment ? numberChecks(c.text, usable, now) : [];
+        const decided = new Set(nums.map((n) => n.provision.id));
+        return { c, nums, cands: clauseCandidates(c, usable, now).filter((p) => !decided.has(p.id)) };
+      })
+      .filter((w) => (w.cands.length || w.nums.length) && w.c.text.trim().length >= 15);
 
-    const results = await pool(work, o.concurrency ?? 4, async ({ c, cands }) => {
+    const results = await pool(work, o.concurrency ?? 4, async ({ c, cands, nums }) => {
       const label = labelOf(c);
+      const code = nums.filter((n) => n.verdict === "conflict").map((n) => codeFinding(label, c.heading, n));
+      const steps = nums.map((n): AgentStep => ({ turn: 0, tool: "number_check", args: { provision_id: n.provision.id }, result: `${n.verdict}: ${n.issue}`, ok: true, ms: 0 }));
+      if (!cands.length) return { label, code, steps, run: NO_MODEL, dropped: [] as string[], uncertain: [] as ContractFinding[] };
       // Rules are shown as R1, R2, ... (models confused long ids with clause numbers); code maps them back.
       const byRef = new Map(cands.map((p, i) => [`R${i + 1}`, p]));
       const resolve = (v: unknown) => {
@@ -220,7 +243,7 @@ export function sgContractAgent(o: { chat: ChatFn; engine: string; concurrency?:
                 continue;
               }
               const verdict = String(f.verdict ?? "conflict").trim().toLowerCase();
-              const finding: ContractFinding = { clause: label, heading: c.heading, quote, provision_id: p!.id, provision_title: p!.title, basis: p!.basis, url: p!.url, rule: p!.rule, severity: verdict === "must_check" ? "medium" : (severity as ContractSeverity), issue: plainLabels(issue, byRef).slice(0, 400) };
+              const finding: ContractFinding = { clause: label, heading: c.heading, quote, provision_id: p!.id, provision_title: p!.title, basis: p!.basis, url: p!.url, rule: p!.rule, severity: verdict === "must_check" ? "medium" : (severity as ContractSeverity), issue: plainLabels(issue, byRef).slice(0, 400), checked_by: "model" };
               // Reported: clear conflicts (high) and clauses the rule says a lawyer must check.
               // Conflicts the model marks medium or low were mostly false alarms in testing: held back.
               if (verdict === "must_check" ? MUST_CHECK_PROVISIONS.has(p!.id) : severity === "high") ok.push(finding);
@@ -237,7 +260,7 @@ export function sgContractAgent(o: { chat: ChatFn; engine: string; concurrency?:
         timeoutMs: o.timeoutMs ?? 60_000,
         ...(o.clock ? { clock: o.clock } : {}),
       });
-      return { label, run, dropped, uncertain };
+      return { label, code, steps, run, dropped, uncertain };
     });
 
     const findings: ContractFinding[] = [];
@@ -247,6 +270,8 @@ export function sgContractAgent(o: { chat: ChatFn; engine: string; concurrency?:
     const tokens = { prompt: 0, output: 0 };
     const failed: string[] = [];
     for (const r of results) {
+      findings.push(...r.code);
+      steps.push(...r.steps.map((s) => ({ ...s, tool: `${s.tool} [clause ${r.label}]` })));
       tokens.prompt += r.run.tokens.prompt;
       tokens.output += r.run.tokens.output;
       for (const s of r.run.steps) steps.push({ ...s, tool: `${s.tool} [clause ${r.label}]` });
@@ -263,7 +288,7 @@ export function sgContractAgent(o: { chat: ChatFn; engine: string; concurrency?:
       ...(all.length > MAX_CLAUSES ? [`only the first ${MAX_CLAUSES} of ${all.length} clauses were checked`] : []),
       ...(failed.length ? [`the check of clause${failed.length === 1 ? "" : "s"} ${failed.join(", ")} did not finish`] : []),
     ];
-    if (work.length && failed.length === work.length)
+    if (work.length && failed.length === work.length && !findings.length)
       return { ...base, findings: [], dropped: [], uncertain: [], method: "none", fallback_reason: `The contract review agent did not finish any clause check (${failed.join(", ")}), so only the rule-based review was used.` };
     return { ...base, findings: kept, method: "agent", fallback_reason: notes.length ? `Partial check: ${notes.join("; ")}.` : null };
   };

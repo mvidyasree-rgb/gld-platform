@@ -69,10 +69,10 @@ describe("the contract review agent", () => {
         return { "restrictive-covenants-status": { verdict: "must_check", quote: "anywhere in the world for five years", severity: "high", issue: "A restraint must be reasonable in scope, area and duration." } };
       }, sent),
     });
-    const r = await agent({ text: CONTRACT, contract_type: "employment", title: "Test" }, NOW);
-    // Each check sees only its own clause (not the rest of the contract) and rules as R1, R2, ...
+    const r = await agent({ text: CONTRACT, contract_type: "other", title: "Test" }, NOW);
+    // Contract type "other": no number checks, so the model judges every rule. Each check sees only its own clause (not the rest of the contract) and rules as R1, R2, ...
     expect(sent).toHaveLength(3);
-    expect(sent[0]![1]!.content).toMatch(/^Contract "Test" \(type: employment\)\.\n\nClause to check:\n\[1\] Salary\nThe basic salary is S\$2,200[\s\S]*\nR1\. /);
+    expect(sent[0]![1]!.content).toMatch(/^Contract "Test" \(type: other\)\.\n\nClause to check:\n\[1\] Salary\nThe basic salary is S\$2,200[\s\S]*\nR1\. /);
     expect(sent[0]![1]!.content).not.toMatch(/Overtime|Restraint/);
     expect(r.method).toBe("agent");
     expect(r.findings.map((f) => [f.clause, f.provision_id, f.severity])).toEqual([
@@ -88,7 +88,7 @@ describe("the contract review agent", () => {
 
   it("reports must_check only for provisions that call for a lawyer's judgement", async () => {
     const agent = sgContractAgent({ engine: "test", chat: model((label): Record<string, Verdict> => (label === "2" ? { overtime: { verdict: "must_check", quote: "Overtime is paid", severity: "medium", issue: "Should be checked." } } : {})) });
-    const r = await agent({ text: CONTRACT, contract_type: "employment" }, NOW);
+    const r = await agent({ text: CONTRACT, contract_type: "other" }, NOW);
     expect(r.findings).toEqual([]);
     expect(r.uncertain.map((f) => f.provision_id)).toEqual(["overtime"]);
   });
@@ -107,7 +107,7 @@ describe("the contract review agent", () => {
       }, sent),
       maxTurns: 3,
     });
-    const r = await agent({ text: CONTRACT, contract_type: "employment" }, NOW);
+    const r = await agent({ text: CONTRACT, contract_type: "other" }, NOW);
     // The rejection is the last tool message the model saw before each retry.
     const retries = sent.filter((m) => shown(m).label === "2").map((m) => m.filter((x) => x.role === "tool").at(-1)?.content ?? "");
     expect(retries[1]).toMatch(/Give a verdict for every rule shown; missing: R\d/);
@@ -117,10 +117,10 @@ describe("the contract review agent", () => {
 
   it("drops a rule that was not shown, and fails over to the rules when the model is down", async () => {
     const agent = sgContractAgent({ engine: "test", chat: model((label) => (label === "1" ? [{ rule: "R9", verdict: "conflict", quote: "paid by the 20th day", severity: "high", issue: "A rule that was not shown." }] : {})), maxTurns: 1 });
-    const r = await agent({ text: CONTRACT, contract_type: "employment" }, NOW);
+    const r = await agent({ text: CONTRACT, contract_type: "other" }, NOW);
     expect(r.findings).toEqual([]);
     expect(r.fallback_reason).toMatch(/Partial check: the check of clause 1 \(max_turns/);
-    const down = await sgContractAgent({ engine: "test", chat: model(() => "fail") })({ text: CONTRACT, contract_type: "employment" }, NOW);
+    const down = await sgContractAgent({ engine: "test", chat: model(() => "fail") })({ text: CONTRACT, contract_type: "other" }, NOW);
     expect(down).toMatchObject({ method: "none", findings: [] });
     expect(down.fallback_reason).toMatch(/did not finish any clause check .*model_error: model down/);
   });

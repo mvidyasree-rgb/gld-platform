@@ -42,7 +42,7 @@ export class DraftReviewService {
       clause_number: f.clause,
       excerpt: f.quote,
       issue: `"${f.quote}": ${f.issue}`,
-      guidance: `GLD's Singapore knowledge base, ${f.provision_title} (${f.basis}): ${f.rule} Checked by the contract review agent, not by a lawyer: confirm before relying on it.`,
+      guidance: `GLD's Singapore knowledge base, ${f.provision_title} (${f.basis}): ${f.rule} ${f.checked_by === "code" ? "The figure in the clause was compared with this rule automatically" : "Checked by the contract review agent"}, not by a lawyer: confirm before relying on it.`,
     }));
     const all = [...r.findings, ...agentFindings];
     const risk = agentFindings.length ? summarizeRisk(all) : r.risk_summary;
