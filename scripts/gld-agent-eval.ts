@@ -2,6 +2,10 @@
 //
 //   npm run agent-eval                 # Ollama on this machine, default model
 //   GLD_OLLAMA_MODEL=qwen3:8b npm run agent-eval
+//   GLD_RESEARCH_AGENT=bedrock npm run agent-eval    # Amazon Bedrock (AWS sign-in needed)
+//
+// With PRICE_IN_PER_M and PRICE_OUT_PER_M (USD per million tokens, from the provider's price list)
+// it also prints what the run cost.
 //
 // For each question: does each method find at least one expected provision ("hit"), what did the
 // agent pick that is not expected (to review by hand: not necessarily wrong), and how long it took.
@@ -22,10 +26,10 @@ const CASES: { q: string; expect: string[] }[] = [
   { q: "How do I register a trademark for my company's brand name in Singapore?", expect: [] },
 ];
 
-const agent = researchAgentFromEnv({ ...process.env, GLD_RESEARCH_AGENT: "ollama" })!;
+const agent = researchAgentFromEnv({ ...process.env, GLD_RESEARCH_AGENT: process.env.GLD_RESEARCH_AGENT || "ollama" })!;
 console.log(`Agent: ${agent.label}\n`);
 const now = new Date();
-let kwHits = 0, agHits = 0, agFallbacks = 0, totalMs = 0;
+let kwHits = 0, agHits = 0, agFallbacks = 0, totalMs = 0, tokIn = 0, tokOut = 0;
 for (const c of CASES) {
   const kw = searchSgKnowledge(c.q, now).map((m) => m.provision.id);
   const r = await agent.retriever(c.q, now);
@@ -35,12 +39,20 @@ for (const c of CASES) {
   agHits += r.method === "agent" && hit(ag) ? 1 : 0;
   agFallbacks += r.method === "agent" ? 0 : 1;
   totalMs += r.ms;
+  tokIn += r.tokens.prompt;
+  tokOut += r.tokens.output;
   console.log(`Q: ${c.q}`);
   console.log(`   expected: ${c.expect.join(", ") || "(nothing relevant)"}`);
   console.log(`   keyword:  ${hit(kw) ? "HIT " : "miss"} ${kw.join(", ") || "(none)"}`);
-  console.log(`   agent:    ${r.method !== "agent" ? `FELL BACK (${r.stop})` : hit(ag) ? "HIT " : "miss"} ${ag.join(", ") || "(none)"}  [${(r.ms / 1000).toFixed(0)} s, ${r.steps.length} steps]`);
+  console.log(`   agent:    ${r.method !== "agent" ? `FELL BACK (${r.stop})` : hit(ag) ? "HIT " : "miss"} ${ag.join(", ") || "(none)"}  [${(r.ms / 1000).toFixed(0)} s, ${r.steps.length} steps, ${r.tokens.prompt}+${r.tokens.output} tokens]`);
   const extra = ag.filter((id) => !c.expect.includes(id));
   if (r.method === "agent" && extra.length) console.log(`   also picked (review): ${extra.join(", ")}`);
   console.log();
 }
 console.log(`Keyword search: ${kwHits}/${CASES.length} hit. Agent: ${agHits}/${CASES.length} hit, ${agFallbacks} fell back to keywords. Agent time: ${(totalMs / 1000).toFixed(0)} s in all, ${(totalMs / 1000 / CASES.length).toFixed(0)} s per question.`);
+console.log(`Tokens: ${tokIn} read, ${tokOut} written (${Math.round(tokIn / CASES.length)} + ${Math.round(tokOut / CASES.length)} per question).`);
+const pin = Number(process.env.PRICE_IN_PER_M), pout = Number(process.env.PRICE_OUT_PER_M);
+if (pin > 0 && pout > 0) {
+  const usd = (tokIn * pin + tokOut * pout) / 1e6;
+  console.log(`Cost at $${pin}/M in and $${pout}/M out: $${usd.toFixed(5)} for ${CASES.length} questions, $${(usd / CASES.length).toFixed(6)} per question, about $${((usd / CASES.length) * 1000).toFixed(2)} per 1,000 questions.`);
+}

@@ -13,6 +13,7 @@
 import { RuntimeConfigError } from "../runtime.js";
 import { loadSgKnowledge, searchSgKnowledge, type SgMatch, type SgProvision } from "../knowledge/sg_kb.js";
 import { DEFAULT_OLLAMA_MODEL, DEFAULT_OLLAMA_URL, ollamaChat, type ChatFn } from "../ollama.js";
+import { bedrockChat, DEFAULT_BEDROCK_MODEL, DEFAULT_BEDROCK_REGION } from "../bedrock.js";
 import { runAgent, type AgentRun, type AgentStep, type AgentTool } from "./loop.js";
 
 export const SG_AGENT_MAX_PICKS = 5;
@@ -29,11 +30,13 @@ export interface KnowledgeRetrieval {
   stop: AgentRun<unknown>["stop"] | null;
   steps: AgentStep[];
   ms: number;
+  /** Model tokens read and written by the agent (for cost); zero for the keyword search. */
+  tokens: { prompt: number; output: number };
 }
 export type KnowledgeRetriever = (text: string, now: Date) => Promise<KnowledgeRetrieval>;
 
 /** The keyword search on its own (the agent is off). */
-export const keywordRetriever: KnowledgeRetriever = async (text, now) => ({ matches: searchSgKnowledge(text, now), method: "keyword", engine: null, fallback_reason: null, stop: null, steps: [], ms: 0 });
+export const keywordRetriever: KnowledgeRetriever = async (text, now) => ({ matches: searchSgKnowledge(text, now), method: "keyword", engine: null, fallback_reason: null, stop: null, steps: [], ms: 0, tokens: { prompt: 0, output: 0 } });
 
 const STOP = new Set("the and for with that this what when where which who how can does must should would will may are was were has have had not but our your their its from into about under over than then they them you any all per its there here been being also only such very more most some other".split(" "));
 const terms = (q: string) => [...new Set(q.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOP.has(w)).map((w) => (w.length > 4 && w.endsWith("s") ? w.slice(0, -1) : w)))];
@@ -127,28 +130,29 @@ export function sgResearchAgent(o: { chat: ChatFn; engine: string; maxTurns?: nu
     if (run.stop === "finished" && run.value) {
       // Rank as chosen; `matched` stays empty because the model, not a keyword, made the choice.
       const matches: SgMatch[] = run.value.map((id, i) => ({ provision: byId.get(id)!, score: run.value!.length - i, matched: [] }));
-      return { matches, method: "agent", engine: o.engine, fallback_reason: null, stop: run.stop, steps: run.steps, ms: run.ms };
+      return { matches, method: "agent", engine: o.engine, fallback_reason: null, stop: run.stop, steps: run.steps, ms: run.ms, tokens: run.tokens };
     }
-    return { matches: searchSgKnowledge(question, now), method: "keyword", engine: o.engine, fallback_reason: `The research agent did not finish (${run.stop}${run.error ? `: ${run.error}` : ""}), so the keyword search was used.`, stop: run.stop, steps: run.steps, ms: run.ms };
+    return { matches: searchSgKnowledge(question, now), method: "keyword", engine: o.engine, fallback_reason: `The research agent did not finish (${run.stop}${run.error ? `: ${run.error}` : ""}), so the keyword search was used.`, stop: run.stop, steps: run.steps, ms: run.ms, tokens: run.tokens };
   };
 }
 
 /**
  * The retriever chosen by the environment:
- *   GLD_RESEARCH_AGENT   "off" (default) or "ollama"
+ *   GLD_RESEARCH_AGENT   "off" (default), "ollama" or "bedrock"
  *   GLD_OLLAMA_URL       default http://127.0.0.1:11434
  *   GLD_OLLAMA_MODEL     default qwen3:4b-instruct-2507-q4_K_M
+ *   GLD_BEDROCK_REGION   default ap-south-1 (Mumbai)
+ *   GLD_BEDROCK_MODEL    default qwen.qwen3-32b-v1:0
  *   GLD_AGENT_MAX_TURNS  1-12, default 6
  *   GLD_AGENT_TIMEOUT_S  10-600, default 120
+ * Bedrock credentials come from the standard AWS settings (AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY,
+ * or a profile); use an AWS user allowed only bedrock:InvokeModel.
  */
 export function researchAgentFromEnv(env: NodeJS.ProcessEnv): { retriever: KnowledgeRetriever; label: string } | null {
   const mode = env.GLD_RESEARCH_AGENT?.trim().toLowerCase() || "off";
   if (mode === "off") return null;
-  if (mode !== "ollama") throw new RuntimeConfigError(`GLD_RESEARCH_AGENT must be "off" or "ollama" (got "${mode}").`);
-  const url = env.GLD_OLLAMA_URL?.trim() || DEFAULT_OLLAMA_URL;
-  if (!/^https?:\/\/[^\s/]+(:\d+)?\/?$/.test(url)) throw new RuntimeConfigError("GLD_OLLAMA_URL must be like http://127.0.0.1:11434.");
-  const model = env.GLD_OLLAMA_MODEL?.trim() || DEFAULT_OLLAMA_MODEL;
-  if (!/^[A-Za-z0-9][A-Za-z0-9._:\/-]{0,99}$/.test(model)) throw new RuntimeConfigError("GLD_OLLAMA_MODEL is not a valid model name.");
+  if (mode !== "ollama" && mode !== "bedrock") throw new RuntimeConfigError(`GLD_RESEARCH_AGENT must be "off", "ollama" or "bedrock" (got "${mode}").`);
+  const modelName = /^[A-Za-z0-9][A-Za-z0-9._:\/-]{0,99}$/;
   const num = (name: string, def: number, min: number, max: number) => {
     const v = env[name]?.trim();
     if (!v) return def;
@@ -158,6 +162,18 @@ export function researchAgentFromEnv(env: NodeJS.ProcessEnv): { retriever: Knowl
   };
   const maxTurns = num("GLD_AGENT_MAX_TURNS", 6, 1, 12);
   const timeoutMs = num("GLD_AGENT_TIMEOUT_S", 120, 10, 600) * 1000;
+  if (mode === "bedrock") {
+    const region = env.GLD_BEDROCK_REGION?.trim() || DEFAULT_BEDROCK_REGION;
+    if (!/^[a-z]{2}(-[a-z]+)+-\d$/.test(region)) throw new RuntimeConfigError("GLD_BEDROCK_REGION must be an AWS region like ap-south-1.");
+    const model = env.GLD_BEDROCK_MODEL?.trim() || DEFAULT_BEDROCK_MODEL;
+    if (!modelName.test(model)) throw new RuntimeConfigError("GLD_BEDROCK_MODEL is not a valid model id.");
+    const chat = bedrockChat({ region, model });
+    return { retriever: sgResearchAgent({ chat, engine: `bedrock:${model}`, maxTurns, timeoutMs }), label: `Amazon Bedrock ${model} in ${region}` };
+  }
+  const url = env.GLD_OLLAMA_URL?.trim() || DEFAULT_OLLAMA_URL;
+  if (!/^https?:\/\/[^\s/]+(:\d+)?\/?$/.test(url)) throw new RuntimeConfigError("GLD_OLLAMA_URL must be like http://127.0.0.1:11434.");
+  const model = env.GLD_OLLAMA_MODEL?.trim() || DEFAULT_OLLAMA_MODEL;
+  if (!modelName.test(model)) throw new RuntimeConfigError("GLD_OLLAMA_MODEL is not a valid model name.");
   const chat = ollamaChat({ url, model });
   return { retriever: sgResearchAgent({ chat, engine: `ollama:${model}`, maxTurns, timeoutMs }), label: `Ollama ${model} at ${url}` };
 }

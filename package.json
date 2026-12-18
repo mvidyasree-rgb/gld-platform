@@ -27,6 +27,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
+    "@aws-sdk/client-bedrock-runtime": "^3.1193.0",
     "unpdf": "^3.1.0",
     "zod": "^4.6.7"
   },

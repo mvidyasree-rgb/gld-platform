@@ -11,8 +11,12 @@ export interface ChatMessage {
   tool_calls?: ToolCall[];
   /** For role "tool": which tool produced this result. */
   tool_name?: string;
+  /** For role "tool": the id of the call it answers, when the model gave one (Bedrock needs it). */
+  tool_call_id?: string;
 }
 export interface ToolCall {
+  /** Set by models that number their calls (Bedrock, some Ollama versions). */
+  id?: string;
   function: { name: string; arguments: Record<string, unknown> | string };
 }
 export interface ToolSpec {

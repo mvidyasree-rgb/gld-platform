@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { callFromText, runAgent, type AgentTool } from "../src/gld/agents/loop.js";
 import { researchAgentFromEnv, sgResearchAgent, textSearch } from "../src/gld/agents/sg_research.js";
 import { loadSgKnowledge } from "../src/gld/knowledge/sg_kb.js";
+import { bedrockChat, toConverse } from "../src/gld/bedrock.js";
 import { ollamaChat, OllamaError, type ChatFn, type ChatMessage, type ChatReply } from "../src/gld/ollama.js";
 import { createPlatform, type Platform } from "../src/gld/platform.js";
 import { createGldServer } from "../src/gld/server.js";
@@ -159,7 +160,7 @@ describe("the Singapore research agent", () => {
     expect(researchAgentFromEnv({})).toBeNull();
     expect(researchAgentFromEnv({ GLD_RESEARCH_AGENT: "off" })).toBeNull();
     expect(researchAgentFromEnv({ GLD_RESEARCH_AGENT: "ollama" })!.label).toBe("Ollama qwen3:4b-instruct-2507-q4_K_M at http://127.0.0.1:11434");
-    expect(() => researchAgentFromEnv({ GLD_RESEARCH_AGENT: "gpt" })).toThrow(/"off" or "ollama"/);
+    expect(() => researchAgentFromEnv({ GLD_RESEARCH_AGENT: "gpt" })).toThrow(/"off", "ollama" or "bedrock"/);
     expect(() => researchAgentFromEnv({ GLD_RESEARCH_AGENT: "ollama", GLD_OLLAMA_URL: "ftp://x" })).toThrow(/GLD_OLLAMA_URL/);
     expect(() => researchAgentFromEnv({ GLD_RESEARCH_AGENT: "ollama", GLD_AGENT_MAX_TURNS: "50" })).toThrow(/1 to 12/);
   });
@@ -253,5 +254,84 @@ describe("answers with the research agent on", () => {
     const a = await ask("Do we need to register for provident fund contributions for new employees in Bengaluru, India?", "India");
     expect(a.knowledge_retrieval).toBeUndefined();
     expect(a.knowledge_sources).toBeUndefined();
+  });
+});
+
+describe("the Bedrock client", () => {
+  type Sent = { input: any };
+  function fakeClient(replies: (any | Error)[]) {
+    const sent: Sent[] = [];
+    let i = 0;
+    return {
+      sent,
+      send: async (command: any) => {
+        sent.push({ input: command.input });
+        const r = replies[Math.min(i++, replies.length - 1)];
+        if (r instanceof Error) throw r;
+        return r;
+      },
+    };
+  }
+  const tools = [{ type: "function" as const, function: { name: "search", description: "Search.", parameters: { type: "object", properties: { query: { type: "string" } } } } }];
+
+  it("converts the conversation to Converse turns, matching tool results to their calls", () => {
+    const { system, messages } = toConverse(
+      [
+        { role: "system", content: "S" },
+        { role: "user", content: "Q" },
+        { role: "assistant", content: "", tool_calls: [{ id: "t1", function: { name: "search", arguments: { query: "notice" } } }] },
+        { role: "tool", tool_name: "search", tool_call_id: "t1", content: "notice-contractual | Termination" },
+        { role: "user", content: "This is your last turn." },
+      ],
+      true,
+    );
+    expect(system).toBe("S");
+    expect(messages).toEqual([
+      { role: "user", content: [{ text: "Q" }] },
+      { role: "assistant", content: [{ toolUse: { toolUseId: "t1", name: "search", input: { query: "notice" } } }] },
+      { role: "user", content: [{ toolResult: { toolUseId: "t1", content: [{ text: "notice-contractual | Termination" }] } }, { text: "This is your last turn." }] },
+    ]);
+  });
+
+  it("without native tools, tool results travel as plain text", () => {
+    const { messages } = toConverse([{ role: "user", content: "Q" }, { role: "assistant", content: '{"name":"search","arguments":{"query":"x"}}' }, { role: "tool", tool_name: "search", content: "r" }], false);
+    expect(messages[2]).toEqual({ role: "user", content: [{ text: "Result of search:\nr" }] });
+  });
+
+  it("sends the tools and reads tool calls and token counts back", async () => {
+    const client = fakeClient([{ output: { message: { role: "assistant", content: [{ toolUse: { toolUseId: "abc", name: "search", input: { query: "notice" } } }] } }, usage: { inputTokens: 300, outputTokens: 20 } }]);
+    const chat = bedrockChat({ client, model: "qwen.qwen3-32b-v1:0" });
+    const r = await chat([{ role: "system", content: "S" }, { role: "user", content: "Q" }], tools);
+    expect(client.sent[0]!.input).toMatchObject({ modelId: "qwen.qwen3-32b-v1:0", system: [{ text: "S" }], inferenceConfig: { temperature: 0 }, toolConfig: { tools: [{ toolSpec: { name: "search" } }] } });
+    expect(r).toEqual({ content: "", tool_calls: [{ id: "abc", function: { name: "search", arguments: { query: "notice" } } }], prompt_tokens: 300, output_tokens: 20 });
+  });
+
+  it("drops hidden reasoning from the reply text", async () => {
+    const client = fakeClient([{ output: { message: { role: "assistant", content: [{ text: '<think>let me see</think>\n{"ids": []}' }] } } }]);
+    expect((await bedrockChat({ client })([{ role: "user", content: "Q" }], [])).content).toBe('{"ids": []}');
+  });
+
+  it("switches to tools-in-the-prompt when the model refuses tool definitions", async () => {
+    const refused = Object.assign(new Error("This model doesn't support tool use."), { name: "ValidationException" });
+    const client = fakeClient([refused, { output: { message: { role: "assistant", content: [{ text: '{"name": "search", "arguments": {"query": "notice"}}' }] } } }]);
+    const chat = bedrockChat({ client });
+    const r = await chat([{ role: "system", content: "S" }, { role: "user", content: "Q" }], tools);
+    expect(client.sent[1]!.input.toolConfig).toBeUndefined();
+    expect(client.sent[1]!.input.system[0].text).toMatch(/Tools you can call:\n- search: Search\./);
+    expect(r.content).toMatch(/"name": "search"/);
+    expect(chat.toolMode).toBe("prompt");
+  });
+
+  it("explains sign-in and access problems", async () => {
+    const expired = Object.assign(new Error("The security token included in the request is expired"), { name: "ExpiredTokenException" });
+    await expect(bedrockChat({ client: fakeClient([expired]) })([{ role: "user", content: "Q" }], [])).rejects.toThrow(/AWS sign-in problem for Bedrock/);
+    const denied = Object.assign(new Error("not authorized to perform: bedrock:InvokeModel"), { name: "AccessDeniedException" });
+    await expect(bedrockChat({ client: fakeClient([denied]) })([{ role: "user", content: "Q" }], [])).rejects.toThrow(/needs bedrock:InvokeModel/);
+  });
+
+  it("is chosen with GLD_RESEARCH_AGENT=bedrock, Mumbai and Qwen3 32B by default", () => {
+    expect(researchAgentFromEnv({ GLD_RESEARCH_AGENT: "bedrock" })!.label).toBe("Amazon Bedrock qwen.qwen3-32b-v1:0 in ap-south-1");
+    expect(researchAgentFromEnv({ GLD_RESEARCH_AGENT: "bedrock", GLD_BEDROCK_REGION: "us-east-1", GLD_BEDROCK_MODEL: "openai.gpt-oss-20b-1:0" })!.label).toBe("Amazon Bedrock openai.gpt-oss-20b-1:0 in us-east-1");
+    expect(() => researchAgentFromEnv({ GLD_RESEARCH_AGENT: "bedrock", GLD_BEDROCK_REGION: "mumbai" })).toThrow(/GLD_BEDROCK_REGION/);
   });
 });

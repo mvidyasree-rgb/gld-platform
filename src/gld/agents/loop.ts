@@ -134,7 +134,7 @@ export async function runAgent<T>(o: {
           const verdict = o.finish.accept(args);
           steps.push({ turn, tool: "finish", args, result: verdict.ok ? "accepted" : `rejected: ${verdict.error}`, ok: verdict.ok, ms: clock() - t0 });
           if (verdict.ok) return done("finished", verdict.value, null, turn);
-          messages.push({ role: "tool", tool_name: "finish", content: `Not accepted: ${verdict.error}` });
+          messages.push({ role: "tool", tool_name: "finish", ...(call.id ? { tool_call_id: call.id } : {}), content: `Not accepted: ${verdict.error}` });
           continue;
         }
         const tool = byName.get(name);
@@ -151,7 +151,7 @@ export async function runAgent<T>(o: {
           }
         }
         steps.push({ turn, tool: name, args, result: short(result), ok, ms: clock() - t0 });
-        messages.push({ role: "tool", tool_name: name, content: result });
+        messages.push({ role: "tool", tool_name: name, ...(call.id ? { tool_call_id: call.id } : {}), content: result });
       }
     }
     return done("max_turns", null, `No final answer within ${o.maxTurns} turns.`, o.maxTurns);
