@@ -3,7 +3,7 @@
 // check by reading the rules it was shown (R1, R2, ...) and the clause.
 import { describe, expect, it } from "vitest";
 import { loadContractCases, runContractEval, scoreContract } from "../src/gld/agents/contract_eval.js";
-import { contractAgentFromEnv, sgContractAgent, type ContractCheck, type ContractChecker, type ContractFinding } from "../src/gld/agents/sg_contract.js";
+import { contractAgentFromEnv, plainLabels, sgContractAgent, type ContractCheck, type ContractChecker, type ContractFinding } from "../src/gld/agents/sg_contract.js";
 import { loadSgKnowledge } from "../src/gld/knowledge/sg_kb.js";
 import type { ChatMessage, ChatReply } from "../src/gld/ollama.js";
 import { DraftReviewService } from "../src/gld/services/draft_review.js";
@@ -122,6 +122,11 @@ describe("the contract review agent", () => {
     const down = await sgContractAgent({ engine: "test", chat: model(() => "fail") })({ text: CONTRACT, contract_type: "employment" }, NOW);
     expect(down).toMatchObject({ method: "none", findings: [] });
     expect(down.fallback_reason).toMatch(/did not finish any clause check .*model_error: model down/);
+  });
+
+  it("replaces the model's rule labels (R1, R2) with rule titles in the text customers see", () => {
+    const byRef = new Map([["R1", { title: "Hours of work" }]]);
+    expect(plainLabels("Exceeds the hours allowed under R1 (see rule r1); R7 is unknown.", byRef)).toBe('Exceeds the hours allowed under the rule "Hours of work" (see the rule "Hours of work"); R7 is unknown.');
   });
 
   it("is off unless GLD_CONTRACT_AGENT is set, and rejects unknown settings", () => {

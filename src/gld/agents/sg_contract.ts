@@ -33,6 +33,14 @@ const OUTLINE_CHARS = 110;
  * Provisions whose rule asks for a lawyer's judgement rather than setting a number or a ban: a
  * "must_check" verdict is reported only for these (elsewhere the model over-used it in testing).
  */
+/** The model refers to rules as R1, R2, ...: customers see the rule's title instead. */
+export function plainLabels(text: string, byRef: Map<string, { title: string }>): string {
+  return text.replace(/\b(?:rule\s+)?(R\d{1,2})\b/gi, (m, r: string) => {
+    const p = byRef.get(r.toUpperCase());
+    return p ? `the rule "${p.title}"` : m;
+  });
+}
+
 export const MUST_CHECK_PROVISIONS = new Set(["restrictive-covenants-status"]);
 
 export type ContractSeverity = "high" | "medium" | "low";
@@ -212,7 +220,7 @@ export function sgContractAgent(o: { chat: ChatFn; engine: string; concurrency?:
                 continue;
               }
               const verdict = String(f.verdict ?? "conflict").trim().toLowerCase();
-              const finding: ContractFinding = { clause: label, heading: c.heading, quote, provision_id: p!.id, provision_title: p!.title, basis: p!.basis, url: p!.url, rule: p!.rule, severity: verdict === "must_check" ? "medium" : (severity as ContractSeverity), issue: issue.slice(0, 400) };
+              const finding: ContractFinding = { clause: label, heading: c.heading, quote, provision_id: p!.id, provision_title: p!.title, basis: p!.basis, url: p!.url, rule: p!.rule, severity: verdict === "must_check" ? "medium" : (severity as ContractSeverity), issue: plainLabels(issue, byRef).slice(0, 400) };
               // Reported: clear conflicts (high) and clauses the rule says a lawyer must check.
               // Conflicts the model marks medium or low were mostly false alarms in testing: held back.
               if (verdict === "must_check" ? MUST_CHECK_PROVISIONS.has(p!.id) : severity === "high") ok.push(finding);
