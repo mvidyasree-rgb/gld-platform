@@ -48,6 +48,8 @@ const yes = (v: string | null) => !!v && /^yes\b/i.test(v);
 const where = (c: string | null) => (c ? inCountry(c) : "your country");
 /** The lawyer a draft should be checked by, as the country calls them. */
 const lawyerFor = (c: string | null) => countryLaw(c)?.lawyer ?? "lawyer";
+/** The lawyer title with its article: "an advocate and solicitor", "a lawyer". */
+const aLawyer = (c: string | null) => { const l = lawyerFor(c); return `${/^[aeiou]/i.test(l) ? "an" : "a"} ${l}`; };
 
 function questionList(a: Record<string, string>) {
   const out: FollowUpQuestion[] = [];
@@ -411,11 +413,11 @@ const unpaidInvoice: GuidedScenario = {
       next_steps: [
         "Gather the contract or order, the invoices, proof of delivery and your reminders.",
         keep && !chased ? "Send the draft payment demand as a firm but polite reminder, with a clear date to pay." : "Send the draft payment demand, with a clear final date to pay.",
-        `If there is no payment by the deadline, send a ${noticeName(country)}${country === "India" ? "" : `, ideally through a ${lawyerFor(country)}`}. GLD can prepare it: ask "I need to send a legal notice to my customer for non-payment".`,
+        `If there is no payment by the deadline, send a ${noticeName(country)}${country === "India" ? "" : `, ideally through ${aLawyer(country)}`}. GLD can prepare it: ask "I need to send a legal notice to my customer for non-payment".`,
         ...(country === "India" && /^yes/i.test(val(a, "msme") ?? "") ? ["As a registered micro or small enterprise, you can file a reference with the MSE Facilitation Council through MSME Samadhaan."] : []),
         `If it is still unpaid, consider ${forum(country)}, or arbitration if your contract requires it.`,
       ],
-      attorney_message: `A ${lawyerFor(country)} in ${where(country)} can send a ${formalNotice(country)} on your behalf and advise on the best forum to recover the debt. A notice from a lawyer is often what gets a customer to pay.`,
+      attorney_message: `${aLawyer(country).replace(/^a/, "A")} in ${where(country)} can send a ${formalNotice(country)} on your behalf and advise on the best forum to recover the debt. A notice from a lawyer is often what gets a customer to pay.`,
     };
   },
 };
@@ -443,7 +445,7 @@ const sendNotice: GuidedScenario = {
         "Diarise the deadline. If the customer replies with a dispute, don't ignore it: respond in writing.",
         `If it is still unpaid after the deadline, ${val(a, "next_step") && !/not decided/i.test(val(a, "next_step")!) ? val(a, "next_step")!.charAt(0).toLowerCase() + val(a, "next_step")!.slice(1).replace("msme", "MSME") : "decide whether to start a claim, mediation or arbitration"}.`,
       ],
-      attorney_message: `Have a ${lawyerFor(country)} in ${where(country)} check this notice before it goes out. ${country === "India" ? "In India, legal notices are normally sent by an advocate." : `A notice sent by a ${lawyerFor(country)} usually carries more weight.`}`,
+      attorney_message: `Have ${aLawyer(country)} in ${where(country)} check this notice before it goes out. ${country === "India" ? "In India, legal notices are normally sent by an advocate." : `A notice sent by ${aLawyer(country)} usually carries more weight.`}`,
     };
   },
 };
@@ -579,7 +581,7 @@ const noticeReceived: GuidedScenario = {
     const partly = /partly/i.test(position);
     const checklist: Item[] = [];
     checklist.push(court
-      ? item("Court papers: strict deadline", `A summons or claim has a strict deadline to respond${country === "Philippines" ? " (for a civil summons, generally 30 calendar days to file an answer)" : ""}. ${law?.received.court ? `${law.received.court} ` : "Missing it can lead to a judgment against you without a hearing. "}Instruct a ${lawyerFor(country)} now.`, "risk", country === "Philippines" ? "Rules of Civil Procedure (2019 amendments), Rule 11" : law?.received.courtBasis || null)
+      ? item("Court papers: strict deadline", `A summons or claim has a strict deadline to respond${country === "Philippines" ? " (for a civil summons, generally 30 calendar days to file an answer)" : ""}. ${law?.received.court ? `${law.received.court} ` : "Missing it can lead to a judgment against you without a hearing. "}Instruct ${aLawyer(country)} now.`, "risk", country === "Philippines" ? "Rules of Civil Procedure (2019 amendments), Rule 11" : law?.received.courtBasis || null)
       : item("Deadline", `Reply within the deadline in the notice (${val(a, "response_deadline") ?? "check the notice"}). There is usually no legal duty to reply to a private notice, but a measured reply on time protects your position and is often expected by courts.`, short ? "risk" : "required", country === "United Kingdom" ? "Practice Direction – Pre-Action Conduct (reply within a reasonable time: 14 days in a straightforward case, up to 3 months in a very complex one)" : null));
     checklist.push(item("Don't admit liability", "Don't admit fault in calls, emails or messages while you assess the claim. Mark settlement discussions \"without prejudice\".", "required"));
     checklist.push(item("Preserve evidence", "Keep the contract, specifications, delivery records, communications and anything showing the customer's own failures. Don't delete messages.", "required"));

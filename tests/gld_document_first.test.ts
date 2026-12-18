@@ -234,6 +234,18 @@ describe("document-first workspace over HTTP", () => {
     expect(a.executive_summary).toMatch(/^High risk\. A qualified lawyer should review this matter before you act on it\. Don't ignore it/);
   });
 
+  it.each([
+    "My customer is refusing to pay the invoice that is due",
+    "I need to send a legal notice to my customer for non payment",
+  ])("writes \"an advocate and solicitor\" for Singapore (%s)", async (description) => {
+    const c = await customer("Singapore");
+    let m = (await c.post("/matters", { description })).body;
+    for (let i = 0; i < 10 && m.triage.missing_info.length; i++) m = (await c.post(`/matters/${m.id}/answers`, { answers: Object.fromEntries(m.triage.missing_info.map((q: any) => [q.id, q.id === "country" ? "Singapore" : (q.options?.[0] ?? "Not sure")])) })).body;
+    const a = (await c.post(`/matters/${m.id}/analyse`)).body.answer;
+    expect(a.attorney_message).toMatch(/\b[Aa]n advocate and solicitor in Singapore\b/);
+    expect(JSON.stringify(a)).not.toMatch(/\ba advocate\b/i);
+  });
+
   it("names the Philippine demand letter once (no \"formal formal\")", async () => {
     const c = await customer();
     let m = (await c.post("/matters", { description: "My customer is refusing to pay the invoice that is due" })).body;
