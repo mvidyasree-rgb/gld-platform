@@ -28,7 +28,6 @@ const CLAUSE_LIMIT = 3_000;
 const MAX_CLAUSES = 60;
 const CANDIDATES_PER_CLAUSE = 4;
 const RULE_CHARS = 450;
-const OUTLINE_CHARS = 110;
 /**
  * Provisions whose rule asks for a lawyer's judgement rather than setting a number or a ban: a
  * "must_check" verdict is reported only for these (elsewhere the model over-used it in testing).
@@ -90,7 +89,7 @@ Give one verdict for EVERY rule (R1, R2, ...). For each, first write clause_says
 - "complies": the clause meets the rule or gives more than the minimum (more leave, earlier payment, higher pay, equal notice). Use this even if whether the rule applies depends on facts.
 - "not_relevant": the clause does not set a term on the rule's topic. A clause that does not mention the topic is not_relevant, never a conflict.
 
-For each conflict or must_check, also give: quote (copy the clause's exact words that cause the problem), severity (high: breaks a mandatory rule if the rule applies; medium: may break it depending on facts, or must be checked; low: minor), issue (one sentence). If whether the rule applies depends on facts (for example the employee's salary), use the contract outline; if still unclear, use medium and say what it depends on.`;
+For each conflict or must_check, also give: quote (copy the clause's exact words that cause the problem), severity (high: breaks a mandatory rule if the rule applies; medium: may break it depending on facts, or must be checked; low: minor), issue (one sentence). Judge only the words of this clause. Do not assume facts the clause does not state (for example a salary, a work pass or a sector mentioned elsewhere): if the clause does not itself set a term on the rule's topic, the verdict is not_relevant. If the clause sets such a term but whether the rule applies depends on facts it does not state, use medium and say what it depends on.`;
 
 const norm = (s: string) =>
   s
@@ -135,8 +134,9 @@ export function sgContractAgent(o: { chat: ChatFn; engine: string; concurrency?:
     const usable = loadSgKnowledge(now).provisions.filter((p) => p.status !== "expired");
     const all = splitClauses(input.text);
     const clauses = all.slice(0, MAX_CLAUSES);
-    const outline = clauses.map((c) => `[${labelOf(c)}] ${c.text.replace(/\s+/g, " ").slice(0, OUTLINE_CHARS)}`).join("\n");
-    const head = `Contract${input.title ? ` "${input.title.slice(0, 200)}"` : ""} (type: ${input.contract_type}). Outline:\n${outline}`;
+    // Only the clause itself is shown (not the rest of the contract): with an outline, the model
+    // borrowed facts from other clauses and flagged clauses that set no such term.
+    const head = `Contract${input.title ? ` "${input.title.slice(0, 200)}"` : ""} (type: ${input.contract_type}).`;
     const work = clauses.map((c) => ({ c, cands: clauseCandidates(c, usable, now) })).filter((w) => w.cands.length && w.c.text.trim().length >= 15);
 
     const results = await pool(work, o.concurrency ?? 4, async ({ c, cands }) => {

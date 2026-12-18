@@ -70,9 +70,10 @@ describe("the contract review agent", () => {
       }, sent),
     });
     const r = await agent({ text: CONTRACT, contract_type: "employment", title: "Test" }, NOW);
-    // Each check sees the whole contract as an outline, its own clause in full, and rules as R1, R2, ...
+    // Each check sees only its own clause (not the rest of the contract) and rules as R1, R2, ...
     expect(sent).toHaveLength(3);
-    expect(sent[0]![1]!.content).toMatch(/Outline:\n\[1\] Salary The basic salary[\s\S]*Clause to check:\n\[1\] Salary\nThe basic salary is S\$2,200[\s\S]*\nR1\. /);
+    expect(sent[0]![1]!.content).toMatch(/^Contract "Test" \(type: employment\)\.\n\nClause to check:\n\[1\] Salary\nThe basic salary is S\$2,200[\s\S]*\nR1\. /);
+    expect(sent[0]![1]!.content).not.toMatch(/Overtime|Restraint/);
     expect(r.method).toBe("agent");
     expect(r.findings.map((f) => [f.clause, f.provision_id, f.severity])).toEqual([
       ["1", "salary-payment-timing", "high"],
