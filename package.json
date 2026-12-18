@@ -24,7 +24,8 @@
     "contract-eval": "tsx scripts/gld-contract-eval.ts",
     "uat-data": "tsx scripts/gld-uat-data.ts",
     "backup": "tsx scripts/gld-backup.ts",
-    "cleanup:plaintext": "tsx scripts/gld-cleanup-plaintext.ts"
+    "cleanup:plaintext": "tsx scripts/gld-cleanup-plaintext.ts",
+    "purge:test-matters": "tsx scripts/gld-purge-test-matters.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
