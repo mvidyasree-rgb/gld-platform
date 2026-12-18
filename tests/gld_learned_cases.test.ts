@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadEvalQuestions, runEval, scorePicks } from "../src/gld/agents/eval.js";
-import { keywordRetriever, sgResearchAgent } from "../src/gld/agents/sg_research.js";
+import { keywordRetriever, sgResearchAgent, stem } from "../src/gld/agents/sg_research.js";
 import type { ChatMessage, ChatReply } from "../src/gld/ollama.js";
 import { createPlatform, type Platform } from "../src/gld/platform.js";
 import { createGldServer } from "../src/gld/server.js";
@@ -63,6 +63,13 @@ describe("learned cases", () => {
     const hits = similarCases("How much notice must we give to end a staff member's employment?", cases);
     expect(hits).toEqual([{ summary: cases[0]!.case_summary, relevant: ["notice-statutory-minimum"], not_relevant: ["probation-notice"] }]);
     expect(similarCases("How do I register a trademark?", cases)).toEqual([]);
+  });
+
+  it("folds word forms, so a question matches a case written differently", () => {
+    expect(["dismissed", "dismissing", "dismiss", "policies", "workers", "business", "need"].map(stem)).toEqual(["dismiss", "dismiss", "dismiss", "policy", "worker", "business", "need"]);
+    // Seen on UAT: "dismiss" in the question did not match "dismissed" in the lawyer's summary.
+    const c = fb("3", "Employer asks whether an employee who keeps missing work can be dismissed without notice", ["termination-without-notice-breach"], [], ["misconduct-due-inquiry"]);
+    expect(similarCases("An employee keeps missing work. Can we dismiss them without notice?", [c])).toHaveLength(1);
   });
 
   it("the agent is shown similar cases and may choose their provisions without searching", async () => {

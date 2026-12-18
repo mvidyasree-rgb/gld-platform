@@ -768,7 +768,13 @@
         "last day of notice",
         "1 week",
         "termination",
-        "resignation"
+        "resignation",
+        "employment ends",
+        "employment ended",
+        "job ended",
+        "job ends",
+        "cancel the pass",
+        "cancel the work permit"
       ],
       "verification": {
         "source_checked": {
@@ -809,7 +815,12 @@
         "one-way ticket",
         "14 days",
         "home country",
-        "overstaying"
+        "overstaying",
+        "send home",
+        "trip home",
+        "flight home",
+        "ticket home",
+        "return home"
       ],
       "verification": {
         "source_checked": {

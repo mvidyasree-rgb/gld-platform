@@ -261,7 +261,12 @@
         "dismissal",
         "downgrade",
         "suspension",
-        "hearing"
+        "hearing",
+        "theft",
+        "stealing",
+        "stole",
+        "fraud",
+        "dishonesty"
       ],
       "verification": {
         "source_checked": {

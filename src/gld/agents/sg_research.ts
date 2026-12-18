@@ -39,8 +39,17 @@ export type KnowledgeRetriever = (text: string, now: Date) => Promise<KnowledgeR
 export const keywordRetriever: KnowledgeRetriever = async (text, now) => ({ matches: searchSgKnowledge(text, now), method: "keyword", engine: null, fallback_reason: null, stop: null, steps: [], ms: 0, tokens: { prompt: 0, output: 0 } });
 
 const STOP = new Set("the and for with that this what when where which who how can does must should would will may are was were has have had not but our your their its from into about under over than then they them you any all per its there here been being also only such very more most some other".split(" "));
-/** The informative words of a text (lower case, no stop words, simple plural folding). */
-export const terms = (q: string): string[] => [...new Set(q.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOP.has(w)).map((w) => (w.length > 4 && w.endsWith("s") ? w.slice(0, -1) : w)))];
+/** Folds simple English word forms together: dismissed/dismissing/dismiss, policies/policy, days/day. */
+export function stem(w: string): string {
+  if (w.length > 5 && w.endsWith("ies")) return w.slice(0, -3) + "y";
+  if (w.length > 6 && w.endsWith("ing")) return w.slice(0, -3);
+  if (w.length > 5 && w.endsWith("ed")) return w.slice(0, -2);
+  if (w.length > 4 && w.endsWith("s") && !w.endsWith("ss")) return w.slice(0, -1);
+  return w;
+}
+
+/** The informative words of a text (lower case, no stop words, simple word-form folding). */
+export const terms = (q: string): string[] => [...new Set(q.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOP.has(w)).map(stem))];
 
 /**
  * Plain-word search over titles, keywords and rule text, for questions phrased unlike the keywords.
@@ -66,7 +75,7 @@ export function textSearch(query: string, provisions: SgProvision[], limit = RES
 const SYSTEM = `You help a legal service find which provisions of its Singapore knowledge base are relevant to a customer's question. You do not answer the question yourself.
 
 How to work:
-1. Call search with a few legal keywords. Searching 2 or 3 times with different wording is good (for example "notice period termination", then "resignation notice").
+1. Call search with a few legal keywords. Searching 2 or 3 times with different wording is good (for example "notice period termination", then "resignation notice"). Customers write in everyday words: also search the legal terms for what they describe (for example "sacked" is dismissal; "pay cut" is a salary deduction; "boss reading my emails" is monitoring and personal data).
 2. If a title is unclear, call read with its id to see the rule.
 3. Call finish with the ids of the provisions that directly address the question, most relevant first, at most ${SG_AGENT_MAX_PICKS}. If none is relevant, call finish with an empty list.
 
