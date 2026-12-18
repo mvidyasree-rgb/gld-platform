@@ -171,6 +171,12 @@ export const ReviewOutputSchema = z
     redlines: z.array(z.object({ clause: nullableString, action: s, original: nullableString, proposed: s, rationale: s }).strict()),
     clauses_reviewed: z.number(),
     disclaimer: s,
+    /** The Singapore contract review agent, when it ran (findings with source "agent"). */
+    agent: z
+      .object({ method: z.enum(["agent", "none"]), engine: nullableString, fallback_reason: nullableString, findings: z.number(), dropped: z.number(), ms: z.number(), tokens: z.object({ prompt: z.number(), output: z.number() }).strict() })
+      .strict()
+      .nullable()
+      .optional(),
   })
   .strict();
 export type ReviewOutput = z.infer<typeof ReviewOutputSchema>;

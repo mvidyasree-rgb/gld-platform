@@ -198,7 +198,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const server = createGldServer({ platform, demo: !production, secureCookies: production && process.env.GLD_SECURE_COOKIES !== "0", trustProxy: process.env.GLD_TRUST_PROXY === "1", ...(production ? { bench: false as const } : {}) });
   server.listen(port, host, () => {
     console.log(`Global Legal Desk on http://${host}:${port}${production ? "  (production mode)" : "  (bench: /bench)"}`);
-    console.log(`Data: ${memory ? "in memory" : file}. AI: ${platform.ai.active === "rules" ? "rules engine (no AI model configured)" : platform.ai.active === "gemini" ? "Gemini" : "Claude"}. Payments: ${platform.runtime.payments}. Law source watcher: ${watching ? "on (daily, each source weekly)" : "off"}. Research agent: ${platform.researchAgent ?? "off (keyword search)"}.`);
+    console.log(`Data: ${memory ? "in memory" : file}. AI: ${platform.ai.active === "rules" ? "rules engine (no AI model configured)" : platform.ai.active === "gemini" ? "Gemini" : "Claude"}. Payments: ${platform.runtime.payments}. Law source watcher: ${watching ? "on (daily, each source weekly)" : "off"}. Research agent: ${platform.researchAgent ?? "off (keyword search)"}. Contract review agent: ${platform.contractAgent ?? "off (rules only)"}.`);
   });
   const stop = () => server.close(() => { platform.close(); process.exit(0); });
   process.on("SIGTERM", stop);

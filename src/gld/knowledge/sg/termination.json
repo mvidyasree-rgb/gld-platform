@@ -595,7 +595,12 @@
         "5 working days",
         "10 employees",
         "notify mom",
-        "retrenchment"
+        "retrenchment",
+        "lay off",
+        "layoffs",
+        "cut jobs",
+        "job cuts",
+        "downsizing"
       ],
       "verification": {
         "source_checked": {
@@ -678,7 +683,12 @@
         "one month",
         "singaporean core",
         "last resort",
-        "redundancy"
+        "redundancy",
+        "lay off",
+        "layoffs",
+        "cut jobs",
+        "job cuts",
+        "downsizing"
       ],
       "verification": {
         "source_checked": {
@@ -883,7 +893,11 @@
         "restraint of trade",
         "restrictive covenant",
         "non-solicitation",
-        "tripartite guidelines"
+        "tripartite guidelines",
+        "competitor",
+        "compete",
+        "after leaving",
+        "solicit"
       ],
       "verification": {
         "source_checked": {

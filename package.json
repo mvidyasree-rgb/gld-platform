@@ -21,6 +21,7 @@
     "accounts": "tsx scripts/gld-accounts.ts",
     "source-watch": "tsx scripts/gld-source-watch.ts",
     "agent-eval": "tsx scripts/gld-agent-eval.ts",
+    "contract-eval": "tsx scripts/gld-contract-eval.ts",
     "uat-data": "tsx scripts/gld-uat-data.ts",
     "backup": "tsx scripts/gld-backup.ts",
     "cleanup:plaintext": "tsx scripts/gld-cleanup-plaintext.ts"

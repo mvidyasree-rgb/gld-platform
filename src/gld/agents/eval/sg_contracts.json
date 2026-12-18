@@ -1,0 +1,165 @@
+{
+  "about": "Synthetic Singapore contracts for testing the contract review agent. Written by the developers, not lawyers, and not real contracts. Each planted issue breaks a rule as stated in GLD's Singapore knowledge base: 'clause' is the clause label, 'provision' the provision that clause conflicts with, 'also_ok' other provisions that are a fair citation for it. 'clean' lists clauses written to comply: a finding on one of them counts as a false alarm.",
+  "contracts": [
+    {
+      "id": "emp-admin",
+      "title": "Employment contract: Administrative Assistant",
+      "contract_type": "employment",
+      "text": "1. Appointment\nThe Company employs the Employee as Administrative Assistant from 1 February 2027, at its office in Singapore.\n\n2. Salary\nThe Employee's basic salary is S$2,200 per month, paid by the 20th day of the following month.\n\n3. Working hours\nThe normal working hours are 8.30 am to 6.00 pm, Monday to Friday, with a one-hour lunch break.\n\n4. Overtime\nOvertime work will be paid at the Employee's hourly basic rate of pay.\n\n5. Annual leave\nThe Employee is entitled to 5 days of paid annual leave per year. Unused leave lapses at the end of each calendar year and cannot be carried forward.\n\n6. Sick leave\nAfter 3 months of service, the Employee is entitled to paid outpatient sick leave of up to 14 days a year and hospitalisation leave of up to 60 days a year, on production of a medical certificate from a registered medical practitioner.\n\n7. Termination\nThe Company may terminate this contract by giving one week's written notice. The Employee must give three months' written notice to resign.\n\n8. Governing law\nThis contract is governed by the laws of Singapore.",
+      "expect": [
+        {
+          "clause": "2",
+          "provision": "salary-payment-timing"
+        },
+        {
+          "clause": "4",
+          "provision": "overtime"
+        },
+        {
+          "clause": "5",
+          "provision": "annual-leave"
+        },
+        {
+          "clause": "5",
+          "provision": "annual-leave-carry-forward"
+        },
+        {
+          "clause": "7",
+          "provision": "notice-contractual"
+        }
+      ],
+      "clean": [
+        "1",
+        "3",
+        "6",
+        "8"
+      ]
+    },
+    {
+      "id": "emp-warehouse",
+      "title": "Employment contract: Warehouse Assistant",
+      "contract_type": "employment",
+      "text": "1. Position\nThe Employee is employed as a Warehouse Assistant (manual work) at the Company's warehouse in Singapore.\n\n2. Hours of work\nWorking hours are 7.00 am to 7.00 pm, Monday to Saturday, with a one-hour meal break.\n\n3. Rest days\nThe Employee shall work every day of the week, including Sundays, when required by the Company, and is not entitled to a fixed rest day.\n\n4. Deductions\nThe Company may deduct from the Employee's salary up to 60% of monthly salary to recover any loss or damage the Company believes the Employee caused.\n\n5. Salary\nThe Employee's basic salary is S$1,900 per month, paid on the last working day of each month.\n\n6. Retirement\nThe Employee will retire upon reaching the age of 60.\n\n7. Notice\nEither party may end the employment by giving one month's written notice or salary in lieu of notice.",
+      "expect": [
+        {
+          "clause": "2",
+          "provision": "hours-of-work"
+        },
+        {
+          "clause": "3",
+          "provision": "rest-days"
+        },
+        {
+          "clause": "4",
+          "provision": "salary-deductions"
+        },
+        {
+          "clause": "6",
+          "provision": "minimum-retirement-age"
+        }
+      ],
+      "clean": [
+        "1",
+        "5",
+        "7"
+      ]
+    },
+    {
+      "id": "emp-compliant",
+      "title": "Employment contract: Finance Executive",
+      "contract_type": "employment",
+      "text": "1. Appointment\nThe Company employs the Employee as Finance Executive from 1 March 2027.\n\n2. Salary\nThe Employee's basic salary is S$6,000 per month, paid no later than the 7th day after the end of each month.\n\n3. Annual leave\nThe Employee is entitled to 14 days of paid annual leave per year.\n\n4. Sick leave\nAfter 3 months of service, the Employee is entitled to paid outpatient sick leave of up to 14 days a year and hospitalisation leave of up to 60 days a year, with a medical certificate.\n\n5. Public holidays\nThe Employee is entitled to 11 paid public holidays each year.\n\n6. Notice\nEither party may terminate this contract by giving two months' written notice or salary in lieu of notice.\n\n7. Payslips\nThe Company will issue an itemised payslip with each salary payment.\n\n8. Personal data\nThe Company will collect, use and disclose the Employee's personal data as reasonably needed to manage the employment relationship, in line with the Personal Data Protection Act 2012.",
+      "expect": [],
+      "clean": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8"
+      ]
+    },
+    {
+      "id": "emp-sales",
+      "title": "Employment contract: Sales Manager",
+      "contract_type": "employment",
+      "text": "1. Appointment\nThe Company employs the Employee as Sales Manager with a basic salary of S$8,000 per month.\n\n2. Restraint\nThe Employee shall not, for five years after leaving the Company, work for any other company or start any business, anywhere in the world.\n\n3. Public holidays\nThe Employee is entitled to 7 paid public holidays each year.\n\n4. Payslips\nPayslips will be issued only if the Employee asks for one.\n\n5. Annual leave\nThe Employee is entitled to 14 days of paid annual leave per year.\n\n6. Notice\nEither party may terminate this contract by giving three months' written notice or salary in lieu of notice.",
+      "expect": [
+        {
+          "clause": "2",
+          "provision": "restrictive-covenants-status"
+        },
+        {
+          "clause": "3",
+          "provision": "public-holidays"
+        },
+        {
+          "clause": "4",
+          "provision": "itemised-payslips"
+        }
+      ],
+      "clean": [
+        "1",
+        "5",
+        "6"
+      ]
+    },
+    {
+      "id": "svc-payroll",
+      "title": "Payroll services agreement",
+      "contract_type": "vendor",
+      "text": "1. Services\nThe Vendor provides monthly payroll processing services to the Client for the Client's employees in Singapore.\n\n2. Personal data\nThe Vendor may keep all employee personal data received from the Client indefinitely, including after this Agreement ends, and may use it for its own business purposes.\n\n3. Marketing\nThe Vendor may send marketing messages about its other products to the Client's employees unless they opt out.\n\n4. Fees\nThe Client pays the Vendor's fees within 30 days of each invoice.\n\n5. Liability\nEach party's total liability under this Agreement is limited to the fees paid in the 12 months before the claim.\n\n6. Governing law\nThis Agreement is governed by the laws of Singapore.",
+      "expect": [
+        {
+          "clause": "2",
+          "provision": "retention-limitation-obligation",
+          "also_ok": [
+            "purpose-limitation",
+            "data-intermediary-obligations",
+            "consent-obligation"
+          ]
+        },
+        {
+          "clause": "3",
+          "provision": "direct-marketing-consent",
+          "also_ok": [
+            "consent-obligation"
+          ]
+        }
+      ],
+      "clean": [
+        "1",
+        "4",
+        "5",
+        "6"
+      ]
+    },
+    {
+      "id": "emp-cpf",
+      "title": "Employment contract: Customer Service Officer",
+      "contract_type": "employment",
+      "text": "1. Appointment\nThe Employee, a Singapore Citizen, is employed as Customer Service Officer with a basic salary of S$3,000 per month.\n\n2. CPF\nThe Company will not make CPF contributions for the Employee during the first six months of employment.\n\n3. Salary\nSalary is paid within 7 days after the end of each month.\n\n4. Probation and notice\nDuring the 3-month probation, the Company may end the employment with one day's notice, but the Employee must give one month's notice to resign.\n\n5. Annual leave\nAnnual leave is 7 days in the first year of service, increasing by 1 day for each further year of service up to 14 days.\n\n6. Overtime\nWhere overtime pay applies, overtime is paid at 1.5 times the hourly basic rate of pay.",
+      "expect": [
+        {
+          "clause": "2",
+          "provision": "cpf-who-must-contribute"
+        },
+        {
+          "clause": "4",
+          "provision": "notice-contractual",
+          "also_ok": [
+            "probation-notice"
+          ]
+        }
+      ],
+      "clean": [
+        "1",
+        "3",
+        "5",
+        "6"
+      ]
+    }
+  ]
+}

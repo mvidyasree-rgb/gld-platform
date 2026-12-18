@@ -193,6 +193,7 @@ export class AIAnswerService {
       ...sgMatches.map((m, i) => `[SG-${i + 1}] ${m.provision.title}: ${m.provision.rule} (Basis: ${m.provision.basis}${m.provision.section_cited ? `; ${m.provision.section_cited}` : ""}. ${statusOf(m)})`),
       ...(knowledgeNote && !knowledgeSources.length ? [`Note: no provision in GLD's Singapore knowledge base matched this question. Do not state Singapore law as confirmed.`] : []),
       ...laws.map((l) => `[${l.n}] ${l.citation}: ${l.title}`),
+      ...(review?.findings.filter((f) => f.source === "agent").slice(0, 8).map((f) => `Contract clause ${f.clause ?? "?"} (${f.severity}; flagged by the contract review agent against GLD's Singapore knowledge base, not reviewed by a lawyer): ${f.issue} ${f.guidance}`) ?? []),
       ...input.documents.filter((d) => d.excerpt).map((d) => `Document "${d.title}" (extract):\n${d.excerpt}`),
     ].join("\n");
     // Out of scope (Singapore MVP): the scope message is the summary; no model writes advice for it.

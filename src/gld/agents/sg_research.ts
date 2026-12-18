@@ -10,10 +10,9 @@
 //     which method found its sources;
 //   - expired provisions are never offered, as in the keyword search.
 
-import { RuntimeConfigError } from "../runtime.js";
 import { loadSgKnowledge, searchSgKnowledge, type SgMatch, type SgProvision } from "../knowledge/sg_kb.js";
-import { DEFAULT_OLLAMA_MODEL, DEFAULT_OLLAMA_URL, ollamaChat, type ChatFn } from "../ollama.js";
-import { bedrockChat, DEFAULT_BEDROCK_MODEL, DEFAULT_BEDROCK_REGION } from "../bedrock.js";
+import type { ChatFn } from "../ollama.js";
+import { agentModelFromEnv, envInt } from "./model_env.js";
 import { runAgent, type AgentRun, type AgentStep, type AgentTool } from "./loop.js";
 
 export const SG_AGENT_MAX_PICKS = 5;
@@ -88,6 +87,47 @@ export interface LearnedHint {
   not_relevant: string[];
 }
 
+/**
+ * The read-only knowledge-base tools agents use: search (keyword and plain-text search, interleaved)
+ * and read. Every id they return is added to `seen`, so an agent may only choose ids it was shown.
+ */
+export function knowledgeTools(usable: SgProvision[], now: Date, seen: Set<string>): AgentTool[] {
+  const byId = new Map(usable.map((p) => [p.id, p]));
+  const line = (p: SgProvision) => `${p.id} | ${p.title} | ${p.basis}`;
+
+  return [
+    {
+      name: "search",
+      description: "Search the Singapore knowledge base. Give a few legal keywords. Returns up to 8 provisions as: id | title | legal basis.",
+      parameters: { type: "object", properties: { query: { type: "string", description: "Legal keywords, e.g. 'notice period termination'" } }, required: ["query"] },
+      run: (args) => {
+        const q = String(args.query ?? "").slice(0, 200);
+        if (!q.trim()) return "Give a query.";
+        // Alternate the two searches so neither crowds the other out of the 8 results.
+        const kwHits = searchSgKnowledge(q, now, RESULTS_PER_SEARCH).map((m) => m.provision);
+        const textHits = textSearch(q, usable);
+        const found: SgProvision[] = [];
+        for (let i = 0; i < Math.max(kwHits.length, textHits.length); i++)
+          for (const p of [kwHits[i], textHits[i]]) if (p && !found.some((f) => f.id === p.id)) found.push(p);
+        const top = found.slice(0, RESULTS_PER_SEARCH);
+        for (const p of top) seen.add(p.id);
+        return top.length ? top.map(line).join("\n") : "No provision matched. Try other words.";
+      },
+    },
+    {
+      name: "read",
+      description: "Read one provision in full: its rule, legal basis and status.",
+      parameters: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+      run: (args) => {
+        const p = byId.get(String(args.id ?? ""));
+        if (!p) return `No provision with id "${String(args.id ?? "")}". Use an id from search.`;
+        seen.add(p.id);
+        return `${p.id}: ${p.title}\nRule: ${p.rule}\nBasis: ${p.basis}\nStatus: ${p.status_note}`;
+      },
+    },
+  ];
+}
+
 export function sgResearchAgent(o: {
   chat: ChatFn;
   engine: string;
@@ -109,39 +149,7 @@ export function sgResearchAgent(o: {
     const hintText = hints.length
       ? `\n\nSimilar questions reviewed by lawyers (guidance only: check each fits this question):\n${hints.map((h) => `- "${h.summary.slice(0, 300)}": relevant ${h.relevant.join(", ") || "(none)"}${h.not_relevant.length ? `; not relevant ${h.not_relevant.join(", ")}` : ""}`).join("\n")}`
       : "";
-    const line = (p: SgProvision) => `${p.id} | ${p.title} | ${p.basis}`;
-
-    const tools: AgentTool[] = [
-      {
-        name: "search",
-        description: "Search the Singapore knowledge base. Give a few legal keywords. Returns up to 8 provisions as: id | title | legal basis.",
-        parameters: { type: "object", properties: { query: { type: "string", description: "Legal keywords, e.g. 'notice period termination'" } }, required: ["query"] },
-        run: (args) => {
-          const q = String(args.query ?? "").slice(0, 200);
-          if (!q.trim()) return "Give a query.";
-          // Alternate the two searches so neither crowds the other out of the 8 results.
-          const kwHits = searchSgKnowledge(q, now, RESULTS_PER_SEARCH).map((m) => m.provision);
-          const textHits = textSearch(q, usable);
-          const found: SgProvision[] = [];
-          for (let i = 0; i < Math.max(kwHits.length, textHits.length); i++)
-            for (const p of [kwHits[i], textHits[i]]) if (p && !found.some((f) => f.id === p.id)) found.push(p);
-          const top = found.slice(0, RESULTS_PER_SEARCH);
-          for (const p of top) seen.add(p.id);
-          return top.length ? top.map(line).join("\n") : "No provision matched. Try other words.";
-        },
-      },
-      {
-        name: "read",
-        description: "Read one provision in full: its rule, legal basis and status.",
-        parameters: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
-        run: (args) => {
-          const p = byId.get(String(args.id ?? ""));
-          if (!p) return `No provision with id "${String(args.id ?? "")}". Use an id from search.`;
-          seen.add(p.id);
-          return `${p.id}: ${p.title}\nRule: ${p.rule}\nBasis: ${p.basis}\nStatus: ${p.status_note}`;
-        },
-      },
-    ];
+    const tools = knowledgeTools(usable, now, seen);
 
     const run = await runAgent<string[]>({
       chat: o.chat,
@@ -178,43 +186,15 @@ export function sgResearchAgent(o: {
 }
 
 /**
- * The retriever chosen by the environment:
+ * The retriever chosen by the environment (model settings: see model_env.ts):
  *   GLD_RESEARCH_AGENT   "off" (default), "ollama" or "bedrock"
- *   GLD_OLLAMA_URL       default http://127.0.0.1:11434
- *   GLD_OLLAMA_MODEL     default qwen3:4b-instruct-2507-q4_K_M
- *   GLD_BEDROCK_REGION   default ap-south-1 (Mumbai)
- *   GLD_BEDROCK_MODEL    default qwen.qwen3-32b-v1:0
  *   GLD_AGENT_MAX_TURNS  1-12, default 6
  *   GLD_AGENT_TIMEOUT_S  10-600, default 120
- * Bedrock credentials come from the standard AWS settings (AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY,
- * or a profile); use an AWS user allowed only bedrock:InvokeModel.
  */
 export function researchAgentFromEnv(env: NodeJS.ProcessEnv, extra: { learned?: (question: string) => LearnedHint[] } = {}): { retriever: KnowledgeRetriever; label: string } | null {
-  const mode = env.GLD_RESEARCH_AGENT?.trim().toLowerCase() || "off";
-  if (mode === "off") return null;
-  if (mode !== "ollama" && mode !== "bedrock") throw new RuntimeConfigError(`GLD_RESEARCH_AGENT must be "off", "ollama" or "bedrock" (got "${mode}").`);
-  const modelName = /^[A-Za-z0-9][A-Za-z0-9._:\/-]{0,99}$/;
-  const num = (name: string, def: number, min: number, max: number) => {
-    const v = env[name]?.trim();
-    if (!v) return def;
-    const n = Number(v);
-    if (!Number.isInteger(n) || n < min || n > max) throw new RuntimeConfigError(`${name} must be a whole number from ${min} to ${max}.`);
-    return n;
-  };
-  const maxTurns = num("GLD_AGENT_MAX_TURNS", 6, 1, 12);
-  const timeoutMs = num("GLD_AGENT_TIMEOUT_S", 120, 10, 600) * 1000;
-  if (mode === "bedrock") {
-    const region = env.GLD_BEDROCK_REGION?.trim() || DEFAULT_BEDROCK_REGION;
-    if (!/^[a-z]{2}(-[a-z]+)+-\d$/.test(region)) throw new RuntimeConfigError("GLD_BEDROCK_REGION must be an AWS region like ap-south-1.");
-    const model = env.GLD_BEDROCK_MODEL?.trim() || DEFAULT_BEDROCK_MODEL;
-    if (!modelName.test(model)) throw new RuntimeConfigError("GLD_BEDROCK_MODEL is not a valid model id.");
-    const chat = bedrockChat({ region, model });
-    return { retriever: sgResearchAgent({ chat, engine: `bedrock:${model}`, maxTurns, timeoutMs, ...extra }), label: `Amazon Bedrock ${model} in ${region}` };
-  }
-  const url = env.GLD_OLLAMA_URL?.trim() || DEFAULT_OLLAMA_URL;
-  if (!/^https?:\/\/[^\s/]+(:\d+)?\/?$/.test(url)) throw new RuntimeConfigError("GLD_OLLAMA_URL must be like http://127.0.0.1:11434.");
-  const model = env.GLD_OLLAMA_MODEL?.trim() || DEFAULT_OLLAMA_MODEL;
-  if (!modelName.test(model)) throw new RuntimeConfigError("GLD_OLLAMA_MODEL is not a valid model name.");
-  const chat = ollamaChat({ url, model });
-  return { retriever: sgResearchAgent({ chat, engine: `ollama:${model}`, maxTurns, timeoutMs, ...extra }), label: `Ollama ${model} at ${url}` };
+  const model = agentModelFromEnv(env, "GLD_RESEARCH_AGENT");
+  if (!model) return null;
+  const maxTurns = envInt(env, "GLD_AGENT_MAX_TURNS", 6, 1, 12);
+  const timeoutMs = envInt(env, "GLD_AGENT_TIMEOUT_S", 120, 10, 600) * 1000;
+  return { retriever: sgResearchAgent({ chat: model.chat, engine: model.engine, maxTurns, timeoutMs, ...extra }), label: model.label };
 }

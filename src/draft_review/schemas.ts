@@ -180,7 +180,7 @@ export interface Clause {
 export interface Finding {
   id: string;
   rule_id: string;
-  source: "playbook" | "local_law";
+  source: "playbook" | "local_law" | "agent";
   title: string;
   category: ClauseCategory;
   severity: Severity;

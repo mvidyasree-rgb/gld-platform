@@ -29,6 +29,7 @@ import { DocumentVaultService } from "./services/vault.js";
 import { HiringQuestionPlanner } from "./services/hiring_ai.js";
 import { SourceWatchService, type SourceFetcher } from "./services/source_watch.js";
 import { researchAgentFromEnv, type KnowledgeRetriever } from "./agents/sg_research.js";
+import { contractAgentFromEnv, type ContractChecker } from "./agents/sg_contract.js";
 import { LearnedCaseService } from "./services/learned_cases.js";
 import type { JsonCompleter } from "./ai.js";
 
@@ -47,6 +48,8 @@ export interface PlatformOptions {
   sourceFetcher?: SourceFetcher;
   /** Override how Singapore sources are found (tests). Default: GLD_RESEARCH_AGENT, else the keyword search. */
   knowledgeRetriever?: KnowledgeRetriever;
+  /** Replaces the contract review agent chosen by GLD_CONTRACT_AGENT (tests); null switches it off. */
+  contractChecker?: ContractChecker | null;
 }
 
 export type Platform = ReturnType<typeof createPlatform>;
@@ -92,7 +95,9 @@ export function createPlatform(options: PlatformOptions = {}) {
     : new WebResearchProvider(ai.claudeConfigured && options.claude === undefined && env.GLD_RESEARCH !== "sample", { now, model: ai.claudeModel });
   const research = new ResearchService([...(liveResearch ? [liveResearch] : []), new SampleLibraryProvider(now, RICH_SOURCES)], now);
   const triage = new TriageService(now);
-  const review = new DraftReviewService();
+  // Contract review: rules, plus the Singapore contract review agent when GLD_CONTRACT_AGENT is set.
+  const contractAgent = options.contractChecker !== undefined ? (options.contractChecker ? { checker: options.contractChecker, label: "injected" } : null) : contractAgentFromEnv(env);
+  const review = new DraftReviewService({ agent: contractAgent?.checker ?? null, now });
   // Checks the official sources cited by the Singapore knowledge base for changes; answers citing
   // a provision whose source changed (and is not reviewed yet) say it may be out of date.
   const sourceWatch = new SourceWatchService(db, {
@@ -160,6 +165,7 @@ export function createPlatform(options: PlatformOptions = {}) {
     sourceWatch,
     learnedCases,
     researchAgent: agent?.label ?? null,
+    contractAgent: contractAgent?.label ?? null,
     contracts,
     integrations: () => integrationCatalogue({ payments: runtime.payments, claudeConfigured: ai.claudeConfigured, geminiConfigured: ai.geminiConfigured, activeAi: ai.active, dbFile: dbFile === ":memory:" ? "memory (not persisted)" : dbFile, keySource: secrets.source, researchLive: research.providers.some((p) => p.kind === "live" && p.connected()) }),
     close: () => db.close(),

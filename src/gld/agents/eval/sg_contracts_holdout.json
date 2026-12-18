@@ -1,0 +1,39 @@
+{
+  "about": "Held-out synthetic Singapore contracts: written after the contract review agent was tuned on sg_contracts.json, and not used for tuning. Use them to check that results carry over (npm run contract-eval -- --set holdout). Written by the developers, not lawyers; not real contracts. Each planted issue breaks a rule as stated in GLD's Singapore knowledge base.",
+  "contracts": [
+    {
+      "id": "ho-retail",
+      "title": "Letter of employment: Retail Sales Associate",
+      "contract_type": "employment",
+      "text": "1. Job and start date\nYou will join us as a Retail Sales Associate at our Orchard Road outlet from 3 May 2027.\n\n2. Remuneration\nYour monthly basic pay is S$2,100. Pay is credited to your bank account on the 15th of the next month.\n\n3. Hours\nYou will work 10 hours a day, excluding breaks, 5 days a week.\n\n4. Overtime\nOvertime is compensated with time off in lieu only; no overtime pay is given.\n\n5. Medical leave\nAfter 3 months of service you may take up to 14 days of paid outpatient sick leave and 60 days of paid hospitalisation leave a year.\n\n6. Ending employment\nEither party may end this contract with 2 weeks' written notice.\n\n7. Annual leave\nYou get 7 days of paid annual leave in your first year of service, plus 1 day for each further completed year, up to 14 days.",
+      "expect": [
+        { "clause": "2", "provision": "salary-payment-timing" },
+        { "clause": "3", "provision": "hours-of-work" },
+        { "clause": "4", "provision": "overtime" }
+      ],
+      "clean": ["1", "5", "6", "7"]
+    },
+    {
+      "id": "ho-engineer",
+      "title": "Employment agreement: Software Engineer",
+      "contract_type": "employment",
+      "text": "1. Appointment\nThe Company appoints the Employee as Software Engineer, reporting to the Head of Engineering.\n\n2. Notice\nThe Employee must give 3 months' notice of resignation. The Company may end the employment at any time by giving 2 weeks' notice.\n\n3. Public holidays\nThe Employee receives all gazetted public holidays of Singapore with pay.\n\n4. Retirement\nThe normal retirement age is 62.\n\n5. Non-compete\nFor 3 years after leaving, the Employee shall not join any competitor of the Company anywhere in Asia.\n\n6. Salary\nThe Employee is paid S$7,500 a month, on the last working day of each month.",
+      "expect": [
+        { "clause": "2", "provision": "notice-contractual" },
+        { "clause": "4", "provision": "minimum-retirement-age" },
+        { "clause": "5", "provision": "restrictive-covenants-status" }
+      ],
+      "clean": ["1", "3", "6"]
+    },
+    {
+      "id": "ho-agency",
+      "title": "Recruitment services agreement",
+      "contract_type": "vendor",
+      "text": "1. Services\nThe Agency sources candidates for the Client's vacancies in Singapore.\n\n2. Candidate data\nThe Agency will share candidates' personal data with its partner companies for their own marketing, without asking the candidates.\n\n3. Security\nThe Agency will protect personal data with reasonable security arrangements and will tell the Client of any data breach without delay.\n\n4. Fees\nThe Client pays a fee of 20% of the hired candidate's first-year basic salary.\n\n5. Governing law\nThis agreement is governed by the laws of Singapore.",
+      "expect": [
+        { "clause": "2", "provision": "consent-obligation", "also_ok": ["direct-marketing-consent", "purpose-limitation"] }
+      ],
+      "clean": ["1", "3", "4", "5"]
+    }
+  ]
+}
