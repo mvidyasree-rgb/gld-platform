@@ -262,6 +262,8 @@ export interface AnswerOutput {
   attorney_reasons: string[];
   attorney_message?: string | null;
   contract_clauses?: { title: string; clause: string | null; severity: string; issue: string }[];
+  /** Every contract review finding (up to 30) with its guidance and source, for the assigned attorney. Older answers lack it. */
+  contract_findings?: { title: string; clause: string | null; severity: string; issue: string; guidance: string; source: string }[];
   additional_documents?: string[];
   /** Singapore matters: the knowledge-base provisions the answer relied on, cited as [SG-n]. */
   knowledge_sources?: KnowledgeSource[];

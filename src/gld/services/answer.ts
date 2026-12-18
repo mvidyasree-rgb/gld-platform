@@ -248,6 +248,7 @@ export class AIAnswerService {
         ? result.attorney_message
         : attorneyReasons.length ? attorneyMessage(t, review !== null, input.documents.length > 0) : null,
       contract_clauses: oos ? [] : (review?.findings ?? []).slice(0, 6).map((f) => ({ title: f.title, clause: f.clause, severity: f.severity, issue: f.issue })),
+      contract_findings: oos ? [] : (review?.findings ?? []).slice(0, 30).map((f) => ({ title: f.title, clause: f.clause, severity: f.severity, issue: f.issue, guidance: f.guidance, source: f.source })),
       ...(knowledgeNote ? { knowledge_sources: knowledgeSources, knowledge_note: knowledgeNote } : {}),
       ...(retrieval ? { knowledge_retrieval: { method: retrieval.method, engine: retrieval.engine, fallback_reason: retrieval.fallback_reason, ms: retrieval.ms, steps: retrieval.steps.map((s) => ({ tool: s.tool, args: JSON.stringify(s.args).slice(0, 200), ok: s.ok })) } } : {}),
       additional_documents: hiring ? [] : (t.document_request?.documents ?? []).filter((d) => !d.received).map((d) => d.label),

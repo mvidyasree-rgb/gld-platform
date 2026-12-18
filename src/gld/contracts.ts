@@ -278,6 +278,8 @@ export const AnswerOutputSchema = z
     /** Contextual recommendation to consult an attorney; null when none is needed. Older answers lack it. */
     attorney_message: nullableString.optional(),
     contract_clauses: z.array(z.object({ title: s, clause: nullableString, severity: s, issue: s }).strict()).optional(),
+    /** Every contract review finding (up to 30) with its guidance and source, for the assigned attorney. Older answers lack it. */
+    contract_findings: z.array(z.object({ title: s, clause: nullableString, severity: s, issue: s, guidance: s, source: s }).strict()).max(30).optional(),
     additional_documents: z.array(s).optional(),
     knowledge_sources: z.array(z.object({ ref: s, provision_id: s, document: s, title: s, basis: s, section: nullableString, url: s, source_checked_on: nullableString, status: s }).strict()).optional(),
     knowledge_note: nullableString.optional(),

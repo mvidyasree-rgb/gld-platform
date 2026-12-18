@@ -835,6 +835,7 @@ function ticketPage(v) {
           h("p", { class: "small" }, withCites(ai.summary)),
           ai.facts.length ? h("div", null, h("div", { class: "label" }, "Facts"), h("ul", { class: "small", style: { margin: "4px 0 0", paddingLeft: "18px" } }, ai.facts.slice(0, 8).map((f) => h("li", null, f)))) : null,
           ai.laws.length ? h("div", null, h("div", { class: "label" }, "Research memo"), h("ul", { class: "small", style: { margin: "4px 0 0", paddingLeft: "18px" } }, ai.laws.map((l) => h("li", null, h("span", { class: "cite" }, String(l.n)), " ", l.citation))), ai.research_label ? h("div", { class: "tiny muted", style: { marginTop: "4px" } }, ai.research_label) : null) : null), { kind: "ai", tag: layerTag("ai") }) : null,
+        ai?.contract && (role === "attorney" || role === "admin") ? contractReviewCard(ai.contract) : null,
         ai && (role === "attorney" || role === "admin") ? sourceFeedbackCard(t.id) : null,
         card("Documents", v.documents.length ? h("div", { class: "stack" }, v.documents.map((d) => h("button", { class: "file-chip", style: { justifyContent: "flex-start" }, onclick: () => openDocument(d.id) }, icon("doc"), d.title))) : emptyInline("No documents yet.")),
         card("Timeline", h("div", { class: "timeline" }, v.history.map((x) => h("div", { class: `tl ${["open", "in_progress", "resolved", "closed"].includes(x.to) ? "at" : ""}` }, h("span", { class: "dot" }), h("div", null, h("div", { class: "small", style: { fontWeight: 600 } }, STATUS_LABEL(x.to)), h("div", { class: "tiny muted" }, `${when(x.at)}${x.by ? ` · ${x.by}` : ""}${x.note ? ` · ${x.note}` : ""}`)))))),
@@ -844,6 +845,24 @@ function ticketPage(v) {
  * Lawyer feedback on a Singapore answer's knowledge-base sources (assigned attorney; admins read).
  * The form opens in a dialog so the ticket's automatic refresh leaves it alone.
  */
+// The contract review the customer saw, for the assigned attorney (and admins): every finding with
+// its guidance, so the attorney can check the automatic Singapore law checks against the contract.
+function contractReviewCard(c) {
+  const SOURCE = { agent: "Singapore law check (automatic, not lawyer-reviewed)", playbook: "GLD contract rules", local_law: "GLD local-law rules" };
+  const sev = (x) => (x === "high" || x === "critical" ? "risk" : x === "medium" ? "warn" : "plain");
+  return card("Contract review the client saw", h("div", { class: "stack" },
+    h("div", { class: "row" }, h("span", { class: `pill ${sev(c.overall)}` }, `${human(c.overall)} risk`), h("span", { class: "pill plain" }, human(c.recommendation))),
+    h("p", { class: "small" }, c.summary),
+    c.findings.length
+      ? h("div", { class: "clauses" }, c.findings.map((x) => h("div", { class: "clause" },
+          h("div", { class: "row between" }, h("b", null, x.title, x.clause ? h("span", { class: "muted small" }, ` · clause ${x.clause}`) : null), h("span", { class: `pill ${sev(x.severity)}` }, human(x.severity))),
+          h("div", { class: "small" }, x.issue),
+          x.guidance ? h("div", { class: "tiny muted", style: { marginTop: "4px" } }, x.guidance) : null,
+          x.source ? h("div", { class: "tiny muted" }, SOURCE[x.source] ?? x.source) : null)))
+      : emptyInline("No issues were found in the contract."),
+    h("div", { class: "tiny muted" }, "Automatic checks, not legal advice. Confirm each point against the contract before relying on it.")), { kind: "ai", tag: layerTag("ai") });
+}
+
 function sourceFeedbackCard(ticketId) {
   const host = h("div");
   const draw = async () => {

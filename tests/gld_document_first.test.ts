@@ -188,6 +188,11 @@ describe("document-first workspace over HTTP", () => {
     expect(q.status).toBe(201);
     const t = (await c.post(`/quotes/${q.body.id}/accept`)).body.ticket;
     expect((await c.post(`/tickets/${t.id}/pay`, { scenario: "succeed" })).body.ticket.status).toBe("open");
+    // The ticket carries the full contract review, so the assigned attorney sees what the customer saw.
+    const view = (await c.get(`/tickets/${t.id}`)).body;
+    expect(view.ai.contract).toMatchObject({ recommendation: expect.any(String), overall: expect.any(String), summary: expect.any(String) });
+    expect(view.ai.contract.findings.length).toBeGreaterThan(0);
+    for (const f of view.ai.contract.findings) expect(f).toEqual({ title: expect.any(String), clause: f.clause, severity: expect.any(String), issue: expect.any(String), guidance: expect.any(String), source: expect.any(String) });
     // An attorney is engaged: matter documents now go through the ticket.
     expect((await c.post(`/matters/${m.id}/documents`, doc("Late document", "Some later correspondence about the employment matter."))).status).toBe(409);
   });

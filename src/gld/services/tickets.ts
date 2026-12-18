@@ -53,7 +53,15 @@ export interface TicketView {
   ticket: GldTicket;
   status: GldTicketStatus;
   matter: { id: string; number: string; title: string; country: string | null; legal_area: string | null; risk: string | null; urgency: string | null };
-  ai: { summary: string | null; findings: string[]; laws: { n: number; citation: string; title: string }[]; research_label: string | null; facts: string[] } | null;
+  ai: {
+    summary: string | null;
+    findings: string[];
+    laws: { n: number; citation: string; title: string }[];
+    research_label: string | null;
+    facts: string[];
+    /** The contract review the customer saw, with every finding (older answers: the first 6, without guidance). */
+    contract: { recommendation: string; overall: string; summary: string; findings: { title: string; clause: string | null; severity: string; issue: string; guidance: string | null; source: string | null }[] } | null;
+  } | null;
   customer: { name: string; organisation: string };
   attorney: Pick<AttorneyProfile, "id" | "name" | "headline" | "sample" | "countries"> | null;
   quote: GldQuote | null;
@@ -495,6 +503,14 @@ export class TicketService {
             laws: a.applicable_laws.map((l) => ({ n: l.n, citation: l.citation, title: l.title })),
             research_label: a.research?.provenance.label ?? null,
             facts: a.important_facts,
+            contract: a.contract_review
+              ? {
+                  recommendation: a.contract_review.recommendation,
+                  overall: a.contract_review.overall,
+                  summary: a.contract_review.summary,
+                  findings: a.contract_findings ?? (a.contract_clauses ?? []).map((f) => ({ ...f, guidance: null, source: null })),
+                }
+              : null,
           }
         : null,
       customer: { name: customer?.name ?? "Customer", organisation: org?.name ?? "" },
