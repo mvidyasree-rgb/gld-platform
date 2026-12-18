@@ -600,7 +600,7 @@ async function toggleNotifications(host, dot) {
     if (n.link) go(n.link);
   } }, h("span", { class: "row between" }, h("b", { class: "small" }, n.title), n.read ? null : h("span", { class: "pill pk plain" }, "New")), h("span", { class: "small muted" }, n.body), h("span", { class: "tiny muted" }, ago(n.created_at), n.link ? " · Open" : "")));
   const box = h("div", { class: "card drawer", id: "notif-drawer", role: "region", "aria-label": "Notifications" },
-    h("div", { class: "card-head" }, h("h2", null, "Notifications"), h("div", { class: "right" }, list.some((n) => !n.read) ? h("button", { class: "btn sm ghost", type: "button", onclick: async () => { await api("/notifications/read", { body: { id: "all" } }); setUnread(0); closeNotifications(true); } }, "Mark all read") : null)),
+    h("div", { class: "card-head" }, h("h2", { tabindex: "-1" }, "Notifications"), h("div", { class: "right" }, list.some((n) => !n.read) ? h("button", { class: "btn sm ghost", type: "button", onclick: async () => { await api("/notifications/read", { body: { id: "all" } }); setUnread(0); closeNotifications(true); } }, "Mark all read") : null)),
     list.length ? h("ul", { class: "notif-list" }, list.map(item)) : empty("No notifications", "You're all caught up."));
   host.append(box);
   $("#bell-btn")?.setAttribute("aria-expanded", "true");
