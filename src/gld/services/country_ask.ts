@@ -10,7 +10,7 @@ import { z } from "zod";
 import type { ChatFn } from "../ollama.js";
 import { GLD_COUNTRIES } from "../model.js";
 import { GldError, parse } from "../core.js";
-import { countryNotes, dropWrongFigures, type CountryNote, type LawSource } from "./country_law.js";
+import { countryNotes, countryScope, dropWrongFigures, type CountryNote, type LawSource } from "./country_law.js";
 
 export const ASK_MAX_COUNTRIES = 5;
 /** Questions one user may ask in a rolling hour (each can mean one model call per country). */
@@ -30,6 +30,8 @@ export const CountryAskSchema = z
 export interface AskPoint { topic: string; detail: string; source: LawSource | null; checked_on: string; reverify: boolean }
 export interface CountryAnswer {
   country: string;
+  /** Which rules the notes describe, when that needs saying (e.g. "Federal rules; states differ"). */
+  scope: string | null;
   /** answered: the notes cover it; not_covered: notes exist but not on this; no_notes: no checked notes for this country yet. */
   status: "answered" | "not_covered" | "no_notes";
   /** A short answer in plain English, or null when not answered. */
@@ -97,8 +99,9 @@ const toPoint = (n: CountryNote): AskPoint => ({ topic: n.topic, detail: n.detai
 
 function fromNotes(country: string, question: string, notes: CountryNote[]): CountryAnswer {
   const hits = relevantNotes(question, notes);
-  if (!hits.length) return { country, status: "not_covered", answer: null, points: [], method: null };
-  return { country, status: "answered", answer: null, points: hits.map(toPoint), method: "notes" };
+  const scope = countryScope(country);
+  if (!hits.length) return { country, scope, status: "not_covered", answer: null, points: [], method: null };
+  return { country, scope, status: "answered", answer: null, points: hits.map(toPoint), method: "notes" };
 }
 
 const SYSTEM = [
@@ -109,14 +112,15 @@ const SYSTEM = [
   "- Start with what the customer should check first when the notes say so (for example the contract or appointment letter), then the fallback rule.",
   "- Do not write links, case names or statute names that are not in the notes.",
   "- If the notes do not answer the question, say it is not covered.",
-  "- Plain English for a business owner, at most 120 words. No greeting, no advice to 'consult a lawyer' (the app adds that).",
+  "- If the notes say which part of the country they cover (scope), say so when it matters, e.g. that a state or province may differ.\n- Plain English for a business owner, at most 120 words. No greeting, no advice to 'consult a lawyer' (the app adds that).",
   'Reply with JSON only, no other text: {"covered": true or false, "answer": "...", "notes": ["N3", "N7"]}',
   'where "notes" lists the ids of every note the answer relies on. When covered is false, answer is "" and notes is [].',
 ].join("\n");
 
 function prompt(country: string, question: string, notes: CountryNote[]): string {
   const lines = notes.map((n) => `[${n.id}] ${n.topic}: ${n.detail}${n.basis ? ` (Basis: ${n.basis})` : ""}`);
-  return `Country: ${country}\nQuestion: ${question}\n\nNotes:\n${lines.join("\n")}`;
+  const scope = countryScope(country);
+  return `Country: ${country}${scope ? `\nScope of the notes: ${scope}` : ""}\nQuestion: ${question}\n\nNotes:\n${lines.join("\n")}`;
 }
 
 /** Reads the model's JSON reply; null when it is not a usable, grounded answer. */
@@ -133,7 +137,8 @@ export function readModelReply(country: string, text: string, notes: CountryNote
   }
   const r = z.object({ covered: z.boolean(), answer: z.string().max(2000).default(""), notes: z.array(z.string()).max(20).default([]) }).safeParse(raw);
   if (!r.success) return null;
-  if (!r.data.covered) return { country, status: "not_covered", answer: null, points: [], method: "ai" };
+  const scope = countryScope(country);
+  if (!r.data.covered) return { country, scope, status: "not_covered", answer: null, points: [], method: "ai" };
   const byId = new Map(notes.map((n) => [n.id, n]));
   const cited = [...new Set(r.data.notes)].map((id) => byId.get(id.trim().replace(/^\[|\]$/g, ""))).filter((n): n is CountryNote => !!n);
   // An answer that cites none of the notes cannot be checked, so it is not shown.
@@ -141,7 +146,7 @@ export function readModelReply(country: string, text: string, notes: CountryNote
   let answer = r.data.answer.replace(/https?:\/\/\S+/g, "").replace(/\[(N\d+)\]/g, "").replace(/\s{2,}/g, " ").replace(/\s+([.,;:!?])/g, "$1").trim();
   answer = dropWrongFigures(country, answer).trim();
   if (answer.length < 10) return null;
-  return { country, status: "answered", answer, points: cited.map(toPoint), method: "ai" };
+  return { country, scope, status: "answered", answer, points: cited.map(toPoint), method: "ai" };
 }
 
 export interface CountryAskDeps {
@@ -150,6 +155,8 @@ export interface CountryAskDeps {
   engine: string | null;
   now: () => Date;
   timeoutMs?: number;
+  /** Where the notes come from (tests); default countryNotes. */
+  notesFor?: (country: string, now: Date) => CountryNote[];
 }
 
 export class CountryAskService {
@@ -174,8 +181,8 @@ export class CountryAskService {
   }
 
   async #answer(country: string, question: string): Promise<CountryAnswer> {
-    const notes = countryNotes(country, this.deps.now());
-    if (!notes.length) return { country, status: "no_notes", answer: null, points: [], method: null };
+    const notes = (this.deps.notesFor ?? countryNotes)(country, this.deps.now());
+    if (!notes.length) return { country, scope: countryScope(country), status: "no_notes", answer: null, points: [], method: null };
     if (!this.deps.chat) return fromNotes(country, question, notes);
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), this.deps.timeoutMs ?? 60_000);

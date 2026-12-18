@@ -428,6 +428,7 @@ function askAnswerCard(a) {
             p.reverify ? h("span", { class: "pill warn", u: "u-ml-6" }, "Re-verify") : null)))));
   return h("article", { class: "ask-card", "data-country": a.country },
     h("div", { class: "row between" }, h("h3", { u: "u-m-0" }, a.country), pill),
+    a.scope ? h("p", { class: "tiny muted ask-scope" }, a.scope) : null,
     body,
     a.status === "answered" ? null : h("a", { class: "btn sm", href: "#/ai" }, "Ask an attorney", icon("arrow")));
 }

@@ -5,6 +5,7 @@
 // tells the customer to have a local lawyer confirm them. Not legal advice.
 
 import type { ComplianceItem } from "../model.js";
+import { CHECKED_NOTES } from "./country_notes_checked.js";
 
 export interface LawPoint { topic: string; detail: string; basis: string | null; status?: ComplianceItem["status"] }
 
@@ -967,6 +968,11 @@ export function compareCountries(countries: string[]): CountryComparison {
 
 // ---------------------------------------------------------------- notes for questions across countries
 
+/** Which rules a country's notes describe, where that needs saying (e.g. federal rules; states differ). */
+export function countryScope(country: string): string | null {
+  return CHECKED_NOTES[country]?.scope ?? null;
+}
+
 /** One checked statement about a country's law, numbered so an answer can cite it. */
 export interface CountryNote { id: string; topic: string; detail: string; basis: string | null; source: LawSource | null; checked_on: string; reverify: boolean }
 
@@ -976,7 +982,12 @@ export interface CountryNote { id: string; topic: string; detail: string; basis:
  */
 export function countryNotes(country: string, now: Date = new Date()): CountryNote[] {
   const law = COUNTRY_LAW[country];
-  if (!law) return [];
+  if (!law) {
+    // Countries without a full profile have a shorter set of checked notes.
+    const checked = CHECKED_NOTES[country];
+    if (!checked) return [];
+    return checked.notes.map((n, i) => ({ id: `N${i + 1}`, topic: n.topic, detail: n.detail, basis: n.basis, source: n.source, checked_on: checked.checked_on, reverify: needsReverification(checked.checked_on, now) }));
+  }
   const cf = COMPARE[country];
   const raw: { topic: string; detail: string; basis: string | null; key?: SourceKey }[] = [
     { topic: "Minimum wage", detail: law.wageNote, basis: law.wageBasis, key: "wage" },

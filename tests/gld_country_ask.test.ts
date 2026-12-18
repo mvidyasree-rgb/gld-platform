@@ -5,7 +5,8 @@ import type { ChatFn } from "../src/gld/ollama.js";
 import { createPlatform, type Platform } from "../src/gld/platform.js";
 import { createGldServer } from "../src/gld/server.js";
 import { DEMO_PASSWORD, seedDemo } from "../src/gld/seed.js";
-import { COUNTRY_LAW, countryNotes } from "../src/gld/services/country_law.js";
+import { COUNTRY_LAW, countryNotes, countryScope } from "../src/gld/services/country_law.js";
+import { CHECKED_NOTES } from "../src/gld/services/country_notes_checked.js";
 import { ASK_PER_HOUR, CountryAskService, readModelReply, relevantNotes } from "../src/gld/services/country_ask.js";
 
 const NOW = new Date("2026-12-18T09:00:00Z");
@@ -23,7 +24,7 @@ describe("country notes", () => {
       // Contract template clauses ("[one / two / three] months") are drafting text, not checked rules.
       expect(notes.filter((n) => /\[[^\]]*\/[^\]]*\]/.test(n.detail))).toEqual([]);
     }
-    expect(countryNotes("United Kingdom", NOW)).toEqual([]);
+    expect(countryNotes("Atlantis", NOW)).toEqual([]);
   });
 
   it("finds the notes that match everyday wording", () => {
@@ -36,9 +37,48 @@ describe("country notes", () => {
   });
 });
 
+describe("checked notes for countries without a full profile", () => {
+  it("covers the ten countries, each note with a scope, an official https source and the quote it was checked against", () => {
+    expect(Object.keys(CHECKED_NOTES).sort()).toEqual(["Australia", "Canada", "France", "Germany", "Ireland", "Netherlands", "Spain", "United Arab Emirates", "United Kingdom", "United States"]);
+    for (const [country, c] of Object.entries(CHECKED_NOTES)) {
+      expect(COUNTRY_LAW[country]).toBeUndefined();
+      expect(c.scope.length).toBeGreaterThan(5);
+      expect(c.checked_on).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(c.notes.length).toBeGreaterThan(10);
+      for (const n of c.notes) {
+        expect(n.source.url).toMatch(/^https:\/\//);
+        expect(n.quote.length).toBeGreaterThan(10);
+        expect(n.detail.split(/\s+/).length).toBeLessThanOrEqual(60);
+        expect(n.detail).not.toMatch(/\[[^\]]*\/[^\]]*\]/);
+      }
+    }
+  });
+
+  it("serves them as numbered notes with the country's scope", () => {
+    const uk = countryNotes("United Kingdom", NOW);
+    expect(uk.length).toBe(CHECKED_NOTES["United Kingdom"]!.notes.length);
+    expect(uk.map((n) => n.id).slice(0, 3)).toEqual(["N1", "N2", "N3"]);
+    expect(uk[0]).toMatchObject({ checked_on: CHECKED_NOTES["United Kingdom"]!.checked_on, reverify: false });
+    expect(countryScope("United States")).toMatch(/states differ/i);
+    expect(countryScope("India")).toBeNull();
+    expect(relevantNotes("How much notice must I give if I let someone go?", countryNotes("Ireland", NOW))[0]!.topic).toBe("Ending employment");
+  });
+
+  it("answers from them, and shows the scope on the answer", async () => {
+    const s = new CountryAskService({ chat: null, engine: null, now });
+    const r = await s.ask("u1", { question: "Does a freelancer or my company own the copyright in work I commissioned?", countries: ["United Kingdom", "United States"] });
+    for (const a of r.answers) {
+      expect(a.status).toBe("answered");
+      expect(a.scope).toBe(CHECKED_NOTES[a.country]!.scope);
+      expect(a.points[0]!.topic).toBe("Who owns a freelancer's work");
+    }
+  });
+});
+
 describe("CountryAskService", () => {
   it("without a model, shows the matching notes, and says when a country has none", async () => {
-    const s = new CountryAskService({ chat: null, engine: null, now });
+    // A country without notes: the UK stands in for one here.
+    const s = new CountryAskService({ chat: null, engine: null, now, notesFor: (c, at) => (c === "United Kingdom" ? [] : countryNotes(c, at)) });
     const r = await s.ask("u1", { question: NOTICE, countries: ["India", "United Kingdom"] });
     expect(r.engine).toBe("notes");
     const [india, uk] = r.answers;
