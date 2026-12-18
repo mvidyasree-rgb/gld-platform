@@ -965,6 +965,59 @@ export function compareCountries(countries: string[]): CountryComparison {
   };
 }
 
+// ---------------------------------------------------------------- notes for questions across countries
+
+/** One checked statement about a country's law, numbered so an answer can cite it. */
+export interface CountryNote { id: string; topic: string; detail: string; basis: string | null; source: LawSource | null; checked_on: string; reverify: boolean }
+
+/**
+ * Everything GLD has checked about one country, as numbered notes ("N1", "N2", ...). Answers to a
+ * customer's own question are built from these notes only. Empty for a country without a profile.
+ */
+export function countryNotes(country: string, now: Date = new Date()): CountryNote[] {
+  const law = COUNTRY_LAW[country];
+  if (!law) return [];
+  const cf = COMPARE[country];
+  const raw: { topic: string; detail: string; basis: string | null; key?: SourceKey }[] = [
+    { topic: "Minimum wage", detail: law.wageNote, basis: law.wageBasis, key: "wage" },
+    ...law.employee.map((p) => ({ topic: p.topic, detail: p.detail, basis: p.basis })),
+    { topic: "Employer contributions", detail: law.contributions, basis: null, key: "contributions" },
+    { topic: "Statutory extras", detail: law.statutoryExtras, basis: null },
+    { topic: "Foreign employee: right to work", detail: law.workPermit, basis: null, key: "permit" },
+    { topic: "Employing someone who works from abroad", detail: law.employeeAbroad, basis: null },
+    ...law.contractor.map((p) => ({ topic: p.topic, detail: p.detail, basis: p.basis })),
+    { topic: "Freelancer or employee: how it is decided", detail: law.classificationBasis, basis: null, key: "contractor" },
+    { topic: "Privacy law", detail: law.privacy.law, basis: null, key: "privacy" },
+    { topic: "Who owns a freelancer's work", detail: law.ip.commissioned, basis: law.ip.basis, key: "ip" },
+    { topic: "Leaving a job", detail: law.exit.asEmployee, basis: law.exit.basis },
+    ...law.exit.extra.map((p) => ({ topic: p.topic, detail: p.detail, basis: p.basis })),
+    { topic: "Recovering unpaid money: where", detail: `${law.recovery.forum}. ${law.recovery.legalEffect}`, basis: null, key: "recovery" },
+    ...law.recovery.points.map((p) => ({ topic: p.topic, detail: p.detail, basis: p.basis })),
+    { topic: "If you are sued: court", detail: law.received.court, basis: law.received.courtBasis, key: "court" },
+    ...law.received.points.map((p) => ({ topic: p.topic, detail: p.detail, basis: p.basis })),
+    ...(cf
+      ? [
+          { topic: "Ending employment: in short", detail: cf.notice, basis: null },
+          { topic: "Severance: in short", detail: cf.severance, basis: null },
+          { topic: "Freelancer or employee: the test", detail: cf.contractorTest, basis: null, key: "contractor" as SourceKey },
+          { topic: "Unpaid invoice: first step", detail: cf.demand, basis: null, key: "recovery" as SourceKey },
+          { topic: "Small claims", detail: cf.smallClaims, basis: null, key: "recovery" as SourceKey },
+          { topic: "Late-payment interest", detail: cf.interest, basis: null, key: "recovery" as SourceKey },
+          { topic: "Time limit to sue", detail: cf.limitation, basis: null, key: "recovery" as SourceKey },
+          { topic: "If you are sued: time to answer", detail: cf.courtAnswer, basis: null, key: "court" as SourceKey },
+        ]
+      : []),
+  ];
+  const sources = SOURCES[country] ?? {};
+  const checkedFor = (topic: string) => TOPIC_CHECKED_ON[country]?.[topic] ?? LAW_CHECKED_ON_FOR[country] ?? LAW_CHECKED_ON;
+  return raw
+    .filter((r) => r.detail?.trim())
+    .map((r, i) => {
+      const checked = checkedFor(r.topic);
+      return { id: `N${i + 1}`, topic: r.topic, detail: r.detail.trim(), basis: r.basis, source: sources[r.key ?? sourceKeyFor(r.topic)] ?? sources.employment ?? null, checked_on: checked, reverify: needsReverification(checked, now) };
+    });
+}
+
 // ---------------------------------------------------------------- checking AI-written figures
 
 export interface FigureWarning { found: string; expected: string; source: LawSource | null }

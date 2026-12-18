@@ -408,6 +408,79 @@ function complianceList(items) {
 }
 
 // ---------------------------------------------------------------- compare countries
+// A customer's own question, answered side by side from Pynk Counsel's checked country notes.
+const ASK_MAX = 5;
+function askAnswerCard(a) {
+  const pill = a.status === "answered" ? h("span", { class: "pill ok" }, "From checked notes")
+    : a.status === "not_covered" ? h("span", { class: "pill warn" }, "Not covered")
+    : h("span", { class: "pill plain" }, "No checked notes yet");
+  const body = a.status === "no_notes"
+    ? h("p", { class: "small muted" }, `We don't have checked notes for ${a.country} yet, so we can't answer from them. An attorney can.`)
+    : a.status === "not_covered"
+      ? h("p", { class: "small muted" }, `Our checked notes for ${a.country} don't cover this question. An attorney can answer it.`)
+      : h("div", { class: "stack" },
+        a.answer ? h("p", { class: "ask-answer" }, a.answer) : h("p", { class: "small muted" }, "The closest checked notes:"),
+        h("ul", { class: "ask-points" }, a.points.map((p) => h("li", null,
+          h("b", null, p.topic), a.answer ? null : [": ", p.detail],
+          h("div", { class: "tiny muted" },
+            p.source ? h("a", { href: p.source.url, target: "_blank", rel: "noopener noreferrer" }, p.source.title) : "No source link",
+            ` · checked ${day(p.checked_on)}`,
+            p.reverify ? h("span", { class: "pill warn", u: "u-ml-6" }, "Re-verify") : null)))));
+  return h("article", { class: "ask-card", "data-country": a.country },
+    h("div", { class: "row between" }, h("h3", { u: "u-m-0" }, a.country), pill),
+    body,
+    a.status === "answered" ? null : h("a", { class: "btn sm", href: "#/ai" }, "Ask an attorney", icon("arrow")));
+}
+
+function askCard() {
+  const picked = new Set(["Singapore", "India"]);
+  const q = h("textarea", { class: "textarea", id: "ask-question", name: "question", rows: "2", maxlength: "500", placeholder: "For example: How much notice must I give an employee with 3 years' service?" });
+  const count = h("p", { class: "tiny muted", id: "ask-count", "aria-live": "polite" });
+  const chips = h("div", { class: "row", u: "u-fwrap-wrap u-gap-8", role: "group", "aria-labelledby": "ask-countries-label", "data-field": "countries" });
+  const sync = () => {
+    count.textContent = `${picked.size} of ${ASK_MAX} countries chosen.`;
+    for (const b of chips.children) {
+      const on = picked.has(b.dataset.country);
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", String(on));
+      b.disabled = !on && picked.size >= ASK_MAX;
+    }
+  };
+  for (const n of COUNTRIES) {
+    const b = h("button", { class: "chip", type: "button", "data-country": n }, n);
+    b.onclick = () => { picked.has(n) ? picked.delete(n) : picked.add(n); clearFieldErrors(card); sync(); };
+    chips.append(b);
+  }
+  const out = h("div", { id: "ask-results", "aria-live": "polite" });
+  const go = h("button", { class: "btn ai", id: "ask-submit", type: "submit" }, icon("spark"), "Ask");
+  const card = h("form", { class: "card card-body stack", id: "ask-countries", novalidate: true },
+    h("div", null, h("h2", { u: "u-m-0" }, "Ask your own question"),
+      h("p", { class: "small muted", u: "u-mt-4" }, `Choose up to ${ASK_MAX} countries. Answers come only from Pynk Counsel's checked country notes, with their sources. Where the notes don't cover your question, we say so.`)),
+    h("div", { class: "field" }, h("label", { for: "ask-question" }, "Your question"), q),
+    h("div", { class: "field" }, h("span", { class: "label", id: "ask-countries-label" }, "Countries"), chips, count),
+    h("div", { class: "row" }, go),
+    out);
+  card.onsubmit = async (e) => {
+    e.preventDefault();
+    clearFieldErrors(card);
+    const question = q.value.trim();
+    if (question.length < 10) { fieldError(q, "Ask a question of at least 10 characters."); q.focus(); return; }
+    if (!picked.size) { fieldError(chips, "Choose at least one country."); return; }
+    clear(out).append(loading(3));
+    const done = await busy(go, async () => {
+      const r = await api("/countries/ask", { body: { question, countries: COUNTRIES.filter((n) => picked.has(n)) } });
+      clear(out).append(
+        h("p", { class: "tiny muted" }, r.engine === "notes" ? "Showing the checked notes that match your question." : "Written by AI from the checked notes below. Check the sources."),
+        h("div", { class: "ask-grid" }, r.answers.map(askAnswerCard)),
+        h("div", { class: "notice small" }, icon("shield"), h("div", null, r.disclaimer)));
+      return true;
+    });
+    if (!done) clear(out);
+  };
+  sync();
+  return card;
+}
+
 const COMPARE_COUNTRIES = ["Philippines", "India", "Singapore", "Malaysia", "Thailand", "Vietnam", "Japan"];
 route("compare", async () => {
   const chosen = new Set(["Philippines", "Vietnam", "Malaysia", "Japan"]);
@@ -438,8 +511,9 @@ route("compare", async () => {
     }));
   await draw();
   return h("div", null,
-    pageHead("Compare countries", "Hiring, freelancer and debt-recovery rules side by side, from checked sources."),
-    h("section", { class: "card stack" }, picker, host));
+    pageHead("Compare countries", "Ask your own question across countries, or compare hiring, freelancer and debt-recovery rules side by side, from checked sources."),
+    askCard(),
+    h("section", { class: "card card-body stack", u: "u-mt-18" }, h("h2", { u: "u-m-0" }, "Compare the essentials"), picker, host));
 }, { role: "customer", title: "Compare Countries" });
 
 function engagementTable(o) {

@@ -6,8 +6,8 @@ import { z, type ZodType } from "zod";
 import type { GldDatabase, Repo } from "./db.js";
 import type { AiRun, AuditLog, PublicUser, Role } from "./model.js";
 
-export type GldErrorCode = "validation" | "unauthenticated" | "forbidden" | "not_found" | "conflict" | "payment_failed" | "unavailable";
-const STATUS: Record<GldErrorCode, number> = { validation: 400, unauthenticated: 401, forbidden: 403, not_found: 404, conflict: 409, payment_failed: 402, unavailable: 503 };
+export type GldErrorCode = "validation" | "unauthenticated" | "forbidden" | "not_found" | "conflict" | "payment_failed" | "unavailable" | "rate_limited";
+const STATUS: Record<GldErrorCode, number> = { validation: 400, unauthenticated: 401, forbidden: 403, not_found: 404, conflict: 409, payment_failed: 402, unavailable: 503, rate_limited: 429 };
 
 export class GldError extends Error {
   constructor(

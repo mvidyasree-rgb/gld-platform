@@ -31,6 +31,9 @@ import { SourceWatchService, type SourceFetcher } from "./services/source_watch.
 import { researchAgentFromEnv, type KnowledgeRetriever } from "./agents/sg_research.js";
 import { contractAgentFromEnv, type ContractChecker } from "./agents/sg_contract.js";
 import { LearnedCaseService } from "./services/learned_cases.js";
+import { CountryAskService } from "./services/country_ask.js";
+import { agentModelFromEnv } from "./agents/model_env.js";
+import type { ChatFn } from "./ollama.js";
 import type { JsonCompleter } from "./ai.js";
 
 export interface PlatformOptions {
@@ -50,6 +53,8 @@ export interface PlatformOptions {
   knowledgeRetriever?: KnowledgeRetriever;
   /** Replaces the contract review agent chosen by GLD_CONTRACT_AGENT (tests); null switches it off. */
   contractChecker?: ContractChecker | null;
+  /** Replaces the model for questions across countries (tests); null shows the matching notes only. Default: the GLD_RESEARCH_AGENT model. */
+  countryAskChat?: ChatFn | null;
 }
 
 export type Platform = ReturnType<typeof createPlatform>;
@@ -133,6 +138,10 @@ export function createPlatform(options: PlatformOptions = {}) {
   });
   vault.attorneyGate = (attorneyId, matterId) => tickets.attorneyMayReadMatter(attorneyId, matterId);
 
+  // Customers' own questions across countries use the research agent's model, answering only from checked notes.
+  const askModel = options.countryAskChat !== undefined ? (options.countryAskChat ? { chat: options.countryAskChat, engine: "injected" } : null) : agentModelFromEnv(env, "GLD_RESEARCH_AGENT", { maxTokens: 700 });
+  const countryAsk = new CountryAskService({ chat: askModel?.chat ?? null, engine: askModel?.engine ?? null, now });
+
   const accounts = new AccountService(db, { auth, orgs, subscriptions, matching, audit, notifications, now });
 
   const contracts: ServiceContract[] = [triage.contract, research.contract, review.contract, vault.contract, answer.contract, matching.contract, rates.contract, payments.contract, tickets.contract, notifications.contract, accounts.contract];
@@ -164,6 +173,7 @@ export function createPlatform(options: PlatformOptions = {}) {
     accounts,
     sourceWatch,
     learnedCases,
+    countryAsk,
     researchAgent: agent?.label ?? null,
     contractAgent: contractAgent?.label ?? null,
     contracts,

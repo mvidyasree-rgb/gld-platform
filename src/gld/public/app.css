@@ -707,6 +707,14 @@ button.doc-name.link:hover { color: var(--ai-700); text-decoration: underline; }
   .ticket-actions { justify-content: flex-start; margin-left: 0; width: 100%; }
 }
 
+/* ---------- Ask across countries ---------- */
+.chip:disabled { opacity: .45; cursor: not-allowed; }
+.ask-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 10px 0 14px; }
+.ask-card { border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: var(--surface); min-width: 0; }
+.ask-card .btn { align-self: flex-start; }
+.ask-answer { margin: 0; line-height: 1.55; overflow-wrap: anywhere; }
+.ask-points { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: var(--fs-sm, 13px); overflow-wrap: anywhere; }
+
 /* ---------- Utilities ----------
    Small one-off layout tweaks, used through h(tag, { u: "u-mt-4 ..." }). !important keeps the
    precedence the old inline styles had. Values computed at runtime stay as inline styles. */

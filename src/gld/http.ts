@@ -166,6 +166,13 @@ export async function handleGldApi(p: Platform, req: IncomingMessage, url: URL, 
     const wanted = (url.searchParams.get("c") ?? "").split(",").map((c) => c.trim()).filter(Boolean);
     return ok(compareCountries(wanted.length ? wanted : Object.keys(COUNTRY_LAW)));
   }
+  if (is("POST", "/countries/ask")) {
+    const u = requireRole(ctx, "customer", "admin");
+    const result = await p.countryAsk.ask(u.id, body);
+    // The question itself may be confidential, so the log keeps only who asked and where.
+    p.audit.record(ctx, "countries.asked", { type: "user", id: u.id, label: u.name }, `Asked a question across ${result.answers.map((a) => a.country).join(", ")} (${result.engine}).`, u.org_id ?? null);
+    return ok(result);
+  }
   if (is("POST", "/me/password")) return ok(p.accounts.changePassword(ctx, body, token));
   if (is("GET", "/me")) {
     const org = user.org_id ? p.orgs.get(user.org_id) : null;
