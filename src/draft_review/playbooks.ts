@@ -1,5 +1,7 @@
 // Example customer playbook for buying from vendors. Customers supply their own
 // playbooks in the same shape; this one is a sensible starting point and test fixture.
+// Every rule applies only to vendor contracts: an employment contract or NDA has no
+// limitation-of-liability, termination-for-convenience or vendor payment clauses to check.
 
 import { PlaybookSchema, type Playbook, type PlaybookInput } from "./schemas.js";
 
@@ -12,6 +14,7 @@ const VENDOR_PLAYBOOK: PlaybookInput = {
       title: "Limitation of liability missing",
       category: "liability",
       severity: "high",
+      applies_to: ["vendor"],
       check: {
         kind: "required",
         patterns: ["limitation\\s+of\\s+liability", "liability[^.]{0,120}(?:shall\\s+not\\s+exceed|limited\\s+to|capped)"],
@@ -31,6 +34,7 @@ const VENDOR_PLAYBOOK: PlaybookInput = {
       title: "Unlimited liability for the customer",
       category: "liability",
       severity: "critical",
+      applies_to: ["vendor"],
       check: {
         kind: "prohibited",
         patterns: ["customer[^.]{0,80}unlimited\\s+liability", "liability\\s+of\\s+the\\s+customer\\s+shall\\s+not\\s+be\\s+limited"],
@@ -47,6 +51,7 @@ const VENDOR_PLAYBOOK: PlaybookInput = {
       title: "One-sided customer indemnity",
       category: "indemnity",
       severity: "high",
+      applies_to: ["vendor"],
       check: {
         kind: "prohibited",
         patterns: ["customer\\s+shall\\s+(?:defend,?\\s+)?indemnify"],
@@ -66,6 +71,7 @@ const VENDOR_PLAYBOOK: PlaybookInput = {
       title: "Automatic renewal",
       category: "renewal",
       severity: "medium",
+      applies_to: ["vendor"],
       check: {
         kind: "prohibited",
         patterns: ["automatic(?:ally)?\\s+renew", "auto-?renew", "renew\\s+automatically"],
@@ -85,6 +91,7 @@ const VENDOR_PLAYBOOK: PlaybookInput = {
       title: "Payment term shorter than 30 days",
       category: "payment",
       severity: "medium",
+      applies_to: ["vendor"],
       check: {
         kind: "numeric_limit",
         clause_patterns: ["payment", "invoice", "payable"],
@@ -104,6 +111,7 @@ const VENDOR_PLAYBOOK: PlaybookInput = {
       title: "Supplier can change terms unilaterally",
       category: "amendment",
       severity: "high",
+      applies_to: ["vendor"],
       check: {
         kind: "prohibited",
         patterns: [
@@ -123,6 +131,7 @@ const VENDOR_PLAYBOOK: PlaybookInput = {
       title: "No termination for convenience",
       category: "termination",
       severity: "medium",
+      applies_to: ["vendor"],
       check: {
         kind: "required",
         patterns: ["terminat\\w*[^.]{0,80}for\\s+(?:its\\s+)?convenience", "terminat\\w*[^.]{0,60}(?:at\\s+any\\s+time|without\\s+cause)"],
@@ -139,6 +148,7 @@ const VENDOR_PLAYBOOK: PlaybookInput = {
       title: "Governing law not stated",
       category: "governing_law",
       severity: "low",
+      applies_to: ["vendor"],
       check: { kind: "required", patterns: ["governed\\s+by\\s+(?:and\\s+construed\\s+in\\s+accordance\\s+with\\s+)?the\\s+laws?\\s+of"] },
       guidance: "State the governing law (ideally the customer's home jurisdiction) and the courts with jurisdiction.",
       redline: {

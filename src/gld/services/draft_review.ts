@@ -1,5 +1,5 @@
 // DraftReviewService v1: contract review and drafting, wrapping the `draft_review` module.
-// Reviews against the organisation's playbook (or the default vendor playbook) plus the
+// Reviews against the default vendor playbook (vendor contracts only) plus the
 // built-in local-law checks, and fills the module's templates. For Singapore contracts, the
 // contract review agent (when switched on) adds clauses that conflict with GLD's Singapore
 // knowledge base; its findings are checked by code (see agents/sg_contract.ts) and marked
@@ -45,13 +45,15 @@ export class DraftReviewService {
       guidance: `GLD's Singapore knowledge base, ${f.provision_title} (${f.basis}): ${f.rule} ${f.checked_by === "code" ? "The figure in the clause was compared with this rule automatically" : "Checked by the contract review agent"}, not by a lawyer: confirm before relying on it.`,
     }));
     const all = [...r.findings, ...agentFindings];
+    // The default playbook's rules apply to vendor contracts only (see draft_review/playbooks.ts).
+    const rulesLabel = data.contract_type === "vendor" ? "GLD contract rules (default vendor playbook + local-law checks)" : "GLD contract rules (local-law checks)";
     const risk = agentFindings.length ? summarizeRisk(all) : r.risk_summary;
 
     return {
       version: DRAFT_REVIEW_VERSION,
       provenance: {
         engine: "rules",
-        label: check?.method === "agent" ? `GLD contract rules (default vendor playbook + local-law checks) and the contract review agent (${check.engine}) checked against GLD's Singapore knowledge base` : "GLD contract rules (default vendor playbook + local-law checks)",
+        label: check?.method === "agent" ? `${rulesLabel} and the contract review agent (${check.engine}) checked against GLD's Singapore knowledge base` : rulesLabel,
         verified: false,
       },
       recommendation: risk.recommendation,

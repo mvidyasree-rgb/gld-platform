@@ -170,7 +170,7 @@ describe("document-first workspace over HTTP", () => {
   it("Scenario C: attorney escalation → country and region → at least five sample profiles with match %, no rates", async () => {
     const c = await customer();
     const m = (await c.post("/matters", { description: "I have an issue with my employment contract in India: my notice period and severance were not paid after termination.", documents: [doc("Employment agreement", EMPLOYMENT_CONTRACT)] })).body;
-    await c.post(`/matters/${m.id}/analyse`);
+    const analysed = (await c.post(`/matters/${m.id}/analyse`)).body.answer;
     const r = (await c.get(`/matters/${m.id}/attorneys?country=India&region=Chennai`)).body;
     expect(r.recommendations.length).toBeGreaterThanOrEqual(5);
     expect(r.regions.length).toBeGreaterThanOrEqual(5);
@@ -191,8 +191,9 @@ describe("document-first workspace over HTTP", () => {
     // The ticket carries the full contract review, so the assigned attorney sees what the customer saw.
     const view = (await c.get(`/tickets/${t.id}`)).body;
     expect(view.ai.contract).toMatchObject({ recommendation: expect.any(String), overall: expect.any(String), summary: expect.any(String) });
-    expect(view.ai.contract.findings.length).toBeGreaterThan(0);
-    for (const f of view.ai.contract.findings) expect(f).toEqual({ title: expect.any(String), clause: f.clause, severity: expect.any(String), issue: expect.any(String), guidance: expect.any(String), source: expect.any(String) });
+    // Exactly the findings the customer saw, each with its guidance and source (none here: no rule covers an Indian employment contract).
+    expect(view.ai.contract.findings).toEqual(analysed.contract_findings);
+    expect(view.ai.contract.summary).toBe(analysed.contract_review.summary);
     // An attorney is engaged: matter documents now go through the ticket.
     expect((await c.post(`/matters/${m.id}/documents`, doc("Late document", "Some later correspondence about the employment matter."))).status).toBe(409);
   });
