@@ -835,9 +835,71 @@ function ticketPage(v) {
           h("p", { class: "small" }, withCites(ai.summary)),
           ai.facts.length ? h("div", null, h("div", { class: "label" }, "Facts"), h("ul", { class: "small", style: { margin: "4px 0 0", paddingLeft: "18px" } }, ai.facts.slice(0, 8).map((f) => h("li", null, f)))) : null,
           ai.laws.length ? h("div", null, h("div", { class: "label" }, "Research memo"), h("ul", { class: "small", style: { margin: "4px 0 0", paddingLeft: "18px" } }, ai.laws.map((l) => h("li", null, h("span", { class: "cite" }, String(l.n)), " ", l.citation))), ai.research_label ? h("div", { class: "tiny muted", style: { marginTop: "4px" } }, ai.research_label) : null) : null), { kind: "ai", tag: layerTag("ai") }) : null,
+        ai && (role === "attorney" || role === "admin") ? sourceFeedbackCard(t.id) : null,
         card("Documents", v.documents.length ? h("div", { class: "stack" }, v.documents.map((d) => h("button", { class: "file-chip", style: { justifyContent: "flex-start" }, onclick: () => openDocument(d.id) }, icon("doc"), d.title))) : emptyInline("No documents yet.")),
         card("Timeline", h("div", { class: "timeline" }, v.history.map((x) => h("div", { class: `tl ${["open", "in_progress", "resolved", "closed"].includes(x.to) ? "at" : ""}` }, h("span", { class: "dot" }), h("div", null, h("div", { class: "small", style: { fontWeight: 600 } }, STATUS_LABEL(x.to)), h("div", { class: "tiny muted" }, `${when(x.at)}${x.by ? ` · ${x.by}` : ""}${x.note ? ` · ${x.note}` : ""}`)))))),
         v.disputes.length ? card("Disputes", h("div", { class: "stack" }, v.disputes.map((d) => h("div", null, statusPill(d.status === "open" ? "pending" : "resolved"), h("p", { class: "small" }, d.reason), d.resolution ? h("p", { class: "small muted" }, `Resolution: ${d.resolution}`) : null)))) : null)));
+}
+/**
+ * Lawyer feedback on a Singapore answer's knowledge-base sources (assigned attorney; admins read).
+ * The form opens in a dialog so the ticket's automatic refresh leaves it alone.
+ */
+function sourceFeedbackCard(ticketId) {
+  const host = h("div");
+  const draw = async () => {
+    let o;
+    try { o = await api(`/tickets/${ticketId}/source-feedback`); } catch { host.remove(); return; }
+    if (!o.applicable) { host.remove(); return; }
+    const fb = o.feedback;
+    const verdictOf = (id) => fb?.sources.find((x) => x.provision_id === id)?.verdict;
+    const titleOf = (id) => o.catalogue.find((c) => c.id === id)?.title ?? id;
+    const found = o.retrieval ? (o.retrieval.method === "agent" ? `Found by the research agent (${o.retrieval.engine})` : "Found by the keyword search") : null;
+    const body = h("div", { class: "stack" },
+      found ? h("div", { class: "tiny muted" }, found) : null,
+      o.sources.length ? h("ul", { class: "small", style: { margin: 0, paddingLeft: "18px" } }, o.sources.map((s) => {
+        const v = verdictOf(s.provision_id);
+        return h("li", null, h("span", { class: "cite" }, s.ref), " ", s.title, v ? h("span", { class: `pill ${v === "right" ? "ok" : "risk"}`, style: { marginLeft: "6px" } }, v === "right" ? "Right" : "Wrong") : null);
+      })) : emptyInline("The answer cited no knowledge-base provision."),
+      fb?.missing.length ? h("div", { class: "small" }, h("b", null, "Missing (added by the lawyer): "), fb.missing.map(titleOf).join("; ")) : null,
+      fb ? h("p", { class: "tiny muted", style: { margin: 0 } }, `Reviewed by ${fb.attorney_name}, ${when(fb.updated_at)}${fb.status === "disabled" ? " · switched off by an admin" : ""}. Used to guide similar questions.`) : null,
+      o.editable ? h("button", { class: "btn sm", id: "review-sources", onclick: () => sourceFeedbackDialog(ticketId, o, draw) }, icon("check"), fb ? "Edit source review" : "Review sources") : (!fb ? emptyInline("Not reviewed by the lawyer yet.") : null));
+    clear(host).append(card("Sources check", body, { kind: "ai", tag: layerTag("ai") }));
+  };
+  draw();
+  return host;
+}
+function sourceFeedbackDialog(ticketId, o, done) {
+  const fb = o.feedback;
+  const radios = o.sources.map((s) => {
+    const v = fb?.sources.find((x) => x.provision_id === s.provision_id)?.verdict ?? "";
+    const name = `v-${s.provision_id}`;
+    const opt = (val, label) => h("label", { class: "row", style: { gap: "4px" } }, h("input", { type: "radio", name, value: val, checked: v === val }), label);
+    return { id: s.provision_id, el: h("div", { class: "row between", style: { gap: "10px", padding: "6px 0", borderBottom: "1px solid var(--line)" } }, h("div", { class: "small" }, h("span", { class: "cite" }, s.ref), " ", s.title), h("div", { class: "row small", style: { gap: "12px" } }, opt("right", "Right"), opt("wrong", "Wrong"))) };
+  });
+  const missing = [...(fb?.missing ?? [])];
+  const chips = h("div", { class: "row", style: { flexWrap: "wrap", gap: "6px" } });
+  const cited = new Set(o.sources.map((s) => s.provision_id));
+  const pick = h("select", { class: "select", "aria-label": "Missing provision" }, h("option", { value: "" }, "Add a provision the answer missed…"), o.catalogue.filter((c) => !cited.has(c.id)).map((c) => h("option", { value: c.id }, c.title)));
+  const drawChips = () => clear(chips).append(...missing.map((id) => h("span", { class: "pill plain" }, o.catalogue.find((c) => c.id === id)?.title ?? id, h("button", { class: "btn ghost icon-btn", "aria-label": "Remove", style: { marginLeft: "4px", padding: 0 }, onclick: () => { missing.splice(missing.indexOf(id), 1); drawChips(); } }, icon("x")))));
+  pick.onchange = () => { if (pick.value && !missing.includes(pick.value) && missing.length < 5) missing.push(pick.value); pick.value = ""; drawChips(); };
+  drawChips();
+  const summary = h("textarea", { class: "textarea", name: "case_summary", rows: 3, maxlength: 500 }, fb?.case_summary ?? o.summary_suggestion);
+  const note = h("textarea", { class: "textarea", name: "note", rows: 2, maxlength: 1000, placeholder: "Optional: why a source is wrong, or anything to know" }, fb?.note ?? "");
+  const body = h("div", { class: "stack" },
+    h("p", { class: "small muted", style: { margin: 0 } }, "Mark each provision the answer cited. Your review guides the research agent for similar questions and becomes a test case. The client does not see it."),
+    radios.length ? h("div", null, radios.map((r) => r.el)) : emptyInline("The answer cited no provision."),
+    h("label", { class: "field" }, h("span", null, "Missing provisions (up to 5)"), pick), chips,
+    h("label", { class: "field" }, h("span", null, "Case summary"), summary),
+    h("p", { class: "tiny muted", style: { margin: 0 } }, "Describe the question in general terms. Remove names and anything that identifies the client: the summary is shown to the AI model for other questions. Emails, phone and ID numbers are removed automatically."),
+    h("label", { class: "field" }, h("span", null, "Note"), note));
+  const b = h("button", { class: "btn at" }, "Save review");
+  const dlg = modal("Review the answer's sources", body, [h("button", { class: "btn ghost", onclick: () => dlg.close() }, "Cancel"), b], true);
+  b.onclick = () => busy(b, async () => {
+    const sources = radios.map((r) => ({ provision_id: r.id, verdict: dlg.el.querySelector(`input[name="v-${r.id}"]:checked`)?.value })).filter((x) => x.verdict);
+    if (sources.length < radios.length) { toast("Mark every cited provision as right or wrong.", "error"); return; }
+    await api(`/tickets/${ticketId}/source-feedback`, { body: { sources, missing, case_summary: summary.value.trim(), note: note.value.trim() || null } });
+    dlg.close(); toast("Source review saved. Similar questions will use it."); done();
+  });
 }
 const STATUS_LABEL = (s) => ({ payment_pending: "Quote accepted · payment pending", open: "Paid · ticket open", in_progress: "In progress", awaiting_client: "Awaiting client", resolved: "Resolved · opinion delivered", closed: "Closed", cancelled: "Cancelled" })[s] || human(s);
 

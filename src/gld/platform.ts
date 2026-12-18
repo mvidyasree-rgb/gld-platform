@@ -29,6 +29,7 @@ import { DocumentVaultService } from "./services/vault.js";
 import { HiringQuestionPlanner } from "./services/hiring_ai.js";
 import { SourceWatchService, type SourceFetcher } from "./services/source_watch.js";
 import { researchAgentFromEnv, type KnowledgeRetriever } from "./agents/sg_research.js";
+import { LearnedCaseService } from "./services/learned_cases.js";
 import type { JsonCompleter } from "./ai.js";
 
 export interface PlatformOptions {
@@ -102,7 +103,10 @@ export function createPlatform(options: PlatformOptions = {}) {
     ...(options.sourceFetcher ? { fetcher: options.sourceFetcher } : {}),
   });
   // The Singapore research agent (open-weight model on Ollama) when GLD_RESEARCH_AGENT=ollama.
-  const agent = options.knowledgeRetriever ? { retriever: options.knowledgeRetriever, label: "injected" } : researchAgentFromEnv(env);
+  // Lawyer feedback on Singapore sources; the agent is shown similar reviewed cases before it chooses.
+  // (The ticket service, which checks who may give feedback, is created below.)
+  const learnedCases = new LearnedCaseService(db, { audit, now, feedbackTarget: (ctx, id) => tickets.feedbackTarget(ctx, id) });
+  const agent = options.knowledgeRetriever ? { retriever: options.knowledgeRetriever, label: "injected" } : researchAgentFromEnv(env, { learned: (q) => learnedCases.similar(q) });
   const answer = new AIAnswerService(ai, { sourceAlerts: () => sourceWatch.alerts(), ...(agent ? { retriever: agent.retriever } : {}) });
   const planner = new HiringQuestionPlanner(ai.json);
   const matters = new MatterService(db, { triage, planner, research, review, answer, vault, rates, runs, audit, orgs, now, counter: () => db.next("matter") });
@@ -154,6 +158,7 @@ export function createPlatform(options: PlatformOptions = {}) {
     tickets,
     accounts,
     sourceWatch,
+    learnedCases,
     researchAgent: agent?.label ?? null,
     contracts,
     integrations: () => integrationCatalogue({ payments: runtime.payments, claudeConfigured: ai.claudeConfigured, geminiConfigured: ai.geminiConfigured, activeAi: ai.active, dbFile: dbFile === ":memory:" ? "memory (not persisted)" : dbFile, keySource: secrets.source, researchLive: research.providers.some((p) => p.kind === "live" && p.connected()) }),

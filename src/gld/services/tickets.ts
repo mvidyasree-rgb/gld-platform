@@ -428,6 +428,19 @@ export class TicketService {
   }
 
   /** Whether an attorney may read a matter's documents: a paid ticket on it is theirs and still open to them. */
+  /**
+   * A ticket and its matter for lawyer feedback on the answer's sources: the assigned attorney while
+   * their access is open (may edit), or an admin (read only). Customers are refused.
+   */
+  feedbackTarget(ctx: Ctx, id: string): { ticket: GldTicket; matter: Matter; editable: boolean } {
+    const u = requireUser(ctx);
+    if (u.role !== "attorney" && u.role !== "admin") throw new GldError("forbidden", "Only the assigned attorney or an admin can see source feedback.");
+    const t = this.#get(ctx, id);
+    const matter = this.deps.matters.get(t.matter_id);
+    if (!matter) throw new GldError("not_found", "Matter not found.");
+    return { ticket: t, matter, editable: u.role === "attorney" };
+  }
+
   attorneyMayReadMatter(attorneyId: string, matterId: string): boolean {
     return this.tickets.list({ ref: matterId }).some((t) => t.attorney_id === attorneyId && !!t.esc_ticket_id && this.attorneyAccessOpen(t));
   }

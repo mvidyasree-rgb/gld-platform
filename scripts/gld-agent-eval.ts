@@ -1,58 +1,89 @@
-// Compares the Singapore research agent with the keyword search on a fixed set of questions.
+// Tests how well the Singapore research agent finds knowledge-base provisions, against the keyword
+// search, on the fixed test set (src/gld/agents/eval/sg_questions.json) and, optionally, on cases
+// lawyers have approved (learned cases, from the GLD database).
 //
-//   npm run agent-eval                 # Ollama on this machine, default model
-//   GLD_OLLAMA_MODEL=qwen3:8b npm run agent-eval
-//   GLD_RESEARCH_AGENT=bedrock npm run agent-eval    # Amazon Bedrock (AWS sign-in needed)
+//   npm run agent-eval                                   # Ollama on this machine
+//   GLD_RESEARCH_AGENT=bedrock npm run agent-eval        # Amazon Bedrock (AWS sign-in needed)
+//   npm run agent-eval -- --limit 5 --topic leave        # a few questions
+//   npm run agent-eval -- --learned                      # add learned cases from GLD_DB
+//   npm run agent-eval -- --json report.json             # write every result to a file
+//   npm run agent-eval -- --min-hit 0.9                  # exit 1 if the agent finds less (the gate)
 //
-// With PRICE_IN_PER_M and PRICE_OUT_PER_M (USD per million tokens, from the provider's price list)
-// it also prints what the run cost.
-//
-// For each question: does each method find at least one expected provision ("hit"), what did the
-// agent pick that is not expected (to review by hand: not necessarily wrong), and how long it took.
-// A question with no expected provision passes only if nothing is picked. Synthetic questions only.
-import { researchAgentFromEnv } from "../src/gld/agents/sg_research.js";
-import { searchSgKnowledge } from "../src/gld/knowledge/sg_kb.js";
+// PRICE_IN_PER_M / PRICE_OUT_PER_M (USD per million tokens) print the cost. Synthetic questions only.
+import { writeFileSync } from "node:fs";
+import { loadEvalQuestions, runEval, type EvalQuestion, type EvalResult, type EvalSummary } from "../src/gld/agents/eval.js";
+import { keywordRetriever, researchAgentFromEnv } from "../src/gld/agents/sg_research.js";
 
-const CASES: { q: string; expect: string[] }[] = [
-  { q: "What notice must an employer in Singapore give to end employment?", expect: ["notice-contractual", "notice-statutory-minimum"] },
-  { q: "Can we dismiss an employee in Singapore without notice? Do we have to pay salary in lieu of notice?", expect: ["termination-without-notice-breach", "salary-in-lieu-of-notice"] },
-  { q: "We had a data breach of customer personal data in Singapore last week. Must we tell PDPC?", expect: ["data-breach-notification", "data-breach-assessment"] },
-  { q: "By when must we pay our staff their monthly salary in Singapore?", expect: ["salary-payment-timing"] },
-  { q: "How many days of annual leave does an employee in Singapore get?", expect: ["annual-leave"] },
-  { q: "One of our workers in Singapore got hurt on the job. Did we need insurance for that?", expect: ["wica-compulsory-insurance"] },
-  { q: "Do we have to pay CPF for a permanent resident we hired in Singapore?", expect: ["cpf-who-must-contribute", "cpf-pr-graduated-rates"] },
-  { q: "An employee we let go in Singapore says it was unfair. What can they do against us?", expect: ["wrongful-dismissal-claim", "wrongful-dismissal-burden", "tripartite-guidelines-wrongful-dismissal"] },
-  { q: "Is overtime in Singapore paid at a higher rate, and how many extra hours are allowed?", expect: ["overtime", "hours-of-work"] },
-  { q: "How do I register a trademark for my company's brand name in Singapore?", expect: [] },
-];
+const args = process.argv.slice(2);
+const opt = (name: string) => {
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 ? (args[i + 1] ?? "") : undefined;
+};
+const flag = (name: string) => args.includes(`--${name}`);
+
+const now = new Date();
+let questions: EvalQuestion[] = loadEvalQuestions(now);
+if (flag("learned")) {
+  const { learnedEvalQuestions } = await import("../src/gld/services/learned_cases.js");
+  const extra = learnedEvalQuestions(process.env.GLD_DB ?? "data/gld.sqlite", now);
+  console.log(`Learned cases from the database: ${extra.length}`);
+  questions = [...questions, ...extra];
+}
+const topic = opt("topic");
+if (topic) questions = questions.filter((q) => q.topic === topic || q.id.startsWith(topic));
+const limit = Number(opt("limit") ?? 0);
+if (limit > 0) questions = questions.slice(0, limit);
+if (!questions.length) throw new Error("No questions selected.");
 
 const agent = researchAgentFromEnv({ ...process.env, GLD_RESEARCH_AGENT: process.env.GLD_RESEARCH_AGENT || "ollama" })!;
-console.log(`Agent: ${agent.label}\n`);
-const now = new Date();
-let kwHits = 0, agHits = 0, agFallbacks = 0, totalMs = 0, tokIn = 0, tokOut = 0;
-for (const c of CASES) {
-  const kw = searchSgKnowledge(c.q, now).map((m) => m.provision.id);
-  const r = await agent.retriever(c.q, now);
-  const ag = r.matches.map((m) => m.provision.id);
-  const hit = (ids: string[]) => (c.expect.length ? ids.some((id) => c.expect.includes(id)) : ids.length === 0);
-  kwHits += hit(kw) ? 1 : 0;
-  agHits += r.method === "agent" && hit(ag) ? 1 : 0;
-  agFallbacks += r.method === "agent" ? 0 : 1;
-  totalMs += r.ms;
-  tokIn += r.tokens.prompt;
-  tokOut += r.tokens.output;
-  console.log(`Q: ${c.q}`);
-  console.log(`   expected: ${c.expect.join(", ") || "(nothing relevant)"}`);
-  console.log(`   keyword:  ${hit(kw) ? "HIT " : "miss"} ${kw.join(", ") || "(none)"}`);
-  console.log(`   agent:    ${r.method !== "agent" ? `FELL BACK (${r.stop})` : hit(ag) ? "HIT " : "miss"} ${ag.join(", ") || "(none)"}  [${(r.ms / 1000).toFixed(0)} s, ${r.steps.length} steps, ${r.tokens.prompt}+${r.tokens.output} tokens]`);
-  const extra = ag.filter((id) => !c.expect.includes(id));
-  if (r.method === "agent" && extra.length) console.log(`   also picked (review): ${extra.join(", ")}`);
-  console.log();
-}
-console.log(`Keyword search: ${kwHits}/${CASES.length} hit. Agent: ${agHits}/${CASES.length} hit, ${agFallbacks} fell back to keywords. Agent time: ${(totalMs / 1000).toFixed(0)} s in all, ${(totalMs / 1000 / CASES.length).toFixed(0)} s per question.`);
-console.log(`Tokens: ${tokIn} read, ${tokOut} written (${Math.round(tokIn / CASES.length)} + ${Math.round(tokOut / CASES.length)} per question).`);
+console.log(`Agent: ${agent.label}. Questions: ${questions.length}.\n`);
+
+const kw = await runEval(keywordRetriever, questions, now);
+const kwById = new Map(kw.results.map((r) => [r.id, r]));
+const line = (r: EvalResult) => `${r.hit ? "HIT " : "miss"} ${r.picked.join(", ") || "(none)"}`;
+const ag = await runEval(agent.retriever, questions, now, (r) => {
+  const q = questions.find((x) => x.id === r.id)!;
+  console.log(`${r.id}  ${r.q}`);
+  console.log(`   expected: ${q.expect.join(", ") || "(nothing: not covered)"}`);
+  console.log(`   keyword:  ${line(kwById.get(r.id)!)}`);
+  console.log(`   agent:    ${r.method !== "agent" ? `FELL BACK ${line(r)}` : line(r)}  [${(r.ms / 1000).toFixed(1)} s, ${r.tokens.prompt}+${r.tokens.output} tokens]`);
+  if (r.off_topic.length) console.log(`   off-topic (review): ${r.off_topic.join(", ")}`);
+});
+
+const pct = (n: number, d: number) => `${n}/${d} (${Math.round((100 * n) / d)}%)`;
+const show = (name: string, s: EvalSummary) =>
+  console.log(`${name.padEnd(15)} hit ${pct(s.hits, s.questions)}, all expected ${pct(s.full, s.questions)}, off-topic picks ${s.off_topic_picks}${s.fallbacks ? `, fell back ${s.fallbacks}` : ""}`);
+console.log("\n=== Summary ===");
+show("Keyword search", kw.summary);
+show("Agent", ag.summary);
+console.log("\nBy topic (agent / keyword):");
+for (const [t, s] of Object.entries(ag.summary.by_topic)) console.log(`  ${t.padEnd(18)} ${s.hits}/${s.questions}  vs  ${kw.summary.by_topic[t]!.hits}/${s.questions}`);
+const n = questions.length;
+console.log(`\nAgent time: ${(ag.summary.ms / 1000).toFixed(0)} s in all, ${(ag.summary.ms / 1000 / n).toFixed(1)} s per question.`);
+console.log(`Tokens: ${ag.summary.tokens.prompt} read, ${ag.summary.tokens.output} written (${Math.round(ag.summary.tokens.prompt / n)} + ${Math.round(ag.summary.tokens.output / n)} per question).`);
 const pin = Number(process.env.PRICE_IN_PER_M), pout = Number(process.env.PRICE_OUT_PER_M);
 if (pin > 0 && pout > 0) {
-  const usd = (tokIn * pin + tokOut * pout) / 1e6;
-  console.log(`Cost at $${pin}/M in and $${pout}/M out: $${usd.toFixed(5)} for ${CASES.length} questions, $${(usd / CASES.length).toFixed(6)} per question, about $${((usd / CASES.length) * 1000).toFixed(2)} per 1,000 questions.`);
+  const usd = (ag.summary.tokens.prompt * pin + ag.summary.tokens.output * pout) / 1e6;
+  console.log(`Cost at $${pin}/M in and $${pout}/M out: $${usd.toFixed(4)} for ${n} questions, $${(usd / n).toFixed(6)} per question, about $${((usd / n) * 1000).toFixed(2)} per 1,000.`);
+}
+
+const out = opt("json");
+if (out) {
+  writeFileSync(out, JSON.stringify({ at: now.toISOString(), agent: agent.label, summary: { agent: ag.summary, keyword: kw.summary }, results: ag.results, keyword_results: kw.results }, null, 2));
+  console.log(`Report written to ${out}.`);
+}
+
+// The gate: a change to the agent or its model should not go live if this fails.
+const minHit = Number(opt("min-hit") ?? 0);
+if (minHit > 0) {
+  const rate = ag.summary.hits / n;
+  const failures = [
+    rate < minHit ? `agent hit rate ${Math.round(rate * 100)}% is below ${Math.round(minHit * 100)}%` : null,
+    ag.summary.hits < kw.summary.hits ? `agent found fewer (${ag.summary.hits}) than the keyword search (${kw.summary.hits})` : null,
+  ].filter(Boolean);
+  if (failures.length) {
+    console.log(`\nGATE FAILED: ${failures.join("; ")}.`);
+    process.exit(1);
+  }
+  console.log(`\nGate passed (hit rate at least ${Math.round(minHit * 100)}% and not below the keyword search).`);
 }

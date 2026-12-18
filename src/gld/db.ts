@@ -32,6 +32,7 @@ export const TABLES = [
   "password_resets",
   "reset_requests",
   "source_watch",
+  "source_feedback",
   // stores of the reused modules
   "esc_tickets",
   "esc_quotes",

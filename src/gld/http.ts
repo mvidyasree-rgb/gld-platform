@@ -231,6 +231,9 @@ export async function handleGldApi(p: Platform, req: IncomingMessage, url: URL, 
   if (is("POST", "/tickets/:id/attachments")) return ok(await p.tickets.attach(ctx, seg[1]!, parse(TextDocSchema, body, "attachment")));
   if (is("POST", "/tickets/:id/resolve")) return ok(await p.tickets.resolve(ctx, seg[1]!, body));
   if (is("POST", "/tickets/:id/close")) return ok(await p.tickets.close(ctx, seg[1]!));
+  // Lawyer feedback on a Singapore answer's sources (assigned attorney edits; admins read).
+  if (is("GET", "/tickets/:id/source-feedback")) return ok(p.learnedCases.forTicket(ctx, seg[1]!));
+  if (is("POST", "/tickets/:id/source-feedback")) return ok(p.learnedCases.save(ctx, seg[1]!, body));
   if (is("POST", "/tickets/:id/disputes")) return ok(await p.tickets.dispute(ctx, seg[1]!, body), 201);
   if (is("POST", "/tickets/:id/reassign")) return ok(await p.tickets.reassign(ctx, seg[1]!, String(b.attorney_id ?? "")));
 
@@ -288,6 +291,10 @@ export async function handleGldApi(p: Platform, req: IncomingMessage, url: URL, 
       void p.sourceWatch.run({ all: b.all === true }).catch((e) => console.error("Source watch failed:", e));
       return ok({ started: true, running: true }, 202);
     }
+    // Learned cases: lawyer feedback the research agent is shown for similar questions.
+    if (is("GET", "/admin/learned-cases")) return ok(p.learnedCases.list(ctx));
+    if (is("POST", "/admin/learned-cases/:id/disable")) return ok(p.learnedCases.setStatus(ctx, seg[2]!, "disabled", body));
+    if (is("POST", "/admin/learned-cases/:id/enable")) return ok(p.learnedCases.setStatus(ctx, seg[2]!, "active", body));
     if (is("POST", "/admin/source-watch/:id/review")) return ok(p.sourceWatch.review(ctx, seg[2]!, body));
     if (is("GET", "/admin/users")) {
       const orgName = new Map(p.orgs.list().map((o) => [o.id, o.name]));

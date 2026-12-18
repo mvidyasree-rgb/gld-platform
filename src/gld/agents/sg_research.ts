@@ -39,7 +39,8 @@ export type KnowledgeRetriever = (text: string, now: Date) => Promise<KnowledgeR
 export const keywordRetriever: KnowledgeRetriever = async (text, now) => ({ matches: searchSgKnowledge(text, now), method: "keyword", engine: null, fallback_reason: null, stop: null, steps: [], ms: 0, tokens: { prompt: 0, output: 0 } });
 
 const STOP = new Set("the and for with that this what when where which who how can does must should would will may are was were has have had not but our your their its from into about under over than then they them you any all per its there here been being also only such very more most some other".split(" "));
-const terms = (q: string) => [...new Set(q.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOP.has(w)).map((w) => (w.length > 4 && w.endsWith("s") ? w.slice(0, -1) : w)))];
+/** The informative words of a text (lower case, no stop words, simple plural folding). */
+export const terms = (q: string): string[] => [...new Set(q.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOP.has(w)).map((w) => (w.length > 4 && w.endsWith("s") ? w.slice(0, -1) : w)))];
 
 /**
  * Plain-word search over titles, keywords and rule text, for questions phrased unlike the keywords.
@@ -69,14 +70,36 @@ How to work:
 2. If a title is unclear, call read with its id to see the rule.
 3. Call finish with the ids of the provisions that directly address the question, most relevant first, at most ${SG_AGENT_MAX_PICKS}. If none is relevant, call finish with an empty list.
 
-Rules: use only ids that search or read returned. Never invent an id. Do not pick a provision only because it shares a word with the question.`;
+Rules: use only ids that search or read returned, or that the lawyer-reviewed cases list. Never invent an id. A lawyer-reviewed case is guidance, not an answer: use it only if it really matches this question. Do not pick a provision only because it shares a word with the question.`;
 
-export function sgResearchAgent(o: { chat: ChatFn; engine: string; maxTurns?: number; timeoutMs?: number; clock?: () => number }): KnowledgeRetriever {
+/** A learned case shown to the agent: what lawyers found relevant for a similar question. */
+export interface LearnedHint {
+  summary: string;
+  relevant: string[];
+  not_relevant: string[];
+}
+
+export function sgResearchAgent(o: {
+  chat: ChatFn;
+  engine: string;
+  maxTurns?: number;
+  timeoutMs?: number;
+  clock?: () => number;
+  /** Similar cases lawyers reviewed; their provisions may be chosen like search results. */
+  learned?: (question: string) => LearnedHint[];
+}): KnowledgeRetriever {
   return async (question, now) => {
     const { provisions } = loadSgKnowledge(now);
     const usable = provisions.filter((p) => p.status !== "expired");
     const byId = new Map(usable.map((p) => [p.id, p]));
     const seen = new Set<string>();
+    const hints = (o.learned?.(question) ?? [])
+      .map((h) => ({ ...h, relevant: h.relevant.filter((id) => byId.has(id)), not_relevant: h.not_relevant.filter((id) => byId.has(id)) }))
+      .filter((h) => h.relevant.length || h.not_relevant.length);
+    for (const h of hints) for (const id of [...h.relevant, ...h.not_relevant]) seen.add(id);
+    const hintText = hints.length
+      ? `\n\nSimilar questions reviewed by lawyers (guidance only: check each fits this question):\n${hints.map((h) => `- "${h.summary.slice(0, 300)}": relevant ${h.relevant.join(", ") || "(none)"}${h.not_relevant.length ? `; not relevant ${h.not_relevant.join(", ")}` : ""}`).join("\n")}`
+      : "";
     const line = (p: SgProvision) => `${p.id} | ${p.title} | ${p.basis}`;
 
     const tools: AgentTool[] = [
@@ -114,7 +137,7 @@ export function sgResearchAgent(o: { chat: ChatFn; engine: string; maxTurns?: nu
     const run = await runAgent<string[]>({
       chat: o.chat,
       system: SYSTEM,
-      user: `Customer question:\n${question.slice(0, 2_000)}`,
+      user: `Customer question:\n${question.slice(0, 2_000)}${hintText}`,
       tools,
       finish: {
         description: `Return the ids of the relevant provisions, most relevant first (at most ${SG_AGENT_MAX_PICKS}; an empty list if none is relevant).`,
@@ -157,7 +180,7 @@ export function sgResearchAgent(o: { chat: ChatFn; engine: string; maxTurns?: nu
  * Bedrock credentials come from the standard AWS settings (AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY,
  * or a profile); use an AWS user allowed only bedrock:InvokeModel.
  */
-export function researchAgentFromEnv(env: NodeJS.ProcessEnv): { retriever: KnowledgeRetriever; label: string } | null {
+export function researchAgentFromEnv(env: NodeJS.ProcessEnv, extra: { learned?: (question: string) => LearnedHint[] } = {}): { retriever: KnowledgeRetriever; label: string } | null {
   const mode = env.GLD_RESEARCH_AGENT?.trim().toLowerCase() || "off";
   if (mode === "off") return null;
   if (mode !== "ollama" && mode !== "bedrock") throw new RuntimeConfigError(`GLD_RESEARCH_AGENT must be "off", "ollama" or "bedrock" (got "${mode}").`);
@@ -177,12 +200,12 @@ export function researchAgentFromEnv(env: NodeJS.ProcessEnv): { retriever: Knowl
     const model = env.GLD_BEDROCK_MODEL?.trim() || DEFAULT_BEDROCK_MODEL;
     if (!modelName.test(model)) throw new RuntimeConfigError("GLD_BEDROCK_MODEL is not a valid model id.");
     const chat = bedrockChat({ region, model });
-    return { retriever: sgResearchAgent({ chat, engine: `bedrock:${model}`, maxTurns, timeoutMs }), label: `Amazon Bedrock ${model} in ${region}` };
+    return { retriever: sgResearchAgent({ chat, engine: `bedrock:${model}`, maxTurns, timeoutMs, ...extra }), label: `Amazon Bedrock ${model} in ${region}` };
   }
   const url = env.GLD_OLLAMA_URL?.trim() || DEFAULT_OLLAMA_URL;
   if (!/^https?:\/\/[^\s/]+(:\d+)?\/?$/.test(url)) throw new RuntimeConfigError("GLD_OLLAMA_URL must be like http://127.0.0.1:11434.");
   const model = env.GLD_OLLAMA_MODEL?.trim() || DEFAULT_OLLAMA_MODEL;
   if (!modelName.test(model)) throw new RuntimeConfigError("GLD_OLLAMA_MODEL is not a valid model name.");
   const chat = ollamaChat({ url, model });
-  return { retriever: sgResearchAgent({ chat, engine: `ollama:${model}`, maxTurns, timeoutMs }), label: `Ollama ${model} at ${url}` };
+  return { retriever: sgResearchAgent({ chat, engine: `ollama:${model}`, maxTurns, timeoutMs, ...extra }), label: `Ollama ${model} at ${url}` };
 }

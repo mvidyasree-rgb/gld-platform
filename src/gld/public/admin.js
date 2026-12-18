@@ -16,6 +16,7 @@ GLD.navs.admin = [
   { href: "#/ai-services", label: "AI Services", icon: "cpu", layer: "ai" },
   { href: "#/rate-cards", label: "Rate Cards", icon: "tag" },
   { href: "#/law-sources", label: "Law sources", icon: "eye", layer: "ai" },
+  { href: "#/learned-cases", label: "Learned cases", icon: "check", layer: "ai" },
   { href: "#/audit", label: "Audit Logs", icon: "list" },
   { href: "#/admin-settings", label: "Settings", icon: "gear" },
 ];
@@ -316,6 +317,50 @@ route("law-sources", async () => {
       { label: "Result", render: (s) => h("span", { class: "tiny" }, s.last_result ?? "—") },
     ], o.sources, (s) => openSource(s.id))));
 }, { role: "admin", title: "Law sources" });
+
+function learnedCaseDialog(c, done) {
+  const right = c.sources.filter((x) => x.verdict === "right").map((x) => x.provision_id);
+  const wrong = c.sources.filter((x) => x.verdict === "wrong").map((x) => x.provision_id);
+  const body = h("div", { class: "stack" },
+    h("p", { class: "small" }, c.case_summary),
+    h("dl", { class: "kv" },
+      h("dt", null, "Relevant"), h("dd", { class: "small" }, [...right, ...c.missing].join(", ") || "—"),
+      h("dt", null, "Not relevant"), h("dd", { class: "small" }, wrong.join(", ") || "—"),
+      h("dt", null, "Added as missing"), h("dd", { class: "small" }, c.missing.join(", ") || "—"),
+      h("dt", null, "Lawyer"), h("dd", null, `${c.attorney_name}, ${when(c.updated_at)}`),
+      h("dt", null, "Sources found by"), h("dd", { class: "small" }, c.retrieval ? (c.retrieval.method === "agent" ? `Research agent (${c.retrieval.engine})` : "Keyword search") : "—"),
+      c.note ? [h("dt", null, "Note"), h("dd", { class: "small" }, c.note)] : null,
+      c.disabled ? [h("dt", null, "Switched off"), h("dd", { class: "small" }, `${c.disabled.by}, ${when(c.disabled.at)}: ${c.disabled.reason}`)] : null));
+  const reason = h("textarea", { class: "textarea", name: "reason", rows: 2, placeholder: "Why this case should not guide the agent (kept in the audit log)" });
+  if (c.status === "active") body.append(h("label", { class: "field" }, h("span", null, "Reason to switch off"), reason));
+  const b = h("button", { class: c.status === "active" ? "btn" : "btn dark" }, c.status === "active" ? "Switch off" : "Switch on");
+  const dlg = modal("Learned case", body, [h("button", { class: "btn ghost", onclick: () => dlg.close() }, "Close"), b], true);
+  b.onclick = () => busy(b, async () => {
+    await api(`/admin/learned-cases/${c.id}/${c.status === "active" ? "disable" : "enable"}`, { body: c.status === "active" ? { reason: reason.value.trim() } : {} });
+    dlg.close(); toast(c.status === "active" ? "Switched off: the agent no longer sees this case." : "Switched on."); done();
+  });
+}
+
+route("learned-cases", async () => {
+  const cases = await api("/admin/learned-cases");
+  const active = cases.filter((c) => c.status === "active");
+  const wrongCount = cases.reduce((n, c) => n + c.sources.filter((x) => x.verdict === "wrong").length, 0);
+  const missingCount = cases.reduce((n, c) => n + c.missing.length, 0);
+  return h("div", null,
+    pageHead("Learned cases", "Lawyers\u2019 reviews of the Singapore sources cited in answers. The research agent is shown the most similar active cases before it chooses sources, and every case is also a test question (npm run agent-eval -- --learned). Switch off a case that should not guide the agent."),
+    h("div", { class: "grid g4", style: { marginBottom: "14px" } },
+      stat("Active cases", active.length, `${cases.length - active.length} switched off`, { kind: "ai", icon: "check" }),
+      stat("Sources marked wrong", wrongCount, "Across all reviews", { kind: wrongCount ? "warn" : "", icon: "alert" }),
+      stat("Missing sources added", missingCount, "Provisions the answers missed", { icon: "search" }),
+      stat("Found by the agent", cases.filter((c) => c.retrieval?.method === "agent").length, "Reviews of agent answers", { icon: "eye" })),
+    h("section", { class: "card" }, cases.length ? table([
+      { label: "Case", render: (c) => h("div", { class: "small", style: { maxWidth: "440px" } }, c.case_summary) },
+      { label: "Right / wrong / missing", render: (c) => h("span", { class: "small mono" }, `${c.sources.filter((x) => x.verdict === "right").length} / ${c.sources.filter((x) => x.verdict === "wrong").length} / ${c.missing.length}`) },
+      { label: "Lawyer", render: (c) => h("span", { class: "small" }, c.attorney_name) },
+      { label: "Updated", render: (c) => h("span", { class: "tiny muted" }, when(c.updated_at)) },
+      { label: "Status", render: (c) => c.status === "active" ? h("span", { class: "pill ok" }, "Active") : h("span", { class: "pill" }, "Switched off") },
+    ], cases, (c) => learnedCaseDialog(c, () => GLD.renderRoute())) : empty("No learned cases yet", "When a lawyer reviews the sources of a Singapore answer on a ticket, the review appears here.", null, { kind: "ai", icon: "check" })));
+}, { role: "admin", title: "Learned cases" });
 
 route("audit", async () => {
   const logs = await api("/admin/audit");
