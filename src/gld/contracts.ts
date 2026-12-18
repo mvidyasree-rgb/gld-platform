@@ -53,7 +53,7 @@ export const TriageInputSchema = z
   .refine((i) => i.description.length >= 10 || i.documents.some((d) => d.text.trim().length >= 20), { message: "Describe the issue (10+ characters) or add a document." });
 export type TriageInput = z.input<typeof TriageInputSchema>;
 
-const FactSchema = z.object({ key: s, label: s, value: s, source: z.enum(["document", "description", "answer", "customer"]), editable: z.boolean() }).strict();
+const FactSchema = z.object({ key: s, label: s, value: s, source: z.enum(["document", "description", "answer", "customer"]), editable: z.boolean(), excerpt: s.optional() }).strict();
 const FollowUpSchema = z.object({ id: s, question: s, why: s, field: s, options: z.array(s).optional(), required: z.boolean(), label: s.optional(), source: z.enum(["ai", "rules"]).optional() }).strict();
 const labelled = z.object({ label: s, value: s }).strict();
 

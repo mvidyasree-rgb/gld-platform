@@ -46,10 +46,20 @@ const COUNTRIES: Array<[RegExp, string]> = [
   [/\b(?:united arab emirates|uae|u\.a\.e\.?|emirati|dubai|abu dhabi|sharjah|difc|adgm)(?=\W|$)/i, "United Arab Emirates"],
 ];
 
+/**
+ * A letter ending someone's employment ("your employment … is terminated", "termination letter").
+ * It mentions "your contract" but is not itself a contract to review. Only an actual termination
+ * counts: a contract's "the Company may terminate your employment" does not.
+ */
+export const TERMINATION_LETTER =
+  /\b(?:termination|dismissal) letter\b|\bletter of (?:termination|dismissal)\b|\byour employment\b[^.]{0,120}\b(?:is (?:hereby )?terminated|has been terminated|will be terminated with effect|will end on|ends on)\b/i;
+
 const DOC_TYPES: Array<[RegExp, IntakeDocumentType, string]> = [
   [/\b(tribunal|court|claim form|claimant|respondent|summons|proceedings issued|case number|et1|et3)\b/i, "court_notice", "mentions a court or tribunal claim"],
   [/\b(regulator|supervisory authority|data protection authority|commissioner|cnil|request for information|inspection|investigation|complaint \d)/i, "regulator_notice", "comes from a regulator or authority"],
   [/\b(demand(?:s)? (?:for )?payment|letter before action|failing which|outstanding invoices?|we demand|pay within)\b/i, "demand_letter", "demands payment or action"],
+  // Before "contract": a termination letter refers to "your contract" but is a letter, not a contract.
+  [TERMINATION_LETTER, "other", "reads like a termination letter"],
   [/\b(agreement|contract|terms and conditions|hereinafter|governing law|indemnif|the parties)\b/i, "contract", "reads like a contract"],
   [/\b(policy|handbook|procedure|code of conduct)\b/i, "policy", "reads like a policy"],
 ];
@@ -72,13 +82,40 @@ function firstLine(text: string): string | null {
   return line.length > 120 ? `${line.slice(0, 117)}…` : line;
 }
 
-function findDeadline(text: string): { value: string; reason: string } | null {
-  const within = text.match(/\b(?:within|in the next|no later than)\s+(\d{1,3})\s+(day|week|month)s?\b/i);
-  if (within) return { value: `${within[1]} ${within[2]!.toLowerCase()}s`, reason: `"${within[0]}"` };
+/** A duration that is a notice period ("notice period: 60 days", "60 days' notice"), not a deadline. */
+function isNoticePeriod(before: string, after: string): boolean {
+  return /\bnotice\b[^.\n]{0,40}$/i.test(before) || /^['’]?s?\s+(?:prior\s+|advance\s+)?(?:written\s+)?notice\b/i.test(after);
+}
+
+/** Words that make "N days" a time limit to act ("reply within 14 days", "pay in 30 days"). */
+const ACT_BY = /\b(?:respond|response|reply|answer|pay|payment|settle|remit|deadline|comply|submit|file|object|appeal|cure|remedy|rectify|failing which)\b/i;
+
+/** Ends the sentence context at the previous full stop or line break. */
+const sentenceBefore = (text: string, index: number, max = 120) => {
+  const s = text.slice(Math.max(0, index - max), index);
+  return s.slice(Math.max(s.lastIndexOf(". ") + 1, s.lastIndexOf("\n") + 1));
+};
+const sentenceAfter = (text: string, index: number, max = 120) => text.slice(index, index + max).split(/\.(?:\s|$)|\n/)[0]!;
+
+/**
+ * A deadline to act: "within N days", "by 15 January 2027", "deadline: …", or "N days" in a
+ * sentence about responding or paying. A notice period ("notice period: 60 days", "60 days'
+ * notice") is a duration, not a deadline, and is never returned.
+ */
+export function findDeadline(text: string): { value: string; reason: string } | null {
+  for (const m of text.matchAll(/\b(?:within|in the next|no later than)\s+(\d{1,3})\s+(day|week|month)s?\b/gi)) {
+    if (isNoticePeriod(sentenceBefore(text, m.index!), text.slice(m.index! + m[0].length))) continue;
+    return { value: `${m[1]} ${m[2]!.toLowerCase()}s`, reason: `"${m[0]}"` };
+  }
   const by = text.match(/\b(?:by|before|deadline(?: is)?:?)\s+(\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4}|\d{4}-\d{2}-\d{2})\b/i);
   if (by) return { value: by[1]!, reason: `"${by[0]}"` };
-  const days = text.match(/\b(\d{1,3})\s+days?\b/i);
-  if (days) return { value: `${days[1]} days`, reason: `"${days[0]}"` };
+  for (const m of text.matchAll(/\b(\d{1,3})\s+days?\b/gi)) {
+    const before = sentenceBefore(text, m.index!);
+    const after = sentenceAfter(text, m.index! + m[0].length);
+    if (isNoticePeriod(before, after)) continue;
+    if (!ACT_BY.test(before) && !ACT_BY.test(after)) continue;
+    return { value: `${m[1]} days`, reason: `"${m[0]}"` };
+  }
   return null;
 }
 

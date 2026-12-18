@@ -46,7 +46,7 @@ export class DraftReviewService {
     }));
     const all = [...r.findings, ...agentFindings];
     // The default playbook's rules apply to vendor contracts only (see draft_review/playbooks.ts).
-    const rulesLabel = data.contract_type === "vendor" ? "GLD contract rules (default vendor playbook + local-law checks)" : "GLD contract rules (local-law checks)";
+    const rulesLabel = data.contract_type === "vendor" ? "GLD contract rules (default vendor playbook + baseline and local-law checks)" : "GLD contract rules (baseline and local-law checks)";
     const risk = agentFindings.length ? summarizeRisk(all) : r.risk_summary;
 
     return {

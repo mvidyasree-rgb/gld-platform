@@ -114,7 +114,7 @@ const STATUS = {
   intake: ["Intake", "ai"], awaiting_details: ["Needs details", "warn"], processing: ["Analysing", "ai"], answered: ["AI answer ready", "ai"], escalated: ["With attorney", "at"], closed: ["Closed", ""],
   payment_pending: ["Payment pending", "warn"], open: ["Open", "at"], in_progress: ["In progress", "at"], awaiting_client: ["Awaiting client", "warn"], resolved: ["Resolved", "ok"], cancelled: ["Cancelled", ""],
   verified: ["Verified", "ok"], pending: ["Pending verification", "warn"], rejected: ["Rejected", "risk"],
-  succeeded: ["Paid", "ok"], failed: ["Failed", "risk"], requires_confirmation: ["Awaiting confirmation", "warn"], refunded: ["Refunded", ""],
+  succeeded: ["Paid", "ok"], failed: ["Failed", "risk"], requires_confirmation: ["Payment pending", "warn"], refunded: ["Refunded", ""],
   active: ["Active", "ok"], trialing: ["Trial", "info"],
 };
 const statusPill = (s) => { const [l, c] = STATUS[s] || [human(s), ""]; return h("span", { class: `pill ${c}` }, l); };
@@ -143,27 +143,89 @@ async function api(path, options = {}) {
   if (!res.ok) throw new ApiError(res.status, body);
   return body;
 }
+/** A validation message in plain language (the API's schema messages are written for developers). */
+function plainIssue(msg) {
+  const m = String(msg || "");
+  let x;
+  if (/expected string to have >=\s*1\b|String must contain at least 1 char|^Required$|received undefined|received null/i.test(m)) return "This field is required.";
+  if (/expected number to be >0|greater than 0/i.test(m)) return "Enter a number greater than 0.";
+  if ((x = m.match(/expected string to have >=\s*(\d+)/i))) return `Enter at least ${x[1]} characters.`;
+  if ((x = m.match(/expected string to have <=\s*(\d+)/i))) return `Use at most ${x[1]} characters.`;
+  if ((x = m.match(/expected number to be >=\s*(\d+)/i))) return `Enter ${x[1]} or more.`;
+  if ((x = m.match(/expected number to be <=\s*(\d+)/i))) return `Enter ${x[1]} or less.`;
+  if (/invalid email/i.test(m)) return "Enter a valid email address, like name@company.com.";
+  if (/expected array to have >=\s*1/i.test(m)) return "Choose at least one.";
+  if (/^Too small|^Too big|^Invalid input|expected [a-z]+, received/i.test(m)) return "Check this value.";
+  return m;
+}
+const issueField = (i) => human(String(i.path || "").split(".")[0]);
 function errorBox(err) {
   const issues = err?.body?.issues;
-  return h("div", { class: "error", role: "alert" }, err?.message || String(err), issues?.length ? h("ul", { style: { margin: "6px 0 0", paddingLeft: "18px" } }, issues.map((i) => h("li", null, `${i.path ? i.path + ": " : ""}${i.message}`))) : null);
+  const head = issues?.length ? "Some details need attention:" : err?.message || String(err);
+  return h("div", { class: "error", role: "alert" }, head, issues?.length ? h("ul", { style: { margin: "6px 0 0", paddingLeft: "18px" } }, issues.map((i) => h("li", null, `${i.path ? issueField(i) + ": " : ""}${plainIssue(i.message)}`))) : null);
+}
+/** Marks the controls of a form that the API rejected, with an inline message under each one. */
+function markFields(root, issues) {
+  if (!root) return 0;
+  clearFieldErrors(root);
+  let n = 0;
+  for (const i of issues || []) {
+    const key = String(i.path || "").split(".")[0];
+    if (!key) continue;
+    const el = root.querySelector(`[name="${key}"], [data-field="${key}"]`);
+    if (!el) continue;
+    const id = `err-${key}-${Math.random().toString(36).slice(2, 7)}`;
+    el.setAttribute("aria-invalid", "true");
+    el.setAttribute("aria-describedby", [el.getAttribute("aria-describedby"), id].filter(Boolean).join(" "));
+    const msg = h("div", { class: "field-error", id, "data-field-error": "" }, icon("alert"), h("span", null, plainIssue(i.message)));
+    (el.closest(".field") || el.parentElement).append(msg);
+    if (!n) el.focus?.();
+    n++;
+  }
+  return n;
+}
+function clearFieldErrors(root) {
+  for (const m of $$("[data-field-error]", root)) m.remove();
+  for (const el of $$("[aria-invalid]", root)) {
+    el.removeAttribute("aria-invalid");
+    const d = (el.getAttribute("aria-describedby") || "").split(" ").filter((x) => x && !x.startsWith("err-")).join(" ");
+    if (d) el.setAttribute("aria-describedby", d); else el.removeAttribute("aria-describedby");
+  }
+}
+/** Shows one control's own error (a check made in the page), linked to the control for screen readers. */
+function fieldError(el, text) {
+  const root = el.closest("form, dialog, .card, #page") || document.body;
+  if (!el.getAttribute("name") && !el.dataset.field) el.dataset.field = el.id || `f${Math.random().toString(36).slice(2, 7)}`;
+  markFields(root, [{ path: el.getAttribute("name") || el.dataset.field, message: text }]);
 }
 function toast(text, kind = "") {
-  const t = h("div", { class: `toast ${kind}` }, text);
+  // Errors are announced at once (alert), stay longer and can be dismissed.
+  const t = h("div", { class: `toast ${kind}`, role: kind === "error" ? "alert" : null }, h("span", null, text),
+    kind === "error" ? h("button", { class: "toast-x", type: "button", "aria-label": "Dismiss", onclick: () => t.remove() }, icon("x")) : null);
   $("#toasts").append(t);
-  setTimeout(() => t.remove(), 4200);
+  setTimeout(() => t.remove(), kind === "error" ? 9000 : 4500);
 }
-/** Runs an async action with the button busy; shows errors as a toast. Returns the result or undefined. */
+/**
+ * Runs an async action with the button busy. A validation error is shown on the form's own fields
+ * when they can be found, otherwise as a toast in plain language. Returns the result or undefined.
+ */
 async function busy(btn, fn) {
   const label = [...btn.childNodes];
   btn.disabled = true;
-  btn.replaceChildren(h("span", { class: "spinner" }), " Working…");
+  btn.setAttribute("aria-busy", "true");
+  btn.replaceChildren(h("span", { class: "spinner", "aria-hidden": "true" }), " Working…");
+  const form = btn.closest("form, dialog");
   try { return await fn(); }
   catch (e) {
-    const issue = e.body?.issues?.[0];
-    if (e.status !== 401) toast(issue ? `${e.message} ${issue.path ? human(issue.path.split(".")[0]) + ": " : ""}${issue.message}` : e.message || String(e), "error");
+    if (e.status === 401) return undefined;
+    const issues = e.body?.issues;
+    const marked = issues?.length ? markFields(form, issues) : 0;
+    if (marked) toast(marked > 1 ? "Some details need attention. Check the highlighted fields." : "Check the highlighted field.", "error");
+    else if (issues?.length) toast(`${issues[0].path ? issueField(issues[0]) + ": " : ""}${plainIssue(issues[0].message)}`, "error");
+    else toast(e.message || String(e), "error");
     return undefined;
   }
-  finally { btn.disabled = false; btn.replaceChildren(...label); }
+  finally { btn.disabled = false; btn.removeAttribute("aria-busy"); btn.replaceChildren(...label); }
 }
 function loading(lines = 4) {
   return h("div", { class: "loading-block", "aria-busy": "true" }, Array.from({ length: lines }, (_, i) => h("div", { class: "skeleton", style: { width: `${92 - i * 13}%` } })));
@@ -176,27 +238,138 @@ function empty(title, text, action, opts = {}) {
 function emptyInline(text, kind) {
   return h("p", { class: `empty-inline ${kind || ""}` }, text);
 }
-function modal(title, body, foot, wide) {
-  const close = () => ov.remove();
-  const ov = h("div", { class: "overlay", onclick: (e) => { if (e.target === ov) close(); } },
-    h("div", { class: `modal${wide ? " wide" : ""}`, role: "dialog", "aria-modal": "true", "aria-label": title },
-      h("div", { class: "modal-head" }, h("h2", null, title), h("button", { class: "btn ghost icon-btn", style: { marginLeft: "auto" }, "aria-label": "Close", onclick: close }, icon("x"))),
-      h("div", { class: "modal-body" }, body),
-      foot ? h("div", { class: "modal-foot" }, foot) : null));
-  document.addEventListener("keydown", function esc(e) { if (e.key === "Escape") { close(); document.removeEventListener("keydown", esc); } });
-  document.body.append(ov);
-  setTimeout(() => ov.querySelector("input, textarea, select, button.btn:not(.ghost)")?.focus(), 30);
-  return { close, el: ov };
+/**
+ * A dialog (native <dialog>: the page behind is inert and Tab stays inside). Focus returns to the
+ * control that opened it. opts: { wide, guard: () => bool (ask before discarding unsaved text),
+ * focus: the element to focus first, onClose }. The 4th argument may also be `true` for a wide dialog.
+ * Returns { close() (closes now), dismiss() (as Esc/Close: asks first when guarded), el }.
+ */
+let dialogSeq = 0;
+function modal(title, body, foot, opts) {
+  if (typeof opts !== "object" || opts === null) opts = { wide: !!opts };
+  const opener = document.activeElement;
+  const id = `dlg-${++dialogSeq}`;
+  let closed = false;
+  const finish = () => {
+    if (closed) return;
+    closed = true;
+    if (dlg.open) dlg.close();
+    dlg.remove();
+    opts.onClose?.();
+    if (opener && opener.isConnected && typeof opener.focus === "function") opener.focus();
+    else $("#page")?.focus({ preventScroll: true });
+  };
+  const dismiss = async () => {
+    if (closed) return;
+    if (opts.guard && opts.guard()) {
+      const ok = await confirmDialog({ title: "Discard what you've written?", body: "Your text in this dialog hasn't been saved or sent.", confirm: "Discard", cancel: "Keep editing", danger: true });
+      if (!ok) return;
+    }
+    finish();
+  };
+  const heading = h("h2", { id: `${id}-title`, tabindex: "-1" }, title);
+  const dlg = h("dialog", { class: `modal${opts.wide ? " wide" : ""}`, "aria-labelledby": `${id}-title` },
+    h("div", { class: "modal-head" }, heading, h("button", { class: "btn ghost icon-btn", type: "button", style: { marginLeft: "auto" }, "aria-label": "Close dialog", onclick: () => dismiss() }, icon("x"))),
+    h("div", { class: "modal-body" }, body),
+    foot ? h("div", { class: "modal-foot" }, foot) : null);
+  dlg.addEventListener("cancel", (e) => { e.preventDefault(); dismiss(); });
+  // A click on the backdrop (the dialog element itself, outside its box) closes it, like Esc.
+  let downOnBackdrop = false;
+  dlg.addEventListener("mousedown", (e) => { downOnBackdrop = e.target === dlg; });
+  dlg.addEventListener("click", (e) => { if (e.target === dlg && downOnBackdrop) dismiss(); });
+  document.body.append(dlg);
+  dlg.showModal();
+  const first = opts.focus || dlg.querySelector(".modal-body input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([readonly]):not(.sr-only), .modal-body textarea, .modal-body select");
+  (first || heading).focus();
+  return { close: finish, dismiss, el: dlg };
 }
-function table(cols, rows, onRow) {
+/** Asks for confirmation. Resolves true when confirmed. o: { title, body, confirm, cancel, danger }. */
+function confirmDialog(o) {
+  return new Promise((resolve) => {
+    let answered = false;
+    const yes = h("button", { class: `btn ${o.danger ? "danger-solid" : "dark"}`, type: "button", id: "confirm-yes" }, o.confirm || "Confirm");
+    const no = h("button", { class: "btn ghost", type: "button", id: "confirm-no" }, o.cancel || "Cancel");
+    const d = modal(o.title, typeof o.body === "string" ? h("p", { class: "small" }, o.body) : o.body, [no, yes], { focus: no, onClose: () => { if (!answered) resolve(false); } });
+    yes.onclick = () => { answered = true; d.close(); resolve(true); };
+    no.onclick = () => { answered = true; d.close(); resolve(false); };
+  });
+}
+/**
+ * A table. With onRow, a row opens on click anywhere, and its first cell is a real button, so
+ * keyboard (Enter or Space) and screen-reader users can open it too. opts: { caption, rowLabel }.
+ */
+function table(cols, rows, onRow, opts = {}) {
+  const thLabel = (c) => c.label || h("span", { class: "sr-only" }, c.srLabel || "Actions");
+  const cell = (c, r, i) => {
+    const content = c.render(r);
+    if (!onRow || i !== 0) return content;
+    const label = opts.rowLabel ? opts.rowLabel(r) : null;
+    return h("button", { type: "button", class: "row-link", ...(label ? { "aria-label": label } : {}), onclick: (e) => { e.stopPropagation(); onRow(r); } }, content);
+  };
   return h("div", { class: "table-wrap" }, h("table", { class: "table" },
-    h("thead", null, h("tr", null, cols.map((c) => h("th", { style: c.width ? { width: c.width } : null }, c.label)))),
+    opts.caption ? h("caption", { class: "sr-only" }, opts.caption) : null,
+    h("thead", null, h("tr", null, cols.map((c) => h("th", { scope: "col", style: c.width ? { width: c.width } : null }, thLabel(c))))),
     // data-label lets narrow screens show each row as a labelled card (see app.css).
-    h("tbody", null, rows.map((r) => h("tr", { class: onRow ? "click" : "", tabindex: onRow ? "0" : null, onclick: onRow ? () => onRow(r) : null, onkeydown: onRow ? (e) => { if (e.key === "Enter") onRow(r); } : null }, cols.map((c) => h("td", { "data-label": c.label || "" }, c.render(r))))))));
+    h("tbody", null, rows.map((r) => h("tr", { class: onRow ? "click" : "", onclick: onRow ? (e) => { if (!e.target.closest("a, button, input, select, textarea, label")) onRow(r); } : null }, cols.map((c, i) => h("td", { "data-label": c.label || "" }, cell(c, r, i))))))));
+}
+/**
+ * A long list as a table with search, filters, sortable columns and pages.
+ * cfg: { cols (a column may have sort: (r) => value), rows, onRow, search: (r) => text, searchLabel,
+ *        filters: [{ label, options: [[value, label]], test: (r, value) => bool, initial }], pageSize,
+ *        empty (node when there are no rows at all), caption, rowLabel, noun: [singular, plural] }
+ * Returns { tools (a card header with the controls), body }.
+ */
+function dataTable(cfg) {
+  const pageSize = cfg.pageSize ?? 25;
+  const state = { q: "", filters: (cfg.filters ?? []).map((f) => f.initial ?? ""), sort: null, dir: 1, page: 0 };
+  const host = h("div");
+  const count = h("span", { class: "sub table-count", "aria-live": "polite" });
+  const noun = cfg.noun ?? ["item", "items"];
+  const search = cfg.search ? h("input", { class: "input table-search", type: "search", placeholder: cfg.searchLabel ?? "Search", "aria-label": cfg.searchLabel ?? "Search" }) : null;
+  const selects = (cfg.filters ?? []).map((f, i) => {
+    const s = h("select", { class: "select table-filter", "aria-label": f.label }, h("option", { value: "" }, `${f.label}: all`), f.options.map(([v, l]) => h("option", { value: v, selected: v === state.filters[i] }, l)));
+    s.onchange = () => { state.filters[i] = s.value; state.page = 0; draw(); };
+    return s;
+  });
+  if (search) search.oninput = () => { state.q = search.value.trim().toLowerCase(); state.page = 0; draw(); };
+  const reset = () => { state.q = ""; if (search) search.value = ""; state.filters = state.filters.map(() => ""); selects.forEach((s) => (s.value = "")); state.page = 0; draw(); };
+  function draw() {
+    let rows = cfg.rows.filter((r) => (!state.q || cfg.search(r).toLowerCase().includes(state.q)) && (cfg.filters ?? []).every((f, i) => !state.filters[i] || f.test(r, state.filters[i])));
+    if (state.sort !== null) {
+      const key = cfg.cols[state.sort].sort;
+      rows = [...rows].sort((a, b) => { const x = key(a), y = key(b); return (x > y ? 1 : x < y ? -1 : 0) * state.dir; });
+    }
+    const pages = Math.max(1, Math.ceil(rows.length / pageSize));
+    state.page = Math.min(state.page, pages - 1);
+    const shown = rows.slice(state.page * pageSize, (state.page + 1) * pageSize);
+    const filtered = rows.length !== cfg.rows.length;
+    count.textContent = filtered ? `${rows.length} of ${cfg.rows.length} ${noun[1]}` : `${rows.length} ${rows.length === 1 ? noun[0] : noun[1]}`;
+    let body;
+    if (shown.length) {
+      body = table(cfg.cols, shown, cfg.onRow, { caption: cfg.caption, rowLabel: cfg.rowLabel });
+      $$("thead th", body).forEach((th, i) => {
+        const c = cfg.cols[i];
+        if (!c.sort) return;
+        const on = state.sort === i;
+        th.setAttribute("aria-sort", on ? (state.dir === 1 ? "ascending" : "descending") : "none");
+        const b = h("button", { type: "button", class: "th-sort" }, c.label, h("span", { class: "sort-ind", "aria-hidden": "true" }, on ? (state.dir === 1 ? "▲" : "▼") : "↕"));
+        b.onclick = () => { if (state.sort === i) state.dir = -state.dir; else { state.sort = i; state.dir = 1; } draw(); $(`thead th:nth-child(${i + 1}) .th-sort`, host)?.focus(); };
+        th.replaceChildren(b);
+      });
+    } else body = filtered ? empty("No matches", state.q ? `Nothing matches “${search.value.trim()}”.` : "Nothing matches these filters.", h("button", { class: "btn sm", type: "button", onclick: reset }, "Clear search and filters"), { icon: "search" }) : cfg.empty ?? empty("Nothing here yet", "");
+    const pager = pages > 1 ? h("nav", { class: "pager", "aria-label": "Pages" },
+      h("span", { class: "small muted" }, `Page ${state.page + 1} of ${pages}`),
+      h("button", { class: "btn sm", type: "button", disabled: state.page === 0, onclick: () => { state.page--; draw(); } }, "Previous"),
+      h("button", { class: "btn sm", type: "button", disabled: state.page >= pages - 1, onclick: () => { state.page++; draw(); } }, "Next")) : null;
+    clear(host).append(body, pager);
+  }
+  draw();
+  const tools = h("div", { class: "card-head table-tools" }, search, ...selects, count, cfg.tools ?? null);
+  return { tools, body: host, redraw: draw };
 }
 /** A KPI tile. opts.kind: "ai" (AI Legal Engine), "at" (Attorney Services), "warn" (needs action); opts.icon names an icon. */
 function stat(label, value, hint, opts = {}) {
-  return h("div", { class: `card stat ${opts.kind || ""}` },
+  return h(opts.href ? "a" : "div", { class: `card stat ${opts.kind || ""}${opts.href ? " stat-link" : ""}`, ...(opts.href ? { href: opts.href } : {}) },
     h("div", { class: "stat-top" }, h("div", { class: "label" }, label), opts.icon ? h("span", { class: "stat-ico", "aria-hidden": "true" }, icon(opts.icon)) : null),
     h("div", { class: "value" }, value), hint ? h("div", { class: "hint" }, hint) : null);
 }
@@ -264,20 +437,34 @@ async function renderRoute() {
   const seq = ++renderSeq;
   const page = $("#page");
   if (!page) return renderShell();
+  const known = match(hash);
   highlightNav(hash);
-  $(".side")?.classList.remove("open");
+  setNav(false);
   clear(page).append(loading());
-  $("#crumb").textContent = m?.r.title || "";
+  const title = known ? known.r.title || "Overview" : "Page not found";
+  $("#crumb").textContent = title;
+  document.title = `${title} · ${APP_TITLE}`;
   try {
-    const node = await m.r.render(m.params);
+    const node = known ? await m.r.render(m.params) : notFound();
     if (seq !== renderSeq) return;
     clear(page).append(node);
+    // Name the page after its heading, tell screen readers it changed, and move focus to it.
+    const h1 = $("h1", page);
+    if (h1 && known) document.title = `${h1.textContent.slice(0, 70)} · ${APP_TITLE}`;
+    const status = $("#route-status");
+    if (status) status.textContent = `${h1?.textContent || title}`;
     page.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   } catch (e) {
     if (seq !== renderSeq || e.status === 401) return;
-    clear(page).append(pageHead("Something went wrong"), errorBox(e));
+    const missing = e.status === 404;
+    document.title = `${missing ? "Not found" : "Error"} · ${APP_TITLE}`;
+    clear(page).append(pageHead(missing ? "We couldn't find that" : "Something went wrong", missing ? "It may have been removed, or your account may not have access to it." : null), errorBox(e),
+      h("div", { class: "row", style: { marginTop: "16px" } }, h("button", { class: "btn", type: "button", onclick: () => history.back() }, "Go back"), h("a", { class: "btn dark", href: "#/" }, "Go to overview")));
   }
+}
+function notFound() {
+  return h("div", null, pageHead("Page not found", "This address doesn't match a page in Pynk Counsel."), h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: () => history.back() }, "Go back"), h("a", { class: "btn dark", href: "#/" }, "Go to overview")));
 }
 window.addEventListener("hashchange", renderRoute);
 
@@ -321,8 +508,11 @@ function themeSwitch({ labels = false } = {}) {
   });
   return group;
 }
+// Detail pages light up the list they belong to.
+const NAV_PARENT = { customer: [[/^#\/tickets\//, "#/messages"], [/^#\/ai\/./, "#/matters"]], attorney: [[/^#\/tickets\//, "#/my-tickets"]], admin: [[/^#\/tickets\//, "#/admin-tickets"]] };
 function highlightNav(hash) {
-  const path = hash.split("?")[0];
+  let path = hash.split("?")[0];
+  for (const [re, parent] of NAV_PARENT[GLD.state.me?.user.role] ?? []) if (re.test(hash)) { path = parent; break; }
   let best = null;
   for (const a of $$(".nav a")) {
     a.removeAttribute("aria-current");
@@ -336,37 +526,85 @@ function renderShell() {
   const me = GLD.state.me;
   const role = me.user.role;
   const nav = GLD.navs[role] || [];
-  const roleLabel = { customer: me.organisation ? `${me.organisation.name}` : "Customer", attorney: "Counsel · Attorney", admin: "Pynk Admin · GLD Ops" }[role];
-  const bellDot = h("span", { class: "dot", hidden: !me.unread }, String(me.unread || ""));
+  const roleLabel = { customer: me.organisation ? `${me.organisation.name}` : "Customer", attorney: "Attorney", admin: "Pynk Admin · Operations" }[role];
+  const bellDot = h("span", { class: "dot", hidden: !me.unread, "aria-hidden": "true" }, String(me.unread || ""));
   const drawerHost = h("div");
   const root = $("#root");
   document.title = APP_TITLE;
+  const menuBtn = h("button", { class: "btn ghost icon-btn menu-btn", type: "button", "aria-label": "Open menu", "aria-expanded": "false", "aria-controls": "side-nav", onclick: () => setNav(!$(".side").classList.contains("open"), true) }, icon("menu"));
+  const bellBtn = h("button", { class: "btn ghost icon-btn", type: "button", id: "bell-btn", "aria-label": bellLabel(me.unread), "aria-expanded": "false", onclick: () => toggleNotifications(drawerHost, bellDot) }, icon("bell"));
   clear(root).append(
+    h("a", { class: "skip-link", href: "#page", onclick: (e) => { e.preventDefault(); $("#page").focus(); } }, "Skip to main content"),
     h("div", { class: "app" },
-      h("aside", { class: "side", "aria-label": "Main navigation" },
-        h("a", { class: "brand", href: "#/", "aria-label": "Global Legal Desk by Pynk, home" }, pynkLogo(), h("div", { class: "brand-name" }, "Global Legal Desk")),
-        h("nav", { class: "nav" }, nav.map((n) => (n.section ? h("div", { class: "nav-label" }, n.section) : h("a", { href: n.href, class: n.layer ? `${n.layer}-link` : "" }, icon(n.icon), n.label)))),
+      h("aside", { class: "side", id: "side-nav", "aria-label": "Main navigation" },
+        h("a", { class: "brand", href: "#/", "aria-label": "Pynk Counsel, home" }, pynkLogo(), h("div", { class: "brand-name" }, "Counsel")),
+        h("nav", { class: "nav", "aria-label": "Sections" }, nav.map((n) => (n.section ? h("div", { class: "nav-label" }, n.section) : h("a", { href: n.href, class: n.layer ? `${n.layer}-link` : "" }, icon(n.icon), n.label)))),
         h("div", { class: "side-foot" },
-          h("div", { class: "who" }, h("div", { class: `avatar ${role === "attorney" ? "at" : ""}` }, initials(me.user.name)), h("div", { style: { minWidth: 0 } }, h("div", { class: "who-name" }, me.user.name), h("div", { class: "who-role" }, roleLabel))),
-          h("div", { class: "row between" }, themeSwitch(), h("button", { class: "btn ghost sm", onclick: signOut }, icon("out"), "Sign out")))),
+          h("div", { class: "who" }, h("div", { class: "avatar me", "aria-hidden": "true" }, initials(me.user.name)), h("div", { style: { minWidth: 0 } }, h("div", { class: "who-name" }, me.user.name), h("div", { class: "who-role" }, roleLabel))),
+          h("div", { class: "row between" }, themeSwitch(), h("button", { class: "btn ghost sm", type: "button", onclick: signOut }, icon("out"), "Sign out")))),
+      h("div", { class: "scrim", "aria-hidden": "true", onclick: () => setNav(false, true) }),
       h("div", { class: "main" },
         h("header", { class: "top" },
-          h("button", { class: "btn ghost icon-btn menu-btn", "aria-label": "Open menu", onclick: () => $(".side").classList.toggle("open") }, icon("menu")),
+          menuBtn,
           h("div", { class: "crumbs" }, h("b", { id: "crumb" })),
           h("div", { class: "spacer" }),
-          role === "customer" ? h("a", { class: "btn ai sm top-cta", href: "#/ai", "aria-label": "Start a legal matter" }, icon("plus"), h("span", { class: "cta-long" }, "Start a legal matter"), h("span", { class: "cta-short" }, "New")) : null,
-          h("div", { class: "bell" }, h("button", { class: "btn ghost icon-btn", "aria-label": "Notifications", onclick: () => toggleNotifications(drawerHost, bellDot) }, icon("bell")), bellDot),
+          role === "customer" ? h("a", { class: "btn ai sm top-cta", href: "#/ai", "aria-label": "Start a legal matter" }, icon("plus"), h("span", { class: "cta-long" }, "Start a legal matter"), h("span", { class: "cta-short", "aria-hidden": "true" }, "New matter")) : null,
+          h("div", { class: "bell" }, bellBtn, bellDot),
           drawerHost),
-        h("main", { class: "page", id: "page", tabindex: "-1" }))));
+        h("main", { class: "page", id: "page", tabindex: "-1" }))),
+    h("div", { class: "sr-only", id: "route-status", role: "status", "aria-live": "polite" }));
+  setNav(false);
   renderRoute();
 }
+const bellLabel = (n) => (n ? `Notifications, ${n} unread` : "Notifications");
+// On narrow screens the navigation is a drawer. While closed it is inert (out of the tab order).
+const narrowScreen = window.matchMedia("(max-width: 860px)");
+function setNav(open, moveFocus) {
+  const side = $(".side");
+  if (!side) return;
+  const isNarrow = narrowScreen.matches;
+  const on = open && isNarrow;
+  side.classList.toggle("open", on);
+  document.body.classList.toggle("nav-open", on);
+  side.inert = isNarrow && !open;
+  const btn = $(".menu-btn");
+  btn?.setAttribute("aria-expanded", String(on));
+  btn?.setAttribute("aria-label", on ? "Close menu" : "Open menu");
+  if (moveFocus) (on ? $(".nav a", side) : btn)?.focus();
+}
+narrowScreen.addEventListener?.("change", () => setNav(false));
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || $("dialog[open]")) return;
+  if ($(".side.open")) setNav(false, true);
+  else if ($("#notif-drawer")) closeNotifications(true);
+});
+document.addEventListener("click", (e) => {
+  const d = $("#notif-drawer");
+  if (d && !d.contains(e.target) && !e.target.closest("#bell-btn")) closeNotifications(false);
+});
+function closeNotifications(focusBell) {
+  const d = $("#notif-drawer");
+  if (!d) return;
+  d.remove();
+  $("#bell-btn")?.setAttribute("aria-expanded", "false");
+  if (focusBell) $("#bell-btn")?.focus();
+}
 async function toggleNotifications(host, dot) {
-  if (host.firstChild) return clear(host);
+  if ($("#notif-drawer")) return closeNotifications(true);
   const list = await api("/notifications");
-  const box = h("div", { class: "card drawer" },
-    h("div", { class: "card-head" }, h("h2", null, "Notifications"), h("div", { class: "right" }, h("button", { class: "btn sm ghost", onclick: async () => { await api("/notifications/read", { body: { id: "all" } }); dot.hidden = true; clear(host); } }, "Mark all read"))),
-    list.length ? list.map((n) => h("div", { class: `notif ${n.read ? "" : "unread"}`, onclick: async () => { await api("/notifications/read", { body: { id: n.id } }); clear(host); if (n.link) go(n.link); } }, h("b", { class: "small" }, n.title), h("span", { class: "small muted" }, n.body), h("span", { class: "tiny faint" }, ago(n.created_at)))) : empty("No notifications", "You're all caught up."));
+  const setUnread = (n) => { dot.hidden = !n; dot.textContent = String(n || ""); $("#bell-btn")?.setAttribute("aria-label", bellLabel(n)); };
+  const item = (n) => h("li", null, h("button", { type: "button", class: `notif ${n.read ? "" : "unread"}`, onclick: async () => {
+    await api("/notifications/read", { body: { id: n.id } }).catch(() => {});
+    await refreshMe().catch(() => {});
+    closeNotifications(false);
+    if (n.link) go(n.link);
+  } }, h("span", { class: "row between" }, h("b", { class: "small" }, n.title), n.read ? null : h("span", { class: "pill pk plain" }, "New")), h("span", { class: "small muted" }, n.body), h("span", { class: "tiny muted" }, ago(n.created_at), n.link ? " · Open" : "")));
+  const box = h("div", { class: "card drawer", id: "notif-drawer", role: "region", "aria-label": "Notifications" },
+    h("div", { class: "card-head" }, h("h2", null, "Notifications"), h("div", { class: "right" }, list.some((n) => !n.read) ? h("button", { class: "btn sm ghost", type: "button", onclick: async () => { await api("/notifications/read", { body: { id: "all" } }); setUnread(0); closeNotifications(true); } }, "Mark all read") : null)),
+    list.length ? h("ul", { class: "notif-list" }, list.map(item)) : empty("No notifications", "You're all caught up."));
   host.append(box);
+  $("#bell-btn")?.setAttribute("aria-expanded", "true");
+  ($("button.notif", box) || $("h2", box))?.focus?.();
 }
 async function signOut() {
   await api("/auth/logout", { body: {} }).catch(() => {});
@@ -379,11 +617,11 @@ async function signOut() {
 // ---------------------------------------------------------------- sign-in
 // ---------------------------------------------------------------- public screens (signed out)
 const COUNTRIES = ["India", "United Kingdom", "Germany", "France", "Ireland", "Singapore", "United States", "Australia", "Canada", "Netherlands", "Spain", "United Arab Emirates", "Philippines", "Malaysia", "Thailand", "Vietnam", "Japan"];
-const field = (label, input, help) => h("label", { class: "field" }, h("span", null, label), input, help ? h("span", { class: "help" }, help) : null);
+const field = (label, input, help) => h("label", { class: "field" }, h("span", null, label, input?.required ? h("span", { class: "req-mark", "aria-hidden": "true" }, " *") : null), input, help ? h("span", { class: "help" }, help) : null);
 const input = (attrs) => h("input", { class: "input", ...attrs });
 const backToSignIn = () => h("a", { class: "small", href: "#/" }, "Back to sign in");
 
-const APP_TITLE = document.title;
+const APP_TITLE = "Pynk Counsel";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Plain-language text for a failed sign-in. */
 function signInError(x) {
@@ -426,8 +664,7 @@ function signInView(cfg) {
   pw.addEventListener("blur", () => { caps.hidden = true; });
 
   const emailF = loginField({ id: "login-email", label: "Email address", control: email });
-  const pwF = loginField({ id: "login-password", label: "Password", control: pw, body: h("div", { class: "pw-wrap" }, pw, eye), after: caps,
-    aside: h("a", { class: "lf-link", href: "#/forgot", id: "forgot-link" }, "Forgot password?") });
+  const pwF = loginField({ id: "login-password", label: "Password", control: pw, body: h("div", { class: "pw-wrap" }, pw, eye), after: [caps, h("div", { class: "lf-after" }, h("a", { class: "lf-link", href: "#/forgot", id: "forgot-link" }, "Forgot password?"))] });
   const alert = h("div", { class: "form-alert", id: "login-alert", role: "alert" });
   const showAlert = (text) => alert.replaceChildren(icon("alert"), h("span", null, text));
   const submit = h("button", { class: "btn dark lg login-submit", type: "submit", id: "login-submit" }, "Sign in");
@@ -639,6 +876,7 @@ GLD.passwordCard = function passwordCard() {
       catch (x) { err.append(errorBox(x)); }
     });
   } }, field("Current password", current), ...pw.nodes, err, h("div", null, submit));
+  form.classList.add("pw-form");
   return card("Password", form);
 };
 
@@ -681,6 +919,7 @@ async function refreshMe() {
   GLD.state.me = await api("/me");
   const dot = $(".bell .dot");
   if (dot) { dot.hidden = !GLD.state.me.unread; dot.textContent = String(GLD.state.me.unread || ""); }
+  $("#bell-btn")?.setAttribute("aria-label", bellLabel(GLD.state.me.unread));
 }
 GLD.start = boot;
-Object.assign(GLD, { COUNTRIES, h, append, $, $$, clear, icon, money, when, day, ago, human, initials, statusPill, riskPill, confPill, samplePill, layerTag, api, errorBox, toast, busy, loading, empty, emptyInline, modal, table, stat, pageHead, card, readTextFile, UPLOAD_ACCEPT, route, go, refreshMe, renderRoute });
+Object.assign(GLD, { COUNTRIES, h, append, $, $, clear, icon, money, when, day, ago, human, initials, statusPill, riskPill, confPill, samplePill, layerTag, api, errorBox, toast, busy, loading, empty, emptyInline, modal, confirmDialog, table, dataTable, stat, pageHead, card, readTextFile, UPLOAD_ACCEPT, route, go, refreshMe, renderRoute, fieldError, clearFieldErrors, plainIssue });

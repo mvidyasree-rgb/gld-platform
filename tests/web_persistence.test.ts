@@ -91,9 +91,9 @@ describe("rich fixtures", () => {
     expect(advice.map((r) => r.kind === "advice" && r.source_type)).toContain("external_counsel");
   });
 
-  it("cover sample contracts from escalate to sign", () => {
+  it("cover sample contracts from escalate to no issues detected", () => {
     const outcomes = SAMPLE_CONTRACTS.map((c) => reviewContract({ text: c.text, country: c.country, contract_type: c.contract_type, playbook: DEFAULT_VENDOR_PLAYBOOK }).risk_summary.recommendation);
-    expect(outcomes).toEqual(["escalate_to_counsel", "negotiate", "sign"]);
+    expect(outcomes).toEqual(["escalate_to_counsel", "negotiate", "no_issues_detected"]);
   });
 
   it("support multi-country research and cited memos", async () => {

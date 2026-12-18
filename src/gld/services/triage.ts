@@ -8,7 +8,7 @@
 // Deterministic rules: provenance says so.
 
 import { triage } from "../../triage/index.js";
-import { extractIntake, documentRequests, detectScenario } from "../../triage/index.js";
+import { extractIntake, documentRequests, detectScenario, TERMINATION_LETTER } from "../../triage/index.js";
 import { HIRING_LABELS, inCountry } from "./hiring.js";
 import { scenarioFor } from "./scenarios.js";
 import { parse } from "../core.js";
@@ -70,27 +70,104 @@ function extractFacts(text: string, now: Date) {
     return { label, value };
   });
 
-  let tenure: string | null = null;
-  const explicit = text.match(/\b(\d{1,2})\s+(?:years?|yrs?)(?:\s+(?:of\s+)?(?:service|employment|tenure))?/i);
+  let tenure: Located | null = null;
   const start = dates.find((d) => d.label === "Employment start");
   const end = dates.find((d) => d.label === "Termination date");
-  if (start) {
-    const s = isoOf(start.value);
+  const s = start ? isoOf(start.value) : null;
+  if (start && s) {
     const e = (end && isoOf(end.value)) || now;
-    if (s) {
-      const years = Math.floor((e.getTime() - s.getTime()) / (365.25 * 86_400_000));
-      tenure = years >= 1 ? `${years} year${years === 1 ? "" : "s"}` : "Under 1 year";
-    }
-  } else if (explicit && /service|employ|tenure|worked/i.test(text.slice(Math.max(0, (explicit.index ?? 0) - 40), (explicit.index ?? 0) + 40))) {
-    tenure = `${explicit[1]} years`;
+    const years = Math.floor((e.getTime() - s.getTime()) / (365.25 * 86_400_000));
+    tenure = { value: years >= 1 ? `${years} year${years === 1 ? "" : "s"}` : "Under 1 year", index: text.indexOf(start.value) };
+  } else {
+    tenure = tenureStated(text);
   }
 
   const person = text.match(/\b(?:Dear|To:?)\s+((?:Mr|Ms|Mrs|Dr)\.?\s+)?([A-Z][a-z]+(?:[ \t]+[A-Z][a-z]+){0,2})/);
   const employee = person ? person[2]!.trim() : null;
-  const t = text.toLowerCase();
-  const notice = /in lieu of notice|notice pay/.test(t) ? "Paid in lieu of notice" : t.match(/notice period of ([^.,;\n]{2,40})/)?.[1] ?? null;
-  const severance = /severance|retrenchment compensation|compensation of/.test(t) ? "Mentioned in the document" : null;
-  return { dates, amounts, tenure, employee, notice, severance };
+  return { dates, amounts, tenure, employee, notice: noticeOf(text), severance: severanceOf(text) };
+}
+
+/** A fact's value and where in the text it was found. */
+interface Located { value: string; index: number }
+
+const WORD_NUMBERS: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15,
+  sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, "forty-five": 45, sixty: 60, ninety: 90,
+};
+const NUM = `\\d{1,3}|${Object.keys(WORD_NUMBERS).sort((a, b) => b.length - a.length).join("|")}`;
+const numberOf = (s: string) => (/^\d+$/.test(s) ? Number(s) : WORD_NUMBERS[s.toLowerCase()] ?? NaN);
+
+/** Length of service written out: "after six years", "for 6 years", "8 years of service". */
+function tenureStated(text: string): Located | null {
+  for (const m of text.matchAll(new RegExp(`\\b(${NUM})\\s+(?:full\\s+)?(?:years?|yrs?)\\b`, "gi"))) {
+    const i = m.index!;
+    const before = text.slice(Math.max(0, i - 60), i);
+    const after = text.slice(i + m[0].length, i + m[0].length + 40);
+    // "for five years after termination …" is a restriction's length, not service.
+    if (/^\s*(?:after|following|from)\b/i.test(after) || /non-?compet|restrict|shall not|not\s+(?:to\s+)?compete/i.test(before)) continue;
+    const service = /^\s*(?:of\s+)?(?:service|employment|tenure|continuous)/i.test(after) || /\b(?:service|employ\w*|tenure|worked|working|joined)\b[^.]{0,40}$/i.test(before);
+    const span = /\b(?:after|for|over|nearly|almost|about|around)\s+$/i.test(before) && /\b(?:employ\w*|worked|working|service|dismiss\w*|terminat\w*|let go|staff)\b/i.test(text);
+    if (!service && !span) continue;
+    const n = numberOf(m[1]!);
+    if (!Number.isFinite(n) || n < 1 || n > 60) continue;
+    return { value: `${n} year${n === 1 ? "" : "s"}`, index: i };
+  }
+  return null;
+}
+
+/** The notice period the text states: a duration ("60 days"), pay in lieu, or no notice. */
+function noticeOf(text: string): Located | null {
+  const pilon = /\b(?:pay(?:ment)?|paid|salary)\s+in\s+lieu\s+of\s+notice\b|\bPILON\b/i.exec(text);
+  const negatedPilon = pilon && /\b(?:no|not|without)\b[^.]{0,30}$/i.test(text.slice(Math.max(0, pilon.index - 40), pilon.index));
+  const unit = `(${NUM})\\s*(?:\\(\\s*\\d+\\s*\\)\\s*)?(day|week|month)s?`;
+  const dur =
+    new RegExp(`\\bnotice(?:\\s+period)?\\b[^.\\d\\n]{0,40}?\\b${unit}\\b`, "i").exec(text) ??
+    new RegExp(`\\b${unit}['’]?\\s+(?:prior\\s+|advance\\s+)?(?:written\\s+)?notice\\b`, "i").exec(text);
+  const duration = dur ? `${numberOf(dur[1]!)} ${dur[2]!.toLowerCase()}${numberOf(dur[1]!) === 1 ? "" : "s"}` : null;
+  if (pilon && !negatedPilon) return { value: duration ? `Paid in lieu of notice (${duration})` : "Paid in lieu of notice", index: pilon.index };
+  if (dur && duration) return { value: duration, index: dur.index };
+  const none = /\bwithout\s+(?:any\s+)?notice\b|\bno\s+notice\s+(?:was\s+|has\s+been\s+|is\s+)?(?:given|served|provided)\b/i.exec(text);
+  if (none) return { value: "No notice given", index: none.index };
+  return null;
+}
+
+/**
+ * What the text says about severance. `stated` is false when the text mentions severance only to
+ * say it is not stated, so the customer is still asked.
+ */
+function severanceOf(text: string): (Located & { stated: boolean }) | null {
+  const re = /\b(?:severance|retrenchment\s+compensation|redundancy\s+pay(?:ment)?|termination\s+(?:benefits|compensation)|compensation\s+of)\b/gi;
+  let first: (Located & { stated: boolean }) | null = null;
+  for (const m of text.matchAll(re)) {
+    const sentence = sentenceAt(text, m.index!);
+    const negated = /\b(?:no|not|none|nil|without|neither|nor)\b/i.test(sentence);
+    const found = !negated
+      ? { value: "Mentioned in the document", index: m.index!, stated: true }
+      : /\b(?:stated|specified|mentioned|set\s+out|included|confirmed|indicated|given)\b/i.test(sentence) && !/\b(?:will|shall|is|are)\s+not\s+be\s+(?:paid|payable)|\bnot\s+(?:entitled|eligible)\b/i.test(sentence)
+        ? { value: "Not stated in the document", index: m.index!, stated: false }
+        : { value: "None offered, according to the document", index: m.index!, stated: true };
+    if (found.stated) return found;
+    first ??= found;
+  }
+  return first;
+}
+
+/** The sentence of `text` containing `index`, whitespace collapsed and at most 240 characters. */
+function sentenceAt(text: string, index: number): string {
+  const head = text.slice(0, index);
+  const start = Math.max(0, ...[". ", "! ", "? ", "\n"].map((sep) => { const i = head.lastIndexOf(sep); return i < 0 ? 0 : i + sep.length; }));
+  const rest = text.slice(index);
+  const ends = [/[.!?](?:\s|$)/, /\n/].map((re) => rest.search(re)).filter((n) => n >= 0);
+  const end = index + (ends.length ? Math.min(...ends) + 1 : rest.length);
+  const out = text.slice(start, end).replace(/\s+/g, " ").trim();
+  return out.length > 240 ? `${out.slice(0, 239).trimEnd()}…` : out;
+}
+
+/** The sentence in `text` where `value` first appears, or undefined. */
+function excerptOf(text: string, value: string | null | undefined): string | undefined {
+  if (!text || !value) return undefined;
+  const i = text.toLowerCase().indexOf(value.toLowerCase());
+  return i >= 0 ? sentenceAt(text, i) : undefined;
 }
 
 // ---------------------------------------------------------------- service
@@ -127,6 +204,21 @@ export class TriageService {
     const deadline = (ov.deadline ?? answers.deadline ?? ex.deadline ?? exDesc.deadline)?.trim() || null;
     // Facts come from what the customer wrote or uploaded; answers are recorded separately.
     const facts0 = extractFacts([data.description, docText].filter(Boolean).join("\n\n"), this.now());
+    // Tenure, notice and severance are read from the documents first, then the description, so each
+    // fact says where it came from. The description is the customer's question: "advice on notice pay
+    // and severance" says nothing about what was paid, so severance is read from documents only.
+    const fDoc = docText ? extractFacts(docText, this.now()) : null;
+    const fDesc = data.description ? extractFacts(data.description, this.now()) : null;
+    const pick = <T>(get: (f: ReturnType<typeof extractFacts>) => T | null) => {
+      const d = fDoc ? get(fDoc) : null;
+      if (d) return { ...d, from: "document" as const };
+      const q = fDesc ? get(fDesc) : null;
+      return q ? { ...q, from: "description" as const } : null;
+    };
+    const tenure = pick((f) => f.tenure);
+    const noticeFact = pick((f) => f.notice);
+    const severance = fDoc?.severance ?? null;
+    const severanceStated = !!severance?.stated;
 
     // Existing rule-based triage for category, risk, route and missing jurisdiction.
     const question = [data.description, docText ? `Document received:\n${docText.slice(0, 6_000)}` : "", answerLines.length ? `Additional facts:\n${answerLines.join("\n")}` : ""].filter(Boolean).join("\n\n").slice(0, 10_000);
@@ -179,30 +271,40 @@ export class TriageService {
     if (ex.counterparty) parties.push({ role: legal_area === "employment" ? "Other party" : "Counterparty", name: ex.counterparty });
     if (facts0.employee && legal_area === "employment") parties.push({ role: "Employee", name: facts0.employee });
     const facts: ExtractedFact[] = [];
-    const add = (key: string, label: string, value: string | null | undefined, source: ExtractedFact["source"]) => {
+    // `excerpt` is the sentence of the document a fact was read from; only document facts carry one.
+    // Without an explicit excerpt, the sentence where the value appears; null for inferred facts (legal area, document type).
+    const add = (key: string, label: string, value: string | null | undefined, source: ExtractedFact["source"], excerpt?: string | null) => {
       const v = ov[key] ?? value;
-      if (v) facts.push({ key, label, value: v, source: ov[key] ? "customer" : source, editable: true });
+      if (!v) return;
+      const quote = !ov[key] && source === "document" && excerpt !== null ? (excerpt ?? excerptOf(docText, v)) : undefined;
+      facts.push({ key, label, value: v, source: ov[key] ? "customer" : source, editable: true, ...(quote ? { excerpt: quote } : {}) });
     };
     const src: ExtractedFact["source"] = data.documents.length ? "document" : "description";
-    add("country", "Country", country, ex.country ? src : "answer");
-    add("legal_area", "Legal area", LEGAL_AREA_LABELS[legal_area], src);
-    const docLabel = /termination of employment|terminat\w+ (?:of )?your employment|your employment[^.]{0,80}will end/i.test(docText) ? "Termination letter" : documentType !== "none" ? DOC_TYPE_LABEL[documentType]!.replace(/^\w/, (c) => c.toUpperCase()) : data.documents.length ? "Document" : null;
-    add("document_type", "Document", docLabel, src);
-    for (const p of parties) add(`party_${p.role.toLowerCase().replace(/\W+/g, "_")}`, p.role, p.name, src);
+    // A value found in the description but not the documents came from the description.
+    const srcOf = (value: string | null | undefined): ExtractedFact["source"] => (src === "document" && value && !excerptOf(docText, value) && excerptOf(data.description, value) ? "description" : src);
+    const at = (from: "document" | "description", index: number) => (from === "document" ? sentenceAt(docText, index) : undefined);
+    const countryFrom: ExtractedFact["source"] = answers.country ? "answer" : ex.country ? src : exDesc.country ? "description" : "answer";
+    add("country", "Country", country, countryFrom, ex.country && countryFrom === "document" ? excerptOf(docText, ex.found.find((f) => f.field === "country")?.reason.match(/"(.+)"/)?.[1]) ?? null : null);
+    add("legal_area", "Legal area", LEGAL_AREA_LABELS[legal_area], src, null);
+    const docLabel = TERMINATION_LETTER.test(docText) || /termination of employment|your employment[^.]{0,80}will end/i.test(docText) ? "Termination letter" : documentType !== "none" ? DOC_TYPE_LABEL[documentType]!.replace(/^\w/, (c) => c.toUpperCase()) : data.documents.length ? "Document" : null;
+    add("document_type", "Document", docLabel, src, null);
+    for (const p of parties) add(`party_${p.role.toLowerCase().replace(/\W+/g, "_")}`, p.role, p.name, srcOf(p.name));
     if (legal_area === "employment" && !scenario) {
-      add("tenure", "Employee tenure", facts0.tenure, src);
-      add("notice_given", "Notice period", facts0.notice ?? answers.notice_given, facts0.notice ? src : "answer");
-      add("severance", "Severance", facts0.severance ?? answers.severance, facts0.severance ? src : "answer");
+      add("tenure", "Employee tenure", tenure?.value ?? null, tenure?.from ?? src, tenure ? at(tenure.from, tenure.index) : undefined);
+      add("notice_given", "Notice period", noticeFact?.value ?? answers.notice_given, noticeFact ? noticeFact.from : "answer", noticeFact ? at(noticeFact.from, noticeFact.index) : undefined);
+      // "Not stated in the document" gives way to the customer's answer.
+      const sev = severanceStated ? severance!.value : answers.severance ?? severance?.value;
+      add("severance", "Severance", sev, severance && (severanceStated || !answers.severance) ? "document" : "answer", severance && (severanceStated || !answers.severance) ? sentenceAt(docText, severance.index) : undefined);
     }
-    for (const d of facts0.dates) add(`date_${d.label.toLowerCase().replace(/\W+/g, "_")}`, d.label, d.value, src);
+    for (const d of facts0.dates) add(`date_${d.label.toLowerCase().replace(/\W+/g, "_")}`, d.label, d.value, srcOf(d.value));
     for (const a of facts0.amounts) {
       // The unpaid-invoice and notice scenarios ask for the claimed amount as `amount`, and their
       // letters read `amount`: a claimed amount found in the text answers that question.
       const claimed = a.label === "Amount claimed" && !!scenario?.labels.amount && !answers.amount && !facts.some((f) => f.key === "amount");
-      if (claimed) add("amount", scenario!.labels.amount!, a.value, src);
-      else add(`amount_${a.label.toLowerCase().replace(/\W+/g, "_")}`, a.label, a.value, src);
+      if (claimed) add("amount", scenario!.labels.amount!, a.value, srcOf(a.value));
+      else add(`amount_${a.label.toLowerCase().replace(/\W+/g, "_")}`, a.label, a.value, srcOf(a.value));
     }
-    add("deadline", "Deadline", deadline, ex.deadline ? src : "answer");
+    add("deadline", "Deadline", deadline, ex.deadline ? src : exDesc.deadline && !answers.deadline ? "description" : "answer");
     for (const [k, v] of Object.entries(answers)) {
       if (!facts.some((f) => f.key === k) && !["country", "deadline"].includes(k)) facts.push({ key: k, label: scenario?.countryLabels?.[country ?? ""]?.[k] ?? scenario?.labels[k] ?? HIRING_LABELS[k] ?? data.questions?.find((q) => q.id === k)?.label ?? k.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase()), value: v, source: ov[k] ? "customer" : "answer", editable: true });
     }
@@ -222,10 +324,13 @@ export class TriageService {
     if (scenario) for (const q of data.questions ?? scenario.questions(country, answers)) if (answers[q.id] === undefined && !(q.id === "bir_registered" && answers.tax_registration !== undefined) && !(q.id === "tax_registration" && answers.bir_registered !== undefined)) ask(q);
     // Fact questions only once documents are in: the documents usually answer them.
     const hasDocs = data.documents.length > 0;
-    if (!scenario && hasDocs && legal_area === "employment" && /terminat|dismiss|let go|redundan|retrench|last working day/i.test(allText)) {
-      if (!facts0.tenure) ask({ id: "tenure", field: "fact", required: false, question: "How long has the employee worked for the company?", why: "Notice and severance entitlements usually depend on length of service.", options: ["Under 1 year", "1–2 years", "2–5 years", "Over 5 years"] });
-      if (!facts0.notice) ask({ id: "notice_given", field: "fact", required: true, question: "Was the employee given a notice period?", why: "Whether notice was served or paid in lieu decides what is still owed.", options: ["Yes, notice served", "Paid in lieu of notice", "No notice given", "Not sure"] });
-      if (!facts0.severance) ask({ id: "severance", field: "fact", required: true, question: "Was any severance payment offered?", why: "Statutory compensation may be due on termination, depending on the country and the reason.", options: ["Yes", "No", "Not yet decided"] });
+    // Not for a contract under review: its termination clause is not a dismissal.
+    if (!scenario && hasDocs && legal_area === "employment" && matter_type !== "contract_review" && /terminat|dismiss|let go|redundan|retrench|last working day/i.test(allText)) {
+      // Tenure stated in the description ("after six years") or derived from a start date is not asked again.
+      if (!tenure) ask({ id: "tenure", field: "fact", required: false, question: "How long has the employee worked for the company?", why: "Notice and severance entitlements usually depend on length of service.", options: ["Under 1 year", "1–2 years", "2–5 years", "Over 5 years"] });
+      if (!noticeFact) ask({ id: "notice_given", field: "fact", required: true, question: "Was the employee given a notice period?", why: "Whether notice was served or paid in lieu decides what is still owed.", options: ["Yes, notice served", "Paid in lieu of notice", "No notice given", "Not sure"] });
+      // A document that says severance is "not stated" doesn't answer the question: still ask it.
+      if (!severanceStated && !answers.severance && !missing.some((m) => m.id === "severance")) missing.push({ id: "severance", field: "fact", required: true, question: "Was any severance payment offered?", why: "Statutory compensation may be due on termination, depending on the country and the reason.", options: ["Yes", "No", "Not yet decided"] });
     }
     if (!scenario && hasDocs && legal_area === "contracts" && documentType === "contract") {
       ask({ id: "paper", field: "fact", required: false, question: "Is this the other party's template or yours?", why: "Counterparty paper usually needs more negotiation.", options: ["Theirs", "Ours", "Jointly drafted"] });
@@ -238,7 +343,7 @@ export class TriageService {
     }
 
     const areaLabel = LEGAL_AREA_LABELS[legal_area];
-    const what = legal_area === "employment" && /terminat|dismiss|last working day/i.test(allText) ? "an employment termination"
+    const what = legal_area === "employment" && matter_type !== "contract_review" && /terminat|dismiss|last working day/i.test(allText) ? "an employment termination"
       : documentType !== "none" ? `a ${DOC_TYPE_LABEL[documentType]} (${areaLabel.toLowerCase()})` : `a ${areaLabel.toLowerCase()} question`;
     const document_request = documentRequests({ description: data.description, legal_area, documents: data.documents });
     // The customer's issue ("a vendor dispute") reads better than the document type, except for formal notices.

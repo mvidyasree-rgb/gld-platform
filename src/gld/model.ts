@@ -92,6 +92,8 @@ export interface ExtractedFact {
   value: string;
   source: "document" | "description" | "answer" | "customer";
   editable: boolean;
+  /** For a fact read from a document: the sentence it came from. */
+  excerpt?: string;
 }
 
 export interface FollowUpQuestion {

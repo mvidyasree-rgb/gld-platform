@@ -3,7 +3,7 @@ export * from "./schemas.js";
 export { DraftReviewValidationError, parseOrThrow, type DraftReviewIssue } from "./errors.js";
 export { normalizeCountry, sameCountry, GDPR_COUNTRIES } from "./countries.js";
 export { BUILTIN_LOCAL_LAW_RULES } from "./local_law.js";
-export { DEFAULT_VENDOR_PLAYBOOK } from "./playbooks.js";
+export { BASELINE_RISK_RULES, DEFAULT_VENDOR_PLAYBOOK } from "./playbooks.js";
 export { reviewContract, splitClauses, evaluateRule, ruleApplies, summarizeRisk, REVIEW_DISCLAIMER } from "./review.js";
 export {
   draftDocument,

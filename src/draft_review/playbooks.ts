@@ -161,3 +161,88 @@ const VENDOR_PLAYBOOK: PlaybookInput = {
 };
 
 export const DEFAULT_VENDOR_PLAYBOOK: Playbook = PlaybookSchema.parse(VENDOR_PLAYBOOK);
+
+// ---------------------------------------------------------------- baseline checks
+// Built-in checks for clauses that are plainly one-sided whatever the contract type or country.
+// They run alongside any playbook (see reviewContract's `use_baseline_checks`) so a contract that
+// no playbook covers, such as an employment contract, is still read for the obvious red flags.
+// They state no country's law: the guidance says why the clause is risky and what to check.
+
+/** A post-termination restraint: non-compete wording, or "shall not work for / engage in …". */
+const RESTRAINT = String.raw`non-?compet|not\s+(?:to\s+)?compete|restrictive\s+covenant|shall\s+not[^.]{0,80}\b(?:work\s+(?:for|with)|be\s+(?:employed|engaged)\s+by|engage\s+in|join|provide\s+services\s+to|carry\s+on|be\s+(?:involved|interested)\s+in)`;
+const AFTER_END = String.raw`\b(?:after|following|from)\s+(?:the\s+)?(?:termination|end|expiry|cessation)|post-?(?:termination|employment)|after\s+(?:the\s+)?(?:employee|consultant|contractor|worker)\s+(?:leaves|ceases)`;
+/** Longer than two years: 3+ years, 25+ months, or no end at all. */
+const OVER_TWO_YEARS = String.raw`\b(?:[3-9]|[1-9]\d)\s*(?:\(\s*\d+\s*\)\s*)?(?:years?|yrs?)\b|\b(?:three|four|five|six|seven|eight|nine|ten|fifteen|twenty)\s*(?:\(\s*\d+\s*\)\s*)?years?\b|\b(?:2[5-9]|[3-9]\d|\d{3})\s*(?:\(\s*\d+\s*\)\s*)?months?\b|\bindefinite(?:ly)?\b|in\s+perpetuity|\bperpetual\b|without\s+(?:any\s+)?time\s+limit`;
+const UNLIMITED_SCOPE = String.raw`anywhere\s+in\s+the\s+world|world-?wide|throughout\s+the\s+world|\bany\s+(?:country|territory|jurisdiction)\b|without\s+(?:any\s+)?(?:geographic(?:al)?|territorial)\s+(?:limit|restriction)|\bfor\s+any\s+(?:business|company|employer|person|entity|organi[sz]ation)\b|\bany\s+(?:business|company|employer|person|entity|organi[sz]ation)\s+(?:whatsoever|anywhere|of\s+any\s+kind)|in\s+any\s+(?:capacity|business|industry|field)\s+whatsoever`;
+const ANY_REASON = String.raw`(?:for\s+any\s+(?:or\s+no\s+)?reason|for\s+no\s+reason|without\s+(?:any\s+)?(?:cause|reason)|at\s+(?:its|their)\s+(?:sole\s+|absolute\s+)?discretion)`;
+const WITHOUT_NOTICE = String.raw`without\s+(?:any\s+)?(?:prior\s+)?notice`;
+
+const BASELINE_RULES: PlaybookInput["rules"] = [
+  {
+    id: "baseline.non_compete_long",
+    title: "Very long post-termination non-compete",
+    category: "non_compete",
+    severity: "high",
+    check: { kind: "all_of", groups: [[RESTRAINT], [AFTER_END], [OVER_TWO_YEARS]] },
+    guidance:
+      "This restriction on working elsewhere lasts more than two years after the contract ends. Restraints after the end of a " +
+      "contract are enforced, if at all, only when they are no wider or longer than needed to protect a legitimate business " +
+      "interest, and some countries do not enforce them against employees at all. Ask for a much shorter period, or a " +
+      "narrower restriction such as not soliciting clients, and have a lawyer check what is enforceable in this country.",
+  },
+  {
+    id: "baseline.non_compete_unlimited_scope",
+    title: "Post-termination non-compete with unlimited scope",
+    category: "non_compete",
+    severity: "high",
+    check: { kind: "all_of", groups: [[RESTRAINT], [AFTER_END], [UNLIMITED_SCOPE]] },
+    guidance:
+      "This restriction after the contract ends covers any business or the whole world, so it could stop the person working " +
+      "in their field at all. Restraints this wide are rarely enforceable and are a strong sign the contract is one-sided. " +
+      "Limit it to named competitors, the activities actually performed and the places actually served, or remove it, " +
+      "and have a lawyer check what is enforceable in this country.",
+  },
+  {
+    id: "baseline.termination_without_notice",
+    title: "Termination without notice or pay",
+    category: "termination",
+    severity: "high",
+    check: {
+      kind: "prohibited",
+      patterns: [
+        // "without notice or pay", unless it is limited to misconduct, breach or cause
+        String.raw`terminat\w*[^.]{0,100}${WITHOUT_NOTICE}\s+(?:or|and)\s+(?:without\s+)?(?:any\s+)?(?:pay|payment|compensation|salary)\b(?![^.]{0,60}(?:misconduct|for\s+cause|breach|fraud|dishonest))`,
+        String.raw`terminat\w*[^.]{0,100}${WITHOUT_NOTICE}[^.]{0,80}${ANY_REASON}`,
+        String.raw`terminat\w*[^.]{0,100}${ANY_REASON}[^.]{0,80}${WITHOUT_NOTICE}`,
+      ],
+    },
+    guidance:
+      "This clause lets the contract be ended at once, for any reason or without notice or payment. Most legal systems require " +
+      "reasonable notice, or pay instead of notice, unless there is serious misconduct or breach, and a clause that removes it " +
+      "may be unenforceable or leave the other side exposed. Ask for a notice period (or pay in lieu) and limit immediate " +
+      "termination to serious misconduct or material breach; check the statutory minimum notice for this country.",
+  },
+  {
+    id: "baseline.uncapped_indemnity",
+    title: "Unlimited indemnity by the weaker party",
+    category: "indemnity",
+    severity: "critical",
+    check: {
+      kind: "all_of",
+      groups: [
+        [String.raw`\b(?:employee|customer|client|contractor|consultant|freelancer|worker|tenant|licensee|lessee|you)\s+(?:shall|will|must|agrees?\s+to|undertakes?\s+to)\s+(?:fully\s+)?(?:defend,?\s+(?:and\s+)?)?(?:indemnif\w*|hold\s+\w+\s+harmless|keep\s+\w+\s+indemnified)`],
+        [String.raw`without\s+(?:any\s+)?(?:limit|limitation|cap)\b|\bunlimited\b|\buncapped\b|not\s+(?:be\s+)?(?:limited|capped)|regardless\s+of\s+(?:fault|cause|negligence)|howsoever\s+(?:arising|caused)`],
+      ],
+      unless: [String.raw`\b(?:each|either)\s+party\s+(?:shall|will)\s+indemnif`, String.raw`\bmutual(?:ly)?\b`, String.raw`shall\s+not\s+exceed`, String.raw`subject\s+to\s+(?:the\s+)?(?:limitation|cap)`],
+    },
+    guidance:
+      "This makes the employee, customer or contractor responsible for the other side's losses without any limit, whoever " +
+      "is at fault. That exposure can far exceed anything earned under the contract. Ask for the indemnity to be removed, " +
+      "or limited to losses caused by their own breach or wilful misconduct and capped at a stated amount.",
+  },
+];
+
+/** Built-in checks applied to every review unless `use_baseline_checks` is false. */
+export const BASELINE_RISK_RULES: readonly Playbook["rules"][number][] = Object.freeze(
+  PlaybookSchema.parse({ id: "baseline", name: "GLD baseline checks", rules: BASELINE_RULES }).rules,
+);

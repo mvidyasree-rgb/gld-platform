@@ -195,13 +195,13 @@ describe("the default vendor playbook", () => {
     for (const contract_type of ["employment", "nda"] as const) {
       const out = await svc.review({ country: "Singapore", contract_type, text: EMPLOYMENT });
       expect(out.findings.filter((f) => f.source === "playbook"), contract_type).toEqual([]);
-      expect(out.provenance.label).toBe("GLD contract rules (local-law checks)");
+      expect(out.provenance.label).toBe("GLD contract rules (baseline and local-law checks)");
     }
   });
 
   it("still applies to vendor contracts", async () => {
     const out = await svc.review({ country: "Singapore", contract_type: "vendor", text: VENDOR });
     expect(out.findings.filter((f) => f.source === "playbook").map((f) => f.title)).toContain("Limitation of liability missing");
-    expect(out.provenance.label).toBe("GLD contract rules (default vendor playbook + local-law checks)");
+    expect(out.provenance.label).toBe("GLD contract rules (default vendor playbook + baseline and local-law checks)");
   });
 });

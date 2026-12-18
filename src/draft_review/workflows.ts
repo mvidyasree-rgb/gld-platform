@@ -116,7 +116,8 @@ export const vendorContractReviewWorkflow: WorkflowDefinition<VendorReviewInput>
           ...(context ? { context } : {}),
         });
         return {
-          status: result.risk_summary.recommendation === "sign" ? "passed" : "needs_attention",
+          // "Passed" only means the playbook found nothing; the summary says it is not a full review.
+          status: result.risk_summary.recommendation === "no_issues_detected" ? "passed" : "needs_attention",
           summary: result.risk_summary.text,
           data: result,
         };

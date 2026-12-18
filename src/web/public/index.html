@@ -1423,7 +1423,7 @@ $("wf-id").addEventListener("change", fillWorkflow);
 segmented("draft-seg");
 loaders.draft = () => loadExamples().catch((err) => put($("review-result"), errorBox(err)));
 
-const RECO = { sign: ["ok", "OK to sign"], negotiate: ["warn", "Negotiate before signing"], escalate_to_counsel: ["bad", "Escalate to counsel"] };
+const RECO = { no_issues_detected: ["warn", "No issues detected (not a full review)"], negotiate: ["warn", "Negotiate before signing"], escalate_to_counsel: ["bad", "Escalate to counsel"] };
 function reviewContextView(ctx) {
   if (!ctx) return null;
   const items = [

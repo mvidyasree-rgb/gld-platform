@@ -113,7 +113,8 @@ const HIRING: Issue = {
   ],
 };
 const HIRE_SIGNAL = /\b(?:hire|hiring|offer letter|offer (?:a|an|the|our|my)?\s*(?:\w+\s){0,2}(?:freelancer|contractor|consultant|employee|developer|engineer|designer|candidate|job|role|position|engagement)|recruit\w*|onboard\w*|take on|bring on|new (?:employee|hire|starter|joiner|team member)s?|first (?:employee|hire)|(?:engage|engaging|employ|employing|appoint|appointing|retain|retaining|contract with)\s+(?:a|an|some|our|my|two|three|several|local|new|someone|people|staff|freelancers?|contractors?|consultants?|employees?)\b(?!.*\b(?:agreement|contract) with (?:our|a) (?:supplier|vendor|customer|client)))/i;
-const NOT_HIRING = /\b(terminat|dismiss|fired|fire (?:him|her|them)|let go|redundan|retrench|dispute|claim|sue|sued|lawsuit|unpaid|owe|breach|resign|harass|complain|grievance|tribunal|court)/i;
+// "Review this employment contract for our new hire" asks for a contract review, not a guided hiring.
+const NOT_HIRING = /\b(terminat|dismiss|fired|fire (?:him|her|them)|let go|redundan|retrench|dispute|claim|sue|sued|lawsuit|unpaid|owe|breach|resign|harass|complain|grievance|tribunal|court)|\b(?:review|check|look over|go through)\w*\s+(?:this|the|our|my|an?|attached)\s+(?:\w+\s+){0,2}(?:contract|agreement|offer letter)\b/i;
 /**
  * Guided scenarios: requests GLD handles end to end by asking questions, then giving a short
  * answer, a checklist and a draft document. Documents are optional for these.

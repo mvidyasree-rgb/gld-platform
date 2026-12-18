@@ -49,7 +49,7 @@ export function extractTerms(text: string): ContractTerms {
 
 function classify(title: string, text: string): string {
   const t = `${title}\n${text.slice(0, 3_000)}`.toLowerCase();
-  if (/termination of employment|employment[^.]{0,40}will end|notice of termination/.test(t)) return "termination_letter";
+  if (/termination of employment|employment[^.]{0,40}will end|notice of termination|(?:termination|dismissal) letter|letter of (?:termination|dismissal)|your employment[^.]{0,120}(?:is (?:hereby )?terminated|has been terminated|will be terminated with effect)/.test(t)) return "termination_letter";
   if (/employment (agreement|contract)|offer letter/.test(t)) return "employment_contract";
   if (/non-disclosure|confidentiality agreement|\bnda\b/.test(t)) return "nda";
   // A contract names itself in its title or opening; its jurisdiction clause mentions courts too.

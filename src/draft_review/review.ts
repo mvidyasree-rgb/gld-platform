@@ -5,6 +5,7 @@
 import { normalizeCountry, sameCountry } from "./countries.js";
 import { parseOrThrow } from "./errors.js";
 import { BUILTIN_LOCAL_LAW_RULES } from "./local_law.js";
+import { BASELINE_RISK_RULES } from "./playbooks.js";
 import {
   ContractReviewInputSchema,
   SEVERITY_ORDER,
@@ -111,6 +112,29 @@ export function evaluateRule(rule: PlaybookRule, clauses: Clause[]): Hit[] {
       }
       return hits;
     }
+    case "all_of": {
+      const hits: Hit[] = [];
+      for (const clause of clauses) {
+        // All groups must match in the same sentence, so unrelated sentences of a long clause (or of a
+        // contract with no numbered headings, which is one clause) don't combine; `unless` is read there too.
+        let offset = 0;
+        for (const sentence of clause.text.split(/(?<=[.!?;])\s+(?=[A-Z0-9("“])/)) {
+          const at = clause.text.indexOf(sentence, offset);
+          offset = at + sentence.length;
+          const ms = check.groups.map((g) => firstMatch(g, sentence));
+          if (ms.some((m) => !m) || firstMatch(check.unless, sentence)) continue;
+          const first = ms.reduce((a, b) => (b!.index < a!.index ? b : a))!;
+          const last = ms.reduce((a, b) => (b!.index + b![0].length > a!.index + a![0].length ? b : a))!;
+          hits.push({
+            clause,
+            excerpt: excerptAround(clause.text, at + first.index, last.index + last[0].length - first.index, 60),
+            issue: `${clauseLabel(clause)} contains ${ms.map((m) => `"${m![0].trim()}"`).join(" and ")}.`,
+          });
+          break; // one finding per clause
+        }
+      }
+      return hits;
+    }
     case "required": {
       if (clauses.some((c) => firstMatch(check.patterns, c.text))) return [];
       return [{ clause: null, excerpt: null, issue: "No clause in the contract meets this requirement." }];
@@ -162,8 +186,10 @@ export function summarizeRisk(findings: Finding[]): RiskSummary {
     "none",
   );
 
+  // Never "sign": an empty result means the rules recognised nothing, not that the contract is safe.
+  // Any finding, even a low one, is something to raise before signing.
   const recommendation: Recommendation =
-    counts.critical > 0 || counts.high >= 3 ? "escalate_to_counsel" : counts.high + counts.medium > 0 ? "negotiate" : "sign";
+    counts.critical > 0 || counts.high >= 3 ? "escalate_to_counsel" : findings.length > 0 ? "negotiate" : "no_issues_detected";
 
   const top_issues = [...findings]
     .sort((a, b) => SEVERITY_ORDER[b.severity] - SEVERITY_ORDER[a.severity])
@@ -175,13 +201,13 @@ export function summarizeRisk(findings: Finding[]): RiskSummary {
     .map((s) => `${counts[s]} ${s}`)
     .join(", ");
   const advice: Record<Recommendation, string> = {
-    sign: "No blocking issues; the contract can proceed to signature after a final read.",
+    no_issues_detected: "This is not a full review: have an attorney read the contract before signing.",
     negotiate: "Negotiate the flagged clauses using the suggested redlines before signing.",
     escalate_to_counsel: "Escalate to legal counsel before negotiating or signing.",
   };
   const text =
     findings.length === 0
-      ? `No playbook or local-law issues found. ${advice.sign}`
+      ? `The automatic checks found no issues they recognise. ${advice.no_issues_detected}`
       : `${findings.length} issue${findings.length === 1 ? "" : "s"} found (${breakdown}). ${advice[recommendation]}`;
 
   return { overall, score, counts, recommendation, top_issues, text };
@@ -195,6 +221,7 @@ export function reviewContract(input: ContractReviewInput): ContractReviewResult
 
   const rules: Array<{ rule: PlaybookRule; source: Finding["source"] }> = [
     ...data.playbook.rules.map((rule) => ({ rule, source: "playbook" as const })),
+    ...(data.use_baseline_checks ? BASELINE_RISK_RULES : []).map((rule) => ({ rule, source: "baseline" as const })),
     ...(data.use_local_law ? BUILTIN_LOCAL_LAW_RULES : []).map((rule) => ({ rule, source: "local_law" as const })),
     ...data.local_law_rules.map((rule) => ({ rule, source: "local_law" as const })),
   ].filter(({ rule }) => ruleApplies(rule, data.contract_type, country));

@@ -168,7 +168,9 @@ describe("contract review", () => {
   it("passes a clean contract", () => {
     const result = vendorReview(CLEAN_CONTRACT);
     expect(result.findings).toEqual([]);
-    expect(result.risk_summary).toMatchObject({ overall: "none", score: 0, recommendation: "sign" });
+    expect(result.risk_summary).toMatchObject({ overall: "none", score: 0, recommendation: "no_issues_detected" });
+    expect(result.risk_summary.text).toMatch(/not a full review/);
+    expect(result.risk_summary.text).not.toMatch(/proceed to signature/);
     expect(result.clauses_reviewed).toBe(7);
     expect(result.disclaimer).toMatch(/not legal advice/);
   });
@@ -206,7 +208,8 @@ describe("contract review", () => {
       ["1", "Clause 1 sets 90 days; the playbook requires at most 60 days."],
       ["2", "Clause 2 sets 200 days; the playbook requires at most 60 days."],
     ]);
-    expect(result.risk_summary.recommendation).toBe("sign");
+    // Low findings are still raised before signing; "sign" is never a verdict.
+    expect(result.risk_summary.recommendation).toBe("negotiate");
     expect(result.country).toBe("United Kingdom");
   });
 

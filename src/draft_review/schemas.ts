@@ -68,6 +68,14 @@ export const RuleCheckSchema = z.discriminatedUnion("kind", [
     .strict(),
   z
     .object({
+      /** Flags each clause with a sentence in which every group has a matching pattern, unless that sentence also matches an `unless` pattern. */
+      kind: z.literal("all_of"),
+      groups: z.array(patternList).min(2).max(5),
+      unless: z.array(PatternSchema).max(50).default([]),
+    })
+    .strict(),
+  z
+    .object({
       /** In clauses matching `clause_patterns`, reads the number captured by `value_pattern` and checks it against min/max. */
       kind: z.literal("numeric_limit"),
       clause_patterns: patternList,
@@ -162,6 +170,8 @@ export const ContractReviewInputSchema = z
     playbook: PlaybookSchema,
     /** Add the built-in local-law checks for `country` (default true). */
     use_local_law: z.boolean().default(true),
+    /** Add GLD's built-in checks for plainly one-sided clauses, for every contract type and country (default true). */
+    use_baseline_checks: z.boolean().default(true),
     /** Extra local-law rules, e.g. from your own knowledge base. */
     local_law_rules: z.array(PlaybookRuleSchema).max(500).default([]),
     context: ReviewContextSchema.optional(),
@@ -180,7 +190,7 @@ export interface Clause {
 export interface Finding {
   id: string;
   rule_id: string;
-  source: "playbook" | "local_law" | "agent";
+  source: "playbook" | "local_law" | "baseline" | "agent";
   title: string;
   category: ClauseCategory;
   severity: Severity;
@@ -211,7 +221,12 @@ export interface SuggestedRedline {
   rationale: string;
 }
 
-export type Recommendation = "sign" | "negotiate" | "escalate_to_counsel";
+/**
+ * "no_issues_detected" means the automatic checks recognised no issue. It is deliberately not a
+ * signing verdict: rules only see what they were written for, so an empty result never means the
+ * contract is safe to sign.
+ */
+export type Recommendation = "no_issues_detected" | "negotiate" | "escalate_to_counsel";
 
 export interface RiskSummary {
   overall: Severity | "none";
