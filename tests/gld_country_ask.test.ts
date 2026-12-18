@@ -7,7 +7,7 @@ import { createGldServer } from "../src/gld/server.js";
 import { DEMO_PASSWORD, seedDemo } from "../src/gld/seed.js";
 import { COUNTRY_LAW, countryNotes, countryScope } from "../src/gld/services/country_law.js";
 import { CHECKED_NOTES } from "../src/gld/services/country_notes_checked.js";
-import { ASK_PER_HOUR, CountryAskService, readModelReply, relevantNotes } from "../src/gld/services/country_ask.js";
+import { ASK_PER_HOUR, CountryAskService, dropUnsupportedFigures, readModelReply, relevantNotes } from "../src/gld/services/country_ask.js";
 
 const NOW = new Date("2026-12-18T09:00:00Z");
 const now = () => NOW;
@@ -114,6 +114,16 @@ describe("CountryAskService", () => {
     const r = await down.ask("u1", { question: NOTICE, countries: ["India"] });
     expect(r.answers[0]!.method).toBe("notes");
     expect(r.engine).toBe("notes");
+  });
+
+  it("drops a sentence whose percentage or amount is not in the cited notes", () => {
+    const notes = countryNotes("France", NOW).filter((n) => n.topic === "Late-payment interest");
+    const made = "You can charge at least 3 times the legal rate, which is 24.75%. A fixed €40 recovery indemnity is also due. The recommended rate is 12.40%.";
+    expect(dropUnsupportedFigures(made, notes)).toBe("A fixed €40 recovery indemnity is also due. The recommended rate is 12.40%.");
+    expect(dropUnsupportedFigures("Interest of 1,005 days is not a figure we check.", notes)).toBe("Interest of 1,005 days is not a figure we check.");
+    const id = notes[0]!.id;
+    const r = readModelReply("France", JSON.stringify({ covered: true, answer: "It is 24.75% a year. Penalties need no reminder.", notes: [id] }), notes);
+    expect(r?.answer).toBe("Penalties need no reminder.");
   });
 
   it("reports 'not covered' when the model says the notes don't answer it", () => {

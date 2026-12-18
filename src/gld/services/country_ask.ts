@@ -124,6 +124,17 @@ function prompt(country: string, question: string, notes: CountryNote[]): string
 }
 
 /** Reads the model's JSON reply; null when it is not a usable, grounded answer. */
+// Percentages and money amounts in an answer must come from the notes it cites; a sentence with any
+// other figure (one the model worked out or made up) is dropped.
+const FIGURE = /(?:[€£$¥₹₱฿₫]|\b(?:AED|EUR|USD|GBP|CAD|AUD|SGD|MYR|RM|PHP|INR|THB|VND|JPY)\s?)\s?\d[\d,]*(?:\.\d+)?|\d[\d,]*(?:\.\d+)?\s?(?:%|per ?cent\b)/gi;
+const NUMBER = /\d[\d,]*(?:\.\d+)?/g;
+const toNumbers = (s: string) => (s.match(NUMBER) ?? []).map((n) => Number(n.replace(/,/g, ""))).filter((n) => Number.isFinite(n));
+export function dropUnsupportedFigures(answer: string, cited: CountryNote[]): string {
+  const known = new Set(cited.flatMap((n) => toNumbers(`${n.topic} ${n.detail} ${n.basis ?? ""}`)));
+  const supported = (sentence: string) => (sentence.match(FIGURE) ?? []).every((f) => toNumbers(f).every((n) => known.has(n)));
+  return answer.split(/(?<=[.!?])\s+/).filter(supported).join(" ");
+}
+
 export function readModelReply(country: string, text: string, notes: CountryNote[]): CountryAnswer | null {
   const cleaned = text.replace(/<think>[\s\S]*?<\/think>/g, "").replace(/```(?:json)?/g, "").trim();
   const start = cleaned.indexOf("{");
@@ -144,7 +155,7 @@ export function readModelReply(country: string, text: string, notes: CountryNote
   // An answer that cites none of the notes cannot be checked, so it is not shown.
   if (!cited.length) return null;
   let answer = r.data.answer.replace(/https?:\/\/\S+/g, "").replace(/\[(N\d+)\]/g, "").replace(/\s{2,}/g, " ").replace(/\s+([.,;:!?])/g, "$1").trim();
-  answer = dropWrongFigures(country, answer).trim();
+  answer = dropUnsupportedFigures(dropWrongFigures(country, answer), cited).trim();
   if (answer.length < 10) return null;
   return { country, scope, status: "answered", answer, points: cited.map(toPoint), method: "ai" };
 }

@@ -424,7 +424,7 @@ export const CHECKED_NOTES: Record<string, CheckedCountry> = {
       },
       {
         topic: "Late-payment interest",
-        detail: "Between businesses, late-payment penalties must appear in the supplier's terms of sale and run per day late without any reminder. Minimum: 3 times the legal interest rate (8.25%). The Code de commerce recommends the ECB refinancing rate plus 10 points: 12.40% for the second half of 2026. A fixed €40 recovery indemnity is also due per late invoice.",
+        detail: "Between businesses, late-payment penalties must appear in the supplier's terms of sale and run per day late without any reminder. Minimum: 3 times the legal interest rate, which is 8.25%. The Code de commerce recommends the ECB refinancing rate plus 10 points: 12.40% for the second half of 2026. A fixed €40 recovery indemnity is also due per late invoice.",
         basis: "Code de commerce, articles L441-10 and D441-5",
         source: { title: "Entreprendre Service Public: Délais de paiement entre professionnels et pénalités de retard", url: "https://entreprendre.service-public.gouv.fr/vosdroits/F23211" },
         quote: "Les pénalités de retard ne peuvent pas être inférieures à 3 fois le taux de l’intérêt légal, ce qui correspond à 8,25 %.",
