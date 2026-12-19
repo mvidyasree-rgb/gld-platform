@@ -69,7 +69,7 @@ export const CHECKED_NOTES: Record<string, CheckedCountry> = {
       },
       {
         topic: "Severance",
-        detail: "Employees with 2+ years' service normally get statutory redundancy pay: half a week's pay per full year under 22, one week's pay per year aged 22-40, one and a half weeks' pay per year aged 41+. Service capped at 20 years. From 6 April 2026, weekly pay is capped at £751; maximum £22,530.",
+        detail: "Employees with 2+ years' service normally get statutory redundancy pay: half a week's pay per full year under 22, one week's pay per year aged 22 to under 41, one and a half weeks' pay per year aged 41+. Service capped at 20 years. From 6 April 2026, weekly pay is capped at £751; maximum £22,530.",
         basis: null,
         source: { title: "Redundancy: your rights - statutory redundancy pay (GOV.UK)", url: "https://www.gov.uk/redundant-your-rights/redundancy-pay" },
         quote: "If you were made redundant on or after 6 April 2026, your weekly pay is capped at £751 and the maximum statutory redundancy pay you can get is £22,530.",

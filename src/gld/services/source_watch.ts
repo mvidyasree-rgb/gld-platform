@@ -114,7 +114,10 @@ export function pageText(html: string): string {
   return clean(html);
 }
 
-function clean(part: string): string {
+/** The readable text of a whole page (menus included), one block per line. */
+export const htmlText = (html: string): string => clean(html, Infinity);
+
+function clean(part: string, max = MAX_TEXT): string {
   return part
     .replace(/<(script|style|noscript|svg|template|iframe)\b[\s\S]*?<\/\1>/gi, " ")
     .replace(/<!--[\s\S]*?-->/g, " ")
@@ -125,7 +128,7 @@ function clean(part: string): string {
     .map((l) => l.replace(/\s+/g, " ").trim())
     .filter(Boolean)
     .join("\n")
-    .slice(0, MAX_TEXT);
+    .slice(0, max);
 }
 
 const sentences = (text: string) => new Set(text.split(/\n|(?<=[.;:!?])\s+(?=[A-Z0-9("])/).map((s) => s.trim()).filter((s) => s.length > 2));
